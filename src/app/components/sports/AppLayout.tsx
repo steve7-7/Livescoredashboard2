@@ -47,12 +47,12 @@ const AppLayout: React.FC = () => {
           ) : source === 'api-live' ? (
             <span className="flex items-center gap-1.5 px-2.5 py-1 bg-green-500/10 border border-green-500/20 rounded-full text-green-400">
               <Wifi className="w-3 h-3" />
-              Live API Data
+              Live API Data ({simulatedMatches.length} matches)
             </span>
           ) : source === 'fallback-demo' ? (
             <span className="flex items-center gap-1.5 px-2.5 py-1 bg-[#00d4ff]/10 border border-[#00d4ff]/20 rounded-full text-[#00d4ff]">
               <Radio className="w-3 h-3" />
-              Demo Data {error && `(${error.split(' - ')[0]})`}
+              Demo Data ({simulatedMatches.length} matches) {error && `- ${error.split(' - ')[0]}`}
             </span>
           ) : (
             <span className="flex items-center gap-1.5 px-2.5 py-1 bg-blue-500/10 border border-blue-500/20 rounded-full text-blue-400">
@@ -60,7 +60,7 @@ const AppLayout: React.FC = () => {
               {source}
             </span>
           )}
-          {error && (
+          {error && error.toLowerCase().includes('error') && (
             <span className="flex items-center gap-1.5 px-2.5 py-1 bg-amber-500/10 border border-amber-500/20 rounded-full text-amber-400 ml-2">
               <WifiOff className="w-3 h-3" />
               {error.split(':')[0]}

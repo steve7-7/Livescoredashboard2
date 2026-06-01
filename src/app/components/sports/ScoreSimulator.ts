@@ -302,9 +302,10 @@ export function useScoreSimulator() {
           .map(mapSupabaseMatchToLiveMatch)
           .filter((m): m is LiveMatch => m !== null);
 
-        console.log(`✅ Successfully mapped ${mappedMatches.length} matches`);
+        console.log(`✅ Successfully mapped ${mappedMatches.length} matches (all available matches displayed)`);
         if (mappedMatches.length > 0) {
           console.log('First mapped match:', mappedMatches[0]);
+          console.log(`📊 Total matches being displayed: ${mappedMatches.length}`);
           setMatches(mappedMatches);
           setSource('api-live');
           setError(null);

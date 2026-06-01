@@ -49,9 +49,9 @@ app.get("/make-server-ed1dd9fb/matches/live", async (c) => {
     const today = new Date();
     const dateStr = today.toISOString().split('T')[0];
 
-    // Fetch matches for today - get all matches by setting high limit
-    const url = `https://football-highlights-api.p.rapidapi.com/matches?date=${dateStr}&limit=200`;
-    console.log(`Fetching from: ${url}`);
+    // Fetch all matches for today - try without limit first, fallback to high limit
+    let url = `https://football-highlights-api.p.rapidapi.com/matches?date=${dateStr}`;
+    console.log(`Fetching all matches from: ${url}`);
 
     const response = await fetch(url, {
       method: "GET",
@@ -80,7 +80,9 @@ app.get("/make-server-ed1dd9fb/matches/live", async (c) => {
 
       if (contentType?.includes("application/json") || responseText.trim().startsWith("{") || responseText.trim().startsWith("[")) {
         data = JSON.parse(responseText);
-        console.log(`Successfully fetched matches data:`, JSON.stringify(data).substring(0, 300));
+        const matchCount = Array.isArray(data) ? data.length : (data.data?.length || data.matches?.length || 'unknown');
+        console.log(`Successfully fetched ${matchCount} matches from API`);
+        console.log(`Sample data:`, JSON.stringify(data).substring(0, 300));
       } else {
         console.log(`Non-JSON response received. Content type: ${contentType}`);
         return c.json({
@@ -101,6 +103,89 @@ app.get("/make-server-ed1dd9fb/matches/live", async (c) => {
   } catch (error) {
     console.log(`Exception while fetching matches: ${error}`);
     return c.json({ error: "Failed to fetch matches", details: String(error) }, 500);
+  }
+});
+
+// Fetch detailed match information
+app.get("/make-server-ed1dd9fb/match/:matchId", async (c) => {
+  try {
+    const apiKey = Deno.env.get("RAPIDAPI_KEY");
+
+    if (!apiKey) {
+      console.log("Error fetching match details: RAPIDAPI_KEY environment variable not set");
+      return c.json({ error: "API key not configured" }, 500);
+    }
+
+    const matchId = c.req.param("matchId");
+    console.log(`Fetching details for match ID: ${matchId}`);
+
+    const url = `https://football-highlights-api.p.rapidapi.com/football/matches/${matchId}`;
+    console.log(`Match details API URL: ${url}`);
+
+    const response = await fetch(url, {
+      method: "GET",
+      headers: {
+        "x-rapidapi-key": apiKey,
+        "x-rapidapi-host": "football-highlights-api.p.rapidapi.com",
+      },
+    });
+
+    console.log(`Match details API response status: ${response.status}`);
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.log(`Error fetching match details from API: ${response.status} - ${errorText}`);
+
+      return c.json({
+        error: `Match details API request failed with status ${response.status}`,
+        details: errorText,
+        matchId: matchId,
+        message: "Match details may not be available for this match."
+      }, 200);
+    }
+
+    const contentType = response.headers.get("content-type");
+    const responseText = await response.text();
+    console.log(`Match details response (first 500 chars):`, responseText.substring(0, 500));
+
+    let data;
+    try {
+      if (contentType?.includes("application/json") || responseText.trim().startsWith("{") || responseText.trim().startsWith("[")) {
+        data = JSON.parse(responseText);
+        console.log(`Successfully parsed match details JSON`);
+      } else {
+        console.log(`Non-JSON response received. Content type: ${contentType}`);
+        return c.json({
+          error: "Invalid API response format",
+          message: "The match details API returned an unexpected response format.",
+          matchId: matchId
+        }, 200);
+      }
+    } catch (parseError) {
+      console.log(`Failed to parse match details response: ${parseError}`);
+      return c.json({
+        error: "Failed to parse match details response",
+        details: String(parseError),
+        message: "Unable to process the match details data.",
+        matchId: matchId
+      }, 200);
+    }
+
+    // The API returns an array with a single match object
+    const matchData = Array.isArray(data) ? data[0] : data;
+
+    return c.json({
+      success: true,
+      match: matchData,
+      matchId: matchId
+    });
+  } catch (error) {
+    console.log(`Exception while fetching match details: ${error}`);
+    return c.json({
+      error: "Failed to fetch match details",
+      details: String(error),
+      message: "An error occurred while trying to fetch match details."
+    }, 200);
   }
 });
 

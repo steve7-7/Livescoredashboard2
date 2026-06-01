@@ -1,5 +1,5 @@
-import React from 'react';
-import { X } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, MapPin, User, Cloud, Activity, TrendingUp, Loader2 } from 'lucide-react';
 import { LiveMatch } from '@/app/data/sportsData';
 
 interface FeaturedMatchProps {
@@ -7,12 +7,89 @@ interface FeaturedMatchProps {
   onClose: () => void;
 }
 
+interface MatchDetails {
+  venue?: {
+    name?: string;
+    city?: string;
+  };
+  referee?: {
+    name?: string;
+  };
+  forecast?: {
+    temperature?: string;
+    status?: string;
+  };
+  events?: Array<{
+    time: string;
+    type: string;
+    player?: string;
+    team?: {
+      name?: string;
+    };
+  }>;
+  predictions?: {
+    prematch?: Array<{
+      probabilities?: {
+        home?: string;
+        draw?: string;
+        away?: string;
+      };
+    }>;
+  };
+}
+
 const FeaturedMatch: React.FC<FeaturedMatchProps> = ({ match, onClose }) => {
+  const [details, setDetails] = useState<MatchDetails | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!match) return;
+
+    const fetchMatchDetails = async () => {
+      setLoading(true);
+      setError(null);
+
+      try {
+        const { projectId, publicAnonKey } = await import('/utils/supabase/info');
+        const url = `https://${projectId}.supabase.co/functions/v1/make-server-ed1dd9fb/match/${match.id}`;
+
+        const response = await fetch(url, {
+          method: 'GET',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${publicAnonKey}`,
+          },
+        });
+
+        if (!response.ok) {
+          throw new Error('Failed to fetch match details');
+        }
+
+        const data = await response.json();
+        console.log('Match details:', data);
+
+        if (data.success && data.match) {
+          setDetails(data.match);
+        } else {
+          setError('Match details not available');
+        }
+      } catch (err) {
+        console.error('Error fetching match details:', err);
+        setError('Failed to load match details');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchMatchDetails();
+  }, [match?.id]);
+
   if (!match) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-      <div className="bg-[#161b22] border border-white/10 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+      <div className="bg-[#161b22] border border-white/10 rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto">
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-white/5">
           <div className="flex items-center gap-3">
@@ -49,7 +126,7 @@ const FeaturedMatch: React.FC<FeaturedMatchProps> = ({ match, onClose }) => {
         {/* Content */}
         <div className="p-6">
           {/* Teams and Score */}
-          <div className="mb-8">
+          <div className="mb-6">
             <div className="flex items-center justify-between gap-4 mb-6">
               {/* Home Team */}
               <div className="flex-1 text-center">
@@ -124,16 +201,117 @@ const FeaturedMatch: React.FC<FeaturedMatchProps> = ({ match, onClose }) => {
                 <p className="text-white font-semibold">{match.awayTeam}</p>
               </div>
             </div>
-
-            {/* Status Badge */}
-            <div className="text-center py-4 px-3 bg-white/5 rounded-lg">
-              <p className="text-gray-400 text-sm capitalize">Sport: {match.sport}</p>
-              <p className="text-gray-500 text-xs mt-1">League: {match.league}</p>
-            </div>
           </div>
 
-          {/* Match Info */}
-          <div className="space-y-3 p-4 bg-white/5 rounded-lg">
+          {loading && (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="w-6 h-6 text-[#00d4ff] animate-spin" />
+              <span className="ml-2 text-gray-400 text-sm">Loading match details...</span>
+            </div>
+          )}
+
+          {error && (
+            <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-lg mb-4">
+              <p className="text-amber-400 text-sm">{error}</p>
+            </div>
+          )}
+
+          {/* Match Details Grid */}
+          {details && (
+            <div className="space-y-4">
+              {/* Venue, Referee, Weather */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {details.venue && (details.venue.name || details.venue.city) && (
+                  <div className="p-4 bg-white/5 rounded-lg">
+                    <div className="flex items-center gap-2 mb-2">
+                      <MapPin className="w-4 h-4 text-[#00d4ff]" />
+                      <span className="text-gray-400 text-xs uppercase font-semibold">Venue</span>
+                    </div>
+                    <p className="text-white text-sm font-medium">{details.venue.name || 'Unknown'}</p>
+                    {details.venue.city && (
+                      <p className="text-gray-500 text-xs mt-1">{details.venue.city}</p>
+                    )}
+                  </div>
+                )}
+
+                {details.referee?.name && (
+                  <div className="p-4 bg-white/5 rounded-lg">
+                    <div className="flex items-center gap-2 mb-2">
+                      <User className="w-4 h-4 text-[#00d4ff]" />
+                      <span className="text-gray-400 text-xs uppercase font-semibold">Referee</span>
+                    </div>
+                    <p className="text-white text-sm font-medium">{details.referee.name}</p>
+                  </div>
+                )}
+
+                {details.forecast && (details.forecast.temperature || details.forecast.status) && (
+                  <div className="p-4 bg-white/5 rounded-lg">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Cloud className="w-4 h-4 text-[#00d4ff]" />
+                      <span className="text-gray-400 text-xs uppercase font-semibold">Weather</span>
+                    </div>
+                    <p className="text-white text-sm font-medium">
+                      {details.forecast.temperature}
+                      {details.forecast.status && `, ${details.forecast.status}`}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* Predictions */}
+              {details.predictions?.prematch?.[0]?.probabilities && (
+                <div className="p-4 bg-white/5 rounded-lg">
+                  <div className="flex items-center gap-2 mb-3">
+                    <TrendingUp className="w-4 h-4 text-[#00d4ff]" />
+                    <span className="text-gray-400 text-xs uppercase font-semibold">Match Predictions</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="text-center">
+                      <p className="text-gray-400 text-xs mb-1">Home</p>
+                      <p className="text-white text-lg font-bold">{details.predictions.prematch[0].probabilities.home || 'N/A'}</p>
+                    </div>
+                    <div className="text-center">
+                      <p className="text-gray-400 text-xs mb-1">Draw</p>
+                      <p className="text-white text-lg font-bold">{details.predictions.prematch[0].probabilities.draw || 'N/A'}</p>
+                    </div>
+                    <div className="text-center">
+                      <p className="text-gray-400 text-xs mb-1">Away</p>
+                      <p className="text-white text-lg font-bold">{details.predictions.prematch[0].probabilities.away || 'N/A'}</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Match Events */}
+              {details.events && details.events.length > 0 && (
+                <div className="p-4 bg-white/5 rounded-lg">
+                  <div className="flex items-center gap-2 mb-3">
+                    <Activity className="w-4 h-4 text-[#00d4ff]" />
+                    <span className="text-gray-400 text-xs uppercase font-semibold">Match Events</span>
+                  </div>
+                  <div className="space-y-2 max-h-64 overflow-y-auto">
+                    {details.events.map((event, index) => (
+                      <div key={index} className="flex items-start gap-3 py-2 border-b border-white/5 last:border-0">
+                        <span className="text-[#00d4ff] text-xs font-mono font-bold min-w-[35px]">{event.time}'</span>
+                        <div className="flex-1">
+                          <p className="text-white text-sm font-medium capitalize">{event.type}</p>
+                          {event.player && (
+                            <p className="text-gray-400 text-xs mt-0.5">
+                              {event.player}
+                              {event.team?.name && ` (${event.team.name})`}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Basic Match Info (always visible) */}
+          <div className="space-y-3 p-4 bg-white/5 rounded-lg mt-4">
             <div className="flex justify-between items-center">
               <span className="text-gray-400 text-sm">Match Time</span>
               <span className="text-white font-semibold">{match.time}</span>
@@ -146,16 +324,6 @@ const FeaturedMatch: React.FC<FeaturedMatchProps> = ({ match, onClose }) => {
               <span className="text-gray-400 text-sm">Sport</span>
               <span className="text-white font-semibold capitalize">{match.sport}</span>
             </div>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="mt-6 flex gap-3">
-            <button className="flex-1 px-4 py-3 bg-[#00d4ff]/20 border border-[#00d4ff]/30 text-[#00d4ff] font-semibold rounded-lg hover:bg-[#00d4ff]/30 transition-all">
-              Watch Live
-            </button>
-            <button className="flex-1 px-4 py-3 bg-white/10 border border-white/10 text-white font-semibold rounded-lg hover:bg-white/20 transition-all">
-              Add to Favorites
-            </button>
           </div>
         </div>
       </div>
