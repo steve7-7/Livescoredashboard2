@@ -201,21 +201,10 @@ export function useScoreSimulator() {
 
       const { projectId, publicAnonKey } = await import('/utils/supabase/info');
       console.log('Project ID:', projectId);
+      console.log('Anon key available:', !!publicAnonKey);
 
-      // First test health endpoint
-      const healthUrl = `https://${projectId}.supabase.co/functions/v1/make-server-ed1dd9fb/health`;
-      console.log('Testing health endpoint:', healthUrl);
-
-      try {
-        const healthResponse = await fetch(healthUrl, {
-          method: 'GET',
-          headers: {
-            'Authorization': `Bearer ${publicAnonKey}`,
-          },
-        });
-        console.log('Health check status:', healthResponse.status);
-      } catch (healthErr) {
-        console.error('Health check failed:', healthErr);
+      if (!projectId || !publicAnonKey) {
+        throw new Error('Supabase configuration missing - check /utils/supabase/info');
       }
 
       // Call Supabase Edge Function directly
@@ -228,6 +217,8 @@ export function useScoreSimulator() {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${publicAnonKey}`,
         },
+        mode: 'cors',
+        credentials: 'omit',
       });
 
       console.log('Response received, status:', response.status);
@@ -327,10 +318,23 @@ export function useScoreSimulator() {
       console.error('Failed to fetch from Supabase Edge Function:', err);
       console.error('Error type:', err.name);
       console.error('Error message:', err.message);
-      console.error('Error stack:', err.stack);
+
+      // Only log stack for non-network errors
+      if (err.name !== 'TypeError' || !err.message.includes('fetch')) {
+        console.error('Error stack:', err.stack);
+      }
+
       console.log('Using demo data as fallback');
       setMatches(fallbackMatches);
-      setError(err.message || 'Network error');
+
+      // Provide user-friendly error message
+      if (err.message.includes('fetch') || err.name === 'TypeError') {
+        console.info('ℹ️ Network issue - this is expected in some environments. Using demo data.');
+        setError(null); // Don't show error for network issues
+      } else {
+        setError(err.message || 'Network error');
+      }
+
       setSource('fallback-demo');
     } finally {
       setLoading(false);

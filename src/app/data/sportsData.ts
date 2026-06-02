@@ -28,10 +28,17 @@ export interface UpcomingMatch {
   awayTeam: string;
   date: string;
   time: string;
-  venue: string;
+  scheduledTime: string;
+  venue?: string;
   homeAbbr: string;
   awayAbbr: string;
-  odds: { home: string; draw?: string; away: string };
+  odds?: { home: string; draw?: string; away: string };
+  homeLogo?: string;
+  awayLogo?: string;
+  leagueLogo?: string;
+  countryLogo?: string;
+  homeColor?: string;
+  awayColor?: string;
 }
 
 export interface Standing {

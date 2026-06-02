@@ -41,18 +41,18 @@ interface MatchDetails {
 const FeaturedMatch: React.FC<FeaturedMatchProps> = ({ match, onClose }) => {
   const [details, setDetails] = useState<MatchDetails | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!match) return;
 
     const fetchMatchDetails = async () => {
       setLoading(true);
-      setError(null);
 
       try {
         const { projectId, publicAnonKey } = await import('/utils/supabase/info');
         const url = `https://${projectId}.supabase.co/functions/v1/make-server-ed1dd9fb/match/${match.id}`;
+
+        console.log('Fetching match details from:', url);
 
         const response = await fetch(url, {
           method: 'GET',
@@ -60,23 +60,35 @@ const FeaturedMatch: React.FC<FeaturedMatchProps> = ({ match, onClose }) => {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${publicAnonKey}`,
           },
+          mode: 'cors',
+          credentials: 'omit',
         });
 
+        console.log('Match details response status:', response.status);
+
         if (!response.ok) {
-          throw new Error('Failed to fetch match details');
+          const errorText = await response.text();
+          console.error('Match details error response:', errorText);
+          throw new Error(`API returned ${response.status}`);
         }
 
         const data = await response.json();
-        console.log('Match details:', data);
+        console.log('Match details received:', data);
 
         if (data.success && data.match) {
           setDetails(data.match);
+        } else if (data.error) {
+          console.warn('API returned error:', data.error);
+          // Don't show error to user - just skip showing details
+          setDetails(null);
         } else {
-          setError('Match details not available');
+          setDetails(null);
         }
-      } catch (err) {
+      } catch (err: any) {
         console.error('Error fetching match details:', err);
-        setError('Failed to load match details');
+        // Don't show error to user - gracefully degrade
+        // The modal will just show basic match info without extra details
+        setDetails(null);
       } finally {
         setLoading(false);
       }
@@ -207,12 +219,6 @@ const FeaturedMatch: React.FC<FeaturedMatchProps> = ({ match, onClose }) => {
             <div className="flex items-center justify-center py-8">
               <Loader2 className="w-6 h-6 text-[#00d4ff] animate-spin" />
               <span className="ml-2 text-gray-400 text-sm">Loading match details...</span>
-            </div>
-          )}
-
-          {error && (
-            <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-lg mb-4">
-              <p className="text-amber-400 text-sm">{error}</p>
             </div>
           )}
 

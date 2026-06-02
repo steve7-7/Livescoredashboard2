@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { LiveMatch, upcomingMatches, standings, newsArticles, Sport } from '@/app/data/sportsData';
+import { LiveMatch, standings, newsArticles, Sport } from '@/app/data/sportsData';
 import Header from './Header';
 import HeroSection from './HeroSection';
 import StatsBar from './StatsBar';
@@ -87,7 +87,6 @@ const AppLayout: React.FC = () => {
       />
 
       <UpcomingMatches
-        matches={upcomingMatches}
         activeSport={activeSport}
       />
 
