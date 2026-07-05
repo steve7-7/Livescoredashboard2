@@ -241,3 +241,104 @@ export const mockMatches: Match[] = [
   ...basketballMatches,
   ...cricketMatches
 ];
+export interface Prediction {
+  id: string;
+  homeTeam: string;
+  awayTeam: string;
+  homeLogo: string;
+  awayLogo: string;
+  league: string;
+  date: string;
+  prediction: string;
+  odds: string;
+  confidence: number;
+  isPremium: boolean;
+  rationale?: string;
+}
+
+export const MOCK_PREDICTIONS: Prediction[] = [
+  {
+    id: 'p1',
+    homeTeam: 'Arsenal',
+    awayTeam: 'Chelsea',
+    homeLogo: 'https://upload.wikimedia.org/wikipedia/en/5/53/Arsenal_FC.svg',
+    awayLogo: 'https://upload.wikimedia.org/wikipedia/en/c/cc/Chelsea_FC.svg',
+    league: 'Premier League',
+    date: new Date(Date.now() + 3600000 * 2).toISOString(),
+    prediction: 'Arsenal Win',
+    odds: '1.85',
+    confidence: 74,
+    isPremium: false,
+    rationale: 'Arsenal have won 8 of their last 10 home games and Chelsea are without 3 key defenders.',
+  },
+  {
+    id: 'p2',
+    homeTeam: 'Real Madrid',
+    awayTeam: 'Barcelona',
+    homeLogo: 'https://upload.wikimedia.org/wikipedia/en/5/56/Real_Madrid_CF.svg',
+    awayLogo: 'https://upload.wikimedia.org/wikipedia/en/4/47/FC_Barcelona_%28crest%29.svg',
+    league: 'La Liga',
+    date: new Date(Date.now() + 3600000 * 5).toISOString(),
+    prediction: 'Over 2.5 Goals',
+    odds: '1.70',
+    confidence: 81,
+    isPremium: false,
+    rationale: 'El Clásico has averaged 3.4 goals over the last 8 meetings.',
+  },
+  {
+    id: 'p3',
+    homeTeam: 'Bayern Munich',
+    awayTeam: 'Dortmund',
+    homeLogo: 'https://upload.wikimedia.org/wikipedia/commons/1/1b/FC_Bayern_M%C3%BCnchen_logo_%282002%E2%80%932017%29.svg',
+    awayLogo: 'https://upload.wikimedia.org/wikipedia/commons/6/67/Borussia_Dortmund_logo.svg',
+    league: 'Bundesliga',
+    date: new Date(Date.now() + 3600000 * 24).toISOString(),
+    prediction: 'BTTS',
+    odds: '1.95',
+    confidence: 78,
+    isPremium: true,
+    rationale: 'Both teams have scored in 9 of last 10 Der Klassiker meetings.',
+  },
+  {
+    id: 'p4',
+    homeTeam: 'PSG',
+    awayTeam: 'Marseille',
+    homeLogo: 'https://upload.wikimedia.org/wikipedia/en/a/a7/Paris_Saint-Germain_F.C..svg',
+    awayLogo: 'https://upload.wikimedia.org/wikipedia/commons/d/d8/Olympique_Marseille_logo.svg',
+    league: 'Ligue 1',
+    date: new Date(Date.now() + 3600000 * 30).toISOString(),
+    prediction: 'Home Win & Over 1.5',
+    odds: '2.10',
+    confidence: 85,
+    isPremium: true,
+    rationale: 'PSG dominate at home against Marseille historically. Expect a comfortable win.',
+  },
+  {
+    id: 'p5',
+    homeTeam: 'Man United',
+    awayTeam: 'Tottenham',
+    homeLogo: 'https://upload.wikimedia.org/wikipedia/en/7/7a/Manchester_United_FC_crest.svg',
+    awayLogo: 'https://upload.wikimedia.org/wikipedia/en/b/b4/Tottenham_Hotspur.svg',
+    league: 'Premier League',
+    date: new Date(Date.now() + 3600000 * 48).toISOString(),
+    prediction: 'Draw',
+    odds: '3.20',
+    confidence: 62,
+    isPremium: false,
+    rationale: 'Both sides inconsistent this season, a share of the spoils is likely.',
+  },
+  {
+    id: 'p6',
+    homeTeam: 'Juventus',
+    awayTeam: 'AC Milan',
+    homeLogo: 'https://upload.wikimedia.org/wikipedia/commons/1/15/Juventus_FC_2017_icon_%28black%29.svg',
+    awayLogo: 'https://upload.wikimedia.org/wikipedia/commons/d/d0/Logo_of_AC_Milan.svg',
+    league: 'Serie A',
+    date: new Date(Date.now() + 3600000 * 72).toISOString(),
+    prediction: 'Under 2.5 Goals',
+    odds: '1.80',
+    confidence: 70,
+    isPremium: true,
+    rationale: 'Both teams have strong defensive records. This derby typically stays tight.',
+  },
+];

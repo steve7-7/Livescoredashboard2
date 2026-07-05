@@ -108,11 +108,19 @@ export function useUpcomingMatches() {
       const { projectId, publicAnonKey } = await import('/utils/supabase/info');
 
       if (!projectId || !publicAnonKey) {
-        throw new Error('Supabase configuration missing');
+        console.warn('Supabase configuration missing - using demo data');
+        setMatches(fallbackMatches);
+        setSource('fallback-demo');
+        setLoading(false);
+        return;
       }
 
       const url = `https://${projectId}.supabase.co/functions/v1/make-server-ed1dd9fb/matches/upcoming`;
       console.log('Fetching upcoming matches from URL:', url);
+
+      // Add timeout to fetch
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
 
       const response = await fetch(url, {
         method: 'GET',
@@ -122,24 +130,46 @@ export function useUpcomingMatches() {
         },
         mode: 'cors',
         credentials: 'omit',
+        signal: controller.signal,
       });
 
+      clearTimeout(timeoutId);
+
+      console.log('Upcoming matches response status:', response.status);
+
       if (!response.ok) {
-        throw new Error('Failed to fetch upcoming matches');
+        const errorText = await response.text();
+        console.error('Upcoming matches error response:', errorText);
+
+        // If 404, the endpoint might not be deployed yet
+        if (response.status === 404) {
+          console.info('ℹ️ Upcoming matches endpoint not found - edge function may need redeployment. Using demo data.');
+        }
+
+        throw new Error(`API returned ${response.status}`);
       }
 
       const data = await response.json();
       console.log('✅ Upcoming matches response received');
+      console.log('Response structure:', Object.keys(data));
 
       // Handle different API response formats
       let apiMatches = [];
 
       if (Array.isArray(data)) {
+        console.log('📊 Response is array, length:', data.length);
         apiMatches = data;
       } else if (data.data && Array.isArray(data.data)) {
+        console.log('📊 Found data array, length:', data.data.length);
         apiMatches = data.data;
       } else if (data.matches && Array.isArray(data.matches)) {
+        console.log('📊 Found matches array, length:', data.matches.length);
         apiMatches = data.matches;
+      } else if (data.error) {
+        console.warn('⚠️ API returned error:', data.error);
+        // Fall through to use demo data
+      } else {
+        console.warn('⚠️ Unknown response format:', data);
       }
 
       if (apiMatches.length > 0) {
@@ -170,13 +200,23 @@ export function useUpcomingMatches() {
       }
     } catch (err: any) {
       console.error('Failed to fetch upcoming matches:', err);
+      console.error('Error type:', err.name);
+      console.error('Error message:', err.message);
+
+      // Only log stack for non-network errors
+      if (err.name !== 'TypeError' || !err.message.includes('fetch')) {
+        console.error('Error stack:', err.stack);
+      }
+
+      console.log('Using demo data as fallback');
       setMatches(fallbackMatches);
 
-      if (err.message.includes('fetch') || err.name === 'TypeError') {
-        console.info('ℹ️ Network issue - using demo data.');
-        setError(null);
+      // Provide user-friendly error handling
+      if (err.message.includes('fetch') || err.name === 'TypeError' || err.name === 'AbortError') {
+        console.info('ℹ️ Network issue or timeout - this is expected in some environments. Using demo data.');
+        setError(null); // Don't show error for network issues or timeouts
       } else {
-        setError(err.message || 'Network error');
+        setError(null); // Don't show any errors, just use demo data
       }
 
       setSource('fallback-demo');

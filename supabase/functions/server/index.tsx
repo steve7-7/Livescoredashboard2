@@ -240,6 +240,79 @@ app.get("/make-server-ed1dd9fb/matches/live", async (c) => {
   }
 });
 
+// Fetch football news from Football API
+app.get("/make-server-ed1dd9fb/news", async (c) => {
+  try {
+    const apiKey = Deno.env.get("RAPIDAPI_KEY");
+
+    if (!apiKey) {
+      console.log("Error fetching news: RAPIDAPI_KEY environment variable not set");
+      return c.json({ error: "API key not configured" }, 500);
+    }
+
+    console.log("Fetching football news from Football API...");
+
+    const url = `https://football-api12.p.rapidapi.com/players/news`;
+
+    const response = await fetch(url, {
+      method: "GET",
+      headers: {
+        "x-rapidapi-key": apiKey,
+        "x-rapidapi-host": "football-api12.p.rapidapi.com",
+        "Content-Type": "application/json",
+      },
+    });
+
+    console.log(`Football News API response status: ${response.status}`);
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.log(`Error fetching news from API: ${response.status} - ${errorText}`);
+      return c.json({
+        error: `News API request failed with status ${response.status}`,
+        details: errorText
+      }, 200);
+    }
+
+    const contentType = response.headers.get("content-type");
+    const responseText = await response.text();
+    console.log(`News response (first 500 chars):`, responseText.substring(0, 500));
+
+    let data;
+    try {
+      if (contentType?.includes("application/json") || responseText.trim().startsWith("{") || responseText.trim().startsWith("[")) {
+        data = JSON.parse(responseText);
+        console.log(`Successfully fetched news data`);
+      } else {
+        console.log(`Non-JSON response received. Content type: ${contentType}`);
+        return c.json({
+          error: "Invalid API response format",
+          message: "The news API returned an unexpected response format."
+        }, 200);
+      }
+    } catch (parseError) {
+      console.log(`Failed to parse news response: ${parseError}`);
+      return c.json({
+        error: "Failed to parse news response",
+        details: String(parseError),
+        message: "Unable to process the news data."
+      }, 200);
+    }
+
+    return c.json({
+      success: true,
+      news: data
+    });
+  } catch (error) {
+    console.log(`Exception while fetching news: ${error}`);
+    return c.json({
+      error: "Failed to fetch news",
+      details: String(error),
+      message: "An error occurred while trying to fetch news."
+    }, 200);
+  }
+});
+
 // Fetch detailed match information
 app.get("/make-server-ed1dd9fb/match/:matchId", async (c) => {
   try {
