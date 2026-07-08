@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { Button, Card, CardContent } from '../components/ui';
-import { Check, Crown, Zap, ShieldCheck, CreditCard, ExternalLink, RefreshCw, Lock, Clock } from 'lucide-react';
+import { Check, Crown, Zap, ShieldCheck, CreditCard, ExternalLink, RefreshCw, Lock, Clock, Loader2 } from 'lucide-react';
 
 declare global {
   interface Window {
@@ -13,7 +13,7 @@ const DEFAULT_PAYSTACK_KEY = 'pk_test_e8c3b4a20b08053a479860b0d359f4859a852c0f';
 const PLAN = { code: 'KES', symbol: 'KSh', amount: 100, amountInKobo: 10000 };
 
 export function PremiumUpgrade({ setActiveTab }: { setActiveTab: (tab: string) => void }) {
-  const { user, upgrade } = useAuth();
+  const { user, upgrade, planLoading } = useAuth();
   const [loadingPaystack, setLoadingPaystack] = useState(false);
   const [scriptLoaded, setScriptLoaded] = useState(false);
   const [paymentSuccess, setPaymentSuccess] = useState<any>(null);
@@ -34,6 +34,15 @@ export function PremiumUpgrade({ setActiveTab }: { setActiveTab: (tab: string) =
     };
     document.body.appendChild(script);
   }, []);
+
+  if (planLoading) {
+    return (
+      <div className="flex items-center justify-center py-24 gap-3 text-slate-500">
+        <Loader2 className="w-5 h-5 animate-spin" />
+        <span className="text-sm">Checking your plan...</span>
+      </div>
+    );
+  }
 
   if (user?.plan === 'premium') {
     return (
@@ -99,10 +108,15 @@ export function PremiumUpgrade({ setActiveTab }: { setActiveTab: (tab: string) =
             { display_name: 'Plan', variable_name: 'plan_name', value: 'Daily Premium Pass (24 Hours)' },
           ],
         },
-        callback: (response: any) => {
+        callback: async (response: any) => {
+          try {
+            await upgrade(response.reference || response.ref || 'paystack-unknown');
+            setPaymentSuccess(response);
+          } catch (err) {
+            console.error('Failed to save plan to Supabase:', err);
+            setPaymentSuccess(response); // Still show success to user
+          }
           setLoadingPaystack(false);
-          setPaymentSuccess(response);
-          upgrade();
         },
         onClose: () => {
           setLoadingPaystack(false);
@@ -117,15 +131,19 @@ export function PremiumUpgrade({ setActiveTab }: { setActiveTab: (tab: string) =
     }
   };
 
-  const simulateSuccess = () => {
+  const simulateSuccess = async () => {
     const mockResponse = {
       reference: 'FP_DAY_SIM_' + Math.floor(Math.random() * 1000000000 + 1),
       status: 'success',
       message: 'Approved Simulator Transaction',
       transaction: '1234567890',
     };
+    try {
+      await upgrade(mockResponse.reference);
+    } catch (err) {
+      console.error('Failed to save plan to Supabase:', err);
+    }
     setPaymentSuccess(mockResponse);
-    upgrade();
   };
 
   return (

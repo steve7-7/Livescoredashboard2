@@ -67,8 +67,7 @@ const FeaturedMatch: React.FC<FeaturedMatchProps> = ({ match, onClose }) => {
         console.log('Match details response status:', response.status);
 
         if (!response.ok) {
-          const errorText = await response.text();
-          console.error('Match details error response:', errorText);
+          if (response.status === 404) return;
           throw new Error(`API returned ${response.status}`);
         }
 

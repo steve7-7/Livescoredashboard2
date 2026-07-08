@@ -86,13 +86,10 @@ export function useNews() {
       console.log('News response status:', response.status);
 
       if (!response.ok) {
-        const errorText = await response.text();
-        console.error('News error response:', errorText);
-
         if (response.status === 404) {
-          console.info('ℹ️ News endpoint not found - edge function may need redeployment. Using demo news.');
+          setLoading(false);
+          return;
         }
-
         throw new Error(`API returned ${response.status}`);
       }
 

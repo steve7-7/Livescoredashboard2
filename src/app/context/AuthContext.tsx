@@ -1,9 +1,17 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { User, Session, AuthError } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 
-interface AuthUser extends User {
-  plan?: 'free' | 'premium';
+export type Plan = 'free' | 'premium';
+
+export interface UserPlan {
+  plan: Plan;
+  plan_expires_at: string | null;
+}
+
+export interface AuthUser extends User {
+  plan: Plan;
+  plan_expires_at: string | null;
   name?: string;
 }
 
@@ -11,43 +19,100 @@ interface AuthContextValue {
   user: AuthUser | null;
   session: Session | null;
   loading: boolean;
+  planLoading: boolean;
   signUp: (email: string, password: string, displayName?: string) => Promise<{ error: AuthError | null }>;
   signIn: (email: string, password: string) => Promise<{ error: AuthError | null }>;
   signOut: () => Promise<void>;
-  upgrade: () => void;
+  upgrade: (paystackRef: string) => Promise<void>;
+  refreshPlan: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+
+// ─── Supabase helpers ──────────────────────────────────────────────────────────
+
+async function fetchUserPlan(userId: string): Promise<UserPlan> {
+  const { data, error } = await supabase
+    .from('user_plans')
+    .select('plan, plan_expires_at')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (error || !data) return { plan: 'free', plan_expires_at: null };
+
+  // Auto-expire premium if past expiry
+  if (data.plan === 'premium' && data.plan_expires_at) {
+    if (new Date(data.plan_expires_at) < new Date()) {
+      await supabase
+        .from('user_plans')
+        .update({ plan: 'free', plan_expires_at: null })
+        .eq('user_id', userId);
+      return { plan: 'free', plan_expires_at: null };
+    }
+  }
+
+  return { plan: data.plan ?? 'free', plan_expires_at: data.plan_expires_at ?? null };
+}
+
+async function upsertUserPlan(userId: string, plan: Plan, expiresAt: string | null) {
+  const { error } = await supabase
+    .from('user_plans')
+    .upsert(
+      { user_id: userId, plan, plan_expires_at: expiresAt, updated_at: new Date().toISOString() },
+      { onConflict: 'user_id' }
+    );
+  if (error) throw error;
+}
+
+// ─── Provider ─────────────────────────────────────────────────────────────────
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [planLoading, setPlanLoading] = useState(false);
 
-  const enrichUser = (u: User | null): AuthUser | null => {
-    if (!u) return null;
-    const plan = (localStorage.getItem(`plan_${u.id}`) as 'premium' | null) || 'free';
-    return {
-      ...u,
-      plan,
-      name: u.user_metadata?.display_name || u.email?.split('@')[0],
-    };
-  };
+  const buildAuthUser = (u: User, planData: UserPlan): AuthUser => ({
+    ...u,
+    plan: planData.plan,
+    plan_expires_at: planData.plan_expires_at,
+    name: u.user_metadata?.display_name || u.email?.split('@')[0],
+  });
+
+  const loadPlan = useCallback(async (u: User) => {
+    setPlanLoading(true);
+    try {
+      const planData = await fetchUserPlan(u.id);
+      setUser(buildAuthUser(u, planData));
+    } catch {
+      setUser(buildAuthUser(u, { plan: 'free', plan_expires_at: null }));
+    } finally {
+      setPlanLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
-      setUser(enrichUser(session?.user ?? null));
-      setLoading(false);
+      if (session?.user) {
+        loadPlan(session.user).finally(() => setLoading(false));
+      } else {
+        setUser(null);
+        setLoading(false);
+      }
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
-      setUser(enrichUser(session?.user ?? null));
+      if (session?.user) {
+        loadPlan(session.user);
+      } else {
+        setUser(null);
+      }
     });
 
     return () => subscription.unsubscribe();
-  }, []);
+  }, [loadPlan]);
 
   const signUp = async (email: string, password: string, displayName?: string) => {
     const { error } = await supabase.auth.signUp({
@@ -67,19 +132,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await supabase.auth.signOut();
   };
 
-  const upgrade = () => {
+  const upgrade = async (paystackRef: string) => {
+    if (!user) throw new Error('Not authenticated');
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+
+    await upsertUserPlan(user.id, 'premium', expiresAt);
+
+    // Log the payment reference
+    await supabase.from('payment_logs').insert({
+      user_id: user.id,
+      provider: 'paystack',
+      reference: paystackRef,
+      amount: 100,
+      currency: 'KES',
+      plan: 'premium',
+      expires_at: expiresAt,
+      created_at: new Date().toISOString(),
+    }).then(() => {}); // Non-blocking — ignore errors
+
+    setUser((u) => u ? { ...u, plan: 'premium', plan_expires_at: expiresAt } : null);
+  };
+
+  const refreshPlan = async () => {
     if (!user) return;
-    localStorage.setItem(`plan_${user.id}`, 'premium');
-    // 24-hour expiry
-    setTimeout(() => {
-      localStorage.removeItem(`plan_${user.id}`);
-      setUser((u) => u ? { ...u, plan: 'free' } : null);
-    }, 24 * 60 * 60 * 1000);
-    setUser((u) => u ? { ...u, plan: 'premium' } : null);
+    await loadPlan(user);
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, loading, signUp, signIn, signOut, upgrade }}>
+    <AuthContext.Provider value={{ user, session, loading, planLoading, signUp, signIn, signOut, upgrade, refreshPlan }}>
       {children}
     </AuthContext.Provider>
   );

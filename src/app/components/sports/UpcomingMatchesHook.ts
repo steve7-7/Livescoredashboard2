@@ -138,14 +138,12 @@ export function useUpcomingMatches() {
       console.log('Upcoming matches response status:', response.status);
 
       if (!response.ok) {
-        const errorText = await response.text();
-        console.error('Upcoming matches error response:', errorText);
-
-        // If 404, the endpoint might not be deployed yet
         if (response.status === 404) {
-          console.info('ℹ️ Upcoming matches endpoint not found - edge function may need redeployment. Using demo data.');
+          setMatches(fallbackMatches);
+          setSource('fallback-demo');
+          setLoading(false);
+          return;
         }
-
         throw new Error(`API returned ${response.status}`);
       }
 
