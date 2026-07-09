@@ -3,7 +3,7 @@
 
 import { corsFetch } from './apiClient';
 
-const API_KEY = '';
+const API_KEY = 'b9c6883414msh11dde2eba098703p1a13fdjsne11249e78db1';
 const API_HOST = 'betigolo-predictions.p.rapidapi.com';
 const BASE_URL = 'https://betigolo-predictions.p.rapidapi.com';
 

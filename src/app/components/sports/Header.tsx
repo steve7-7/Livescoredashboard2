@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Search, Menu, X, Bell, User, TrendingUp, LogOut, ChevronDown } from 'lucide-react';
+import { Search, Menu, X, Bell, User, TrendingUp, LogOut, ChevronDown, Crown } from 'lucide-react';
 import { Sport } from '@/app/data/sportsData';
 import { useAuth } from '@/app/context/AuthContext';
 import AuthModal from './AuthModal';
@@ -27,8 +27,12 @@ const Header: React.FC<HeaderProps> = ({ activeSport, onSportChange, searchQuery
   const [authOpen, setAuthOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
 
-  const displayName = user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'User';
+  const displayName = user?.name || user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'User';
   const initials = displayName.slice(0, 2).toUpperCase();
+  const isPremium = user?.plan === 'premium';
+  const expiresLabel = isPremium && user?.plan_expires_at
+    ? `Premium until ${new Date(user.plan_expires_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+    : null;
 
   const handleSignOut = async () => {
     setUserMenuOpen(false);
@@ -89,10 +93,10 @@ const Header: React.FC<HeaderProps> = ({ activeSport, onSportChange, searchQuery
                 <div className="relative">
                   <button
                     onClick={() => setUserMenuOpen(!userMenuOpen)}
-                    className="flex items-center gap-2 px-2 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition-all"
+                    className={`flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-white/10 border transition-all ${isPremium ? 'bg-amber-500/10 border-amber-500/30' : 'bg-white/5 border-white/10'}`}
                   >
-                    <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-[#00d4ff] to-[#0066ff] flex items-center justify-center text-xs font-bold text-white">
-                      {initials}
+                    <div className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold text-white ${isPremium ? 'bg-gradient-to-br from-amber-400 to-orange-500' : 'bg-gradient-to-br from-[#00d4ff] to-[#0066ff]'}`}>
+                      {isPremium ? <Crown className="w-3.5 h-3.5" /> : initials}
                     </div>
                     <span className="hidden sm:block text-sm text-white max-w-[100px] truncate">{displayName}</span>
                     <ChevronDown className={`w-3.5 h-3.5 text-gray-400 transition-transform ${userMenuOpen ? 'rotate-180' : ''}`} />
@@ -101,10 +105,22 @@ const Header: React.FC<HeaderProps> = ({ activeSport, onSportChange, searchQuery
                   {userMenuOpen && (
                     <>
                       <div className="fixed inset-0 z-10" onClick={() => setUserMenuOpen(false)} />
-                      <div className="absolute right-0 top-full mt-2 w-52 bg-[#161b22] border border-white/10 rounded-xl shadow-2xl overflow-hidden z-20">
+                      <div className="absolute right-0 top-full mt-2 w-56 bg-[#161b22] border border-white/10 rounded-xl shadow-2xl overflow-hidden z-20">
                         <div className="px-4 py-3 border-b border-white/5">
                           <p className="text-sm font-medium text-white truncate">{displayName}</p>
                           <p className="text-xs text-gray-500 truncate">{user.email}</p>
+                          {isPremium ? (
+                            <span className="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 bg-amber-500/15 border border-amber-500/30 rounded-full text-[10px] font-semibold text-amber-400">
+                              <Crown className="w-3 h-3" /> Premium Active
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 bg-white/5 border border-white/10 rounded-full text-[10px] text-gray-500">
+                              Free Plan
+                            </span>
+                          )}
+                          {expiresLabel && (
+                            <p className="text-[10px] text-amber-400/70 mt-0.5">{expiresLabel}</p>
+                          )}
                         </div>
                         <div className="p-1">
                           <button
