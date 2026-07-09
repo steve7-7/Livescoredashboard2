@@ -9,7 +9,7 @@ declare global {
   }
 }
 
-const DEFAULT_PAYSTACK_KEY = 'pk_test_e8c3b4a20b08053a479860b0d359f4859a852c0f';
+const DEFAULT_PAYSTACK_KEY = 'pk_live_d4e12fc3d689e19440973a66eaa985fcfdf1a7cc';
 const PLAN = { code: 'KES', symbol: 'KSh', amount: 100, amountInKobo: 10000 };
 
 export function PremiumUpgrade({ setActiveTab }: { setActiveTab: (tab: string) => void }) {
