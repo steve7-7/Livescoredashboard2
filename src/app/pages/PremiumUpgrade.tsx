@@ -9,7 +9,7 @@ declare global {
   }
 }
 
-const DEFAULT_PAYSTACK_KEY = 'pk_test_e8c3b4a20b08053a479860b0d359f4859a852c0f';
+const PAYSTACK_KEY = import.meta.env.VITE_PAYSTACK_PUBLIC_KEY || 'pk_test_e8c3b4a20b08053a479860b0d359f4859a852c0f';
 const PLAN = { code: 'KES', symbol: 'KSh', amount: 100, amountInKobo: 10000 };
 
 export function PremiumUpgrade({ setActiveTab }: { setActiveTab: (tab: string) => void }) {
@@ -17,7 +17,6 @@ export function PremiumUpgrade({ setActiveTab }: { setActiveTab: (tab: string) =
   const [loadingPaystack, setLoadingPaystack] = useState(false);
   const [scriptLoaded, setScriptLoaded] = useState(false);
   const [paymentSuccess, setPaymentSuccess] = useState<any>(null);
-  const [paystackKey, setPaystackKey] = useState(DEFAULT_PAYSTACK_KEY);
   const [customPhone, setCustomPhone] = useState('+254701234567');
 
   useEffect(() => {
@@ -96,7 +95,7 @@ export function PremiumUpgrade({ setActiveTab }: { setActiveTab: (tab: string) =
 
     try {
       const handler = window.PaystackPop.setup({
-        key: paystackKey,
+        key: PAYSTACK_KEY,
         email: user?.email || 'customer@footypredict.ai',
         amount: PLAN.amountInKobo,
         currency: PLAN.code,
@@ -233,16 +232,6 @@ export function PremiumUpgrade({ setActiveTab }: { setActiveTab: (tab: string) =
               </div>
 
               <div className="space-y-3 pt-1">
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">Paystack Public Key</label>
-                  <input
-                    type="text"
-                    value={paystackKey}
-                    onChange={(e) => setPaystackKey(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 font-mono text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-emerald-500 outline-none text-[11px]"
-                    placeholder="pk_test_..."
-                  />
-                </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">Account Email</label>
                   <input
