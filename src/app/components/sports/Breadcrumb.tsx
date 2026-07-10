@@ -30,6 +30,12 @@ const Breadcrumb: React.FC<BreadcrumbProps> = ({ activeTab, activeSport }) => {
       case 'premium':
         breadcrumbs.push({ label: 'Premium' });
         break;
+      case 'settings':
+        breadcrumbs.push({ label: 'Settings' });
+        break;
+      case 'webhook':
+        breadcrumbs.push({ label: 'Webhook Simulator' });
+        break;
     }
 
     return breadcrumbs;

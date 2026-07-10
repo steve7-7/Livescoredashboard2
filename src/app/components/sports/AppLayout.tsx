@@ -20,6 +20,8 @@ import { Wifi, WifiOff, Loader2, Database, Radio } from 'lucide-react';
 import { PredictionsList } from '@/app/pages/PredictionsList';
 import { PremiumUpgrade } from '@/app/pages/PremiumUpgrade';
 import { LeaderboardPage } from '@/app/components/LeaderboardPage';
+import { Settings } from '@/app/pages/Settings';
+import { WebhookSimulator } from '@/app/pages/WebhookSimulator';
 import { MainTab } from './TabNavigation';
 
 const AppLayout: React.FC = () => {
@@ -113,6 +115,18 @@ const AppLayout: React.FC = () => {
         {activeTab === 'premium' && (
           <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
             <PremiumUpgrade setActiveTab={setActiveTab} />
+          </div>
+        )}
+
+        {activeTab === 'settings' && (
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+            <Settings />
+          </div>
+        )}
+
+        {activeTab === 'webhook' && (
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+            <WebhookSimulator />
           </div>
         )}
 

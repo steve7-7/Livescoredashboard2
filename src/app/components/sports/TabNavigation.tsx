@@ -1,7 +1,7 @@
 import React from 'react';
-import { Radio, Target, Crown } from 'lucide-react';
+import { Radio, Target, Crown, Settings, Webhook } from 'lucide-react';
 
-export type MainTab = 'dashboard' | 'predictions' | 'leaderboard' | 'premium';
+export type MainTab = 'dashboard' | 'predictions' | 'leaderboard' | 'premium' | 'settings' | 'webhook';
 
 interface Tab {
   key: MainTab;
@@ -13,6 +13,8 @@ const TABS: Tab[] = [
   { key: 'dashboard', label: 'Live Scores', icon: <Radio className="w-4 h-4" /> },
   { key: 'predictions', label: 'Predictions', icon: <Target className="w-4 h-4" /> },
   { key: 'premium', label: 'Premium', icon: <Crown className="w-4 h-4" /> },
+  { key: 'settings', label: 'Settings', icon: <Settings className="w-4 h-4" /> },
+  { key: 'webhook', label: 'Webhook', icon: <Webhook className="w-4 h-4" /> },
 ];
 
 interface TabNavigationProps {

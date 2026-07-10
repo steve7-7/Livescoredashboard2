@@ -9,10 +9,23 @@ export interface UserPlan {
   plan_expires_at: string | null;
 }
 
+export interface UserPreferences {
+  email_notifications: boolean;
+  push_notifications: boolean;
+  sms_notifications: boolean;
+  favorite_teams: string[];
+  favorite_leagues: string[];
+  dark_mode: boolean;
+  language: string;
+}
+
 export interface AuthUser extends User {
   plan: Plan;
   plan_expires_at: string | null;
   name?: string;
+  country?: string;
+  bio?: string;
+  preferences?: UserPreferences;
 }
 
 interface AuthContextValue {
@@ -25,6 +38,7 @@ interface AuthContextValue {
   signOut: () => Promise<void>;
   upgrade: (paystackRef: string) => Promise<void>;
   refreshPlan: () => Promise<void>;
+  updateProfile: (data: { name?: string; country?: string; bio?: string; preferences?: Partial<UserPreferences> }) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -64,6 +78,24 @@ async function upsertUserPlan(userId: string, plan: Plan, expiresAt: string | nu
   if (error) throw error;
 }
 
+async function fetchUserPreferences(userId: string): Promise<UserPreferences | null> {
+  const { data } = await supabase
+    .from('user_preferences')
+    .select('*')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  return data ? {
+    email_notifications: data.email_notifications ?? true,
+    push_notifications: data.push_notifications ?? true,
+    sms_notifications: data.sms_notifications ?? false,
+    favorite_teams: data.favorite_teams ?? [],
+    favorite_leagues: data.favorite_leagues ?? [],
+    dark_mode: data.dark_mode ?? false,
+    language: data.language ?? 'en',
+  } : undefined;
+}
+
 // ─── Provider ─────────────────────────────────────────────────────────────────
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -72,18 +104,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [planLoading, setPlanLoading] = useState(false);
 
-  const buildAuthUser = (u: User, planData: UserPlan): AuthUser => ({
+  const buildAuthUser = (u: User, planData: UserPlan, prefsData?: UserPreferences): AuthUser => ({
     ...u,
     plan: planData.plan,
     plan_expires_at: planData.plan_expires_at,
     name: u.user_metadata?.display_name || u.email?.split('@')[0],
+    country: u.user_metadata?.country,
+    bio: u.user_metadata?.bio,
+    preferences: prefsData,
   });
 
   const loadPlan = useCallback(async (u: User) => {
     setPlanLoading(true);
     try {
-      const planData = await fetchUserPlan(u.id);
-      setUser(buildAuthUser(u, planData));
+      const [planData, prefsData] = await Promise.all([
+        fetchUserPlan(u.id),
+        fetchUserPreferences(u.id),
+      ]);
+      setUser(buildAuthUser(u, planData, prefsData));
     } catch {
       setUser(buildAuthUser(u, { plan: 'free', plan_expires_at: null }));
     } finally {
@@ -158,8 +196,42 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await loadPlan(user);
   };
 
+  const updateProfile = async (data: { name?: string; country?: string; bio?: string; preferences?: Partial<UserPreferences> }) => {
+    if (!user) throw new Error('Not authenticated');
+
+    const updates: any = {};
+    if (data.name !== undefined) updates.display_name = data.name;
+    if (data.country !== undefined) updates.country = data.country;
+    if (data.bio !== undefined) updates.bio = data.bio;
+
+    if (Object.keys(updates).length > 0) {
+      const { error } = await supabase.auth.updateUser({ data: updates });
+      if (error) throw error;
+    }
+
+    if (data.preferences) {
+      const prefsToUpdate = {
+        user_id: user.id,
+        ...(data.preferences.email_notifications !== undefined && { email_notifications: data.preferences.email_notifications }),
+        ...(data.preferences.push_notifications !== undefined && { push_notifications: data.preferences.push_notifications }),
+        ...(data.preferences.sms_notifications !== undefined && { sms_notifications: data.preferences.sms_notifications }),
+        ...(data.preferences.favorite_teams !== undefined && { favorite_teams: data.preferences.favorite_teams }),
+        ...(data.preferences.favorite_leagues !== undefined && { favorite_leagues: data.preferences.favorite_leagues }),
+        ...(data.preferences.dark_mode !== undefined && { dark_mode: data.preferences.dark_mode }),
+        ...(data.preferences.language !== undefined && { language: data.preferences.language }),
+      };
+
+      const { error } = await supabase
+        .from('user_preferences')
+        .upsert(prefsToUpdate, { onConflict: 'user_id' });
+      if (error) throw error;
+    }
+
+    await loadPlan(user);
+  };
+
   return (
-    <AuthContext.Provider value={{ user, session, loading, planLoading, signUp, signIn, signOut, upgrade, refreshPlan }}>
+    <AuthContext.Provider value={{ user, session, loading, planLoading, signUp, signIn, signOut, upgrade, refreshPlan, updateProfile }}>
       {children}
     </AuthContext.Provider>
   );
