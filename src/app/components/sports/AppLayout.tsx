@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { LiveMatch, standings, Sport } from '@/app/data/sportsData';
 import { AuthProvider } from '@/app/context/AuthContext';
 import Header from './Header';
+import Breadcrumb from './Breadcrumb';
 import TabNavigation from './TabNavigation';
 import HeroSection from './HeroSection';
 import StatsBar from './StatsBar';
@@ -38,6 +39,9 @@ const AppLayout: React.FC = () => {
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
         />
+
+        {/* Breadcrumb Navigation */}
+        <Breadcrumb activeTab={activeTab} activeSport={activeSport} />
 
         {/* Main tab nav */}
         <TabNavigation activeTab={activeTab} onChange={setActiveTab} />
