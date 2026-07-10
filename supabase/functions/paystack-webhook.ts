@@ -1,7 +1,41 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-// Verify webhook signature from Paystack
+interface PaystackChargeData {
+  reference: string;
+  amount: number;
+  currency?: string;
+  metadata?: {
+    user_id?: string;
+    plan_name?: string;
+  };
+}
+
+interface PaystackEvent {
+  event: string;
+  data: PaystackChargeData;
+}
+
+interface PaymentLog {
+  user_id: string;
+  provider: string;
+  reference: string;
+  plan: string;
+  amount: number;
+  currency: string;
+  status: string;
+  expires_at: string;
+  updated_at: string;
+}
+
+interface UserPlan {
+  plan: string;
+  plan_name: string;
+  plan_expires_at: string;
+  is_active: boolean;
+  updated_at: string;
+}
+
 async function verifyPaystackSignature(
   payload: string,
   signature: string
@@ -41,7 +75,7 @@ async function verifyPaystackSignature(
   }
 }
 
-serve(async (req) => {
+serve(async (req: Request): Promise<Response> => {
   // Handle CORS
   if (req.method === "OPTIONS") {
     return new Response("ok", {
@@ -86,7 +120,7 @@ serve(async (req) => {
     }
 
     // Parse the webhook payload
-    const event = JSON.parse(rawBody);
+    const event: PaystackEvent = JSON.parse(rawBody);
     console.log(`Processing Paystack event: ${event.event}`);
 
     // Only handle charge.success events
@@ -98,12 +132,12 @@ serve(async (req) => {
       });
     }
 
-    const data = event.data;
-    const reference = data.reference;
-    const userId = data.metadata?.user_id;
-    const planName = data.metadata?.plan_name;
-    const amount = data.amount;
-    const currency = data.currency || "KES";
+    const data: PaystackChargeData = event.data;
+    const reference: string = data.reference;
+    const userId: string | undefined = data.metadata?.user_id;
+    const planName: string | undefined = data.metadata?.plan_name;
+    const amount: number = data.amount;
+    const currency: string = data.currency || "KES";
 
     if (!reference || !userId) {
       console.error("Missing reference or user_id in webhook metadata");
@@ -148,7 +182,7 @@ serve(async (req) => {
       .eq("reference", reference)
       .maybeSingle();
 
-    if (existingPayment?.status === "success") {
+    if (existingPayment && existingPayment.status === "success") {
       console.log(`Payment already processed for reference: ${reference}`);
       return new Response(
         JSON.stringify({
@@ -169,22 +203,21 @@ serve(async (req) => {
     // Upsert payment_logs - create if doesn't exist, update if it does
     console.log(`Processing payment_logs for reference: ${reference}`);
 
+    const paymentLogData: PaymentLog = {
+      user_id: userId,
+      provider: "paystack",
+      reference,
+      plan: planName || "premium",
+      amount,
+      currency,
+      status: "success",
+      expires_at: expiresAt.toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+
     const { error: paymentError } = await supabase
       .from("payment_logs")
-      .upsert(
-        {
-          user_id: userId,
-          provider: "paystack",
-          reference,
-          plan: planName || "premium",
-          amount,
-          currency,
-          status: "success",
-          expires_at: expiresAt.toISOString(),
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "reference" }
-      );
+      .upsert(paymentLogData, { onConflict: "reference" });
 
     if (paymentError) {
       console.error(`Failed to process payment_logs: ${paymentError.message}`);
@@ -205,15 +238,17 @@ serve(async (req) => {
     // Update user_plans to premium
     console.log(`Updating user_plans for user: ${userId}`);
 
+    const userPlanData: UserPlan = {
+      plan: "premium",
+      plan_name: planName || "Premium Plan",
+      plan_expires_at: expiresAt.toISOString(),
+      is_active: true,
+      updated_at: new Date().toISOString(),
+    };
+
     const { error: planError } = await supabase
       .from("user_plans")
-      .update({
-        plan: "premium",
-        plan_name: planName || "Premium Plan",
-        plan_expires_at: expiresAt.toISOString(),
-        is_active: true,
-        updated_at: new Date().toISOString(),
-      })
+      .update(userPlanData)
       .eq("user_id", userId);
 
     if (planError) {
