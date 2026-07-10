@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { MatchCard } from "./MatchCard";
+import { PredictionDetailModal } from "./PredictionDetailModal";
 import { useMatches } from "../hooks/useMatches";
+import { usePredictions } from "../hooks/usePredictions";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { Loader2, AlertCircle, TrendingUp, RefreshCw, AlertTriangle, Zap, Calendar, Clock } from "lucide-react";
@@ -11,14 +13,25 @@ import { Match } from "../data/mockData";
 
 export function LiveScores() {
   const { matches, loading, error, useMockData, quotaExceeded, refetch } = useMatches();
+  const { predictions } = usePredictions();
   const [selectedSport, setSelectedSport] = useState<string>("all");
+  const [matchesWithPredictions, setMatchesWithPredictions] = useState<Match[]>([]);
+  const [selectedMatchForPrediction, setSelectedMatchForPrediction] = useState<Match | null>(null);
+
+  useEffect(() => {
+    const merged = matches.map(match => ({
+      ...match,
+      prediction: predictions[match.id]
+    }));
+    setMatchesWithPredictions(merged);
+  }, [matches, predictions]);
 
   const sports = ["all", "football", "basketball", "cricket"];
 
   const filteredMatches =
     selectedSport === "all"
-      ? matches
-      : matches.filter((m) => m.sport === selectedSport);
+      ? matchesWithPredictions
+      : matchesWithPredictions.filter((m) => m.sport === selectedSport);
 
   if (loading) {
     return (
@@ -29,8 +42,21 @@ export function LiveScores() {
     );
   }
 
+  const handlePredictionTap = (matchId: string) => {
+    const match = matchesWithPredictions.find(m => m.id === matchId);
+    if (match) {
+      setSelectedMatchForPrediction(match);
+    }
+  };
+
   return (
     <div>
+      <PredictionDetailModal
+        match={selectedMatchForPrediction!}
+        isOpen={!!selectedMatchForPrediction}
+        onClose={() => setSelectedMatchForPrediction(null)}
+      />
+
       {/* Quota Exceeded Warning */}
       {quotaExceeded && (
         <Alert className="mb-6 bg-amber-900/20 border-amber-600/50 backdrop-blur-sm">
@@ -114,23 +140,23 @@ export function LiveScores() {
         <Tabs defaultValue="all" className="w-full">
           <TabsList className="mb-8 bg-slate-900/80 backdrop-blur-sm border border-slate-700/50 p-1.5 w-full justify-start overflow-x-auto">
             <TabsTrigger value="all" className="data-[state=active]:bg-emerald-600 data-[state=active]:text-white px-6 py-2.5 rounded-lg font-semibold">
-              All Sports ({matches.length})
+              All Sports ({matchesWithPredictions.length})
             </TabsTrigger>
             <TabsTrigger value="football" className="data-[state=active]:bg-emerald-600 data-[state=active]:text-white px-6 py-2.5 rounded-lg font-semibold">
-              ⚽ Football ({matches.filter(m => m.sport === "football").length})
+              ⚽ Football ({matchesWithPredictions.filter(m => m.sport === "football").length})
             </TabsTrigger>
             <TabsTrigger value="basketball" className="data-[state=active]:bg-emerald-600 data-[state=active]:text-white px-6 py-2.5 rounded-lg font-semibold">
-              🏀 Basketball ({matches.filter(m => m.sport === "basketball").length})
+              🏀 Basketball ({matchesWithPredictions.filter(m => m.sport === "basketball").length})
             </TabsTrigger>
             <TabsTrigger value="cricket" className="data-[state=active]:bg-emerald-600 data-[state=active]:text-white px-6 py-2.5 rounded-lg font-semibold">
-              🏏 Cricket ({matches.filter(m => m.sport === "cricket").length})
+              🏏 Cricket ({matchesWithPredictions.filter(m => m.sport === "cricket").length})
             </TabsTrigger>
           </TabsList>
 
           <TabsContent value="all">
-            <MatchSection title="Live Now" matches={filteredMatches.filter((m) => m.status === "live")} variant="live" />
-            <MatchSection title="Upcoming" matches={filteredMatches.filter((m) => m.status === "upcoming")} variant="upcoming" />
-            <MatchSection title="Finished" matches={filteredMatches.filter((m) => m.status === "finished")} variant="finished" />
+            <MatchSection title="Live Now" matches={filteredMatches.filter((m) => m.status === "live")} variant="live" onPredictionTap={handlePredictionTap} />
+            <MatchSection title="Upcoming" matches={filteredMatches.filter((m) => m.status === "upcoming")} variant="upcoming" onPredictionTap={handlePredictionTap} />
+            <MatchSection title="Finished" matches={filteredMatches.filter((m) => m.status === "finished")} variant="finished" onPredictionTap={handlePredictionTap} />
           </TabsContent>
 
           <TabsContent value="football">
@@ -138,16 +164,19 @@ export function LiveScores() {
               title="Live Now"
               matches={filteredMatches.filter((m) => m.status === "live")}
               variant="live"
+              onPredictionTap={handlePredictionTap}
             />
             <MatchSection
               title="Upcoming"
               matches={filteredMatches.filter((m) => m.status === "upcoming")}
               variant="upcoming"
+              onPredictionTap={handlePredictionTap}
             />
             <MatchSection
               title="Finished"
               matches={filteredMatches.filter((m) => m.status === "finished")}
               variant="finished"
+              onPredictionTap={handlePredictionTap}
             />
           </TabsContent>
 
@@ -156,16 +185,19 @@ export function LiveScores() {
               title="Live Now"
               matches={filteredMatches.filter((m) => m.status === "live")}
               variant="live"
+              onPredictionTap={handlePredictionTap}
             />
             <MatchSection
               title="Upcoming"
               matches={filteredMatches.filter((m) => m.status === "upcoming")}
               variant="upcoming"
+              onPredictionTap={handlePredictionTap}
             />
             <MatchSection
               title="Finished"
               matches={filteredMatches.filter((m) => m.status === "finished")}
               variant="finished"
+              onPredictionTap={handlePredictionTap}
             />
           </TabsContent>
 
@@ -174,16 +206,19 @@ export function LiveScores() {
               title="Live Now"
               matches={filteredMatches.filter((m) => m.status === "live")}
               variant="live"
+              onPredictionTap={handlePredictionTap}
             />
             <MatchSection
               title="Upcoming"
               matches={filteredMatches.filter((m) => m.status === "upcoming")}
               variant="upcoming"
+              onPredictionTap={handlePredictionTap}
             />
             <MatchSection
               title="Finished"
               matches={filteredMatches.filter((m) => m.status === "finished")}
               variant="finished"
+              onPredictionTap={handlePredictionTap}
             />
           </TabsContent>
         </Tabs>
@@ -197,9 +232,10 @@ interface MatchSectionProps {
   title: string;
   matches: Match[];
   variant: "live" | "upcoming" | "finished";
+  onPredictionTap?: (matchId: string) => void;
 }
 
-function MatchSection({ title, matches, variant }: MatchSectionProps) {
+function MatchSection({ title, matches, variant, onPredictionTap }: MatchSectionProps) {
   if (matches.length === 0) {
     return (
       <div className="mb-10">
@@ -230,7 +266,11 @@ function MatchSection({ title, matches, variant }: MatchSectionProps) {
       </div>
       <div className="grid gap-3">
         {matches.map((match) => (
-          <MatchCard key={match.id} match={match} />
+          <MatchCard
+            key={match.id}
+            match={match}
+            onPredictionTap={onPredictionTap}
+          />
         ))}
       </div>
     </div>

@@ -4,12 +4,14 @@ import { Clock, ChevronRight, Radio, Film, Star } from "lucide-react";
 import { useState } from "react";
 import { LiveStreamViewer } from "./LiveStreamViewer";
 import { HighlightViewer } from "./HighlightViewer";
+import { PredictionBadge } from "./PredictionBadge";
 
 interface MatchCardProps {
   match: Match;
+  onPredictionTap?: (matchId: string) => void;
 }
 
-export function MatchCard({ match }: MatchCardProps) {
+export function MatchCard({ match, onPredictionTap }: MatchCardProps) {
   const [showStream, setShowStream] = useState(false);
   const [showHighlights, setShowHighlights] = useState(false);
   const [isFavorite, setIsFavorite] = useState(false);
@@ -67,6 +69,12 @@ export function MatchCard({ match }: MatchCardProps) {
         </div>
         <div className="flex items-center gap-2">
           {statusBadge()}
+          {match.prediction && (
+            <PredictionBadge
+              {...match.prediction}
+              onTap={() => onPredictionTap?.(match.id)}
+            />
+          )}
           <button
             onClick={(e) => {
               e.stopPropagation();

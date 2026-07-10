@@ -1,19 +1,29 @@
 import { useEffect, useMemo, useState } from 'react';
 import { MOCK_PREDICTIONS } from '../data/mockData';
 import { PredictionCard } from '../components/predictions/PredictionCard';
+import { PredictionFilters, PredictionFilterOptions } from '../components/PredictionFilters';
 import { Button, Card, CardContent, Badge } from '../components/ui';
 import { getPredictions, getFederations, getMarkets, normalizeApiPrediction } from '../services/footballApi';
-import { RefreshCw, WifiOff, Wifi, Calendar, Globe2, Filter, Target, Code, Copy, Check } from 'lucide-react';
+import { RefreshCw, WifiOff, Wifi, Calendar, Globe2, Filter, Target, Code, Copy, Check, TrendingUp } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useSavedPredictions } from '../hooks/useSavedPredictions';
 
 type PredictionT = typeof MOCK_PREDICTIONS[number] & { source?: 'mock' | 'live-api'; federation?: string; market?: string; status?: string };
 
 export function PredictionsList({ setActiveTab }: { setActiveTab: (tab: string) => void }) {
   const { user } = useAuth();
+  const { savedPredictions } = useSavedPredictions();
   const [filter, setFilter] = useState<'all' | 'free' | 'premium' | 'live'>('all');
   const [selectedFederation, setSelectedFederation] = useState<string>('');
   const [selectedMarket, setSelectedMarket] = useState<string>('classic');
   const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [filterOptions, setFilterOptions] = useState<PredictionFilterOptions>({
+    sport: 'all',
+    confidence: 'all',
+    timeRange: undefined,
+    sortBy: 'confidence',
+    savedOnly: false,
+  });
 
   const [livePredictions, setLivePredictions] = useState<PredictionT[]>([]);
   const [federations, setFederations] = useState<{ key: string; name: string }[]>([]);
@@ -116,8 +126,45 @@ export function PredictionsList({ setActiveTab }: { setActiveTab: (tab: string) 
       ];
     }
 
+    // Apply additional filters
+    combined = combined.filter(pred => {
+      // Sport filter
+      if (filterOptions.sport && filterOptions.sport !== 'all') {
+        const predSport = (pred as any).sport || 'football';
+        if (predSport !== filterOptions.sport) return false;
+      }
+
+      // Confidence filter
+      if (filterOptions.confidence && filterOptions.confidence !== 'all') {
+        const confidence = pred.confidence || 0;
+        if (filterOptions.confidence === 'high' && confidence < 70) return false;
+        if (filterOptions.confidence === 'medium' && (confidence < 50 || confidence >= 70)) return false;
+        if (filterOptions.confidence === 'low' && confidence >= 50) return false;
+      }
+
+      // Saved only filter
+      if (filterOptions.savedOnly && !savedPredictions.includes(pred.id)) {
+        return false;
+      }
+
+      return true;
+    });
+
+    // Apply sorting
+    if (filterOptions.sortBy === 'confidence') {
+      combined.sort((a, b) => (b.confidence || 0) - (a.confidence || 0));
+    } else if (filterOptions.sortBy === 'recent') {
+      combined.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    } else if (filterOptions.sortBy === 'odds') {
+      combined.sort((a, b) => {
+        const oddsA = parseFloat(String(a.odds)) || 0;
+        const oddsB = parseFloat(String(b.odds)) || 0;
+        return oddsA - oddsB;
+      });
+    }
+
     return combined;
-  }, [filter, livePredictions, mockPredictions]);
+  }, [filter, livePredictions, mockPredictions, filterOptions, savedPredictions]);
 
   const canSeeLive = user?.plan === 'premium';
 
@@ -195,6 +242,13 @@ export function PredictionsList({ setActiveTab }: { setActiveTab: (tab: string) 
           </CardContent>
         </Card>
       )}
+
+      {/* Advanced Filters */}
+      <PredictionFilters
+        options={filterOptions}
+        onChange={setFilterOptions}
+        showAdvanced={true}
+      />
 
       {/* Filter pills */}
       <div className="flex flex-wrap gap-2 items-center">

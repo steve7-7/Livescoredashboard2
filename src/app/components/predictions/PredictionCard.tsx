@@ -1,12 +1,30 @@
 import { Prediction } from '../../data/mockData';
 import { Card, Badge, Button } from '../ui';
 import { format } from 'date-fns';
-import { Lock, LockOpen, Info } from 'lucide-react';
+import { Lock, LockOpen, Info, Bookmark } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useSavedPredictions } from '../../hooks/useSavedPredictions';
 
-export function PredictionCard({ prediction, onUpgrade }: { prediction: Prediction; onUpgrade: () => void }) {
+interface PredictionCardProps {
+  prediction: Prediction;
+  onUpgrade: () => void;
+  onSaveToggle?: (predictionId: string, isSaved: boolean) => void;
+}
+
+export function PredictionCard({ prediction, onUpgrade, onSaveToggle }: PredictionCardProps) {
   const { user } = useAuth();
+  const { isSaved, toggleSaved } = useSavedPredictions();
   const isLocked = prediction.isPremium && user?.plan !== 'premium';
+  const saved = isSaved(prediction.id);
+
+  const handleBookmarkClick = async () => {
+    if (!user) {
+      onUpgrade();
+      return;
+    }
+    await toggleSaved(prediction.id);
+    onSaveToggle?.(prediction.id, !saved);
+  };
 
   return (
     <Card className="overflow-hidden transition-all duration-200 hover:shadow-md">
@@ -21,15 +39,31 @@ export function PredictionCard({ prediction, onUpgrade }: { prediction: Predicti
               {format(new Date(prediction.date), 'MMM d, HH:mm')}
             </div>
           </div>
-          {prediction.isPremium ? (
-            <Badge variant="premium" className="flex items-center gap-1">
-              <Lock className="w-3 h-3" /> Premium
-            </Badge>
-          ) : (
-            <Badge variant="success" className="flex items-center gap-1">
-              <LockOpen className="w-3 h-3" /> Free
-            </Badge>
-          )}
+          <div className="flex items-center gap-2">
+            {user && (
+              <button
+                onClick={handleBookmarkClick}
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              >
+                <Bookmark
+                  className={`w-4 h-4 ${
+                    saved
+                      ? 'fill-amber-500 text-amber-500'
+                      : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-300'
+                  }`}
+                />
+              </button>
+            )}
+            {prediction.isPremium ? (
+              <Badge variant="premium" className="flex items-center gap-1">
+                <Lock className="w-3 h-3" /> Premium
+              </Badge>
+            ) : (
+              <Badge variant="success" className="flex items-center gap-1">
+                <LockOpen className="w-3 h-3" /> Free
+              </Badge>
+            )}
+          </div>
         </div>
 
         {/* Teams */}

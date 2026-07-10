@@ -1,3 +1,10 @@
+export interface Prediction {
+  homeWinOdds: number;
+  drawOdds: number;
+  awayWinOdds: number;
+  confidence: number;
+}
+
 export interface Match {
   id: string;
   sport: 'football' | 'basketball' | 'cricket';
@@ -9,6 +16,7 @@ export interface Match {
   time: string;
   league: string;
   minute?: string;
+  prediction?: Prediction;
 }
 
 export interface Standing {
