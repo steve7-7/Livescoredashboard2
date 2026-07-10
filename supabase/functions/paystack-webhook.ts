@@ -102,10 +102,20 @@ serve(async (req) => {
     const reference = data.reference;
     const userId = data.metadata?.user_id;
     const planName = data.metadata?.plan_name;
+    const amount = data.amount;
+    const currency = data.currency || "KES";
 
     if (!reference || !userId) {
       console.error("Missing reference or user_id in webhook metadata");
       return new Response(JSON.stringify({ error: "Invalid webhook data" }), {
+        status: 400,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    if (!amount || amount <= 0) {
+      console.error("Invalid amount in webhook data");
+      return new Response(JSON.stringify({ error: "Invalid payment amount" }), {
         status: 400,
         headers: { "Content-Type": "application/json" },
       });
@@ -130,27 +140,69 @@ serve(async (req) => {
 
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    // Update payment_logs status to success
-    console.log(`Updating payment_logs for reference: ${reference}`);
-
-    const { error: paymentError } = await supabase
+    // Check for idempotency: if payment already processed, skip
+    console.log(`Checking if payment already processed for reference: ${reference}`);
+    const { data: existingPayment } = await supabase
       .from("payment_logs")
-      .update({
-        status: "success",
-        updated_at: new Date().toISOString(),
-      })
-      .eq("reference", reference);
+      .select("status")
+      .eq("reference", reference)
+      .maybeSingle();
 
-    if (paymentError) {
-      console.error(`Failed to update payment_logs: ${paymentError.message}`);
-    } else {
-      console.log(`Updated payment_logs status to success`);
+    if (existingPayment?.status === "success") {
+      console.log(`Payment already processed for reference: ${reference}`);
+      return new Response(
+        JSON.stringify({
+          status: "ok",
+          message: "Payment already processed",
+        }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }
+      );
     }
 
-    // Update user_plans to premium
+    // Calculate expiry date for premium plan
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + 1); // 24 hours
 
+    // Upsert payment_logs - create if doesn't exist, update if it does
+    console.log(`Processing payment_logs for reference: ${reference}`);
+
+    const { error: paymentError } = await supabase
+      .from("payment_logs")
+      .upsert(
+        {
+          user_id: userId,
+          provider: "paystack",
+          reference,
+          plan: planName || "premium",
+          amount,
+          currency,
+          status: "success",
+          expires_at: expiresAt.toISOString(),
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "reference" }
+      );
+
+    if (paymentError) {
+      console.error(`Failed to process payment_logs: ${paymentError.message}`);
+      return new Response(
+        JSON.stringify({
+          status: "error",
+          message: `Failed to process payment logs: ${paymentError.message}`
+        }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }
+      );
+    }
+
+    console.log(`Processed payment_logs status to success`);
+
+    // Update user_plans to premium
     console.log(`Updating user_plans for user: ${userId}`);
 
     const { error: planError } = await supabase
@@ -166,10 +218,19 @@ serve(async (req) => {
 
     if (planError) {
       console.error(`Failed to update user_plans: ${planError.message}`);
-    } else {
-      console.log(`Updated user_plans to premium for user: ${userId}`);
+      return new Response(
+        JSON.stringify({
+          status: "error",
+          message: `Failed to update user plan: ${planError.message}`
+        }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }
+      );
     }
 
+    console.log(`Updated user_plans to premium for user: ${userId}`);
     console.log(
       `Successfully processed payment - User: ${userId}, Reference: ${reference}`
     );
