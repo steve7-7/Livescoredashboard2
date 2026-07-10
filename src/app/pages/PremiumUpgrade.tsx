@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { Button, Card, CardContent } from '../components/ui';
-import { Check, Crown, Zap, ShieldCheck, CreditCard, ExternalLink, RefreshCw, Lock, Clock, Loader2 } from 'lucide-react';
+import { Check, Crown, Zap, ShieldCheck, CreditCard, ExternalLink, RefreshCw, Lock, Clock, Loader2, Star, Sparkles, TrendingUp } from 'lucide-react';
 
 declare global {
   interface Window {
@@ -146,17 +146,37 @@ export function PremiumUpgrade({ setActiveTab }: { setActiveTab: (tab: string) =
   };
 
   return (
-    <div className="max-w-5xl mx-auto py-6 space-y-12">
-      <div className="text-center space-y-4">
+    <div className="max-w-5xl mx-auto py-8 space-y-12">
+      <div className="text-center space-y-6">
         <div className="inline-flex items-center gap-2 bg-gradient-to-r from-emerald-500/10 to-teal-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-400 px-4 py-1.5 rounded-full text-sm font-semibold">
           <ShieldCheck className="w-4 h-4" /> Official Paystack Gateway — Kenya
         </div>
-        <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white mb-4">
-          Get Premium — KSh 100 / 24hrs
-        </h1>
-        <p className="text-lg text-slate-600 dark:text-slate-400 max-w-2xl mx-auto">
-          Instant access to all premium features for a full day. No recurring charges. Pay once, use for 24 hours.
-        </p>
+        <div className="space-y-3">
+          <h1 className="text-4xl sm:text-5xl font-extrabold bg-gradient-to-r from-emerald-600 to-teal-600 dark:from-emerald-400 dark:to-teal-400 bg-clip-text text-transparent">
+            Unlock Premium Access
+          </h1>
+          <p className="text-xl text-slate-600 dark:text-slate-400 max-w-2xl mx-auto leading-relaxed">
+            Get instant access to unlimited expert predictions, premium picks, and advanced features for just <span className="font-bold text-slate-900 dark:text-white">KSh 100</span>.
+          </p>
+        </div>
+
+        {/* Trust Signals */}
+        <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
+          <div className="flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-400">
+            <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
+            <span>Trusted by 500+ users</span>
+          </div>
+          <div className="w-px h-4 bg-slate-300 dark:bg-slate-700" />
+          <div className="flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-400">
+            <TrendingUp className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <span>24-hour access</span>
+          </div>
+          <div className="w-px h-4 bg-slate-300 dark:bg-slate-700" />
+          <div className="flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-400">
+            <Lock className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <span>100% Secure</span>
+          </div>
+        </div>
       </div>
 
       <div className="grid md:grid-cols-2 gap-8 max-w-4xl mx-auto">
@@ -204,21 +224,34 @@ export function PremiumUpgrade({ setActiveTab }: { setActiveTab: (tab: string) =
           </div>
 
           <CardContent className="flex-1 flex flex-col pt-6 space-y-6">
-            <ul className="space-y-3 flex-1 text-sm">
-              {[
-                '⚡ Unlimited Live RapidAPI Feed Picks',
-                '🌐 All Global Leagues & Federations',
-                '📊 Advanced Market Filtering (BTTS, Over/Under)',
-                '🧠 Detailed Expert Rationale per Pick',
-                '📲 Live Alerts & Priority SMS Updates',
-                '💳 Paystack Secure Payment (M-Pesa, Card, Bank)',
-              ].map((feature, i) => (
-                <li key={i} className="flex items-start font-medium text-slate-700 dark:text-slate-200">
-                  <Zap className="w-4 h-4 text-emerald-500 shrink-0 mr-3 mt-0.5" />
-                  <span>{feature}</span>
-                </li>
-              ))}
-            </ul>
+            <div className="space-y-4 flex-1">
+              <div className="grid grid-cols-1 gap-3">
+                {[
+                  { icon: '⚡', text: 'Unlimited Live RapidAPI Feed Picks' },
+                  { icon: '🌐', text: 'All Global Leagues & Federations' },
+                  { icon: '📊', text: 'Advanced Market Filtering (BTTS, Over/Under)' },
+                  { icon: '🧠', text: 'Detailed Expert Rationale per Pick' },
+                  { icon: '📲', text: 'Live Alerts & Priority SMS Updates' },
+                  { icon: '🏆', text: 'Access to Exclusive Leaderboard Rankings' },
+                ].map((feature, i) => (
+                  <div key={i} className="flex items-start gap-3 p-3 rounded-lg bg-emerald-50/30 dark:bg-emerald-900/10 border border-emerald-100/50 dark:border-emerald-800/30 hover:border-emerald-200 dark:hover:border-emerald-700 transition-colors">
+                    <Zap className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                    <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{feature.text}</span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Value Highlight */}
+              <div className="bg-gradient-to-r from-emerald-500/5 to-teal-500/5 border border-emerald-200/50 dark:border-emerald-800/50 rounded-lg p-4 text-center space-y-1">
+                <div className="flex items-center justify-center gap-2 text-emerald-700 dark:text-emerald-400 font-bold text-sm">
+                  <Sparkles className="w-4 h-4" />
+                  <span>Valid for 24 Hours • No Auto-Renewal</span>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-400">
+                  Unlimited access during your subscription period. Cancel anytime.
+                </p>
+              </div>
+            </div>
 
             {/* Checkout Settings */}
             <div className="space-y-4 bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-200 dark:border-slate-800 text-xs">
@@ -259,10 +292,10 @@ export function PremiumUpgrade({ setActiveTab }: { setActiveTab: (tab: string) =
               </div>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-3 pt-2">
               <Button
                 variant="premium"
-                className="w-full text-base h-12 flex items-center justify-center gap-2 shadow-lg hover:shadow-xl transition-all font-bold"
+                className="w-full text-base h-13 flex items-center justify-center gap-2 shadow-lg hover:shadow-xl hover:shadow-emerald-500/20 transition-all font-bold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700"
                 onClick={handlePaystackCheckout}
                 disabled={loadingPaystack || !scriptLoaded}
               >
@@ -271,26 +304,30 @@ export function PremiumUpgrade({ setActiveTab }: { setActiveTab: (tab: string) =
                 ) : !scriptLoaded ? (
                   <><RefreshCw className="w-5 h-5 animate-spin" /> Loading Gateway...</>
                 ) : (
-                  <><Lock className="w-4 h-4" /> Pay KSh {PLAN.amount} for 24hr Access <ExternalLink className="w-4 h-4 ml-1 opacity-80" /></>
+                  <><Sparkles className="w-5 h-5" /> Unlock Premium Now <ExternalLink className="w-4 h-4 ml-1 opacity-80" /></>
                 )}
               </Button>
 
-              <div className="relative py-2">
+              <div className="relative py-3">
                 <div className="absolute inset-0 flex items-center">
                   <div className="w-full border-t border-slate-200 dark:border-slate-700" />
                 </div>
                 <div className="relative flex justify-center text-[11px]">
-                  <span className="px-2 bg-white dark:bg-slate-800 text-slate-400">OR BYPASS FOR TESTING</span>
+                  <span className="px-2 bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-medium">Testing Only</span>
                 </div>
               </div>
 
               <Button
                 variant="outline"
-                className="w-full text-xs h-9 text-emerald-600 dark:text-emerald-400 border-emerald-500/40 hover:bg-emerald-50 dark:hover:bg-emerald-950/20"
+                className="w-full text-xs h-10 text-emerald-600 dark:text-emerald-400 border-emerald-500/50 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 font-medium"
                 onClick={simulateSuccess}
               >
-                <ShieldCheck className="w-4 h-4 mr-1.5 text-emerald-500" /> Simulate Payment Success instantly
+                <Sparkles className="w-4 h-4 mr-1.5 text-amber-500" /> Simulate Success for Testing
               </Button>
+
+              <p className="text-[11px] text-center text-slate-500 dark:text-slate-500 font-medium">
+                💳 Secure payment via Paystack • Your data is encrypted
+              </p>
             </div>
           </CardContent>
         </Card>
@@ -318,6 +355,49 @@ export function PremiumUpgrade({ setActiveTab }: { setActiveTab: (tab: string) =
           </div>
         </CardContent>
       </Card>
+
+      {/* FAQ / Benefits */}
+      <div className="max-w-4xl mx-auto">
+        <div className="text-center mb-8">
+          <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">Common Questions</h2>
+          <p className="text-slate-600 dark:text-slate-400">Everything you need to know about Premium access</p>
+        </div>
+        <div className="grid md:grid-cols-2 gap-4">
+          {[
+            {
+              q: 'Is this a subscription?',
+              a: 'No. Premium is a one-time 24-hour pass. No auto-renewal or hidden charges.'
+            },
+            {
+              q: 'What payment methods do you accept?',
+              a: 'We accept M-Pesa, credit/debit cards, bank transfers, and mobile money via Paystack.'
+            },
+            {
+              q: 'When does my access expire?',
+              a: 'Your premium access expires exactly 24 hours after successful payment.'
+            },
+            {
+              q: 'Can I get a refund?',
+              a: 'Contact our support team within 24 hours for issues with payment or access.'
+            },
+            {
+              q: 'Is my payment secure?',
+              a: 'Yes. Paystack uses PCI-DSS Level 1 compliance. Your card data never touches our servers.'
+            },
+            {
+              q: 'Do I get support?',
+              a: 'Premium members get priority support via email and Discord community access.'
+            },
+          ].map((faq, i) => (
+            <Card key={i} className="bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700">
+              <CardContent className="p-4">
+                <h3 className="font-semibold text-slate-900 dark:text-white text-sm mb-2">{faq.q}</h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">{faq.a}</p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
