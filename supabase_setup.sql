@@ -46,3 +46,19 @@ create policy "Users read own payments"
 create policy "Users insert own payments"
   on public.payment_logs for insert
   with check (auth.uid() = user_id);
+
+-- 3. Auto-create user plan on signup
+create or replace function public.handle_new_user()
+returns trigger as $$
+begin
+  insert into public.user_plans (user_id, plan, plan_expires_at)
+  values (new.id, 'free', null)
+  on conflict (user_id) do nothing;
+  return new;
+end;
+$$ language plpgsql security definer set search_path = public;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute procedure public.handle_new_user();
