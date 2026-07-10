@@ -1,5 +1,5 @@
 import React from 'react';
-import { Radio, Target, Trophy, Crown } from 'lucide-react';
+import { Radio, Target, Crown } from 'lucide-react';
 
 export type MainTab = 'dashboard' | 'predictions' | 'leaderboard' | 'premium';
 
@@ -12,7 +12,6 @@ interface Tab {
 const TABS: Tab[] = [
   { key: 'dashboard', label: 'Live Scores', icon: <Radio className="w-4 h-4" /> },
   { key: 'predictions', label: 'Predictions', icon: <Target className="w-4 h-4" /> },
-  { key: 'leaderboard', label: 'Leaderboard', icon: <Trophy className="w-4 h-4" /> },
   { key: 'premium', label: 'Premium', icon: <Crown className="w-4 h-4" /> },
 ];
 
