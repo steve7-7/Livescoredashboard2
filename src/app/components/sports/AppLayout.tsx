@@ -15,7 +15,7 @@ import NewsFeed from './NewsFeed';
 import Footer from './Footer';
 import BackToTop from './BackToTop';
 import { useScoreSimulator } from './ScoreSimulator';
-import { Wifi, WifiOff, Loader2, Database } from 'lucide-react';
+import { Wifi, WifiOff, Loader2, Database, Radio } from 'lucide-react';
 import { PredictionsList } from '@/app/pages/PredictionsList';
 import { PremiumUpgrade } from '@/app/pages/PremiumUpgrade';
 import { LeaderboardPage } from '@/app/components/LeaderboardPage';

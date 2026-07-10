@@ -2,6 +2,38 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { LiveMatch, liveMatches as fallbackMatches } from '@/app/data/sportsData';
 
 const POLL_INTERVAL = 30000; // Poll every 30 seconds
+const CACHE_KEY = 'scorehub_matches_cache';
+const CACHE_DURATION = 5 * 60 * 1000; // Cache for 5 minutes
+
+// Get cached matches if available and not expired
+function getCachedMatches(): LiveMatch[] | null {
+  try {
+    const cached = localStorage.getItem(CACHE_KEY);
+    if (!cached) return null;
+
+    const { data, timestamp } = JSON.parse(cached);
+    if (Date.now() - timestamp > CACHE_DURATION) {
+      localStorage.removeItem(CACHE_KEY);
+      return null;
+    }
+
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+// Save matches to cache
+function setCacheMatches(matches: LiveMatch[]) {
+  try {
+    localStorage.setItem(
+      CACHE_KEY,
+      JSON.stringify({ data: matches, timestamp: Date.now() })
+    );
+  } catch {
+    // Cache write failed, continue anyway
+  }
+}
 
 // Map API response to LiveMatch format
 function mapSupabaseMatchToLiveMatch(dbMatch: any): LiveMatch | null {
@@ -196,6 +228,17 @@ export function useScoreSimulator() {
 
   const fetchLiveScores = useCallback(async () => {
     try {
+      // Check cache first if API has failed recently
+      const cachedMatches = getCachedMatches();
+      if (cachedMatches && cachedMatches.length > 0) {
+        console.log('Using cached matches:', cachedMatches.length);
+        setMatches(cachedMatches);
+        setSource('cache');
+        setLoading(false);
+        setError(null);
+        // Still attempt to refresh in background
+      }
+
       // Fetch from Supabase Edge Function
       console.log('Fetching live matches from Supabase Edge Function...');
 
@@ -298,6 +341,7 @@ export function useScoreSimulator() {
           console.log('First mapped match:', mappedMatches[0]);
           console.log(`📊 Total matches being displayed: ${mappedMatches.length}`);
           setMatches(mappedMatches);
+          setCacheMatches(mappedMatches);
           setSource('api-live');
           setError(null);
         } else {
@@ -324,18 +368,27 @@ export function useScoreSimulator() {
         console.error('Error stack:', err.stack);
       }
 
-      console.log('Using demo data as fallback');
-      setMatches(fallbackMatches);
-
-      // Provide user-friendly error message
-      if (err.message.includes('fetch') || err.name === 'TypeError') {
-        console.info('ℹ️ Network issue - this is expected in some environments. Using demo data.');
-        setError(null); // Don't show error for network issues
+      // Try to use cached data if available
+      const cachedMatches = getCachedMatches();
+      if (cachedMatches && cachedMatches.length > 0) {
+        console.log('Using cached matches due to API error:', cachedMatches.length);
+        setMatches(cachedMatches);
+        setSource('cache');
+        setError('Using cached data (API unavailable)');
       } else {
-        setError(err.message || 'Network error');
-      }
+        console.log('No cache available, using demo data as fallback');
+        setMatches(fallbackMatches);
 
-      setSource('fallback-demo');
+        // Provide user-friendly error message
+        if (err.message.includes('fetch') || err.name === 'TypeError') {
+          console.info('ℹ️ Network issue - this is expected in some environments. Using demo data.');
+          setError(null); // Don't show error for network issues
+        } else {
+          setError(err.message || 'Network error');
+        }
+
+        setSource('fallback-demo');
+      }
     } finally {
       setLoading(false);
     }
