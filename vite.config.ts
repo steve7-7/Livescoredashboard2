@@ -2,6 +2,8 @@ import { defineConfig } from 'vite'
 import path from 'path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
+import fs from 'fs'
+import { generateSitemap } from './src/utils/sitemapGenerator'
 
 
 function figmaAssetResolver() {
@@ -16,9 +18,21 @@ function figmaAssetResolver() {
   }
 }
 
+function sitemapGenerator() {
+  return {
+    name: 'sitemap-generator',
+    writeBundle() {
+      const sitemap = generateSitemap()
+      fs.mkdirSync(path.resolve(__dirname, 'dist'), { recursive: true })
+      fs.writeFileSync(path.resolve(__dirname, 'dist', 'sitemap.xml'), sitemap)
+    },
+  }
+}
+
 export default defineConfig({
   plugins: [
     figmaAssetResolver(),
+    sitemapGenerator(),
     // The React and Tailwind plugins are both required for Make, even if
     // Tailwind is not being actively used – do not remove them
     react(),
