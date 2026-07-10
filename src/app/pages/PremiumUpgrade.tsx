@@ -155,7 +155,7 @@ export function PremiumUpgrade({ setActiveTab }: { setActiveTab: (tab: string) =
           <h1 className="text-4xl sm:text-5xl font-extrabold bg-gradient-to-r from-emerald-600 to-teal-600 dark:from-emerald-400 dark:to-teal-400 bg-clip-text text-transparent">
             Unlock Premium Access
           </h1>
-          <p className="text-xl text-slate-600 dark:text-slate-400 max-w-2xl mx-auto leading-relaxed">
+          <p className="text-xl text-white max-w-2xl mx-auto leading-relaxed">
             Get instant access to unlimited expert predictions, premium picks, and advanced features for just <span className="font-bold text-slate-900 dark:text-white">KSh 100</span>.
           </p>
         </div>
@@ -163,18 +163,18 @@ export function PremiumUpgrade({ setActiveTab }: { setActiveTab: (tab: string) =
         {/* Trust Signals */}
         <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
           <div className="flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-400">
-            <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
-            <span>Trusted by 500+ users</span>
+            <Star className="w-4 h-4 text-amber-300 fill-amber-300" />
+            <span className="text-amber-300">Trusted by 500+ users</span>
           </div>
           <div className="w-px h-4 bg-slate-300 dark:bg-slate-700" />
           <div className="flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-400">
-            <TrendingUp className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-            <span>24-hour access</span>
+            <TrendingUp className="w-4 h-4 text-lime-400" />
+            <span className="text-lime-400">24-hour access</span>
           </div>
           <div className="w-px h-4 bg-slate-300 dark:bg-slate-700" />
           <div className="flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-400">
-            <Lock className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-            <span>100% Secure</span>
+            <Lock className="w-4 h-4 text-cyan-400" />
+            <span className="text-white">100% Secure</span>
           </div>
         </div>
       </div>
