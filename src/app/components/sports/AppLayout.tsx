@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { LiveMatch, standings, Sport } from '@/app/data/sportsData';
 import { AuthProvider } from '@/app/context/AuthContext';
 import Header from './Header';
+import TabNavigation from './TabNavigation';
 import HeroSection from './HeroSection';
 import StatsBar from './StatsBar';
 import QuickLinks from './QuickLinks';
@@ -14,12 +15,11 @@ import NewsFeed from './NewsFeed';
 import Footer from './Footer';
 import BackToTop from './BackToTop';
 import { useScoreSimulator } from './ScoreSimulator';
-import { Wifi, WifiOff, Loader2, Database, Radio, Target, Crown, Trophy } from 'lucide-react';
+import { Wifi, WifiOff, Loader2, Database } from 'lucide-react';
 import { PredictionsList } from '@/app/pages/PredictionsList';
 import { PremiumUpgrade } from '@/app/pages/PremiumUpgrade';
 import { LeaderboardPage } from '@/app/components/LeaderboardPage';
-
-type MainTab = 'dashboard' | 'predictions' | 'leaderboard' | 'premium';
+import { MainTab } from './TabNavigation';
 
 const AppLayout: React.FC = () => {
   const [activeSport, setActiveSport] = useState<Sport>('all');
@@ -40,29 +40,7 @@ const AppLayout: React.FC = () => {
         />
 
         {/* Main tab nav */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-4">
-          <div className="flex gap-1 p-1 bg-white/5 border border-white/10 rounded-xl w-fit overflow-x-auto">
-            {[
-              { key: 'dashboard', label: 'Live Scores', icon: <Radio className="w-4 h-4" /> },
-              { key: 'predictions', label: 'Predictions', icon: <Target className="w-4 h-4" /> },
-              { key: 'leaderboard', label: 'Leaderboard', icon: <Trophy className="w-4 h-4" /> },
-              { key: 'premium', label: 'Premium', icon: <Crown className="w-4 h-4" /> },
-            ].map((tab) => (
-              <button
-                key={tab.key}
-                onClick={() => setActiveTab(tab.key as MainTab)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all whitespace-nowrap ${
-                  activeTab === tab.key
-                    ? 'bg-[#00d4ff] text-[#0d1117]'
-                    : 'text-gray-400 hover:text-white hover:bg-white/5'
-                }`}
-              >
-                {tab.icon}
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        </div>
+        <TabNavigation activeTab={activeTab} onChange={setActiveTab} />
 
         {activeTab === 'dashboard' && (
           <>
