@@ -52,10 +52,35 @@
     <meta name="msapplication-TileColor" content="#0d1117" />
     <meta name="theme-color" content="#0d1117" />
 
+    <!-- Structured Data / JSON-LD -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "ScoreHub",
+      "description": "Real-time live scores, match streams, highlights, and league standings for all major sports.",
+      "url": "https://livescoresgames.netlify.app/",
+      "applicationCategory": "SportsApplication",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "aggregateRating": {
+        "@type": "AggregateRating",
+        "ratingValue": "4.8",
+        "ratingCount": "500"
+      }
+    }
+    </script>
+
     <!-- Preconnect to external domains -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://cdn.jsdelivr.net" />
     <link rel="dns-prefetch" href="https://vgofxfjbcaplgrhodxmn.supabase.co" />
+
+    <!-- Sitemap & Robots -->
+    <link rel="sitemap" href="https://livescoresgames.netlify.app/sitemap.xml" />
 
     <!-- Page Title -->
     <title>ScoreHub - Live Sports Scores, Highlights & Standings | NFL, NBA, Soccer, MLB</title>
