@@ -179,68 +179,62 @@ export function PredictionsList({ setActiveTab }: { setActiveTab: (tab: string) 
     <div className="space-y-6">
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">All Predictions</h1>
-          <p className="text-slate-500 dark:text-slate-400 mt-1">
+          <h1 className="text-4xl font-black text-white">All Predictions</h1>
+          <p className="text-gray-400 mt-2">
             {canSeeLive
               ? `Browse our latest picks. ${liveCount} live API predictions loaded.`
               : 'Browse free picks. Upgrade to Premium for live API-powered predictions.'}
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <Button
-            variant="outline"
-            size="sm"
+          <button
             onClick={fetchLive}
             disabled={loading || !canSeeLive}
-            className="flex items-center gap-2"
+            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[#00d4ff]/10 border border-[#00d4ff]/20 hover:bg-[#00d4ff]/20 text-[#00d4ff] text-sm font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             {loading ? 'Loading...' : 'Refresh'}
-          </Button>
+          </button>
           {lastRawResponse && canSeeLive && (
-            <Button
-              variant={showApiResponse ? 'primary' : 'outline'}
-              size="sm"
+            <button
               onClick={() => setShowApiResponse(s => !s)}
-              className="flex items-center gap-2"
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${showApiResponse ? 'bg-[#00d4ff] text-[#0d1117]' : 'bg-white/5 border border-white/10 hover:bg-white/10 text-gray-400'}`}
             >
               <Code className="w-4 h-4" />
               {showApiResponse ? 'Hide JSON' : 'Show API JSON'}
-            </Button>
+            </button>
           )}
         </div>
       </div>
 
       {showApiResponse && lastRawResponse && (
-        <Card className="border-blue-300 dark:border-blue-700 bg-slate-50 dark:bg-slate-900/50">
-          <CardContent className="p-4 space-y-3">
-            <div className="flex items-center justify-between flex-wrap gap-3">
-              <div>
-                <h3 className="font-semibold text-slate-900 dark:text-white text-sm flex items-center gap-2">
-                  <Code className="w-4 h-4 text-blue-600" />
-                  Live Raw JSON – football-prediction-api.p.rapidapi.com
-                </h3>
-                <p className="text-xs text-slate-500 mt-1 font-mono">
-                  GET /api/v2/predictions?market={selectedMarket}&iso_date={selectedDate}
-                  {selectedFederation && `&federation=${selectedFederation}`}
-                </p>
-                <div className="flex gap-2 mt-1.5">
-                  <Badge variant="success" className="text-[11px]">Live API</Badge>
-                  <span className="text-[11px] text-slate-500">{lastApiMeta?.proxy || 'cors-proxy'}</span>
-                </div>
+        <div className="border border-[#00d4ff]/20 bg-[#161b22] rounded-2xl p-4 space-y-3">
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <div>
+              <h3 className="font-semibold text-white text-sm flex items-center gap-2">
+                <Code className="w-4 h-4 text-[#00d4ff]" />
+                Live Raw JSON – football-prediction-api.p.rapidapi.com
+              </h3>
+              <p className="text-xs text-gray-500 mt-1 font-mono">
+                GET /api/v2/predictions?market={selectedMarket}&iso_date={selectedDate}
+                {selectedFederation && `&federation=${selectedFederation}`}
+              </p>
+              <div className="flex gap-2 mt-1.5">
+                <span className="text-[11px] bg-[#00d4ff]/20 text-[#00d4ff] px-2 py-1 rounded">Live API</span>
+                <span className="text-[11px] text-gray-500">{lastApiMeta?.proxy || 'cors-proxy'}</span>
               </div>
-              <Button size="sm" variant="outline" onClick={copyResponse} className="h-8 text-xs">
-                {copied ? <><Check className="w-3.5 h-3.5 mr-1 text-emerald-500" /> Copied</> : <><Copy className="w-3.5 h-3.5 mr-1" /> Copy JSON</>}
-              </Button>
             </div>
-            <div className="bg-slate-950 rounded-lg p-4 max-h-[420px] overflow-auto font-mono text-[11px] leading-relaxed text-emerald-400 shadow-inner">
-              <pre className="whitespace-pre-wrap break-all">{JSON.stringify(lastRawResponse, null, 2)}</pre>
-            </div>
-            <p className="text-[11px] text-slate-500">
-              Full unparsed RapidAPI response • {Array.isArray(lastRawResponse) ? lastRawResponse.length : Array.isArray(lastRawResponse?.data) ? lastRawResponse.data.length : 'object'} records
-            </p>
-          </CardContent>
-        </Card>
+            <button onClick={copyResponse} className="h-8 text-xs px-3 py-1 rounded bg-white/5 border border-white/10 hover:bg-white/10 text-gray-400 transition-all">
+              {copied ? <><Check className="w-3.5 h-3.5 mr-1 text-emerald-500 inline" /> Copied</> : <><Copy className="w-3.5 h-3.5 mr-1 inline" /> Copy JSON</>}
+            </button>
+          </div>
+          <div className="bg-slate-950 rounded-lg p-4 max-h-[420px] overflow-auto font-mono text-[11px] leading-relaxed text-emerald-400 shadow-inner">
+            <pre className="whitespace-pre-wrap break-all">{JSON.stringify(lastRawResponse, null, 2)}</pre>
+          </div>
+          <p className="text-[11px] text-gray-500">
+            Full unparsed RapidAPI response • {Array.isArray(lastRawResponse) ? lastRawResponse.length : Array.isArray(lastRawResponse?.data) ? lastRawResponse.data.length : 'object'} records
+          </p>
+        </div>
       )}
 
       {/* Advanced Filters */}
@@ -252,7 +246,7 @@ export function PredictionsList({ setActiveTab }: { setActiveTab: (tab: string) 
 
       {/* Filter pills */}
       <div className="flex flex-wrap gap-2 items-center">
-        <Filter className="w-4 h-4 text-slate-400" />
+        <Filter className="w-4 h-4 text-gray-500" />
         {[
           { id: 'all', label: 'All Picks', count: allPredictions.length },
           { id: 'free', label: 'Free', count: mockPredictions.filter(p => !p.isPremium).length },
@@ -267,14 +261,14 @@ export function PredictionsList({ setActiveTab }: { setActiveTab: (tab: string) 
               disabled={isLocked}
               className={`px-4 py-1.5 text-sm font-medium rounded-full transition-colors inline-flex items-center gap-1.5 ${
                 filter === f.id
-                  ? 'bg-blue-600 text-white shadow-sm'
+                  ? 'bg-[#00d4ff] text-[#0d1117] shadow-lg shadow-[#00d4ff]/20'
                   : isLocked
-                  ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                  ? 'bg-white/5 text-gray-500 cursor-not-allowed border border-white/5'
+                  : 'bg-white/5 border border-white/10 text-gray-400 hover:bg-white/10 hover:text-gray-300'
               }`}
             >
               {f.label}
-              {!isLocked && <span className={filter === f.id ? 'text-white/80' : 'text-slate-400'}>({f.count})</span>}
+              {!isLocked && <span className={filter === f.id ? 'text-[#0d1117]/80' : 'text-gray-500'}>({f.count})</span>}
               {isLocked && <span className="ml-1 text-amber-500">🔒</span>}
             </button>
           );
@@ -283,96 +277,94 @@ export function PredictionsList({ setActiveTab }: { setActiveTab: (tab: string) 
 
       {/* Advanced filters for live */}
       {(filter === 'live' || filter === 'all' || filter === 'premium') && canSeeLive && (
-        <Card>
-          <CardContent className="p-4">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
-                  <Calendar className="w-3.5 h-3.5" /> Date
-                </label>
-                <input
-                  type="date"
-                  value={selectedDate}
-                  onChange={(e) => setSelectedDate(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
-                  <Globe2 className="w-3.5 h-3.5" /> Federation
-                </label>
-                <select
-                  value={selectedFederation}
-                  onChange={(e) => setSelectedFederation(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                >
-                  <option value="">All Federations</option>
-                  {federations.map(f => (
-                    <option key={f.key} value={f.key}>{f.name || f.key}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
-                  <Target className="w-3.5 h-3.5" /> Market
-                </label>
-                <select
-                  value={selectedMarket}
-                  onChange={(e) => setSelectedMarket(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                >
-                  {markets.length > 0 ? (
-                    markets.map(m => (
-                      <option key={m.key} value={m.key}>{m.name || m.key}</option>
-                    ))
-                  ) : (
-                    <>
-                      <option value="classic">Classic</option>
-                      <option value="over_25">Over 2.5 Goals</option>
-                      <option value="over_35">Over 3.5 Goals</option>
-                      <option value="btts">BTTS</option>
-                      <option value="home_win">Home Win</option>
-                      <option value="away_win">Away Win</option>
-                    </>
-                  )}
-                </select>
-              </div>
+        <div className="border border-white/10 bg-white/5 rounded-2xl p-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">
+                <Calendar className="w-3.5 h-3.5" /> Date
+              </label>
+              <input
+                type="date"
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+                className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white focus:ring-2 focus:ring-[#00d4ff]/50 focus:outline-none"
+              />
             </div>
-            <div className="flex justify-end mt-3">
-              <Button size="sm" onClick={fetchLive} disabled={loading}>
-                {loading ? 'Loading...' : 'Apply Filters'}
-              </Button>
+            <div>
+              <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">
+                <Globe2 className="w-3.5 h-3.5" /> Federation
+              </label>
+              <select
+                value={selectedFederation}
+                onChange={(e) => setSelectedFederation(e.target.value)}
+                className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white focus:ring-2 focus:ring-[#00d4ff]/50 focus:outline-none"
+              >
+                <option value="">All Federations</option>
+                {federations.map(f => (
+                  <option key={f.key} value={f.key}>{f.name || f.key}</option>
+                ))}
+              </select>
             </div>
-          </CardContent>
-        </Card>
+            <div>
+              <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">
+                <Target className="w-3.5 h-3.5" /> Market
+              </label>
+              <select
+                value={selectedMarket}
+                onChange={(e) => setSelectedMarket(e.target.value)}
+                className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white focus:ring-2 focus:ring-[#00d4ff]/50 focus:outline-none"
+              >
+                {markets.length > 0 ? (
+                  markets.map(m => (
+                    <option key={m.key} value={m.key}>{m.name || m.key}</option>
+                  ))
+                ) : (
+                  <>
+                    <option value="classic">Classic</option>
+                    <option value="over_25">Over 2.5 Goals</option>
+                    <option value="over_35">Over 3.5 Goals</option>
+                    <option value="btts">BTTS</option>
+                    <option value="home_win">Home Win</option>
+                    <option value="away_win">Away Win</option>
+                  </>
+                )}
+              </select>
+            </div>
+          </div>
+          <div className="flex justify-end mt-3">
+            <button onClick={fetchLive} disabled={loading} className="px-4 py-2 rounded-lg bg-[#00d4ff] text-[#0d1117] text-sm font-semibold hover:bg-[#00d4ff]/90 transition-all disabled:opacity-50">
+              {loading ? 'Loading...' : 'Apply Filters'}
+            </button>
+          </div>
+        </div>
       )}
 
       {/* API status banner */}
       {canSeeLive && (
-        <div className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm ${apiFailed ? 'bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-400 border border-amber-200 dark:border-amber-800' : 'bg-green-50 dark:bg-green-900/20 text-green-800 dark:text-green-400 border border-green-200 dark:border-green-800'}`}>
+        <div className={`flex items-center gap-2 px-4 py-3 rounded-lg text-sm ${apiFailed ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' : 'bg-green-500/10 text-green-400 border border-green-500/20'}`}>
           {apiFailed
-            ? <><WifiOff className="w-4 h-4" /> Could not reach live API{apiError ? `: ${apiError}` : ''}. Showing cached/mock premium predictions below.</>
-            : <><Wifi className="w-4 h-4" /> Connected to Football Prediction API · {liveCount} live predictions loaded for {selectedDate}.</>
+            ? <><WifiOff className="w-4 h-4 shrink-0" /> Could not reach live API{apiError ? `: ${apiError}` : ''}. Showing cached/mock premium predictions below.</>
+            : <><Wifi className="w-4 h-4 shrink-0" /> Connected to Football Prediction API · {liveCount} live predictions loaded for {selectedDate}.</>
           }
         </div>
       )}
 
       {/* Live locked banner for free users */}
       {!canSeeLive && filter === 'all' && (
-        <Card className="bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-900/20 dark:to-orange-900/20 border-amber-200 dark:border-amber-800">
-          <CardContent className="p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-gradient-to-br from-amber-400 to-orange-500 rounded-xl flex items-center justify-center text-white">
-                <Wifi className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="font-semibold text-amber-900 dark:text-amber-200">Live API Predictions Locked</p>
-                <p className="text-sm text-amber-800 dark:text-amber-400">Upgrade to Premium to unlock real-time predictions from our RapidAPI feed, plus federation and market filters.</p>
-              </div>
+        <div className="bg-gradient-to-r from-amber-500/10 to-orange-500/10 border border-amber-500/20 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-gradient-to-br from-amber-400 to-orange-500 rounded-xl flex items-center justify-center text-white shrink-0">
+              <Wifi className="w-5 h-5" />
             </div>
-            <Button variant="premium" size="sm" onClick={() => setActiveTab('premium')}>Unlock Premium</Button>
-          </CardContent>
-        </Card>
+            <div>
+              <p className="font-semibold text-amber-200">Live API Predictions Locked</p>
+              <p className="text-sm text-amber-400">Upgrade to Premium to unlock real-time predictions from our RapidAPI feed, plus federation and market filters.</p>
+            </div>
+          </div>
+          <button onClick={() => setActiveTab('premium')} className="px-4 py-2 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 text-white font-semibold hover:shadow-lg hover:shadow-orange-500/30 transition-all whitespace-nowrap">
+            Unlock Premium
+          </button>
+        </div>
       )}
 
       {/* Predictions Grid */}
