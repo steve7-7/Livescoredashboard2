@@ -180,7 +180,7 @@ export function PredictionsList({ setActiveTab }: { setActiveTab: (tab: string) 
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
         <div>
           <h1 className="text-4xl font-black text-white">All Predictions</h1>
-          <p className="text-gray-400 mt-2">
+          <p className="mt-2" style={{ color: 'rgb(255, 255, 255)' }}>
             {canSeeLive
               ? `Browse our latest picks. ${liveCount} live API predictions loaded.`
               : 'Browse free picks. Upgrade to Premium for live API-powered predictions.'}
@@ -190,7 +190,8 @@ export function PredictionsList({ setActiveTab }: { setActiveTab: (tab: string) 
           <button
             onClick={fetchLive}
             disabled={loading || !canSeeLive}
-            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[#00d4ff]/10 border border-[#00d4ff]/20 hover:bg-[#00d4ff]/20 text-[#00d4ff] text-sm font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            style={{ backgroundColor: 'rgb(8, 46, 29)', borderColor: 'rgb(83, 230, 18)', color: 'rgb(83, 230, 18)', border: '1px solid' }}
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             {loading ? 'Loading...' : 'Refresh'}
@@ -264,11 +265,12 @@ export function PredictionsList({ setActiveTab }: { setActiveTab: (tab: string) 
                   ? 'bg-[#00d4ff] text-[#0d1117] shadow-lg shadow-[#00d4ff]/20'
                   : isLocked
                   ? 'bg-white/5 text-gray-500 cursor-not-allowed border border-white/5'
-                  : 'bg-white/5 border border-white/10 text-gray-400 hover:bg-white/10 hover:text-gray-300'
+                  : 'bg-white/5 border border-white/10 hover:bg-white/10 hover:text-gray-300'
               }`}
+              style={!isLocked && filter !== f.id ? { color: 'rgb(74, 74, 74)', backgroundColor: 'rgba(74, 74, 74, 0.17)' } : undefined}
             >
               {f.label}
-              {!isLocked && <span className={filter === f.id ? 'text-[#0d1117]/80' : 'text-gray-500'}>({f.count})</span>}
+              {!isLocked && <span className={filter === f.id ? 'text-[#0d1117]/80' : ''}>({f.count})</span>}
               {isLocked && <span className="ml-1 text-amber-500">🔒</span>}
             </button>
           );
