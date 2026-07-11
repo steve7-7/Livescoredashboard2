@@ -24,16 +24,16 @@ interface TabNavigationProps {
 
 const TabNavigation: React.FC<TabNavigationProps> = ({ activeTab, onChange }) => {
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-4">
-      <div className="flex gap-1 p-1 bg-white/5 border border-white/10 rounded-xl w-fit overflow-x-auto">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+      <div className="flex gap-2 p-1.5 bg-white/5 border border-white/10 rounded-2xl w-fit overflow-x-auto backdrop-blur-sm">
         {TABS.map((tab) => (
           <button
             key={tab.key}
             onClick={() => onChange(tab.key)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all whitespace-nowrap ${
+            className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold transition-all whitespace-nowrap ${
               activeTab === tab.key
-                ? 'bg-[#00d4ff] text-[#0d1117]'
-                : 'text-gray-400 hover:text-white hover:bg-white/5'
+                ? 'bg-gradient-to-r from-[#00d4ff] to-[#00ff88] text-[#0d1117] shadow-lg shadow-[#00d4ff]/30'
+                : 'text-gray-300 hover:text-white hover:bg-white/10'
             }`}
           >
             {tab.icon}
