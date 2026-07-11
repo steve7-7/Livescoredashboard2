@@ -110,8 +110,8 @@ export function PremiumUpgrade({ setActiveTab }: { setActiveTab: (tab: string) =
             },
             {
               display_name: 'Plan',
-              variable_name: 'plan_name',
-              value: 'Daily Premium Pass (24 Hours)',
+              variable_name: 'plan',
+              value: 'Daily Premium Pass',
             },
           ],
         },

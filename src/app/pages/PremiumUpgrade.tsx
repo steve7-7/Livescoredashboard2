@@ -141,7 +141,7 @@ export function PremiumUpgrade({ setActiveTab }: { setActiveTab: (tab: string) =
           custom_fields: [
             { display_name: 'Member Name', variable_name: 'member_name', value: user?.name || 'ScoreHub Member' },
             { display_name: 'Mobile Number', variable_name: 'mobile_number', value: customPhone },
-            { display_name: 'Plan', variable_name: 'plan_name', value: 'Daily Premium Pass (24 Hours)' },
+            { display_name: 'Plan', variable_name: 'plan', value: 'Daily Premium Pass' },
           ],
         },
         callback: async (response: any) => {
