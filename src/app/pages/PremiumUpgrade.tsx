@@ -16,22 +16,47 @@ export function PremiumUpgrade({ setActiveTab }: { setActiveTab: (tab: string) =
   const { user, upgrade, planLoading } = useAuth();
   const [loadingPaystack, setLoadingPaystack] = useState(false);
   const [scriptLoaded, setScriptLoaded] = useState(false);
+  const [scriptError, setScriptError] = useState<string | null>(null);
   const [paymentSuccess, setPaymentSuccess] = useState<any>(null);
   const [customPhone, setCustomPhone] = useState('+254701234567');
 
   useEffect(() => {
     if (window.PaystackPop) {
       setScriptLoaded(true);
+      console.log('✓ Paystack script already loaded');
       return;
     }
+
     const script = document.createElement('script');
     script.src = 'https://js.paystack.co/v1/inline.js';
     script.async = true;
-    script.onload = () => setScriptLoaded(true);
-    script.onerror = () => {
-      console.warn('Paystack inline script could not be loaded. Adblocker or offline?');
+    script.type = 'text/javascript';
+
+    script.onload = () => {
+      if (window.PaystackPop) {
+        setScriptLoaded(true);
+        console.log('✓ Paystack script loaded successfully');
+      } else {
+        const error = 'PaystackPop not available after script load';
+        setScriptError(error);
+        console.error(error);
+      }
     };
-    document.body.appendChild(script);
+
+    script.onerror = () => {
+      const error = 'Paystack script failed to load. This may be due to an ad blocker or network issue.';
+      setScriptError(error);
+      console.error(error);
+    };
+
+    document.head.appendChild(script);
+
+    return () => {
+      // Cleanup: Remove script if component unmounts
+      if (script.parentNode) {
+        script.parentNode.removeChild(script);
+      }
+    };
   }, []);
 
   if (planLoading) {
@@ -86,14 +111,26 @@ export function PremiumUpgrade({ setActiveTab }: { setActiveTab: (tab: string) =
 
   const handlePaystackCheckout = () => {
     if (!window.PaystackPop) {
-      alert('Paystack inline script is not loaded yet or blocked by your browser. Using simulated checkout...');
-      simulateSuccess();
+      console.error('PaystackPop not available. Script may be blocked or not loaded.');
+      if (scriptError) {
+        alert(`Payment gateway unavailable: ${scriptError}\n\nPlease disable ad blockers and try again, or use the test button below.`);
+      } else {
+        alert('Paystack gateway is not loaded. Please wait a moment and try again.');
+      }
+      return;
+    }
+
+    if (!PAYSTACK_KEY || PAYSTACK_KEY.includes('pk_test') === false && PAYSTACK_KEY.includes('pk_live') === false) {
+      console.error('Invalid Paystack key:', PAYSTACK_KEY);
+      alert('Payment gateway is not properly configured. Please contact support.');
       return;
     }
 
     setLoadingPaystack(true);
 
     try {
+      console.log('Initializing Paystack with key:', PAYSTACK_KEY.substring(0, 10) + '...');
+
       const handler = window.PaystackPop.setup({
         key: PAYSTACK_KEY,
         email: user?.email || 'customer@footypredict.ai',
@@ -109,6 +146,7 @@ export function PremiumUpgrade({ setActiveTab }: { setActiveTab: (tab: string) =
         },
         callback: async (response: any) => {
           try {
+            console.log('✓ Payment successful, reference:', response.reference);
             await upgrade(response.reference || response.ref || 'paystack-unknown');
             setPaymentSuccess(response);
           } catch (err) {
@@ -118,15 +156,22 @@ export function PremiumUpgrade({ setActiveTab }: { setActiveTab: (tab: string) =
           setLoadingPaystack(false);
         },
         onClose: () => {
+          console.log('Payment popup closed by user');
           setLoadingPaystack(false);
         },
       });
 
+      if (!handler || !handler.openIframe) {
+        throw new Error('Paystack handler initialization failed');
+      }
+
+      console.log('Opening Paystack iframe...');
       handler.openIframe();
     } catch (err) {
-      console.error('Paystack error:', err);
+      console.error('Paystack initialization error:', err);
       setLoadingPaystack(false);
-      alert('Could not initialize Paystack popup. Check your public key or test environment.');
+      const errorMsg = err instanceof Error ? err.message : 'Unknown error';
+      alert(`Payment error: ${errorMsg}\n\nPlease try again or contact support.`);
     }
   };
 
@@ -293,15 +338,25 @@ export function PremiumUpgrade({ setActiveTab }: { setActiveTab: (tab: string) =
             </div>
 
             <div className="space-y-3 pt-2">
+              {scriptError && (
+                <div className="p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg">
+                  <p className="text-xs text-amber-800 dark:text-amber-200">
+                    <span className="font-semibold">⚠️ Gateway Issue:</span> {scriptError}
+                  </p>
+                  <p className="text-xs text-amber-700 dark:text-amber-300 mt-1">
+                    Try disabling ad blockers or use the test button below.
+                  </p>
+                </div>
+              )}
               <Button
                 variant="premium"
-                className="w-full text-base h-13 flex items-center justify-center gap-2 shadow-lg hover:shadow-xl hover:shadow-emerald-500/20 transition-all font-bold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700"
+                className="w-full text-base h-13 flex items-center justify-center gap-2 shadow-lg hover:shadow-xl hover:shadow-emerald-500/20 transition-all font-bold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 disabled:opacity-50 disabled:cursor-not-allowed"
                 onClick={handlePaystackCheckout}
-                disabled={loadingPaystack || !scriptLoaded}
+                disabled={loadingPaystack}
               >
                 {loadingPaystack ? (
                   <><RefreshCw className="w-5 h-5 animate-spin" /> Processing...</>
-                ) : !scriptLoaded ? (
+                ) : !scriptLoaded && !scriptError ? (
                   <><RefreshCw className="w-5 h-5 animate-spin" /> Loading Gateway...</>
                 ) : (
                   <><Sparkles className="w-5 h-5" /> Unlock Premium Now <ExternalLink className="w-4 h-4 ml-1 opacity-80" /></>
