@@ -57,7 +57,7 @@ const Header: React.FC<HeaderProps> = ({ activeSport, onSportChange, searchQuery
                 <h1 className="text-xl font-bold text-white tracking-tight">
                   Score<span className="text-[#00d4ff]">Hub</span>
                 </h1>
-                <p className="text-[10px] text-gray-500 -mt-0.5 tracking-widest uppercase">Live Sports</p>
+                <p className="text-[10px] -mt-0.5 tracking-widest uppercase" style={{ color: 'rgb(141, 197, 255)' }}>Live Sports</p>
               </div>
             </div>
 
