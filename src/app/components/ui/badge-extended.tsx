@@ -13,10 +13,19 @@ const variantClasses: Record<BadgeVariant, string> = {
   destructive: "border-transparent bg-destructive text-white",
   outline: "text-foreground border border-border",
   premium: "border-transparent bg-gradient-to-r from-amber-400 to-orange-500 text-white",
-  success: "border-transparent bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30",
+  success: "border-transparent border",
 };
 
-export function Badge({ className, variant = "default", ...props }: BadgeProps) {
+const variantStyles: Record<BadgeVariant, React.CSSProperties> = {
+  default: {},
+  secondary: {},
+  destructive: {},
+  outline: {},
+  premium: {},
+  success: { backgroundColor: 'rgba(64, 131, 40, 1)', color: 'rgba(255, 255, 255, 1)' },
+};
+
+export function Badge({ className, variant = "default", style, ...props }: BadgeProps & { style?: React.CSSProperties }) {
   return (
     <span
       className={cn(
@@ -24,6 +33,7 @@ export function Badge({ className, variant = "default", ...props }: BadgeProps) 
         variantClasses[variant],
         className
       )}
+      style={{ ...variantStyles[variant], ...style }}
       {...props}
     />
   );

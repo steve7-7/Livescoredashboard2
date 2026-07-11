@@ -27,7 +27,7 @@ interface TabNavigationProps {
 const TabNavigation: React.FC<TabNavigationProps> = ({ activeTab, onChange }) => {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
-      <div className="flex gap-2 p-1.5 bg-white/5 border border-white/10 rounded-2xl w-auto overflow-x-auto backdrop-blur-sm self-stretch">
+      <div className="flex gap-2 p-1.5 border border-white/10 rounded-2xl w-auto overflow-x-auto backdrop-blur-sm self-stretch" style={{ backgroundColor: 'rgba(158, 86, 16, 1)' }}>
         {TABS.map((tab) => (
           <button
             key={tab.key}

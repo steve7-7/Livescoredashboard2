@@ -138,8 +138,8 @@ export function SlideResults({ setActiveTab }: { setActiveTab: (tab: string) => 
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Results & Performance</h1>
-          <p className="text-slate-500 dark:text-slate-400 mt-1">
+          <h1 className="text-2xl font-bold" style={{ color: 'rgba(7, 238, 107, 1)' }}>Results & Performance</h1>
+          <p className="mt-1" style={{ color: 'rgba(255, 255, 255, 1)' }}>
             {isConnected
               ? `Showing ${results.length} live results from BetiGolo API`
               : 'Match results from BetiGolo prediction data'}
