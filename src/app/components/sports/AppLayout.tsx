@@ -85,7 +85,7 @@ const AppLayout: React.FC = () => {
                     {error.split(':')[0]}
                   </span>
                 )}
-                <span className="text-gray-600 ml-auto">Auto-refreshes every 30s</span>
+                <span className="ml-auto" style={{ color: 'rgb(17, 16, 16)' }}>Auto-refreshes every 30s</span>
               </div>
             </div>
 
