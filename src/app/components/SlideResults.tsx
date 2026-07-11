@@ -141,24 +141,30 @@ export function SlideResults({ setActiveTab }: { setActiveTab: (tab: string) => 
           <h1 className="text-2xl font-bold" style={{ color: 'rgba(7, 238, 107, 1)' }}>Results & Performance</h1>
           <p className="mt-1" style={{ color: 'rgba(255, 255, 255, 1)' }}>
             {isConnected
-              ? `Showing ${results.length} live results from BetiGolo API`
-              : 'Match results from BetiGolo prediction data'}
+              ? `Showing ${results.length} ${results.length === 1 ? 'result' : 'results'} from ${results[0]?.source === 'betigolo-api' ? 'BetiGolo API' : 'prediction data'}`
+              : 'Match results from prediction data'}
           </p>
         </div>
         <div className="flex gap-2 flex-wrap">
-          {(['slideshow', 'table', 'raw_api'] as const).map(tab => (
-            <Button
-              key={tab}
-              variant={activeSection === tab ? 'primary' : 'outline'}
-              size="sm"
-              onClick={() => setActiveSection(tab)}
-              className="flex items-center gap-1.5"
-            >
-              {tab === 'slideshow' && 'Slideshow'}
-              {tab === 'table' && 'Full Table'}
-              {tab === 'raw_api' && <><FileJson className="w-3.5 h-3.5" /> API Response</>}
-            </Button>
-          ))}
+          {(() => {
+            const tabs: Array<{ id: 'slideshow' | 'table' | 'raw_api'; label: string; icon?: any }> = [
+              { id: 'slideshow', label: 'Slideshow' },
+              { id: 'table', label: 'Full Table' },
+              { id: 'raw_api', label: 'API Response', icon: FileJson },
+            ];
+            return tabs.map(tab => (
+              <Button
+                key={tab.id}
+                variant={activeSection === tab.id ? 'primary' : 'outline'}
+                size="sm"
+                onClick={() => setActiveSection(tab.id)}
+                className="flex items-center gap-1.5"
+              >
+                {tab.icon && <tab.icon className="w-3.5 h-3.5" />}
+                {tab.label}
+              </Button>
+            ));
+          })()}
         </div>
       </div>
 
@@ -172,13 +178,13 @@ export function SlideResults({ setActiveTab }: { setActiveTab: (tab: string) => 
           className="flex items-center gap-2"
         >
           <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          {loading ? 'Fetching BetiGolo...' : 'Fetch from BetiGolo API'}
+          {loading ? `Fetching ${results[0]?.source === 'betigolo-api' ? 'BetiGolo' : 'API'}...` : `Fetch from ${results[0]?.source === 'betigolo-api' ? 'BetiGolo API' : 'API'}`}
         </Button>
 
         {isConnected && (
           <div className="flex items-center gap-2 text-sm bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 px-3 py-1.5 rounded-full border border-emerald-200 dark:border-emerald-800">
             <Wifi className="w-4 h-4" />
-            Connected — {results.length} results · {winRate}% win rate
+            {`Connected — ${results.length} ${results.length === 1 ? 'result' : 'results'} · ${winRate}% win rate`}
           </div>
         )}
 
@@ -193,24 +199,27 @@ export function SlideResults({ setActiveTab }: { setActiveTab: (tab: string) => 
       {/* Stats Row */}
       {activeSection !== 'raw_api' && results.length > 0 && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {[
-            { label: 'Win Rate', value: `${winRate}%`, icon: BarChart3, color: 'text-blue-500', bg: 'bg-blue-50 dark:bg-blue-900/20' },
-            { label: 'Total Wins', value: totalWins, icon: CheckCircle2, color: 'text-green-500', bg: 'bg-green-50 dark:bg-green-900/20' },
-            { label: 'Total Losses', value: totalLosses, icon: XCircle, color: 'text-red-500', bg: 'bg-red-50 dark:bg-red-900/20' },
-            { label: 'Total P/L', value: `${totalProfit >= 0 ? '+' : ''}${totalProfit.toFixed(2)}u`, icon: TrendingUp, color: totalProfit >= 0 ? 'text-emerald-500' : 'text-red-500', bg: totalProfit >= 0 ? 'bg-emerald-50 dark:bg-emerald-900/20' : 'bg-red-50 dark:bg-red-900/20' },
-          ].map(stat => (
-            <Card key={stat.label}>
-              <CardContent className="p-4 flex items-center gap-3">
-                <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${stat.bg}`}>
-                  <stat.icon className={`w-5 h-5 ${stat.color}`} />
-                </div>
-                <div>
-                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{stat.label}</p>
-                  <p className="text-xl font-bold text-slate-900 dark:text-white">{stat.value}</p>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+          {(() => {
+            const stats = [
+              { label: 'Win Rate', value: `${winRate}%`, icon: BarChart3, color: 'text-blue-500', bg: 'bg-blue-50 dark:bg-blue-900/20' },
+              { label: 'Total Wins', value: String(totalWins), icon: CheckCircle2, color: 'text-green-500', bg: 'bg-green-50 dark:bg-green-900/20' },
+              { label: 'Total Losses', value: String(totalLosses), icon: XCircle, color: 'text-red-500', bg: 'bg-red-50 dark:bg-red-900/20' },
+              { label: 'Total P/L', value: `${totalProfit >= 0 ? '+' : ''}${totalProfit.toFixed(2)}u`, icon: TrendingUp, color: totalProfit >= 0 ? 'text-emerald-500' : 'text-red-500', bg: totalProfit >= 0 ? 'bg-emerald-50 dark:bg-emerald-900/20' : 'bg-red-50 dark:bg-red-900/20' },
+            ];
+            return stats.map(stat => (
+              <Card key={stat.label}>
+                <CardContent className="p-4 flex items-center gap-3">
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${stat.bg}`}>
+                    <stat.icon className={`w-5 h-5 ${stat.color}`} />
+                  </div>
+                  <div>
+                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{stat.label}</p>
+                    <p className="text-xl font-bold text-slate-900 dark:text-white">{stat.value}</p>
+                  </div>
+                </CardContent>
+              </Card>
+            ));
+          })()}
         </div>
       )}
 
@@ -219,7 +228,7 @@ export function SlideResults({ setActiveTab }: { setActiveTab: (tab: string) => 
           <CardContent className="p-10 text-center space-y-3">
             <Server className="w-10 h-10 text-slate-400 mx-auto" />
             <p className="font-semibold text-slate-600 dark:text-slate-400">
-              {error || 'No results loaded'}
+              {error || 'No results loaded from API'}
             </p>
             <Button variant="premium" size="sm" onClick={doFetch}>
               <RefreshCw className="w-4 h-4 mr-2" />
@@ -234,19 +243,26 @@ export function SlideResults({ setActiveTab }: { setActiveTab: (tab: string) => 
         <div className="space-y-4">
           <div className="flex items-center gap-2">
             <Filter className="w-4 h-4 text-slate-400" />
-            {(['all', 'win', 'loss'] as const).map(f => (
-              <button
-                key={f}
-                onClick={() => { setFilter(f); setSlide(0); }}
-                className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors capitalize ${
-                  filter === f
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
-                }`}
-              >
-                {f === 'all' ? 'All Results' : f === 'win' ? '✅ Wins' : '❌ Losses'}
-              </button>
-            ))}
+            {(() => {
+              const filterOptions: Array<{ id: 'all' | 'win' | 'loss'; label: string }> = [
+                { id: 'all', label: 'All Results' },
+                { id: 'win', label: '✅ Wins' },
+                { id: 'loss', label: '❌ Losses' },
+              ];
+              return filterOptions.map(f => (
+                <button
+                  key={f.id}
+                  onClick={() => { setFilter(f.id); setSlide(0); }}
+                  className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors capitalize ${
+                    filter === f.id
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ));
+            })()}
           </div>
 
           {current && (
@@ -262,8 +278,8 @@ export function SlideResults({ setActiveTab }: { setActiveTab: (tab: string) => 
                     : 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400'
                 }`}>
                   {current.outcome === 'win' ? <CheckCircle2 className="w-4 h-4" /> : <XCircle className="w-4 h-4" />}
-                  {current.outcome === 'win' ? 'WIN' : 'LOSS'} — {current.league}
-                  <Badge variant="premium" className="ml-2">BETIGOLO</Badge>
+                  {`${current.outcome.toUpperCase()} — ${current.league}`}
+                  <Badge variant="premium" className="ml-2">{current.source.toUpperCase()}</Badge>
                   <span className="ml-auto text-slate-500 dark:text-slate-400 font-normal text-xs">
                     {current.date}
                   </span>
@@ -289,7 +305,7 @@ export function SlideResults({ setActiveTab }: { setActiveTab: (tab: string) => 
                       </div>
                       <div className="flex items-center justify-center gap-2 mt-1">
                         <Clock className="w-3 h-3 text-slate-400" />
-                        <span className="text-xs text-slate-400">Full Time</span>
+                        <span className="text-xs text-slate-400">{`${current.homeTeam} vs ${current.awayTeam}`}</span>
                       </div>
                     </div>
 
@@ -304,7 +320,7 @@ export function SlideResults({ setActiveTab }: { setActiveTab: (tab: string) => 
                   {/* Details Grid */}
                   <div className="grid grid-cols-3 gap-4 border-t border-slate-100 dark:border-slate-800 pt-4">
                     <div className="text-center">
-                      <p className="text-xs text-slate-500 mb-1">AI Pick</p>
+                      <p className="text-xs text-slate-500 mb-1">{`${current.source === 'betigolo-api' ? 'BetiGolo' : 'AI'} Pick`}</p>
                       <p className="font-semibold text-sm text-slate-800 dark:text-slate-200">{current.prediction}</p>
                     </div>
                     <div className="text-center">
@@ -314,7 +330,7 @@ export function SlideResults({ setActiveTab }: { setActiveTab: (tab: string) => 
                     <div className="text-center">
                       <p className="text-xs text-slate-500 mb-1">P/L</p>
                       <p className={`font-bold text-sm ${current.outcome === 'win' ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
-                        {current.profit} U
+                        {`${current.profit} U`}
                       </p>
                     </div>
                   </div>
@@ -348,22 +364,29 @@ export function SlideResults({ setActiveTab }: { setActiveTab: (tab: string) => 
         <>
           <div className="flex items-center gap-2">
             <Filter className="w-4 h-4 text-slate-400" />
-            {(['all', 'win', 'loss'] as const).map(f => (
-              <button
-                key={f}
-                onClick={() => { setFilter(f); setSlide(0); }}
-                className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors capitalize ${
-                  filter === f
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
-                }`}
-              >
-                {f === 'all' ? 'All Results' : f === 'win' ? '✅ Wins Only' : '❌ Losses Only'}
-              </button>
-            ))}
+            {(() => {
+              const tableFilterOptions: Array<{ id: 'all' | 'win' | 'loss'; label: string }> = [
+                { id: 'all', label: 'All Results' },
+                { id: 'win', label: '✅ Wins Only' },
+                { id: 'loss', label: '❌ Losses Only' },
+              ];
+              return tableFilterOptions.map(f => (
+                <button
+                  key={f.id}
+                  onClick={() => { setFilter(f.id); setSlide(0); }}
+                  className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors capitalize ${
+                    filter === f.id
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ));
+            })()}
             {filter !== 'all' && (
               <span className="text-xs text-slate-400 ml-2">
-                {filteredResults.length} match{filteredResults.length !== 1 ? 'es' : ''} found
+                {`${filteredResults.length} match${filteredResults.length !== 1 ? 'es' : ''} found`}
               </span>
             )}
           </div>
@@ -387,7 +410,7 @@ export function SlideResults({ setActiveTab }: { setActiveTab: (tab: string) => 
                 {filteredResults.length === 0 ? (
                   <tr>
                     <td colSpan={9} className="px-4 py-8 text-center text-slate-500">
-                      {loading ? 'Loading...' : results.length === 0 ? 'No results loaded. Click "Fetch from BetiGolo API".' : 'No matches match the current filter.'}
+                      {loading ? 'Loading...' : results.length === 0 ? 'No results loaded. Click "Fetch from API".' : 'No matches match the current filter.'}
                     </td>
                   </tr>
                 ) : (
@@ -404,7 +427,7 @@ export function SlideResults({ setActiveTab }: { setActiveTab: (tab: string) => 
                       <td className="px-4 py-3 text-slate-600 dark:text-slate-400">{r.league}</td>
                       <td className="px-4 py-3">
                         <span className="font-medium text-slate-700 dark:text-slate-300">{r.prediction}</span>
-                        <Badge variant="premium" className="ml-2 text-[10px]">BETIGOLO</Badge>
+                        <Badge variant="premium" className="ml-2 text-[10px]">{r.source.toUpperCase()}</Badge>
                       </td>
                       <td className="px-4 py-3 text-center font-bold text-slate-900 dark:text-white">
                         {r.homeScore} — {r.awayScore}
@@ -429,17 +452,17 @@ export function SlideResults({ setActiveTab }: { setActiveTab: (tab: string) => 
                       </td>
                       <td className="px-4 py-3 text-center text-slate-700 dark:text-slate-300">{r.odds}</td>
                       <td className={`px-4 py-3 text-center font-semibold ${r.outcome === 'win' ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
-                        <span className="font-bold">{r.profit} U</span>
+                        <span className="font-bold">{`${r.profit} U`}</span>
                         <div className="text-[10px] opacity-60">
                           {r.outcome === 'win'
                             ? `+${((parseFloat(r.odds) - 1) * 1).toFixed(2)}u`
-                            : '-1.00u staked'}
+                            : `-${r.profitNum >= 0 ? r.profitNum.toFixed(2) : '1.00'}u staked`}
                         </div>
                       </td>
                       <td className="px-4 py-3 text-center">
                         {r.outcome === 'win'
-                          ? <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 border border-green-300 dark:border-green-700"><CheckCircle2 className="w-3 h-3" /> W</span>
-                          : <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400 border border-red-300 dark:border-red-700"><XCircle className="w-3 h-3" /> L</span>
+                          ? <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 border border-green-300 dark:border-green-700"><CheckCircle2 className="w-3 h-3" /> {r.outcome.charAt(0).toUpperCase()}</span>
+                          : <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400 border border-red-300 dark:border-red-700"><XCircle className="w-3 h-3" /> {r.outcome.charAt(0).toUpperCase()}</span>
                         }
                       </td>
                     </tr>
@@ -451,22 +474,21 @@ export function SlideResults({ setActiveTab }: { setActiveTab: (tab: string) => 
           {results.length > 0 && (
             <div className="px-4 py-3 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-2">
               <span>
-                {filteredResults.length} of {results.length} shown · {totalWins}W / {totalLosses}L · {winRate}% win rate
+                {`${filteredResults.length} of ${results.length} shown · ${totalWins}W / ${totalLosses}L · ${winRate}% win rate`}
                 {filter !== 'all' && (
                   <span className="ml-2 text-blue-500">
-                    (filtered: {filter === 'win' ? 'wins only' : 'losses only'})
+                    {`(filtered: ${filter === 'win' ? 'wins only' : 'losses only'})`}
                   </span>
                 )}
               </span>
               <span>
-                Avg profit per match:{' '}
+                {`Avg profit per match: `}
                 <span className={`font-bold ${totalProfit / results.length >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                  {totalProfit / results.length >= 0 ? '+' : ''}
-                  {(totalProfit / results.length).toFixed(2)}u
+                  {`${totalProfit / results.length >= 0 ? '+' : ''}${(totalProfit / results.length).toFixed(2)}u`}
                 </span>
                 {' · '}Net P/L:{' '}
                 <span className={`font-bold ${totalProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                  {totalProfit >= 0 ? '+' : ''}{totalProfit.toFixed(2)}u
+                  {`${totalProfit >= 0 ? '+' : ''}${totalProfit.toFixed(2)}u`}
                 </span>
               </span>
             </div>
@@ -505,17 +527,20 @@ export function SlideResults({ setActiveTab }: { setActiveTab: (tab: string) => 
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4 text-[11px]">
-              {[
-                { label: 'Host', icon: Globe, value: 'betigolo-predictions.p.rapidapi.com' },
-                { label: 'Endpoint', icon: Server, value: '/sample' },
-                { label: 'Method', icon: Database, value: 'GET' },
-                { label: 'Auth', icon: ShieldCheck, value: 'x-rapidapi-key' },
-              ].map(m => (
-                <div key={m.label} className="bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2">
-                  <div className="text-slate-400 uppercase tracking-wider font-semibold flex items-center gap-1">{<m.icon className="w-3 h-3" />}{m.label}</div>
-                  <div className="text-slate-700 dark:text-slate-300 font-mono mt-0.5 truncate">{m.value}</div>
-                </div>
-              ))}
+              {(() => {
+                const metadata = [
+                  { label: 'Host', icon: Globe, value: 'betigolo-predictions.p.rapidapi.com' },
+                  { label: 'Endpoint', icon: Server, value: '/sample' },
+                  { label: 'Method', icon: Database, value: 'GET' },
+                  { label: 'Auth', icon: ShieldCheck, value: 'x-rapidapi-key' },
+                ];
+                return metadata.map(m => (
+                  <div key={m.label} className="bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2">
+                    <div className="text-slate-400 uppercase tracking-wider font-semibold flex items-center gap-1">{<m.icon className="w-3 h-3" />}{m.label}</div>
+                    <div className="text-slate-700 dark:text-slate-300 font-mono mt-0.5 truncate">{m.value}</div>
+                  </div>
+                ));
+              })()}
             </div>
 
             {loading && (
@@ -542,7 +567,7 @@ export function SlideResults({ setActiveTab }: { setActiveTab: (tab: string) => 
                     {Array.isArray(rawResponse)
                       ? `${rawResponse.length} items`
                       : typeof rawResponse === 'object'
-                      ? `Object`
+                      ? 'Object'
                       : 'response'
                     }
                   </span>
@@ -608,10 +633,10 @@ export function SlideResults({ setActiveTab }: { setActiveTab: (tab: string) => 
                       ? 'bg-green-50 dark:bg-green-900/10 border-green-200 dark:border-green-800'
                       : 'bg-red-50 dark:bg-red-900/10 border-red-200 dark:border-red-800'
                   }`}>
-                    <div className="font-semibold text-slate-800 dark:text-slate-200 truncate">{r.homeTeam} vs {r.awayTeam}</div>
-                    <div className="text-slate-500 mt-0.5">{r.homeScore}—{r.awayScore} · {r.prediction}</div>
+                    <div className="font-semibold text-slate-800 dark:text-slate-200 truncate">{`${r.homeTeam} vs ${r.awayTeam}`}</div>
+                    <div className="text-slate-500 mt-0.5">{`${r.homeScore}—${r.awayScore} · ${r.prediction}`}</div>
                     <div className={`text-xs font-bold mt-0.5 ${r.outcome === 'win' ? 'text-green-600' : 'text-red-600'}`}>
-                      {r.outcome === 'win' ? '✓ WIN' : '✕ LOSS'} {r.profit}
+                      {`${r.outcome === 'win' ? '✓ WIN' : '✕ LOSS'} ${r.profit}`}
                     </div>
                   </div>
                 ))}
@@ -626,10 +651,10 @@ export function SlideResults({ setActiveTab }: { setActiveTab: (tab: string) => 
           <CardContent className="p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
             <div>
               <h3 className="font-bold text-lg mb-1">Unlock Premium Features</h3>
-              <p className="text-blue-100 text-sm">Get full access to BetiGolo API data, live predictions, and advanced analytics.</p>
+              <p className="text-blue-100 text-sm">{`Get full access to ${results[0]?.source === 'betigolo-api' ? 'BetiGolo API' : 'prediction'} data, live predictions, and advanced analytics.`}</p>
             </div>
             <Button variant="secondary" onClick={() => setActiveTab('premium')} className="shrink-0">
-              Upgrade for KSh 100
+              {`Upgrade for KSh ${100}`}
             </Button>
           </CardContent>
         </Card>
