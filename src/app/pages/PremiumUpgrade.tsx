@@ -198,7 +198,7 @@ export function PremiumUpgrade({ setActiveTab }: { setActiveTab: (tab: string) =
             Unlock Premium Access
           </h1>
           <p className="text-xl text-white max-w-2xl mx-auto leading-relaxed">
-            Get instant access to unlimited expert predictions, premium picks, and advanced features for just <span className="font-bold text-slate-900 dark:text-white">KSh 100</span>.
+            Get instant access to unlimited expert predictions, premium picks, and advanced features for just <span className="font-bold" style={{ color: 'rgb(35, 223, 57)' }}>KSh 100</span>.
           </p>
         </div>
 
