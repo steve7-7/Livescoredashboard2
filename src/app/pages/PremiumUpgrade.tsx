@@ -144,16 +144,13 @@ export function PremiumUpgrade({ setActiveTab }: { setActiveTab: (tab: string) =
             { display_name: 'Plan', variable_name: 'plan', value: 'Daily Premium Pass' },
           ],
         },
-        callback: async (response: any) => {
-          try {
-            console.log('✓ Payment successful, reference:', response.reference);
-            await upgrade(response.reference || response.ref || 'paystack-unknown');
-            setPaymentSuccess(response);
-          } catch (err) {
-            console.error('Failed to save plan to Supabase:', err);
-            setPaymentSuccess(response); // Still show success to user
-          }
+        callback: (response: any) => {
+          console.log('✓ Payment successful, reference:', response.reference);
+          setPaymentSuccess(response);
           setLoadingPaystack(false);
+          upgrade(response.reference || response.ref || 'paystack-unknown').catch(err => {
+            console.error('Failed to save plan to Supabase:', err);
+          });
         },
         onClose: () => {
           console.log('Payment popup closed by user');
