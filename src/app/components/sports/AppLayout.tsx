@@ -23,6 +23,7 @@ import { LeaderboardPage } from '@/app/components/LeaderboardPage';
 import { Settings } from '@/app/pages/Settings';
 import { WebhookSimulator } from '@/app/pages/WebhookSimulator';
 import { SubscriptionManagement } from '@/app/pages/SubscriptionManagement';
+import { SlideResults } from '../SlideResults';
 import { MainTab } from './TabNavigation';
 
 const AppLayout: React.FC = () => {
@@ -104,6 +105,12 @@ const AppLayout: React.FC = () => {
         {activeTab === 'predictions' && (
           <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
             <PredictionsList setActiveTab={setActiveTab} />
+          </div>
+        )}
+
+        {activeTab === 'results' && (
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+            <SlideResults setActiveTab={setActiveTab} />
           </div>
         )}
 

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { getPreviousResults, normalizeBetigoloResult, type BetigoloResult } from '../services/betigoloApi';
 import { useAuth } from '../context/AuthContext';
-import { Button, Card, CardContent, Badge } from '../components/ui';
+import { Button, Card, CardContent, Badge } from './ui';
 import {
   TrendingUp, CheckCircle2, XCircle, BarChart3, Filter,
   ChevronLeft, ChevronRight, RefreshCw, Wifi, WifiOff,

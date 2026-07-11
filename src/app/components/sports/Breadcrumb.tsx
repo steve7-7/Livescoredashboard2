@@ -24,6 +24,9 @@ const Breadcrumb: React.FC<BreadcrumbProps> = ({ activeTab, activeSport }) => {
       case 'predictions':
         breadcrumbs.push({ label: 'Predictions' });
         break;
+      case 'results':
+        breadcrumbs.push({ label: 'Results & Performance' });
+        break;
       case 'leaderboard':
         breadcrumbs.push({ label: 'Leaderboard' });
         break;
