@@ -39,26 +39,21 @@ app.get("/make-server-ed1dd9fb/matches/upcoming", async (c) => {
     const apiKey = Deno.env.get("RAPIDAPI_KEY");
 
     if (!apiKey) {
-      console.log("Error fetching upcoming matches: RAPIDAPI_KEY environment variable not set");
-      return c.json({ error: "API key not configured" }, 500);
+      console.log("⚠️ RAPIDAPI_KEY not configured - returning empty");
+      return c.json([], 200);
     }
 
-    console.log("Fetching upcoming matches from Football Highlights API...");
+    console.log("📡 Fetching upcoming matches...");
 
-    // Get today's date for upcoming matches
     const today = new Date();
     const dateStr = today.toISOString().split('T')[0];
 
-    // Also get tomorrow's matches
     const tomorrow = new Date(today);
     tomorrow.setDate(tomorrow.getDate() + 1);
     const tomorrowStr = tomorrow.toISOString().split('T')[0];
 
-    // Fetch matches for today and tomorrow
     const todayUrl = `https://football-highlights-api.p.rapidapi.com/matches?date=${dateStr}`;
     const tomorrowUrl = `https://football-highlights-api.p.rapidapi.com/matches?date=${tomorrowStr}`;
-
-    console.log(`Fetching upcoming matches from: ${todayUrl} and ${tomorrowUrl}`);
 
     // Fetch both in parallel
     const [todayResponse, tomorrowResponse] = await Promise.all([
@@ -69,7 +64,7 @@ app.get("/make-server-ed1dd9fb/matches/upcoming", async (c) => {
           "x-rapidapi-host": "football-highlights-api.p.rapidapi.com",
           "Content-Type": "application/json",
         },
-      }),
+      }).catch(() => ({ ok: false, status: 0 })),
       fetch(tomorrowUrl, {
         method: "GET",
         headers: {
@@ -77,22 +72,22 @@ app.get("/make-server-ed1dd9fb/matches/upcoming", async (c) => {
           "x-rapidapi-host": "football-highlights-api.p.rapidapi.com",
           "Content-Type": "application/json",
         },
-      }),
+      }).catch(() => ({ ok: false, status: 0 })),
     ]);
 
-    console.log(`Today response status: ${todayResponse.status}, Tomorrow response status: ${tomorrowResponse.status}`);
+    console.log(`📊 Today: ${todayResponse.status}, Tomorrow: ${tomorrowResponse.status}`);
 
-    let allMatches = [];
+    let allMatches: any[] = [];
 
     // Parse today's matches
     if (todayResponse.ok) {
-      const todayText = await todayResponse.text();
       try {
+        const todayText = await todayResponse.text();
         const todayData = JSON.parse(todayText);
         const todayMatches = Array.isArray(todayData) ? todayData : (todayData.data || []);
         allMatches = [...allMatches, ...todayMatches];
       } catch (e) {
-        console.log('Error parsing today matches:', e);
+        console.log('⚠️ Error parsing today:', e);
       }
     }
 
@@ -104,17 +99,15 @@ app.get("/make-server-ed1dd9fb/matches/upcoming", async (c) => {
         const tomorrowMatches = Array.isArray(tomorrowData) ? tomorrowData : (tomorrowData.data || []);
         allMatches = [...allMatches, ...tomorrowMatches];
       } catch (e) {
-        console.log('Error parsing tomorrow matches:', e);
+        console.log('⚠️ Error parsing tomorrow:', e);
       }
     }
 
-    console.log(`Combined total matches: ${allMatches.length}`);
-
-    // Return combined data
+    console.log(`✅ Got ${allMatches.length} upcoming matches`);
     return c.json(allMatches);
   } catch (error) {
-    console.log(`Exception while fetching upcoming matches: ${error}`);
-    return c.json({ error: "Failed to fetch upcoming matches", details: String(error) }, 500);
+    console.error(`❌ Exception: ${error}`);
+    return c.json([], 200);
   }
 });
 
@@ -124,19 +117,15 @@ app.get("/make-server-ed1dd9fb/matches/live", async (c) => {
     const apiKey = Deno.env.get("RAPIDAPI_KEY");
 
     if (!apiKey) {
-      console.log("Error fetching live matches: RAPIDAPI_KEY environment variable not set");
-      return c.json({ error: "API key not configured" }, 500);
+      console.log("⚠️ RAPIDAPI_KEY not configured - returning demo data");
+      return c.json([], 200);
     }
 
-    console.log("Fetching from Football Highlights API...");
+    console.log("📡 Fetching live matches from API...");
 
-    // Get today's date in YYYY-MM-DD format
     const today = new Date();
     const dateStr = today.toISOString().split('T')[0];
-
-    // Fetch all matches for today - try without limit first, fallback to high limit
-    let url = `https://football-highlights-api.p.rapidapi.com/matches?date=${dateStr}`;
-    console.log(`Fetching all matches from: ${url}`);
+    const url = `https://football-highlights-api.p.rapidapi.com/matches?date=${dateStr}`;
 
     const response = await fetch(url, {
       method: "GET",
@@ -147,96 +136,40 @@ app.get("/make-server-ed1dd9fb/matches/live", async (c) => {
       },
     });
 
-    console.log(`Football Highlights API response status: ${response.status}`);
+    console.log(`📊 API Response: ${response.status}`);
+
+    // Handle rate limit and quota errors gracefully
+    if (response.status === 429) {
+      console.warn("⚠️ API Rate Limit (429) - Daily quota exceeded. Upgrade at https://rapidapi.com/");
+      return c.json([], 200); // Return empty, frontend uses demo data
+    }
+
+    if (response.status === 503) {
+      console.warn("⚠️ API Service Unavailable (503)");
+      return c.json([], 200);
+    }
 
     if (!response.ok) {
       const errorText = await response.text();
-      console.log(`Error fetching live matches from API: ${response.status} - ${errorText}`);
-      return c.json({ error: `API request failed: ${response.status}`, details: errorText }, response.status);
+      console.error(`❌ API Error ${response.status}: ${errorText}`);
+      return c.json([], 200); // Always return 200 with empty data for graceful fallback
     }
 
-    const contentType = response.headers.get("content-type");
     const responseText = await response.text();
+    let data = [];
 
-    let data;
     try {
-      if (contentType?.includes("application/json") || responseText.trim().startsWith("{") || responseText.trim().startsWith("[")) {
-        data = JSON.parse(responseText);
-        const matchCount = Array.isArray(data) ? data.length : (data.data?.length || data.matches?.length || 'unknown');
-        console.log(`Successfully fetched ${matchCount} matches from API`);
-      } else {
-        console.log(`Non-JSON response received. Content type: ${contentType}`);
-        return c.json({
-          error: "Invalid API response format",
-          message: "The API returned an unexpected response format."
-        }, 200);
-      }
-    } catch (parseError) {
-      console.log(`Failed to parse response: ${parseError}`);
-      return c.json({
-        error: "Failed to parse response",
-        details: String(parseError),
-        message: "Unable to process the data. Please try again later."
-      }, 200);
+      const parsed = JSON.parse(responseText);
+      data = Array.isArray(parsed) ? parsed : (parsed.data || []);
+      console.log(`✅ Got ${data.length} matches from API`);
+    } catch (e) {
+      console.error(`❌ Parse error: ${e}`);
     }
 
     return c.json(data);
   } catch (error) {
-    console.log(`Exception while fetching live matches: ${error}`);
-    return c.json({ error: "Failed to fetch live matches", details: String(error) }, 500);
-  }
-});
-
-    const response = await fetch(url, {
-      method: "GET",
-      headers: {
-        "x-rapidapi-key": apiKey,
-        "x-rapidapi-host": "football-highlights-api.p.rapidapi.com",
-        "Content-Type": "application/json",
-      },
-    });
-
-    console.log(`Football Highlights API response status: ${response.status}`);
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.log(`Error fetching matches from API: ${response.status} - ${errorText}`);
-      return c.json({ error: `API request failed: ${response.status}`, details: errorText }, response.status);
-    }
-
-    const contentType = response.headers.get("content-type");
-    console.log(`Response content-type: ${contentType}`);
-
-    let data;
-    try {
-      const responseText = await response.text();
-      console.log(`Raw response (first 500 chars): ${responseText.substring(0, 500)}`);
-
-      if (contentType?.includes("application/json") || responseText.trim().startsWith("{") || responseText.trim().startsWith("[")) {
-        data = JSON.parse(responseText);
-        const matchCount = Array.isArray(data) ? data.length : (data.data?.length || data.matches?.length || 'unknown');
-        console.log(`Successfully fetched ${matchCount} matches from API`);
-        console.log(`Sample data:`, JSON.stringify(data).substring(0, 300));
-      } else {
-        console.log(`Non-JSON response received. Content type: ${contentType}`);
-        return c.json({
-          error: "Invalid API response format",
-          message: "The API returned an unexpected response format."
-        }, 200);
-      }
-    } catch (parseError) {
-      console.log(`Failed to parse response: ${parseError}`);
-      return c.json({
-        error: "Failed to parse response",
-        details: String(parseError),
-        message: "Unable to process the data. Please try again later."
-      }, 200);
-    }
-
-    return c.json(data);
-  } catch (error) {
-    console.log(`Exception while fetching matches: ${error}`);
-    return c.json({ error: "Failed to fetch matches", details: String(error) }, 500);
+    console.error(`❌ Exception: ${error}`);
+    return c.json([], 200); // Graceful fallback
   }
 });
 
@@ -246,11 +179,11 @@ app.get("/make-server-ed1dd9fb/news", async (c) => {
     const apiKey = Deno.env.get("RAPIDAPI_KEY");
 
     if (!apiKey) {
-      console.log("Error fetching news: RAPIDAPI_KEY environment variable not set");
-      return c.json({ error: "API key not configured" }, 500);
+      console.log("⚠️ RAPIDAPI_KEY not configured");
+      return c.json([], 200);
     }
 
-    console.log("Fetching football news from Football API...");
+    console.log("📡 Fetching football news...");
 
     const url = `https://football-api12.p.rapidapi.com/players/news`;
 
@@ -263,53 +196,35 @@ app.get("/make-server-ed1dd9fb/news", async (c) => {
       },
     });
 
-    console.log(`Football News API response status: ${response.status}`);
+    console.log(`📊 News API: ${response.status}`);
+
+    // Handle rate limits gracefully
+    if (response.status === 429) {
+      console.warn("⚠️ News API Rate Limit (429)");
+      return c.json([], 200);
+    }
 
     if (!response.ok) {
       const errorText = await response.text();
-      console.log(`Error fetching news from API: ${response.status} - ${errorText}`);
-      return c.json({
-        error: `News API request failed with status ${response.status}`,
-        details: errorText
-      }, 200);
+      console.error(`❌ News API ${response.status}: ${errorText}`);
+      return c.json([], 200);
     }
 
-    const contentType = response.headers.get("content-type");
     const responseText = await response.text();
-    console.log(`News response (first 500 chars):`, responseText.substring(0, 500));
+    let data = [];
 
-    let data;
     try {
-      if (contentType?.includes("application/json") || responseText.trim().startsWith("{") || responseText.trim().startsWith("[")) {
-        data = JSON.parse(responseText);
-        console.log(`Successfully fetched news data`);
-      } else {
-        console.log(`Non-JSON response received. Content type: ${contentType}`);
-        return c.json({
-          error: "Invalid API response format",
-          message: "The news API returned an unexpected response format."
-        }, 200);
-      }
-    } catch (parseError) {
-      console.log(`Failed to parse news response: ${parseError}`);
-      return c.json({
-        error: "Failed to parse news response",
-        details: String(parseError),
-        message: "Unable to process the news data."
-      }, 200);
+      const parsed = JSON.parse(responseText);
+      data = Array.isArray(parsed) ? parsed : (parsed.news || parsed.data || []);
+      console.log(`✅ Got ${data.length} news items`);
+    } catch (e) {
+      console.error(`❌ Parse error: ${e}`);
     }
 
-    return c.json({
-      success: true,
-      news: data
-    });
+    return c.json(data);
   } catch (error) {
-    console.log(`Exception while fetching news: ${error}`);
-    return c.json({
-      error: "Failed to fetch news",
-      details: String(error),
-      message: "An error occurred while trying to fetch news."
-    }, 200);
+    console.error(`❌ Exception: ${error}`);
+    return c.json([], 200);
   }
 });
 
