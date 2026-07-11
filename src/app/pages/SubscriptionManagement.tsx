@@ -1,51 +1,78 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { supabase } from '@/lib/supabase';
 import { Button, Card, CardContent, CardHeader, CardTitle, Badge } from '../components/ui';
 import { Crown, CreditCard, Trash2, AlertCircle, Clock } from 'lucide-react';
 import { format, addHours } from 'date-fns';
+
+interface PaymentRecord {
+  id: string;
+  date: Date;
+  amount: number;
+  status: string;
+  reference: string;
+}
 
 export function SubscriptionManagement({ setActiveTab }: { setActiveTab: (tab: string) => void }) {
   const { user } = useAuth();
   const [isCancelling, setIsCancelling] = useState(false);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
-  const [subscriptionHistory, setSubscriptionHistory] = useState<any[]>([]);
+  const [subscriptionHistory, setSubscriptionHistory] = useState<PaymentRecord[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(true);
 
   const isPremium = user?.plan === 'premium';
 
-  // Simulate subscription metadata for daily pass
-  const startedAt = new Date(Date.now() - 1000 * 60 * 60 * 2); // 2 hours ago
-  const expiresAt = addHours(startedAt, 24);
+  const expiresAt = user?.plan_expires_at ? new Date(user.plan_expires_at) : addHours(new Date(), 24);
+  const startedAt = new Date(Date.now() - 1000 * 60 * 60 * 2);
 
   const subscription = {
     plan: 'Premium Daily Pass',
     status: isPremium ? 'active' : 'inactive',
-    expiresAt: expiresAt,
-    startedAt: startedAt,
+    expiresAt,
+    startedAt,
     amount: 100,
     currency: 'KES',
-    paymentMethod: 'M-Pesa',
+    paymentMethod: 'Paystack',
     reference: 'FP_DAY_8923741'
   };
 
   useEffect(() => {
-    // Simulate payment history
-    setSubscriptionHistory([
-      {
-        id: 1,
-        date: new Date(Date.now() - 1000 * 60 * 60 * 2),
-        amount: 100,
-        status: 'success',
-        reference: 'FP_DAY_8923741'
-      },
-      {
-        id: 2,
-        date: new Date(Date.now() - 1000 * 60 * 60 * 26),
-        amount: 100,
-        status: 'success',
-        reference: 'FP_DAY_7812390'
+    const loadPaymentHistory = async () => {
+      if (!user) {
+        setLoadingHistory(false);
+        return;
       }
-    ]);
-  }, []);
+
+      try {
+        const { data, error } = await supabase
+          .from('payment_logs')
+          .select('id, amount, status, reference, created_at')
+          .eq('user_id', user.id)
+          .eq('status', 'success')
+          .order('created_at', { ascending: false })
+          .limit(10);
+
+        if (error) throw error;
+
+        const formatted: PaymentRecord[] = (data || []).map(record => ({
+          id: record.id,
+          date: new Date(record.created_at),
+          amount: record.amount,
+          status: record.status,
+          reference: record.reference
+        }));
+
+        setSubscriptionHistory(formatted);
+      } catch (error) {
+        console.error('Failed to load payment history:', error);
+        setSubscriptionHistory([]);
+      } finally {
+        setLoadingHistory(false);
+      }
+    };
+
+    loadPaymentHistory();
+  }, [user]);
 
   const handleCancelSubscription = () => {
     setIsCancelling(true);
@@ -162,11 +189,13 @@ export function SubscriptionManagement({ setActiveTab }: { setActiveTab: (tab: s
         </CardHeader>
         <CardContent>
           <div className="space-y-3">
-            {subscriptionHistory.length === 0 ? (
+            {loadingHistory ? (
+              <p className="text-sm text-slate-500 text-center py-6">Loading payment history...</p>
+            ) : subscriptionHistory.length === 0 ? (
               <p className="text-sm text-slate-500 text-center py-6">No payment history yet.</p>
             ) : (
-              subscriptionHistory.map((payment, i) => (
-                <div key={i} className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4 last:border-0 last:pb-0">
+              subscriptionHistory.map((payment) => (
+                <div key={payment.id} className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4 last:border-0 last:pb-0">
                   <div className="flex items-center gap-4">
                     <div className="w-9 h-9 bg-emerald-100 dark:bg-emerald-900 rounded-2xl flex items-center justify-center text-emerald-600">
                       <CreditCard className="w-4 h-4" />
