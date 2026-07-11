@@ -24,6 +24,7 @@ import { Settings } from '@/app/pages/Settings';
 import { WebhookSimulator } from '@/app/pages/WebhookSimulator';
 import { SubscriptionManagement } from '@/app/pages/SubscriptionManagement';
 import { SlideResults } from '../SlideResults';
+import { RecentResultsSlider } from '../RecentResultsSlider';
 import { MainTab } from './TabNavigation';
 
 const AppLayout: React.FC = () => {
@@ -90,6 +91,8 @@ const AppLayout: React.FC = () => {
                 <span className="ml-auto" style={{ color: 'rgb(17, 16, 16)' }}>Auto-refreshes every 30s</span>
               </div>
             </div>
+
+            <RecentResultsSlider />
 
             <HeroSection featuredMatches={simulatedMatches} onMatchClick={setSelectedMatch} />
             <StatsBar />

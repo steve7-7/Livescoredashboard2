@@ -1,0 +1,177 @@
+import React, { useEffect, useRef, useCallback } from 'react';
+import { ChevronLeft, ChevronRight, CheckCircle2, XCircle } from 'lucide-react';
+import { getPreviousResults, normalizeBetigoloResult, type BetigoloResult } from '../services/betigoloApi';
+import { useState } from 'react';
+
+interface ResultCard {
+  id: string;
+  homeTeam: string;
+  awayTeam: string;
+  homeScore: number;
+  awayScore: number;
+  prediction: string;
+  outcome: 'win' | 'loss' | 'push';
+  league: string;
+}
+
+export function RecentResultsSlider() {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const prevBtnRef = useRef<HTMLButtonElement>(null);
+  const nextBtnRef = useRef<HTMLButtonElement>(null);
+  const [results, setResults] = useState<ResultCard[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchResults = async () => {
+      try {
+        const res = await getPreviousResults();
+        if (res.data && res.data.length > 0) {
+          const normalized = res.data.slice(0, 12).map((r: BetigoloResult, i: number) => {
+            const n = normalizeBetigoloResult(r, i);
+            return {
+              id: n.id,
+              homeTeam: n.homeTeam,
+              awayTeam: n.awayTeam,
+              homeScore: n.homeScore,
+              awayScore: n.awayScore,
+              prediction: n.prediction,
+              outcome: n.outcome,
+              league: n.league,
+            };
+          });
+          setResults(normalized);
+        }
+      } catch (e) {
+        console.error('Failed to load recent results:', e);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchResults();
+  }, []);
+
+  const scroll = useCallback((direction: 'left' | 'right') => {
+    if (trackRef.current) {
+      const scrollAmount = 210 * 2;
+      trackRef.current.scrollBy({
+        left: direction === 'right' ? scrollAmount : -scrollAmount,
+        behavior: 'smooth',
+      });
+    }
+  }, []);
+
+  useEffect(() => {
+    const handlePrev = () => scroll('left');
+    const handleNext = () => scroll('right');
+
+    const prevBtn = prevBtnRef.current;
+    const nextBtn = nextBtnRef.current;
+
+    if (prevBtn) prevBtn.addEventListener('click', handlePrev);
+    if (nextBtn) nextBtn.addEventListener('click', handleNext);
+
+    return () => {
+      if (prevBtn) prevBtn.removeEventListener('click', handlePrev);
+      if (nextBtn) nextBtn.removeEventListener('click', handleNext);
+    };
+  }, [scroll]);
+
+  if (loading || results.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="w-full bg-slate-950 dark:bg-slate-950 py-3 px-4 border-b border-slate-900 dark:border-slate-800 overflow-hidden relative group">
+      {/* Header and Controls */}
+      <div className="max-w-7xl mx-auto flex items-center justify-between mb-3">
+        <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          Recent Results & Picks
+        </span>
+        <div className="flex gap-1">
+          <button
+            ref={prevBtnRef}
+            className="p-1.5 rounded bg-slate-900 dark:bg-slate-800 border border-slate-800 dark:border-slate-700 text-slate-400 hover:text-white dark:hover:text-slate-200 transition-colors"
+            aria-label="Scroll left"
+          >
+            <ChevronLeft className="w-3.5 h-3.5" />
+          </button>
+          <button
+            ref={nextBtnRef}
+            className="p-1.5 rounded bg-slate-900 dark:bg-slate-800 border border-slate-800 dark:border-slate-700 text-slate-400 hover:text-white dark:hover:text-slate-200 transition-colors"
+            aria-label="Scroll right"
+          >
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Sliding Track */}
+      <div
+        ref={trackRef}
+        className="max-w-7xl mx-auto flex gap-3 overflow-x-auto scroll-smooth scrollbar-hide snap-x snap-mandatory"
+      >
+        {results.map((result) => (
+          <div
+            key={result.id}
+            className="flex-shrink-0 w-48 bg-slate-900 dark:bg-slate-900 border border-slate-800/80 dark:border-slate-700/80 rounded-lg p-3 snap-start hover:border-slate-700 dark:hover:border-slate-600 transition-colors cursor-pointer group"
+          >
+            <div className="space-y-2">
+              {/* Match Score */}
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5 text-xs font-semibold">
+                  <span className="font-bold text-slate-200 dark:text-white text-sm">
+                    {result.homeTeam.slice(0, 3).toUpperCase()}
+                  </span>
+                  <span className="text-slate-400 dark:text-slate-500">
+                    {result.homeScore} - {result.awayScore}
+                  </span>
+                  <span className="font-bold text-slate-400 dark:text-slate-500 text-sm">
+                    {result.awayTeam.slice(0, 3).toUpperCase()}
+                  </span>
+                </div>
+                <span
+                  className={`h-5 w-5 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 ${
+                    result.outcome === 'win'
+                      ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-400'
+                      : 'bg-red-500/10 border border-red-500/30 text-red-400'
+                  }`}
+                >
+                  {result.outcome === 'win' ? (
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                  ) : (
+                    <XCircle className="w-3.5 h-3.5" />
+                  )}
+                </span>
+              </div>
+
+              {/* Prediction */}
+              <div className="space-y-1">
+                <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                  Pick:{' '}
+                  <span className="text-cyan-400 dark:text-cyan-400 font-medium">
+                    {result.prediction}
+                  </span>
+                </p>
+                <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                  {result.league}
+                </p>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Scrollbar Hide Styles */}
+      <style>{`
+        .scrollbar-hide::-webkit-scrollbar {
+          display: none;
+        }
+        .scrollbar-hide {
+          -ms-overflow-style: none;
+          scrollbar-width: none;
+        }
+      `}</style>
+    </div>
+  );
+}
