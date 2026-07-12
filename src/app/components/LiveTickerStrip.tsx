@@ -70,6 +70,17 @@ export function LiveTickerStrip() {
     };
   };
 
+  const fetchFromBackend = async () => {
+    try {
+      const response = await fetch('http://localhost:3001/api/betigolo/history');
+      if (!response.ok) throw new Error(`Backend error: ${response.status}`);
+      return await response.json();
+    } catch (error) {
+      console.warn('Backend endpoint unavailable, falling back to client fetch:', error);
+      return null;
+    }
+  };
+
   useEffect(() => {
     const fetchTickerData = async () => {
       try {
@@ -80,8 +91,15 @@ export function LiveTickerStrip() {
 
         const tickerMatches: TickerMatch[] = [];
 
-        // Add Betigolo history first (if available)
-        if (historyRes.data && historyRes.data.length > 0) {
+        // Try to fetch from backend endpoint first
+        const backendData = await fetchFromBackend();
+        if (backendData && Array.isArray(backendData)) {
+          const betigoloMatches = backendData.slice(0, 5).map((data: any, idx: number) =>
+            formatBetigoloMatch(data, idx)
+          );
+          tickerMatches.push(...betigoloMatches);
+        } else if (historyRes.data && historyRes.data.length > 0) {
+          // Fallback to client fetch if backend is unavailable
           const betigoloMatches = historyRes.data.slice(0, 5).map(formatBetigoloMatch);
           tickerMatches.push(...betigoloMatches);
         }
