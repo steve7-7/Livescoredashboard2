@@ -21,6 +21,7 @@ export function RecentResultsSlider() {
   const [results, setResults] = useState<ResultCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [autoScroll, setAutoScroll] = useState(true);
 
   useEffect(() => {
     const fetchResults = async () => {
@@ -90,30 +91,38 @@ export function RecentResultsSlider() {
   }, [scroll]);
 
   useEffect(() => {
-    if (results.length === 0) return;
+    if (results.length === 0 || !autoScroll) return;
 
     const totalSlides = results.length;
     const interval = setInterval(() => {
       setCurrentIndex((prevIndex) =>
         prevIndex === totalSlides - 1 ? 0 : prevIndex + 1
       );
-    }, 3000);
+    }, 4000);
 
     return () => clearInterval(interval);
-  }, [results.length]);
+  }, [results.length, autoScroll]);
+
+  const handleMouseEnter = () => setAutoScroll(false);
+  const handleMouseLeave = () => setAutoScroll(true);
 
   if (loading || results.length === 0) {
     return null;
   }
 
   return (
-    <div className="w-full py-3 px-4 overflow-hidden relative group" style={{ backgroundColor: 'rgba(74, 74, 74, 0)', borderBottomColor: 'rgba(74, 74, 74, 0)', borderBottomWidth: '1px', borderBottomStyle: 'solid', textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>
+    <div
+      className="w-full py-3 px-4 overflow-hidden relative group"
+      style={{ backgroundColor: 'rgba(74, 74, 74, 0)', borderBottomColor: 'rgba(74, 74, 74, 0)', borderBottomWidth: '1px', borderBottomStyle: 'solid', textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
+    >
       {/* Header and Controls */}
       <div className="max-w-7xl mx-auto flex items-center justify-between mb-3">
         <span className="text-xs font-bold uppercase tracking-wider text-white">
           Recent Results & Picks
         </span>
-        <div className="flex gap-1">
+        <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
           <button
             ref={prevBtnRef}
             className="p-1.5 rounded bg-slate-900 dark:bg-slate-800 border border-slate-800 dark:border-slate-700 text-slate-400 hover:text-white dark:hover:text-slate-200 transition-colors"
