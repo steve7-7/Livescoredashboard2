@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { TrendingUp, Filter, Clock, Zap, CheckCircle, AlertCircle } from 'lucide-react';
+import { TrendingUp, Filter, Clock, Zap, CheckCircle, AlertCircle, Lock } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 interface SureBet {
@@ -235,10 +235,22 @@ export const SureBets: React.FC = () => {
             <motion.div
               key={bet.id}
               variants={itemVariants}
-              className="bg-slate-800/30 border border-slate-700 rounded-lg overflow-hidden hover:border-slate-600 transition-colors"
-              whileHover={{ y: -2 }}
+              className={`bg-slate-800/30 border rounded-lg overflow-hidden transition-colors ${
+                bet.status === 'upcoming'
+                  ? 'border-slate-700/50 opacity-60 cursor-not-allowed'
+                  : 'border-slate-700 hover:border-slate-600'
+              }`}
+              whileHover={bet.status !== 'upcoming' ? { y: -2 } : {}}
             >
-              <div className="p-6">
+              <div className={`p-6 ${bet.status === 'upcoming' ? 'relative' : ''}`}>
+                {bet.status === 'upcoming' && (
+                  <div className="absolute inset-0 bg-gradient-to-r from-slate-950/50 to-slate-900/30 flex items-center justify-center rounded-lg backdrop-blur-sm pointer-events-none z-10">
+                    <div className="text-center">
+                      <Lock className="h-8 w-8 text-slate-400 mx-auto mb-2" />
+                      <p className="text-sm font-semibold text-slate-300">Locked Until Live</p>
+                    </div>
+                  </div>
+                )}
                 {/* Top Row: Info & Badge */}
                 <div className="flex items-start justify-between mb-4">
                   <div>
