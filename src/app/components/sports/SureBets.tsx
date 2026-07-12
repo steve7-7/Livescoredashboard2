@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
-import { TrendingUp, Filter, Clock, Zap, CheckCircle, AlertCircle, Lock } from 'lucide-react';
+import { TrendingUp, Filter, Clock, Zap, CheckCircle, AlertCircle, Lock, Crown } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { useAuth } from '@/app/context/AuthContext';
 
 interface SureBet {
   id: string;
@@ -53,8 +54,11 @@ const getPredictionLabel = (prediction: string) => {
 };
 
 export const SureBets: React.FC = () => {
+  const { user } = useAuth();
+  const isPremium = user?.plan === 'premium';
+
   const [filterConfidence, setFilterConfidence] = useState<'all' | 'high' | 'very-high'>('all');
-  const [filterStatus, setFilterStatus] = useState<'all' | 'upcoming' | 'live' | 'finished'>('upcoming');
+  const [filterStatus, setFilterStatus] = useState<'all' | 'upcoming' | 'live' | 'finished'>(isPremium ? 'upcoming' : 'live');
 
   const sureBets: SureBet[] = useMemo(
     () => [
@@ -206,16 +210,32 @@ export const SureBets: React.FC = () => {
           <option value="very-high">Very High (92%+)</option>
         </select>
 
-        <select
-          value={filterStatus}
-          onChange={(e) => setFilterStatus(e.target.value as any)}
-          className="px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:outline-none focus:border-cyan-500"
-        >
-          <option value="all">All Statuses</option>
-          <option value="upcoming">Upcoming</option>
-          <option value="live">Live</option>
-          <option value="finished">Finished</option>
-        </select>
+        <div className="relative">
+          <select
+            value={filterStatus}
+            onChange={(e) => setFilterStatus(e.target.value as any)}
+            className="px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:outline-none focus:border-cyan-500"
+          >
+            <option value="all">All Statuses</option>
+            {isPremium ? (
+              <>
+                <option value="upcoming">Upcoming</option>
+                <option value="live">Live</option>
+                <option value="finished">Finished</option>
+              </>
+            ) : (
+              <>
+                <option value="live">Live</option>
+                <option value="finished">Finished</option>
+              </>
+            )}
+          </select>
+          {!isPremium && (
+            <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
+              <Crown className="h-4 w-4 text-amber-400" />
+            </div>
+          )}
+        </div>
       </motion.div>
 
       {/* Sure Bets List */}
@@ -246,8 +266,18 @@ export const SureBets: React.FC = () => {
                 {bet.status === 'upcoming' && (
                   <div className="absolute inset-0 bg-gradient-to-r from-slate-950/50 to-slate-900/30 flex items-center justify-center rounded-lg backdrop-blur-sm pointer-events-none z-10">
                     <div className="text-center">
-                      <Lock className="h-8 w-8 text-slate-400 mx-auto mb-2" />
-                      <p className="text-sm font-semibold text-slate-300">Locked Until Live</p>
+                      {isPremium ? (
+                        <>
+                          <Lock className="h-8 w-8 text-slate-400 mx-auto mb-2" />
+                          <p className="text-sm font-semibold text-slate-300">Locked Until Live</p>
+                        </>
+                      ) : (
+                        <>
+                          <Crown className="h-8 w-8 text-amber-400 mx-auto mb-2" />
+                          <p className="text-sm font-semibold text-slate-300">Premium Only</p>
+                          <p className="text-xs text-slate-400 mt-1">Upgrade to see upcoming</p>
+                        </>
+                      )}
                     </div>
                   </div>
                 )}
