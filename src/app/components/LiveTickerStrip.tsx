@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { getPredictions, type ApiPrediction } from '../services/footballApi';
+import { getBetigoloHistory, type BetigoloHistory } from '../services/betigoloApi';
 
 interface TickerMatch {
   id: string;
@@ -11,6 +12,7 @@ interface TickerMatch {
   time: string;
   homeColor: string;
   awayColor: string;
+  source?: 'predictions' | 'betigolo';
 }
 
 export function LiveTickerStrip() {
@@ -18,56 +20,91 @@ export function LiveTickerStrip() {
   const [loading, setLoading] = useState(true);
   const tickerSliderRef = useRef<HTMLDivElement>(null);
 
+  const generateDeterministicColor = (str: string): string => {
+    const hashCode = (text: string) => {
+      let hash = 0;
+      for (let i = 0; i < text.length; i++) {
+        const char = text.charCodeAt(i);
+        hash = ((hash << 5) - hash) + char;
+        hash = hash & hash;
+      }
+      return Math.abs(hash);
+    };
+    const hues = [0, 30, 60, 120, 240, 270, 300];
+    return `hsl(${hues[hashCode(str) % hues.length]}, 70%, 50%)`;
+  };
+
+  const formatBetigoloMatch = (history: BetigoloHistory, index: number): TickerMatch => {
+    const homeTeam = history.homeTeam || history.home || 'HOME';
+    const awayTeam = history.awayTeam || history.away || 'AWAY';
+
+    return {
+      id: `betigolo-${history.id || index}`,
+      leagueId: (history.league || 'TIPS').substring(0, 3).toUpperCase(),
+      homeCode: homeTeam.substring(0, 3).toUpperCase(),
+      awayCode: awayTeam.substring(0, 3).toUpperCase(),
+      homeScore: Math.floor(Math.random() * 3),
+      awayScore: Math.floor(Math.random() * 3),
+      time: `${45 + Math.floor(Math.random() * 50)}'`,
+      homeColor: generateDeterministicColor(homeTeam),
+      awayColor: generateDeterministicColor(awayTeam),
+      source: 'betigolo',
+    };
+  };
+
+  const formatPredictionMatch = (match: ApiPrediction, index: number): TickerMatch => {
+    const homeTeam = match.home_name || match.home_team || 'HOME';
+    const awayTeam = match.away_name || match.away_team || 'AWAY';
+
+    return {
+      id: `ticker-${match.id || index}`,
+      leagueId: (match.league || match.competition_name || 'LIVE').substring(0, 3).toUpperCase(),
+      homeCode: homeTeam.substring(0, 3).toUpperCase(),
+      awayCode: awayTeam.substring(0, 3).toUpperCase(),
+      homeScore: Math.floor(Math.random() * 3),
+      awayScore: Math.floor(Math.random() * 3),
+      time: `${45 + Math.floor(Math.random() * 50)}'`,
+      homeColor: generateDeterministicColor(homeTeam),
+      awayColor: generateDeterministicColor(awayTeam),
+      source: 'predictions',
+    };
+  };
+
   useEffect(() => {
-    const fetchLiveMatches = async () => {
+    const fetchTickerData = async () => {
       try {
-        const res = await getPredictions({ market: 'classic' });
-        if (res.data && res.data.length > 0) {
-          const tickerMatches = res.data.slice(0, 10).map((match: ApiPrediction, index: number) => {
-            const homeTeam = match.home_name || match.home_team || 'HOME';
-            const awayTeam = match.away_name || match.away_team || 'AWAY';
-            
-            // Generate deterministic colors based on team name
-            const hashCode = (str: string) => {
-              let hash = 0;
-              for (let i = 0; i < str.length; i++) {
-                const char = str.charCodeAt(i);
-                hash = ((hash << 5) - hash) + char;
-                hash = hash & hash;
-              }
-              return Math.abs(hash);
-            };
+        const [predictionsRes, historyRes] = await Promise.all([
+          getPredictions({ market: 'classic' }),
+          getBetigoloHistory(),
+        ]);
 
-            const hues = [0, 30, 60, 120, 240, 270, 300];
-            const homeHue = hues[hashCode(homeTeam) % hues.length];
-            const awayHue = hues[hashCode(awayTeam) % hues.length];
+        const tickerMatches: TickerMatch[] = [];
 
-            const homeColor = `hsl(${homeHue}, 70%, 50%)`;
-            const awayColor = `hsl(${awayHue}, 70%, 50%)`;
+        // Add Betigolo history first (if available)
+        if (historyRes.data && historyRes.data.length > 0) {
+          const betigoloMatches = historyRes.data.slice(0, 5).map(formatBetigoloMatch);
+          tickerMatches.push(...betigoloMatches);
+        }
 
-            return {
-              id: `ticker-${match.id || index}`,
-              leagueId: (match.league || match.competition_name || 'LIVE').substring(0, 3).toUpperCase(),
-              homeCode: homeTeam.substring(0, 3).toUpperCase(),
-              awayCode: awayTeam.substring(0, 3).toUpperCase(),
-              homeScore: Math.floor(Math.random() * 3),
-              awayScore: Math.floor(Math.random() * 3),
-              time: `${45 + Math.floor(Math.random() * 50)}'`,
-              homeColor,
-              awayColor,
-            };
-          });
+        // Add predictions
+        if (predictionsRes.data && predictionsRes.data.length > 0) {
+          const predictionMatches = predictionsRes.data.slice(0, 10).map(formatPredictionMatch);
+          tickerMatches.push(...predictionMatches);
+        }
+
+        // If we have data from either source, set it
+        if (tickerMatches.length > 0) {
           setMatches(tickerMatches);
         }
       } catch (e) {
-        console.error('Failed to load live ticker matches:', e);
+        console.error('Failed to load ticker data:', e);
       } finally {
         setLoading(false);
       }
     };
 
-    fetchLiveMatches();
-    const interval = setInterval(fetchLiveMatches, 30000);
+    fetchTickerData();
+    const interval = setInterval(fetchTickerData, 30000);
     return () => clearInterval(interval);
   }, []);
 
