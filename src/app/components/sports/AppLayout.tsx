@@ -25,6 +25,7 @@ import { WebhookSimulator } from '@/app/pages/WebhookSimulator';
 import { SubscriptionManagement } from '@/app/pages/SubscriptionManagement';
 import { SlideResults } from '../SlideResults';
 import { RecentResultsSlider } from '../RecentResultsSlider';
+import { LiveTickerStrip } from '../LiveTickerStrip';
 import { MainTab } from './TabNavigation';
 
 const AppLayout: React.FC = () => {
@@ -93,6 +94,8 @@ const AppLayout: React.FC = () => {
             </div>
 
             <RecentResultsSlider />
+
+            <LiveTickerStrip />
 
             <HeroSection featuredMatches={simulatedMatches} onMatchClick={setSelectedMatch} />
             <StatsBar />
