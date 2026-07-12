@@ -112,7 +112,7 @@ export function RecentResultsSlider() {
 
   return (
     <div
-      className="w-full py-3 px-4 overflow-hidden relative group"
+      className="w-full py-3 px-4 overflow-hidden relative group -mt-20 pt-20 z-10"
       style={{ backgroundColor: 'rgba(74, 74, 74, 0)', borderBottomColor: 'rgba(74, 74, 74, 0)', borderBottomWidth: '1px', borderBottomStyle: 'solid', textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
