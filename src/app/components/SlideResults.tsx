@@ -271,7 +271,7 @@ export function SlideResults({ setActiveTab }: { setActiveTab: (tab: string) => 
                 current.outcome === 'win'
                   ? 'border-green-300 dark:border-green-700'
                   : 'border-red-300 dark:border-red-700'
-              }`}>
+              }`} style={{ backgroundColor: 'rgba(139, 87, 42, 1)', color: 'rgba(248, 231, 28, 1)', boxShadow: '1px 1px 3px 0 rgba(126, 211, 33, 1)', textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>
                 <div className={`px-6 py-3 text-sm font-semibold flex items-center gap-2 ${
                   current.outcome === 'win'
                     ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400'
@@ -305,7 +305,7 @@ export function SlideResults({ setActiveTab }: { setActiveTab: (tab: string) => 
                       </div>
                       <div className="flex items-center justify-center gap-2 mt-1">
                         <Clock className="w-3 h-3 text-slate-400" />
-                        <span className="text-xs text-slate-400">{`${current.homeTeam} vs ${current.awayTeam}`}</span>
+                        <span className="text-xs" style={{ color: 'rgba(255, 255, 255, 1)', textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>{`${current.homeTeam} vs ${current.awayTeam}`}</span>
                       </div>
                     </div>
 
@@ -320,11 +320,11 @@ export function SlideResults({ setActiveTab }: { setActiveTab: (tab: string) => 
                   {/* Details Grid */}
                   <div className="grid grid-cols-3 gap-4 border-t border-slate-100 dark:border-slate-800 pt-4">
                     <div className="text-center">
-                      <p className="text-xs text-slate-500 mb-1">{`${current.source === 'betigolo-api' ? 'BetiGolo' : 'AI'} Pick`}</p>
-                      <p className="font-semibold text-sm text-slate-800 dark:text-slate-200">{current.prediction}</p>
+                      <p className="text-xs mb-1" style={{ color: 'rgba(192, 243, 23, 1)', textShadow: '1px 1px 3px rgba(101, 96, 3, 1)' }}>{`${current.source === 'betigolo-api' ? 'BetiGolo' : 'AI'} Pick`}</p>
+                      <p className="font-semibold text-sm" style={{ borderWidth: '1px', borderColor: 'rgba(0, 0, 0, 1)', color: 'rgba(255, 255, 255, 1)' }}>{current.prediction}</p>
                     </div>
                     <div className="text-center">
-                      <p className="text-xs text-slate-500 mb-1">Odds</p>
+                      <p className="text-xs mb-1" style={{ color: 'rgba(8, 255, 156, 1)', textShadow: '1px 1px 3px rgba(0, 0, 0, 1)', borderWidth: '1px', borderColor: 'rgba(139, 87, 42, 1)' }}>Odds</p>
                       <p className="font-semibold text-sm">{current.odds}</p>
                     </div>
                     <div className="text-center">
@@ -390,7 +390,7 @@ export function SlideResults({ setActiveTab }: { setActiveTab: (tab: string) => 
               </span>
             )}
           </div>
-        <Card>
+        <Card style={{ backgroundColor: 'rgba(245, 166, 35, 1)', color: 'rgba(0, 0, 0, 1)', borderColor: 'rgba(0, 0, 0, 1)' }}>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
