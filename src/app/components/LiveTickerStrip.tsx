@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getPredictions, type ApiPrediction } from '../services/footballApi';
 import { getBetigoloHistory, type BetigoloHistory } from '../services/betigoloApi';
 
