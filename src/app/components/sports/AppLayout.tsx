@@ -26,6 +26,7 @@ import { SubscriptionManagement } from '@/app/pages/SubscriptionManagement';
 import { SlideResults } from '../SlideResults';
 import { RecentResultsSlider } from '../RecentResultsSlider';
 import { LiveTickerStrip } from '../LiveTickerStrip';
+import { SureBets } from './SureBets';
 import { MainTab } from './TabNavigation';
 
 const AppLayout: React.FC = () => {
@@ -117,6 +118,12 @@ const AppLayout: React.FC = () => {
         {activeTab === 'results' && (
           <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
             <SlideResults setActiveTab={setActiveTab} />
+          </div>
+        )}
+
+        {activeTab === 'sure-bets' && (
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+            <SureBets />
           </div>
         )}
 
