@@ -80,7 +80,7 @@ const LiveScores: React.FC<LiveScoresProps> = ({ matches, activeSport, searchQue
               <span className="w-1.5 h-8 bg-gradient-to-b from-[#00d4ff] to-[#0066ff] rounded-full" />
               Live Scores
             </h2>
-            <p className="text-gray-500 text-sm mt-1">{filteredMatches.length} matches found</p>
+            <p className="text-white text-sm mt-1">{filteredMatches.length} matches found</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">

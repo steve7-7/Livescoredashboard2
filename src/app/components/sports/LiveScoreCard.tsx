@@ -36,8 +36,9 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
 
   return (
     <div
-      className="group relative bg-[#161b22] border border-white/5 rounded-2xl p-5 hover:border-[#00d4ff]/20 hover:bg-[#1c2333] transition-all cursor-pointer"
+      className="group relative bg-[#161b22] rounded-2xl p-5 hover:bg-[#1c2333] transition-all cursor-pointer"
       onClick={() => onClick(match)}
+      style={{ border: 'none', textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}
     >
       {/* Top row */}
       <div className="flex items-center justify-between mb-4">
