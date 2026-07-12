@@ -272,15 +272,11 @@ export function SlideResults({ setActiveTab }: { setActiveTab: (tab: string) => 
                   ? 'border-green-300 dark:border-green-700'
                   : 'border-red-300 dark:border-red-700'
               }`} style={{ backgroundColor: 'rgba(139, 87, 42, 1)', color: 'rgba(248, 231, 28, 1)', boxShadow: '1px 1px 3px 0 rgba(126, 211, 33, 1)', textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>
-                <div className={`px-6 py-3 text-sm font-semibold flex items-center gap-2 ${
-                  current.outcome === 'win'
-                    ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400'
-                    : 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400'
-                }`}>
+                <div className="px-6 py-3 text-sm font-semibold flex items-center gap-2" style={{ backgroundColor: 'rgba(170, 84, 26, 1)', color: 'rgba(255, 255, 255, 1)' }}>
                   {current.outcome === 'win' ? <CheckCircle2 className="w-4 h-4" /> : <XCircle className="w-4 h-4" />}
                   {`${current.outcome.toUpperCase()} — ${current.league}`}
                   <Badge variant="premium" className="ml-2">{current.source.toUpperCase()}</Badge>
-                  <span className="ml-auto text-slate-500 dark:text-slate-400 font-normal text-xs">
+                  <span className="ml-auto font-normal text-xs" style={{ color: 'rgba(255, 255, 255, 1)' }}>
                     {current.date}
                   </span>
                 </div>
