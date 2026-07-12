@@ -11,6 +11,8 @@ export interface BetigoloResult {
   id?: string | number;
   home_team?: string;
   away_team?: string;
+  home_team_name?: string;
+  away_team_name?: string;
   home?: string;
   away?: string;
   home_score?: number;
@@ -102,8 +104,8 @@ export async function getPreviousResults(): Promise<{
 }
 
 export function normalizeBetigoloResult(r: BetigoloResult, index: number) {
-  const homeTeam = r.home_team || r.home || 'Home Team';
-  const awayTeam = r.away_team || r.away || 'Away Team';
+  const homeTeam = r.home_team_name || r.home_team || r.home || 'Home Team';
+  const awayTeam = r.away_team_name || r.away_team || r.away || 'Away Team';
 
   const homeScore = Number(r.home_score ?? r.score_home ?? 0);
   const awayScore = Number(r.away_score ?? r.score_away ?? 0);
