@@ -72,7 +72,14 @@ export function LiveTickerStrip() {
 
   const fetchFromBackend = async () => {
     try {
-      const response = await fetch('http://localhost:3001/api/betigolo/history');
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+
+      const response = await fetch('http://localhost:3001/api/betigolo/history', {
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+
       if (!response.ok) throw new Error(`Backend error: ${response.status}`);
       return await response.json();
     } catch (error) {
