@@ -25,12 +25,36 @@ const Footer: React.FC = () => {
   const links = {
     sports: ['Football', 'Basketball', 'Soccer', 'Baseball', 'Tennis', 'Hockey', 'Golf', 'MMA'],
     leagues: ['NFL', 'NBA', 'Premier League', 'MLB', 'La Liga', 'Serie A', 'Bundesliga', 'ATP Tour'],
-    company: ['About Us', 'Careers', 'Press', 'Contact', 'Advertise', 'Partners'],
-    support: ['Help Center', 'Terms of Service', 'Privacy Policy', 'Cookie Policy', 'Accessibility'],
+    company: [
+      { label: 'About Us', href: '/about' },
+      { label: 'Careers', href: '/careers' },
+      { label: 'Press', href: '/press' },
+      { label: 'Contact', href: '/contact' },
+      { label: 'Advertise', href: '/advertise' },
+      { label: 'Partners', href: '/partners' },
+    ],
+    support: [
+      { label: 'Help Center', href: '/help' },
+      { label: 'Terms of Service', href: '/terms' },
+      { label: 'Privacy Policy', href: '/privacy' },
+      { label: 'Cookie Policy', href: '/cookies' },
+      { label: 'Accessibility', href: '/accessibility' },
+    ],
+  };
+
+  const socialLinks = {
+    twitter: 'https://twitter.com',
+    youtube: 'https://youtube.com',
+    instagram: 'https://instagram.com',
+    facebook: 'https://facebook.com',
   };
 
   const scrollToSection = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const handleNavigation = (href: string) => {
+    window.location.href = href;
   };
 
   return (
@@ -92,14 +116,22 @@ const Footer: React.FC = () => {
               Your ultimate destination for live sports scores, stats, and breaking news.
             </p>
             <div className="flex gap-2">
-              {[Twitter, Youtube, Instagram, Facebook].map((Icon, i) => (
-                <button
+              {[
+                { Icon: Twitter, url: socialLinks.twitter },
+                { Icon: Youtube, url: socialLinks.youtube },
+                { Icon: Instagram, url: socialLinks.instagram },
+                { Icon: Facebook, url: socialLinks.facebook },
+              ].map(({ Icon, url }, i) => (
+                <a
                   key={i}
-                  onClick={() => window.open('#', '_blank')}
+                  href={url}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="w-9 h-9 rounded-lg bg-white/5 flex items-center justify-center text-gray-500 hover:text-white hover:bg-white/10 transition-all"
+                  aria-label={Icon.displayName || 'Social'}
                 >
                   <Icon className="w-4 h-4" />
-                </button>
+                </a>
               ))}
             </div>
           </div>
@@ -142,14 +174,14 @@ const Footer: React.FC = () => {
           <div>
             <h4 className="text-white font-semibold text-sm mb-4">Company</h4>
             <ul className="space-y-2.5">
-              {links.company.map((link) => (
-                <li key={link}>
-                  <button
-                    onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              {links.company.map((item) => (
+                <li key={item.label}>
+                  <a
+                    href={item.href}
                     className="text-gray-500 text-sm hover:text-[#00d4ff] transition-colors"
                   >
-                    {link}
-                  </button>
+                    {item.label}
+                  </a>
                 </li>
               ))}
             </ul>
@@ -159,14 +191,14 @@ const Footer: React.FC = () => {
           <div>
             <h4 className="text-white font-semibold text-sm mb-4">Support</h4>
             <ul className="space-y-2.5">
-              {links.support.map((link) => (
-                <li key={link}>
-                  <button
-                    onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              {links.support.map((item) => (
+                <li key={item.label}>
+                  <a
+                    href={item.href}
                     className="text-gray-500 text-sm hover:text-[#00d4ff] transition-colors"
                   >
-                    {link}
-                  </button>
+                    {item.label}
+                  </a>
                 </li>
               ))}
             </ul>
