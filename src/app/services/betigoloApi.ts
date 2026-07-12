@@ -38,11 +38,55 @@ const commonHeaders = {
 };
 
 /**
+ * Fetches history/tips from Betigolo history endpoint
+ * For use in LiveTickerStrip and other components
+ */
+export async function getBetigoloHistory(): Promise<{
+  data: BetigoloResult[] | null;
+  error: string | null;
+  rawResponse: any;
+}> {
+  try {
+    const url = 'https://betigolo-tips.p.rapidapi.com/premium/history';
+    const res = await corsFetch<any>(url, { headers: {
+      'x-rapidapi-key': API_KEY,
+      'x-rapidapi-host': 'betigolo-tips.p.rapidapi.com',
+    }});
+
+    if (res.error) {
+      console.error('Betigolo history error:', res.error);
+      return { data: null, error: res.error, rawResponse: null };
+    }
+
+    if (!res.data) {
+      return { data: null, error: 'No data received', rawResponse: null };
+    }
+
+    let historyData: BetigoloResult[] = [];
+    if (Array.isArray(res.data)) {
+      historyData = res.data;
+    } else if (Array.isArray(res.data.data)) {
+      historyData = res.data.data;
+    } else if (Array.isArray(res.data.history)) {
+      historyData = res.data.history;
+    } else if (Array.isArray(res.data.predictions)) {
+      historyData = res.data.predictions;
+    }
+
+    return { data: historyData, error: null, rawResponse: res.data };
+  } catch (error) {
+    const errorMsg = error instanceof Error ? error.message : 'Unknown error';
+    console.error('Failed to fetch Betigolo history:', errorMsg);
+    return { data: null, error: errorMsg, rawResponse: null };
+  }
+}
+
+/**
  * Fetches previous results from Betigolo sample endpoint
  * Returns raw response body for debugging / inspection UI
  */
-export async function getPreviousResults(): Promise<{ 
-  data: BetigoloResult[] | null; 
+export async function getPreviousResults(): Promise<{
+  data: BetigoloResult[] | null;
   rawResponse: any;
   rawText?: string;
   usedProxy?: string;
