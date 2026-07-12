@@ -76,7 +76,7 @@ const LiveScores: React.FC<LiveScoresProps> = ({ matches, activeSport, searchQue
         {/* Section header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
           <div>
-            <h2 className="text-2xl font-bold text-white flex items-center gap-3">
+            <h2 className="text-2xl font-bold text-white flex items-center gap-3" style={{ textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>
               <span className="w-1.5 h-8 bg-gradient-to-b from-[#00d4ff] to-[#0066ff] rounded-full" />
               Live Scores
             </h2>
