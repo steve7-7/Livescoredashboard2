@@ -176,8 +176,8 @@ export function PredictionsList({ setActiveTab }: { setActiveTab: (tab: string) 
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+    <div className="space-y-6" style={{ textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4" style={{ textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>
         <div>
           <h1 className="text-4xl font-black text-white">All Predictions</h1>
           <p className="mt-2" style={{ color: 'rgb(255, 255, 255)' }}>
@@ -267,7 +267,7 @@ export function PredictionsList({ setActiveTab }: { setActiveTab: (tab: string) 
                   ? 'bg-white/5 text-gray-500 cursor-not-allowed border border-white/5'
                   : 'bg-white/5 border border-white/10 hover:bg-white/10 hover:text-gray-300'
               }`}
-              style={!isLocked && filter !== f.id ? { color: 'rgb(74, 74, 74)', backgroundColor: 'rgba(74, 74, 74, 0.17)' } : undefined}
+              style={!isLocked && filter !== f.id ? { color: 'rgb(74, 74, 74)', backgroundColor: 'rgba(74, 74, 74, 0.17)', textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' } : { textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}
             >
               {f.label}
               {!isLocked && <span className={filter === f.id ? 'text-[#0d1117]/80' : ''}>({f.count})</span>}
@@ -358,12 +358,12 @@ export function PredictionsList({ setActiveTab }: { setActiveTab: (tab: string) 
             <div className="w-10 h-10 bg-gradient-to-br from-amber-400 to-orange-500 rounded-xl flex items-center justify-center text-white shrink-0">
               <Wifi className="w-5 h-5" />
             </div>
-            <div>
-              <p className="font-semibold text-amber-200">Live API Predictions Locked</p>
-              <p className="text-sm text-amber-400">Upgrade to Premium to unlock real-time predictions from our RapidAPI feed, plus federation and market filters.</p>
+            <div style={{ textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>
+              <p className="font-semibold text-amber-200" style={{ textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>Live API Predictions Locked</p>
+              <p className="text-sm text-amber-400" style={{ textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>Upgrade to Premium to unlock real-time predictions from our RapidAPI feed, plus federation and market filters.</p>
             </div>
           </div>
-          <button onClick={() => setActiveTab('premium')} className="px-4 py-2 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 text-white font-semibold hover:shadow-lg hover:shadow-orange-500/30 transition-all whitespace-nowrap">
+          <button onClick={() => setActiveTab('premium')} className="px-4 py-2 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 text-white font-semibold hover:shadow-lg hover:shadow-orange-500/30 transition-all whitespace-nowrap" style={{ textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>
             Unlock Premium
           </button>
         </div>

@@ -224,15 +224,15 @@ export function PremiumUpgrade({ setActiveTab }: { setActiveTab: (tab: string) =
       <div className="grid md:grid-cols-2 gap-8 max-w-4xl mx-auto">
         {/* Free Plan */}
         <Card className="flex flex-col opacity-80 hover:opacity-100 transition-opacity">
-          <div className="p-6 border-b border-border">
+          <div className="p-6 border-b border-border" style={{ textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>
             <h3 className="text-lg font-bold text-slate-800 dark:text-slate-200">Free Tier</h3>
             <div className="mt-4">
               <span className="text-4xl font-extrabold text-slate-900 dark:text-white">KSh 0</span>
             </div>
-            <p className="mt-2 text-sm text-slate-500">Limited daily picks.</p>
+            <p className="mt-2 text-sm" style={{ color: 'rgba(0, 0, 0, 1)', textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>Limited daily picks.</p>
           </div>
           <CardContent className="flex-1 flex flex-col justify-between pt-6">
-            <ul className="space-y-4 mb-8">
+            <ul className="space-y-4 mb-8" style={{ backgroundColor: 'rgba(255, 255, 255, 1)' }}>
               {['2 Basic Predictions daily', 'Standard Leagues only', 'Basic odds display', 'Community forum access', 'Historical results view'].map((feature, i) => (
                 <li key={i} className="flex items-start text-sm">
                   <Check className="w-4 h-4 text-slate-400 shrink-0 mr-3 mt-0.5" />
@@ -276,9 +276,9 @@ export function PremiumUpgrade({ setActiveTab }: { setActiveTab: (tab: string) =
                   { icon: '📲', text: 'Live Alerts & Priority SMS Updates' },
                   { icon: '🏆', text: 'Access to Exclusive Leaderboard Rankings' },
                 ].map((feature, i) => (
-                  <div key={i} className="flex items-start gap-3 p-3 rounded-lg bg-emerald-50/30 dark:bg-emerald-900/10 border border-emerald-100/50 dark:border-emerald-800/30 hover:border-emerald-200 dark:hover:border-emerald-700 transition-colors">
+                  <div key={i} className="flex items-start gap-3 p-3 rounded-lg bg-emerald-50/30 dark:bg-emerald-900/10 border border-emerald-100/50 dark:border-emerald-800/30 hover:border-emerald-200 dark:hover:border-emerald-700 transition-colors" style={{ textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>
                     <Zap className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                    <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{feature.text}</span>
+                    <span className="text-sm font-medium" style={{ color: 'rgba(0, 0, 0, 1)' }}>{feature.text}</span>
                   </div>
                 ))}
               </div>
@@ -289,7 +289,7 @@ export function PremiumUpgrade({ setActiveTab }: { setActiveTab: (tab: string) =
                   <Sparkles className="w-4 h-4" />
                   <span>Valid for 24 Hours • No Auto-Renewal</span>
                 </div>
-                <p className="text-xs text-slate-600 dark:text-slate-400">
+                <p className="text-xs" style={{ color: 'rgba(0, 0, 0, 1)' }}>
                   Unlimited access during your subscription period. Cancel anytime.
                 </p>
               </div>
@@ -308,7 +308,7 @@ export function PremiumUpgrade({ setActiveTab }: { setActiveTab: (tab: string) =
 
               <div className="space-y-3 pt-1">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">Account Email</label>
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider mb-1" style={{ color: 'rgba(0, 0, 0, 1)' }}>Account Email</label>
                   <input
                     type="text"
                     disabled
@@ -317,7 +317,7 @@ export function PremiumUpgrade({ setActiveTab }: { setActiveTab: (tab: string) =
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">Mobile Phone (For Alerts)</label>
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider mb-1" style={{ color: 'rgba(0, 0, 0, 1)' }}>Mobile Phone (For Alerts)</label>
                   <input
                     type="text"
                     value={customPhone}
@@ -328,8 +328,8 @@ export function PremiumUpgrade({ setActiveTab }: { setActiveTab: (tab: string) =
                 </div>
               </div>
 
-              <div className="pt-2 flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                <span>Accepted:</span>
+              <div className="pt-2 flex flex-wrap items-center justify-between gap-1 text-[11px] font-medium">
+                <span style={{ color: 'rgba(0, 0, 0, 1)' }}>Accepted:</span>
                 <span className="font-semibold text-slate-700 dark:text-slate-300">💳 Card · 🏦 Transfer · 📱 M-Pesa · ⚡ Mobile Money</span>
               </div>
             </div>
@@ -377,7 +377,7 @@ export function PremiumUpgrade({ setActiveTab }: { setActiveTab: (tab: string) =
                 <Sparkles className="w-4 h-4 mr-1.5 text-amber-500" /> Simulate Success for Testing
               </Button>
 
-              <p className="text-[11px] text-center text-slate-500 dark:text-slate-500 font-medium">
+              <p className="text-[11px] text-center font-medium" style={{ color: 'rgba(0, 0, 0, 1)' }}>
                 💳 Secure payment via Paystack • Your data is encrypted
               </p>
             </div>
