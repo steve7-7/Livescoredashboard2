@@ -321,7 +321,7 @@ export function SlideResults({ setActiveTab }: { setActiveTab: (tab: string) => 
                   <div className="grid grid-cols-3 gap-4 border-t border-slate-100 dark:border-slate-800 pt-4">
                     <div className="text-center">
                       <p className="text-xs mb-1" style={{ color: 'rgba(192, 243, 23, 1)', textShadow: '1px 1px 3px rgba(101, 96, 3, 1)' }}>{`${current.source === 'betigolo-api' ? 'BetiGolo' : 'AI'} Pick`}</p>
-                      <p className="font-semibold text-sm" style={{ borderWidth: '1px', borderColor: 'rgba(0, 0, 0, 1)', color: 'rgba(255, 255, 255, 1)' }}>{current.prediction}</p>
+                      <p className="font-semibold text-sm" style={{ borderWidth: '1px', borderColor: 'rgba(139, 87, 42, 1)', color: 'rgba(255, 255, 255, 1)' }}>{current.prediction}</p>
                     </div>
                     <div className="text-center">
                       <p className="text-xs mb-1" style={{ color: 'rgba(8, 255, 156, 1)', textShadow: '1px 1px 3px rgba(0, 0, 0, 1)', borderWidth: '1px', borderColor: 'rgba(139, 87, 42, 1)' }}>Odds</p>
@@ -647,7 +647,7 @@ export function SlideResults({ setActiveTab }: { setActiveTab: (tab: string) => 
       )}
 
       {user?.plan !== 'premium' && activeSection !== 'raw_api' && (
-        <Card className="bg-gradient-to-r from-blue-600 to-indigo-700 border-none text-white">
+        <Card className="bg-gradient-to-r from-blue-600 to-indigo-700 border-none text-white" style={{ boxShadow: '1px 1px 3px 0px rgba(0, 0, 0, 1)', textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>
           <CardContent className="p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
             <div>
               <h3 className="font-bold text-lg mb-1">Unlock Premium Features</h3>
