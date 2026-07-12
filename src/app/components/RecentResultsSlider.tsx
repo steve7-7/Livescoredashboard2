@@ -107,10 +107,10 @@ export function RecentResultsSlider() {
   }
 
   return (
-    <div className="w-full bg-slate-950 dark:bg-slate-950 py-3 px-4 border-b border-slate-900 dark:border-slate-800 overflow-hidden relative group">
+    <div className="w-full py-3 px-4 overflow-hidden relative group" style={{ backgroundColor: 'rgba(74, 74, 74, 0)', borderBottomColor: 'rgba(74, 74, 74, 0)', borderBottomWidth: '1px', borderBottomStyle: 'solid', textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>
       {/* Header and Controls */}
       <div className="max-w-7xl mx-auto flex items-center justify-between mb-3">
-        <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        <span className="text-xs font-bold uppercase tracking-wider text-white">
           Recent Results & Picks
         </span>
         <div className="flex gap-1">
