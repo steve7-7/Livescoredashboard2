@@ -20,6 +20,7 @@ export function RecentResultsSlider() {
   const nextBtnRef = useRef<HTMLButtonElement>(null);
   const [results, setResults] = useState<ResultCard[]>([]);
   const [loading, setLoading] = useState(true);
+  const [currentIndex, setCurrentIndex] = useState(0);
 
   useEffect(() => {
     const fetchResults = async () => {
@@ -62,6 +63,17 @@ export function RecentResultsSlider() {
   }, []);
 
   useEffect(() => {
+    if (!trackRef.current || results.length === 0) return;
+
+    const cardWidth = 210;
+    const scrollLeft = currentIndex * cardWidth;
+    trackRef.current.scrollTo({
+      left: scrollLeft,
+      behavior: 'smooth',
+    });
+  }, [currentIndex, results.length]);
+
+  useEffect(() => {
     const handlePrev = () => scroll('left');
     const handleNext = () => scroll('right');
 
@@ -76,6 +88,19 @@ export function RecentResultsSlider() {
       if (nextBtn) nextBtn.removeEventListener('click', handleNext);
     };
   }, [scroll]);
+
+  useEffect(() => {
+    if (results.length === 0) return;
+
+    const totalSlides = results.length;
+    const interval = setInterval(() => {
+      setCurrentIndex((prevIndex) =>
+        prevIndex === totalSlides - 1 ? 0 : prevIndex + 1
+      );
+    }, 3000);
+
+    return () => clearInterval(interval);
+  }, [results.length]);
 
   if (loading || results.length === 0) {
     return null;
