@@ -46,9 +46,9 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
   const currentMatch = liveMatches[currentSlide] || featuredMatches[0];
 
   return (
-    <section className="relative overflow-hidden">
+    <section className="relative overflow-hidden -mt-20 pt-20">
       {/* Background */}
-      <div className="absolute inset-0">
+      <div className="absolute inset-0 top-0">
         <img
           src="https://d64gsuwffb70l.cloudfront.net/69a9d92741a5bbac0cda4aca_1772738952946_74c79b62.png"
           alt="Sports action"
