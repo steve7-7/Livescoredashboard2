@@ -1,11 +1,15 @@
-import React from 'react';
+import React, { useState } from 'react';
 import Header from '@/app/components/sports/Header';
 import Footer from '@/app/components/sports/Footer';
+import type { Sport } from '@/app/data/sportsData';
 
 const PrivacyPolicy: React.FC = () => {
+  const [activeSport, setActiveSport] = useState<Sport>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+
   return (
     <div className="min-h-screen bg-[#0d1117] text-white">
-      <Header activeSport="all" onSportChange={() => {}} searchQuery="" onSearchChange={() => {}} />
+      <Header activeSport={activeSport} onSportChange={setActiveSport} searchQuery={searchQuery} onSearchChange={setSearchQuery} />
       
       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-16">
         <h1 className="text-4xl font-black text-white mb-8">Privacy Policy</h1>
