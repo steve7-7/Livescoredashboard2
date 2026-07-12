@@ -9,6 +9,8 @@ interface HeroProps {
 
 const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => {
   const [currentSlide, setCurrentSlide] = useState(0);
+  const [tickerIndex, setTickerIndex] = useState(0);
+  const tickerRef = React.useRef<HTMLDivElement>(null);
   const liveMatches = featuredMatches.filter(m => m.status === 'live');
 
   useEffect(() => {
@@ -17,6 +19,29 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
     }, 5000);
     return () => clearInterval(timer);
   }, [liveMatches.length]);
+
+  useEffect(() => {
+    if (liveMatches.length === 0) return;
+
+    const interval = setInterval(() => {
+      setTickerIndex((prevIndex) =>
+        prevIndex === liveMatches.length - 1 ? 0 : prevIndex + 1
+      );
+    }, 3000);
+
+    return () => clearInterval(interval);
+  }, [liveMatches.length]);
+
+  useEffect(() => {
+    if (!tickerRef.current || liveMatches.length === 0) return;
+
+    const cardWidth = 200;
+    const scrollLeft = tickerIndex * cardWidth;
+    tickerRef.current.scrollTo({
+      left: scrollLeft,
+      behavior: 'smooth',
+    });
+  }, [tickerIndex, liveMatches.length]);
 
   const currentMatch = liveMatches[currentSlide] || featuredMatches[0];
 
@@ -225,7 +250,7 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
 
         {/* Live ticker strip */}
         <div className="mt-10 overflow-hidden">
-          <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
+          <div ref={tickerRef} className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
             {liveMatches.map((match) => (
               <button
                 key={match.id}
