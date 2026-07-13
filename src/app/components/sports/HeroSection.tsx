@@ -237,40 +237,41 @@ interface LiveMatchTickerProps {
 export const LiveMatchTicker: React.FC<LiveMatchTickerProps> = ({ matches, onMatchClick }) => {
   const [tickerIndex, setTickerIndex] = useState(0);
   const tickerRef = React.useRef<HTMLDivElement>(null);
-  const liveMatches = matches.filter((match) => match.status === 'live');
+  const liveMatches = matches.filter((match) => match.status === 'live' || match.status === 'halftime');
+  const tickerMatches = liveMatches.length > 0 ? liveMatches : matches;
 
   useEffect(() => {
-    if (liveMatches.length === 0) return;
+    if (tickerMatches.length === 0) return;
 
     const interval = setInterval(() => {
       setTickerIndex((previousIndex) =>
-        previousIndex === liveMatches.length - 1 ? 0 : previousIndex + 1
+        previousIndex === tickerMatches.length - 1 ? 0 : previousIndex + 1
       );
     }, 3000);
 
     return () => clearInterval(interval);
-  }, [liveMatches.length]);
+  }, [tickerMatches.length]);
 
   useEffect(() => {
-    if (!tickerRef.current || liveMatches.length === 0) return;
+    if (!tickerRef.current || tickerMatches.length === 0) return;
 
     tickerRef.current.scrollTo({
       left: tickerIndex * 200,
       behavior: 'smooth',
     });
-  }, [tickerIndex, liveMatches.length]);
+  }, [tickerIndex, tickerMatches.length]);
 
-  if (liveMatches.length === 0) return null;
+  if (tickerMatches.length === 0) return null;
 
   return (
     <div className="mt-10 overflow-hidden">
       <div ref={tickerRef} className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
-        {liveMatches.map((match) => (
+        {tickerMatches.map((match) => (
           <button
             key={match.id}
             onClick={() => onMatchClick(match)}
             className={`flex-shrink-0 flex items-center gap-3 px-4 py-2.5 rounded-xl border transition-all ${
-              match.id === liveMatches[tickerIndex]?.id
+              match.id === tickerMatches[tickerIndex]?.id
                 ? 'bg-[#00d4ff]/10 border-[#00d4ff]/30'
                 : 'bg-white/5 border-white/5 hover:border-white/20'
             }`}
