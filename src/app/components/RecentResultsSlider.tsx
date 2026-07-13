@@ -28,7 +28,7 @@ export function RecentResultsSlider() {
       try {
         const res = await getBetigoloHistory();
         if (res.data && res.data.length > 0) {
-          const normalized = res.data.slice(0, 12).map((r: BetigoloResult, i: number) => {
+          const normalized = res.data.map((r: BetigoloResult, i: number) => {
             const n = normalizeBetigoloResult(r, i);
             return {
               id: n.id,
