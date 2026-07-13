@@ -34,7 +34,7 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
         <div className="absolute inset-0 bg-gradient-to-t from-[#0d1117] via-transparent to-transparent" />
       </div>
 
-      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 py-12 lg:py-20">
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 py-8 lg:py-12">
         <div className="grid lg:grid-cols-2 gap-8 lg:gap-12 items-center">
           {/* Left content */}
           <div>
