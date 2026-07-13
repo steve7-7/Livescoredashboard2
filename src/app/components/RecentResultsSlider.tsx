@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useCallback } from 'react';
 import { ChevronLeft, ChevronRight, CheckCircle2, XCircle } from 'lucide-react';
-import { getPreviousResults, normalizeBetigoloResult, type BetigoloResult } from '../services/betigoloApi';
+import { getBetigoloHistory, normalizeBetigoloResult, type BetigoloResult } from '../services/betigoloApi';
 import { useState } from 'react';
 
 interface ResultCard {
@@ -26,7 +26,7 @@ export function RecentResultsSlider() {
   useEffect(() => {
     const fetchResults = async () => {
       try {
-        const res = await getPreviousResults();
+        const res = await getBetigoloHistory();
         if (res.data && res.data.length > 0) {
           const normalized = res.data.slice(0, 12).map((r: BetigoloResult, i: number) => {
             const n = normalizeBetigoloResult(r, i);
