@@ -9,8 +9,6 @@ interface HeroProps {
 
 const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => {
   const [currentSlide, setCurrentSlide] = useState(0);
-  const [tickerIndex, setTickerIndex] = useState(0);
-  const tickerRef = React.useRef<HTMLDivElement>(null);
   const liveMatches = featuredMatches.filter(m => m.status === 'live');
 
   useEffect(() => {
@@ -20,28 +18,6 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
     return () => clearInterval(timer);
   }, [liveMatches.length]);
 
-  useEffect(() => {
-    if (liveMatches.length === 0) return;
-
-    const interval = setInterval(() => {
-      setTickerIndex((prevIndex) =>
-        prevIndex === liveMatches.length - 1 ? 0 : prevIndex + 1
-      );
-    }, 3000);
-
-    return () => clearInterval(interval);
-  }, [liveMatches.length]);
-
-  useEffect(() => {
-    if (!tickerRef.current || liveMatches.length === 0) return;
-
-    const cardWidth = 200;
-    const scrollLeft = tickerIndex * cardWidth;
-    tickerRef.current.scrollTo({
-      left: scrollLeft,
-      behavior: 'smooth',
-    });
-  }, [tickerIndex, liveMatches.length]);
 
   const currentMatch = liveMatches[currentSlide] || featuredMatches[0];
 
@@ -248,29 +224,65 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
           )}
         </div>
 
-        {/* Live ticker strip */}
-        <div className="mt-10 overflow-hidden">
-          <div ref={tickerRef} className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
-            {liveMatches.map((match) => (
-              <button
-                key={match.id}
-                onClick={() => onMatchClick(match)}
-                className={`flex-shrink-0 flex items-center gap-3 px-4 py-2.5 rounded-xl border transition-all ${
-                  match.id === currentMatch?.id
-                    ? 'bg-[#00d4ff]/10 border-[#00d4ff]/30'
-                    : 'bg-white/5 border-white/5 hover:border-white/20'
-                }`}
-              >
-                <span className="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse flex-shrink-0" />
-                <span className="text-xs text-gray-400 font-medium">{match.homeAbbr}</span>
-                <span className="text-sm font-bold text-white tabular-nums">{match.homeScore} - {match.awayScore}</span>
-                <span className="text-xs text-gray-400 font-medium">{match.awayAbbr}</span>
-              </button>
-            ))}
-          </div>
-        </div>
       </div>
     </section>
+  );
+};
+
+interface LiveMatchTickerProps {
+  matches: LiveMatch[];
+  onMatchClick: (match: LiveMatch) => void;
+}
+
+export const LiveMatchTicker: React.FC<LiveMatchTickerProps> = ({ matches, onMatchClick }) => {
+  const [tickerIndex, setTickerIndex] = useState(0);
+  const tickerRef = React.useRef<HTMLDivElement>(null);
+  const liveMatches = matches.filter((match) => match.status === 'live');
+
+  useEffect(() => {
+    if (liveMatches.length === 0) return;
+
+    const interval = setInterval(() => {
+      setTickerIndex((previousIndex) =>
+        previousIndex === liveMatches.length - 1 ? 0 : previousIndex + 1
+      );
+    }, 3000);
+
+    return () => clearInterval(interval);
+  }, [liveMatches.length]);
+
+  useEffect(() => {
+    if (!tickerRef.current || liveMatches.length === 0) return;
+
+    tickerRef.current.scrollTo({
+      left: tickerIndex * 200,
+      behavior: 'smooth',
+    });
+  }, [tickerIndex, liveMatches.length]);
+
+  if (liveMatches.length === 0) return null;
+
+  return (
+    <div className="mt-10 overflow-hidden">
+      <div ref={tickerRef} className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
+        {liveMatches.map((match) => (
+          <button
+            key={match.id}
+            onClick={() => onMatchClick(match)}
+            className={`flex-shrink-0 flex items-center gap-3 px-4 py-2.5 rounded-xl border transition-all ${
+              match.id === liveMatches[tickerIndex]?.id
+                ? 'bg-[#00d4ff]/10 border-[#00d4ff]/30'
+                : 'bg-white/5 border-white/5 hover:border-white/20'
+            }`}
+          >
+            <span className="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse flex-shrink-0" />
+            <span className="text-xs text-gray-400 font-medium">{match.homeAbbr}</span>
+            <span className="text-sm font-bold text-white tabular-nums">{match.homeScore} - {match.awayScore}</span>
+            <span className="text-xs text-gray-400 font-medium">{match.awayAbbr}</span>
+          </button>
+        ))}
+      </div>
+    </div>
   );
 };
 

@@ -4,7 +4,7 @@ import { AuthProvider } from '@/app/context/AuthContext';
 import Header from './Header';
 import Breadcrumb from './Breadcrumb';
 import TabNavigation from './TabNavigation';
-import HeroSection from './HeroSection';
+import HeroSection, { LiveMatchTicker } from './HeroSection';
 import StatsBar from './StatsBar';
 import QuickLinks from './QuickLinks';
 import LiveScores from './LiveScores';
@@ -25,7 +25,6 @@ import { WebhookSimulator } from '@/app/pages/WebhookSimulator';
 import { SubscriptionManagement } from '@/app/pages/SubscriptionManagement';
 import { SlideResults } from '../SlideResults';
 import { RecentResultsSlider } from '../RecentResultsSlider';
-import { LiveTickerStrip } from '../LiveTickerStrip';
 import { SureBets } from './SureBets';
 import { MainTab } from './TabNavigation';
 
@@ -95,8 +94,7 @@ const AppLayout: React.FC = () => {
             </div>
 
             <RecentResultsSlider />
-
-            <LiveTickerStrip />
+            <LiveMatchTicker matches={simulatedMatches} onMatchClick={setSelectedMatch} />
 
             <HeroSection featuredMatches={simulatedMatches} onMatchClick={setSelectedMatch} />
             <StatsBar />
