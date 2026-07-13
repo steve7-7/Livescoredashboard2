@@ -163,7 +163,7 @@ export const SureBets: React.FC = () => {
         animate="show"
       >
         <motion.div variants={itemVariants} className="bg-slate-800/50 border border-slate-700 rounded-lg p-6">
-          <div className="flex items-center gap-2 text-slate-400 text-sm mb-2">
+          <div className="flex items-center gap-2 text-white text-sm mb-2" style={{ textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>
             <Zap className="h-4 w-4" />
             Total Sure Bets
           </div>
@@ -171,17 +171,17 @@ export const SureBets: React.FC = () => {
         </motion.div>
 
         <motion.div variants={itemVariants} className="bg-slate-800/50 border border-slate-700 rounded-lg p-6">
-          <div className="text-slate-400 text-sm mb-2">Average Confidence</div>
+          <div className="text-white text-sm mb-2" style={{ textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>Average Confidence</div>
           <p className="text-3xl font-bold text-cyan-400">{avgConfidence}%</p>
         </motion.div>
 
         <motion.div variants={itemVariants} className="bg-slate-800/50 border border-slate-700 rounded-lg p-6">
-          <div className="text-slate-400 text-sm mb-2">Success Rate</div>
+          <div className="text-white text-sm mb-2" style={{ textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>Success Rate</div>
           <p className="text-3xl font-bold text-green-400">{Math.round((winRate / sureBets.filter((b) => b.status === 'finished').length) * 100) || 0}%</p>
         </motion.div>
 
         <motion.div variants={itemVariants} className="bg-slate-800/50 border border-slate-700 rounded-lg p-6">
-          <div className="text-slate-400 text-sm mb-2">Avg Odds</div>
+          <div className="text-white text-sm mb-2" style={{ textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>Avg Odds</div>
           <p className="text-3xl font-bold text-orange-400">
             {(sureBets.reduce((sum, bet) => sum + bet.odds, 0) / sureBets.length).toFixed(2)}
           </p>
@@ -282,14 +282,14 @@ export const SureBets: React.FC = () => {
                   </div>
                 )}
                 {/* Top Row: Info & Badge */}
-                <div className="flex items-start justify-between mb-4">
+                <div className="flex items-start justify-between mb-4" style={{ textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>
                   <div>
                     <div className="flex items-center gap-2 mb-2">
                       <span className="text-xs font-semibold text-cyan-400 uppercase">
                         {bet.league}
                       </span>
                       <span className="text-xs text-slate-500">•</span>
-                      <span className="text-xs text-slate-400">{bet.matchDate}</span>
+                      <span className="text-xs text-white" style={{ textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>{bet.matchDate}</span>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
