@@ -162,7 +162,7 @@ export const SureBets: React.FC = () => {
         initial="hidden"
         animate="show"
       >
-        <motion.div variants={itemVariants} className="bg-slate-800/50 border border-slate-700 rounded-lg p-6">
+        <motion.div variants={itemVariants} className="bg-slate-800/50 border border-slate-700 rounded-lg p-6" style={{ backgroundColor: 'rgba(126, 211, 33, 0.43)' }}>
           <div className="flex items-center gap-2 text-white text-sm mb-2" style={{ textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>
             <Zap className="h-4 w-4" />
             Total Sure Bets
@@ -170,17 +170,17 @@ export const SureBets: React.FC = () => {
           <p className="text-3xl font-bold text-white">{sureBets.length}</p>
         </motion.div>
 
-        <motion.div variants={itemVariants} className="bg-slate-800/50 border border-slate-700 rounded-lg p-6">
+        <motion.div variants={itemVariants} className="bg-slate-800/50 border border-slate-700 rounded-lg p-6" style={{ backgroundColor: 'rgba(3, 2, 24, 1)' }}>
           <div className="text-white text-sm mb-2" style={{ textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>Average Confidence</div>
           <p className="text-3xl font-bold text-cyan-400">{avgConfidence}%</p>
         </motion.div>
 
-        <motion.div variants={itemVariants} className="bg-slate-800/50 border border-slate-700 rounded-lg p-6">
+        <motion.div variants={itemVariants} className="bg-slate-800/50 border border-slate-700 rounded-lg p-6" style={{ backgroundColor: 'rgba(15, 37, 12, 1)' }}>
           <div className="text-white text-sm mb-2" style={{ textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>Success Rate</div>
           <p className="text-3xl font-bold text-green-400">{Math.round((winRate / sureBets.filter((b) => b.status === 'finished').length) * 100) || 0}%</p>
         </motion.div>
 
-        <motion.div variants={itemVariants} className="bg-slate-800/50 border border-slate-700 rounded-lg p-6">
+        <motion.div variants={itemVariants} className="bg-slate-800/50 border border-slate-700 rounded-lg p-6" style={{ backgroundColor: 'rgba(58, 6, 6, 1)' }}>
           <div className="text-white text-sm mb-2" style={{ textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>Avg Odds</div>
           <p className="text-3xl font-bold text-orange-400">
             {(sureBets.reduce((sum, bet) => sum + bet.odds, 0) / sureBets.length).toFixed(2)}
@@ -191,6 +191,7 @@ export const SureBets: React.FC = () => {
       {/* Filters */}
       <motion.div
         className="flex flex-col sm:flex-row gap-4 mb-8 p-4 bg-slate-800/30 border border-slate-700 rounded-lg"
+        style={{ backgroundColor: 'rgba(24, 3, 42, 1)' }}
         variants={itemVariants}
         initial="hidden"
         animate="show"
