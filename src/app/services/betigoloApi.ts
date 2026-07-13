@@ -22,12 +22,18 @@ export interface BetigoloResult {
   result?: string;
   prediction?: string;
   pick?: string;
+  tip?: string;
   date?: string;
   match_date?: string;
+  match_dat?: string;
   league?: string;
   competition?: string;
   odds?: number | string;
+  tip_odd?: number | string;
+  fair_odd?: number | string;
   confidence?: number | string;
+  tip_successful?: boolean;
+  tip_profit?: number;
   status?: string;
   [key: string]: any;
 }
@@ -151,11 +157,14 @@ export function normalizeBetigoloResult(r: BetigoloResult, index: number) {
   const homeTeam = r.home_team_name || r.home_team || r.home || 'Home Team';
   const awayTeam = r.away_team_name || r.away_team || r.away || 'Away Team';
 
-  const homeScore = Number(r.home_score ?? r.score_home ?? 0);
-  const awayScore = Number(r.away_score ?? r.score_away ?? 0);
+  const scoreMatch = typeof r.result === 'string'
+    ? r.result.match(/^(\d+)\s*-\s*(\d+)/)
+    : null;
+  const homeScore = Number(r.home_score ?? r.score_home ?? scoreMatch?.[1] ?? 0);
+  const awayScore = Number(r.away_score ?? r.score_away ?? scoreMatch?.[2] ?? 0);
 
-  const prediction = r.prediction || r.pick || 'Match Result';
-  const odds = String(r.odds ?? '1.80');
+  const prediction = r.prediction || r.pick || r.tip || 'Match Result';
+  const odds = String(r.odds ?? r.tip_odd ?? '1.80');
   const confidence = typeof r.confidence === 'number'
     ? r.confidence
     : Math.round(70 + (index % 5) * 3);
@@ -163,9 +172,9 @@ export function normalizeBetigoloResult(r: BetigoloResult, index: number) {
   let outcome: 'win' | 'loss' | 'push' = 'push';
   const rawResult = (r.result || '').toString().toLowerCase();
 
-  if (rawResult.includes('win') || rawResult === '1' || rawResult === 'home') {
+  if (r.tip_successful === true || (typeof r.tip_profit === 'number' && r.tip_profit > 0) || rawResult.includes('win') || rawResult === '1' || rawResult === 'home') {
     outcome = 'win';
-  } else if (rawResult.includes('loss') || rawResult === '2' || rawResult === 'away') {
+  } else if (r.tip_successful === false || (typeof r.tip_profit === 'number' && r.tip_profit < 0) || rawResult.includes('loss') || rawResult === '2' || rawResult === 'away') {
     outcome = 'loss';
   } else if (homeScore > awayScore && (prediction.toLowerCase().includes('home') || prediction.toLowerCase().includes('win'))) {
     outcome = 'win';
@@ -182,7 +191,7 @@ export function normalizeBetigoloResult(r: BetigoloResult, index: number) {
     : '-1.00';
 
   const league = r.league || r.competition || 'Previous Matches';
-  const date = r.date || r.match_date || new Date(Date.now() - (index + 1) * 86400000 * 2).toISOString();
+  const date = r.date || r.match_date || r.match_dat || new Date(Date.now() - (index + 1) * 86400000 * 2).toISOString();
 
   const goalDiff = homeScore - awayScore;
   const goalDiffStr = goalDiff > 0 ? `+${goalDiff}` : String(goalDiff);
