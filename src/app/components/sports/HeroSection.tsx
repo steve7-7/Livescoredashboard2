@@ -34,7 +34,7 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
         <div className="absolute inset-0 bg-gradient-to-t from-[#0d1117] via-transparent to-transparent" />
       </div>
 
-      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 py-8 lg:py-12">
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 py-8 lg:py-12 [box-shadow:1px_1px_3px_0_rgba(252,121,9,1)]">
         <div className="grid lg:grid-cols-2 gap-8 lg:gap-12 items-center">
           {/* Left content */}
           <div>
@@ -50,7 +50,7 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
                 Every Moment.
               </span>
             </h2>
-            <p className="text-gray-400 text-lg mb-8 max-w-lg">
+            <p className="text-white text-lg mb-8 max-w-lg [text-shadow:1px_1px_3px_rgba(0,0,0,1)]">
               Real-time scores, stats, and highlights from every major league. Never miss a play.
             </p>
 
@@ -79,7 +79,7 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
           {/* Right - Featured match card */}
           {currentMatch && (
             <div
-              className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-6 cursor-pointer hover:border-[#00d4ff]/30 transition-all group"
+              className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-6 cursor-pointer hover:border-[#00d4ff]/30 transition-all group opacity-100 [text-shadow:1px_1px_3px_rgba(0,0,0,1)] [box-shadow:1px_1px_3px_0_rgba(13,22,138,1)]"
               onClick={() => onMatchClick(currentMatch)}
             >
               <div className="flex items-center justify-between mb-6">
