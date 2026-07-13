@@ -20,7 +20,6 @@ export function RecentResultsSlider() {
   const nextBtnRef = useRef<HTMLButtonElement>(null);
   const [results, setResults] = useState<ResultCard[]>([]);
   const [loading, setLoading] = useState(true);
-  const [currentIndex, setCurrentIndex] = useState(0);
   const [autoScroll, setAutoScroll] = useState(true);
 
   useEffect(() => {
@@ -64,17 +63,6 @@ export function RecentResultsSlider() {
   }, []);
 
   useEffect(() => {
-    if (!trackRef.current || results.length === 0) return;
-
-    const cardWidth = 210;
-    const scrollLeft = currentIndex * cardWidth;
-    trackRef.current.scrollTo({
-      left: scrollLeft,
-      behavior: 'smooth',
-    });
-  }, [currentIndex, results.length]);
-
-  useEffect(() => {
     const handlePrev = () => scroll('left');
     const handleNext = () => scroll('right');
 
@@ -91,16 +79,27 @@ export function RecentResultsSlider() {
   }, [scroll]);
 
   useEffect(() => {
-    if (results.length === 0 || !autoScroll) return;
+    const track = trackRef.current;
+    if (!track || results.length === 0 || !autoScroll) return;
 
-    const totalSlides = results.length;
-    const interval = setInterval(() => {
-      setCurrentIndex((prevIndex) =>
-        prevIndex === totalSlides - 1 ? 0 : prevIndex + 1
-      );
-    }, 4000);
+    let animationFrame = 0;
+    let previousTimestamp = 0;
 
-    return () => clearInterval(interval);
+    const animate = (timestamp: number) => {
+      if (previousTimestamp === 0) previousTimestamp = timestamp;
+      const elapsed = timestamp - previousTimestamp;
+      previousTimestamp = timestamp;
+      track.scrollLeft += elapsed * 0.03;
+
+      if (track.scrollLeft + track.clientWidth >= track.scrollWidth) {
+        track.scrollLeft = 0;
+      }
+
+      animationFrame = requestAnimationFrame(animate);
+    };
+
+    animationFrame = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(animationFrame);
   }, [results.length, autoScroll]);
 
   const handleMouseEnter = () => setAutoScroll(false);
