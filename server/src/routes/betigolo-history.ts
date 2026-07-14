@@ -1,7 +1,8 @@
 import { RequestHandler } from 'express';
 
 export const handleBetigoloHistory: RequestHandler = async (req, res) => {
-  const url = 'https://betigolo-tips.p.rapidapi.com/premium/history';
+  const host = process.env.RAPIDAPI_HOST || 'betigolo-tips.p.rapidapi.com';
+  const url = `https://${host}/premium/history`;
   const apiKey = process.env.RAPIDAPI_KEY;
 
   if (!apiKey) {
@@ -16,7 +17,7 @@ export const handleBetigoloHistory: RequestHandler = async (req, res) => {
     method: 'GET' as const,
     headers: {
       'x-rapidapi-key': apiKey,
-      'x-rapidapi-host': 'betigolo-tips.p.rapidapi.com',
+      'x-rapidapi-host': host,
       'Content-Type': 'application/json',
     },
   };
