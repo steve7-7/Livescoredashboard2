@@ -100,7 +100,7 @@ const AppLayout: React.FC = () => {
             <StatsBar />
             <QuickLinks onSportChange={setActiveSport} />
             <LiveScores matches={simulatedMatches} activeSport={activeSport} searchQuery={searchQuery} onMatchClick={setSelectedMatch} />
-            <UpcomingMatches activeSport={activeSport} />
+            <UpcomingMatches />
             <TopScorers />
             <Standings standings={standings} />
             <NewsFeed />
