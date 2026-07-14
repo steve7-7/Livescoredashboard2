@@ -15,7 +15,7 @@ import NewsFeed from './NewsFeed';
 import Footer from './Footer';
 import BackToTop from './BackToTop';
 import { useScoreSimulator } from './ScoreSimulator';
-import { Wifi, WifiOff, Loader2, Database, Radio } from 'lucide-react';
+import { Wifi, WifiOff, Loader2, Database, Radio, Crown, Sparkles, ArrowRight } from 'lucide-react';
 import { PredictionsList } from '@/app/pages/PredictionsList';
 import { PremiumUpgrade } from '@/app/pages/PremiumUpgrade';
 import { LeaderboardPage } from '@/app/components/LeaderboardPage';
@@ -49,6 +49,36 @@ const AppLayout: React.FC = () => {
 
         {/* Main tab nav */}
         <TabNavigation activeTab={activeTab} onChange={setActiveTab} />
+
+        {activeTab !== 'premium' && (
+          <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-2" aria-label="Premium predictions promotion">
+            <div className="relative overflow-hidden rounded-2xl border border-[#00d4ff]/20 bg-gradient-to-r from-[#00d4ff]/10 via-[#161b22] to-[#00ff88]/10 px-5 py-4 sm:px-7 sm:py-5 shadow-lg shadow-[#00d4ff]/5">
+              <div className="absolute -right-10 -top-12 h-32 w-32 rounded-full bg-[#00ff88]/10 blur-3xl" />
+              <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#00d4ff] to-[#00ff88] text-[#0d1117] shadow-lg shadow-[#00d4ff]/20">
+                    <Crown className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <div className="mb-1 flex items-center gap-2">
+                      <h2 className="text-base font-bold text-white sm:text-lg">Premium Predictions</h2>
+                      <Sparkles className="h-4 w-4 text-[#00ff88]" />
+                    </div>
+                    <p className="max-w-2xl text-sm text-gray-400">Get expert picks, live API-powered predictions, and deeper match insights for just KSh 100.</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('premium')}
+                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#00d4ff] to-[#00ff88] px-4 py-2.5 text-sm font-bold text-[#0d1117] shadow-lg shadow-[#00d4ff]/20 transition-transform hover:scale-[1.02] active:scale-[0.98]"
+                >
+                  Unlock Premium
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
 
         {activeTab === 'dashboard' && (
           <>
