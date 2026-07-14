@@ -12,6 +12,7 @@ import UpcomingMatches from './UpcomingMatches';
 import TopScorers from './TopScorers';
 import Standings from './Standings';
 import NewsFeed from './NewsFeed';
+import TransfersFeed from './TransfersFeed';
 import Footer from './Footer';
 import BackToTop from './BackToTop';
 import { useScoreSimulator } from './ScoreSimulator';
@@ -188,6 +189,7 @@ const AppLayout: React.FC = () => {
             <UpcomingMatches />
             <TopScorers />
             <Standings standings={standings} />
+            <TransfersFeed />
             <NewsFeed />
           </>
         )}
