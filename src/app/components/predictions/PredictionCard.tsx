@@ -7,13 +7,14 @@ import { useSavedPredictions } from '../../hooks/useSavedPredictions';
 interface PredictionCardProps {
   prediction: Prediction;
   onUpgrade: () => void;
+  forceLocked?: boolean;
   onSaveToggle?: (predictionId: string, isSaved: boolean) => void;
 }
 
-export function PredictionCard({ prediction, onUpgrade, onSaveToggle }: PredictionCardProps) {
+export function PredictionCard({ prediction, onUpgrade, forceLocked = false, onSaveToggle }: PredictionCardProps) {
   const { user } = useAuth();
   const { isSaved, toggleSaved } = useSavedPredictions();
-  const isLocked = prediction.isPremium && user?.plan !== 'premium';
+  const isLocked = forceLocked || (prediction.isPremium && user?.plan !== 'premium');
   const saved = isSaved(prediction.id);
 
   const handleBookmarkClick = async () => {
@@ -53,7 +54,7 @@ export function PredictionCard({ prediction, onUpgrade, onSaveToggle }: Predicti
                 />
               </button>
             )}
-            {prediction.isPremium ? (
+            {isLocked || prediction.isPremium ? (
               <span className="flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-500/20 text-amber-400 text-xs font-semibold">
                 <Lock className="w-3 h-3" /> Premium
               </span>
@@ -84,7 +85,7 @@ export function PredictionCard({ prediction, onUpgrade, onSaveToggle }: Predicti
             <div className="bg-white/5 rounded-lg p-4 text-center border border-dashed border-white/10">
               <Lock className="w-6 h-6 mx-auto text-amber-500 mb-2" />
               <p className="text-sm text-gray-400 mb-3">
-                Unlock this high-confidence prediction
+                {forceLocked ? 'Upcoming picks are available to Premium members' : 'Unlock this high-confidence prediction'}
               </p>
               <button onClick={onUpgrade} className="w-full px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-semibold transition-colors">
                 Upgrade to Premium

@@ -183,7 +183,7 @@ export function PredictionsList({ setActiveTab }: { setActiveTab: (tab: string) 
           <p className="mt-2" style={{ color: 'rgb(255, 255, 255)' }}>
             {canSeeLive
               ? `Browse our latest picks. ${liveCount} live API predictions loaded.`
-              : 'Browse free picks. Upgrade to Premium for live API-powered predictions.'}
+              : 'Review completed results for free. Upgrade to Premium to reveal upcoming picks and live API predictions.'}
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -381,6 +381,7 @@ export function PredictionsList({ setActiveTab }: { setActiveTab: (tab: string) 
               )}
               <PredictionCard
                 prediction={pred}
+                forceLocked={!canSeeLive && new Date(pred.date).getTime() > Date.now()}
                 onUpgrade={() => setActiveTab('premium')}
               />
             </div>

@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo, useRef } from "react";
-import { ChevronLeft, ChevronRight, Trophy, TrendingUp, Search, X, RefreshCw } from "lucide-react";
+import { ChevronLeft, ChevronRight, Trophy, TrendingUp, Search, X, RefreshCw, Crown, Lock, Sparkles, CheckCircle2 } from "lucide-react";
+import { useAuth } from "@/app/context/AuthContext";
 import { motion } from "motion/react";
 
 const CACHE_DURATION = {
@@ -146,7 +147,9 @@ const formatDate = (dateString: string) => {
   });
 };
 
-export function SureBets() {
+export function SureBets({ onUpgrade }: { onUpgrade: () => void }) {
+  const { user } = useAuth();
+  const isPremium = user?.plan === "premium";
   const [data, setData] = useState<ApiResponse | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -340,24 +343,53 @@ export function SureBets() {
           animate="show"
           variants={headerVariants}
         >
-          <div className="flex items-center gap-3">
-            <motion.div
-              className="p-2 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-lg"
-              initial={{ opacity: 0, scale: 0 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.2, duration: 0.4 }}
-            >
-              <Trophy className="h-6 w-6 text-white" />
-            </motion.div>
-            <div>
-              <h1 className="text-3xl font-bold text-white">Football Predictions</h1>
-              <p className="text-slate-400 text-sm">Real-time match predictions & analytics</p>
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3">
+              <motion.div
+                className="p-2.5 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-xl shadow-lg shadow-cyan-500/20"
+                initial={{ opacity: 0, scale: 0 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: 0.2, duration: 0.4 }}
+              >
+                <Trophy className="h-6 w-6 text-white" />
+              </motion.div>
+              <div>
+                <div className="mb-1 flex items-center gap-2">
+                  <h1 className="text-3xl font-bold text-white">Sure Bets</h1>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300"><Crown className="h-3 w-3" /> Premium</span>
+                </div>
+                <p className="text-sm text-slate-400">High-confidence match analysis, refreshed throughout the day.</p>
+              </div>
             </div>
+            {!isPremium && (
+              <button onClick={onUpgrade} className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-orange-500/20 transition-transform hover:scale-[1.02] active:scale-[0.98]">
+                <Crown className="h-4 w-4" /> Unlock today’s picks
+              </button>
+            )}
           </div>
         </motion.div>
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        {!isPremium && (
+          <section className="relative mb-8 overflow-hidden rounded-2xl border border-cyan-400/20 bg-gradient-to-r from-cyan-500/10 via-slate-900 to-amber-500/10 p-5 shadow-lg shadow-cyan-500/5 sm:p-6">
+            <div className="absolute -right-10 -top-12 h-36 w-36 rounded-full bg-cyan-400/10 blur-3xl" />
+            <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex gap-4">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 text-white shadow-lg shadow-cyan-500/20"><Sparkles className="h-5 w-5" /></div>
+                <div>
+                  <p className="text-base font-bold text-white">Today’s upcoming picks are Premium</p>
+                  <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-400">Review completed results for free. Upgrade to reveal upcoming match selections, odds, and confidence before kick-off.</p>
+                  <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-slate-300">
+                    <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" /> Completed results stay visible</span>
+                    <span className="inline-flex items-center gap-1.5"><Lock className="h-3.5 w-3.5 text-amber-400" /> Upcoming picks are protected</span>
+                  </div>
+                </div>
+              </div>
+              <button onClick={onUpgrade} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-amber-300/30 bg-amber-400/10 px-4 py-2.5 text-sm font-bold text-amber-200 transition-colors hover:bg-amber-400/20"><Crown className="h-4 w-4" /> Go Premium</button>
+            </div>
+          </section>
+        )}
         <div className="mb-8 space-y-4">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-slate-400" />
@@ -540,11 +572,13 @@ export function SureBets() {
             </div>
 
             <motion.div className="space-y-4" variants={containerVariants} initial="hidden" animate="show">
-              {Array.isArray(displayMatches) && displayMatches.map((match) => (
+              {Array.isArray(displayMatches) && displayMatches.map((match) => {
+                const isLocked = !isPremium && !match.is_finished;
+                return (
                 <motion.div
                   key={match.id}
                   variants={itemVariants}
-                  className="bg-slate-800/30 border border-slate-700/50 rounded-lg overflow-hidden hover:border-slate-600 transition-colors group"
+                  className={`bg-slate-800/30 border rounded-xl overflow-hidden transition-colors group ${isLocked ? "border-amber-400/20" : "border-slate-700/50 hover:border-slate-600"}`}
                   whileHover={{ y: -2 }}
                 >
                   <div className="p-4 sm:p-6">
@@ -590,28 +624,44 @@ export function SureBets() {
                       </div>
                     </div>
 
-                    <div className={`bg-gradient-to-r ${getPredictionColor(match.prediction)} rounded-lg p-4 flex items-center justify-between`}>
-                      <div>
-                        <p className="text-xs font-semibold text-white/80 uppercase">Prediction</p>
-                        <p className="text-lg font-bold text-white">{getPredictionLabel(match.prediction)}</p>
-                      </div>
-                      <div className="text-right">
-                        <div className="text-white/90 text-center mb-1">
-                          {match.prediction_odd ? (
-                            <>
-                              <p className="text-xs font-semibold text-white/80 uppercase">Odds</p>
-                              <p className="text-2xl font-bold text-white">{match.prediction_odd.toFixed(2)}</p>
-                            </>
-                          ) : (
-                            <p className="text-xs font-semibold text-white/80 uppercase">N/A</p>
-                          )}
+                    {isLocked ? (
+                      <div className="rounded-lg border border-amber-300/20 bg-gradient-to-r from-amber-400/10 to-orange-500/10 p-4">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                          <div className="flex items-center gap-3">
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-amber-400/15 text-amber-300"><Lock className="h-4 w-4" /></div>
+                            <div>
+                              <p className="text-sm font-bold text-white">Upcoming pick locked</p>
+                              <p className="mt-0.5 text-xs text-slate-400">Selection, odds, and confidence unlock before kick-off.</p>
+                            </div>
+                          </div>
+                          <button onClick={onUpgrade} className="inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-amber-400 to-orange-500 px-3.5 py-2 text-xs font-bold text-white transition-transform hover:scale-[1.02]"><Crown className="h-3.5 w-3.5" /> Reveal pick</button>
                         </div>
-                        <p className="text-xs text-white/70">{match.prediction_probability}% probability</p>
                       </div>
-                    </div>
+                    ) : (
+                      <div className={`bg-gradient-to-r ${getPredictionColor(match.prediction)} rounded-lg p-4 flex items-center justify-between`}>
+                        <div>
+                          <p className="text-xs font-semibold text-white/80 uppercase">Prediction</p>
+                          <p className="text-lg font-bold text-white">{getPredictionLabel(match.prediction)}</p>
+                        </div>
+                        <div className="text-right">
+                          <div className="text-white/90 text-center mb-1">
+                            {match.prediction_odd ? (
+                              <>
+                                <p className="text-xs font-semibold text-white/80 uppercase">Odds</p>
+                                <p className="text-2xl font-bold text-white">{match.prediction_odd.toFixed(2)}</p>
+                              </>
+                            ) : (
+                              <p className="text-xs font-semibold text-white/80 uppercase">N/A</p>
+                            )}
+                          </div>
+                          <p className="text-xs text-white/70">{match.prediction_probability}% probability</p>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </motion.div>
-              ))}
+                );
+              })}
             </motion.div>
 
             <motion.div className="flex items-center justify-center gap-4 mt-12" variants={itemVariants} initial="hidden" animate="show">
