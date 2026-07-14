@@ -19,6 +19,7 @@ export function SubscriptionManagement({ setActiveTab }: { setActiveTab: (tab: s
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [subscriptionHistory, setSubscriptionHistory] = useState<PaymentRecord[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(true);
+  const [historyError, setHistoryError] = useState<string | null>(null);
 
   const isPremium = user?.plan === 'premium';
 
@@ -63,9 +64,16 @@ export function SubscriptionManagement({ setActiveTab }: { setActiveTab: (tab: s
         }));
 
         setSubscriptionHistory(formatted);
+        setHistoryError(null);
       } catch (error) {
-        console.error('Failed to load payment history:', error);
+        const message = error instanceof Error
+          ? error.message
+          : typeof error === 'object' && error !== null && 'message' in error
+            ? String((error as { message: unknown }).message)
+            : 'Unable to load payment history.';
+        console.error('Failed to load payment history:', { message, error });
         setSubscriptionHistory([]);
+        setHistoryError(message);
       } finally {
         setLoadingHistory(false);
       }
@@ -191,6 +199,11 @@ export function SubscriptionManagement({ setActiveTab }: { setActiveTab: (tab: s
           <div className="space-y-3">
             {loadingHistory ? (
               <p className="text-sm text-slate-500 text-center py-6">Loading payment history...</p>
+            ) : historyError ? (
+              <div className="flex items-center gap-2 text-sm text-amber-600 dark:text-amber-400 py-6">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{historyError}</span>
+              </div>
             ) : subscriptionHistory.length === 0 ? (
               <p className="text-sm text-slate-500 text-center py-6">No payment history yet.</p>
             ) : (
