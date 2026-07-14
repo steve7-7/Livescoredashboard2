@@ -1,6 +1,6 @@
 import { Outlet, Link, useLocation } from "react-router";
 import { Trophy, TrendingUp, Radio, Film, Menu, Bell, User, Search } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const seoByPath: Record<string, { title: string; description: string }> = {
   "/": {
