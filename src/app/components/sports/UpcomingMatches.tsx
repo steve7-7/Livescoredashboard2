@@ -28,7 +28,7 @@ const HistoryPredictions: React.FC = () => {
       const response = await getBetigoloHistory();
 
       if (response.data?.length) {
-        setPredictions(response.data.map(normalizeBetigoloResult).slice(0, 8));
+        setPredictions(response.data.map(normalizeBetigoloResult));
       } else {
         setError(response.error || 'No prediction history is available yet.');
       }
