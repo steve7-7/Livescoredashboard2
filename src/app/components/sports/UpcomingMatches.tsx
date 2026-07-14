@@ -168,7 +168,9 @@ const HistoryPredictions: React.FC = () => {
                         <p className="text-white font-semibold text-sm">{prediction.homeTeam}</p>
                       </div>
 
-                      <span className="text-gray-600 text-xs font-semibold">{prediction.homeScore} - {prediction.awayScore}</span>
+                      <span className={`text-xs font-semibold ${prediction.homeScore > prediction.awayScore ? 'text-[#85f509]' : prediction.homeScore < prediction.awayScore ? 'text-[rgba(238,9,18,0.96)]' : 'text-gray-600'}`}>
+                        {prediction.homeScore} - {prediction.awayScore}
+                      </span>
 
                       <div className="flex items-center gap-2">
                         <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-white/5 border border-white/10 text-white text-[10px] font-black flex-shrink-0">
