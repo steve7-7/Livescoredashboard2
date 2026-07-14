@@ -448,19 +448,19 @@ export function SureBets() {
           initial="hidden"
           animate="show"
         >
-          <motion.div variants={itemVariants} className="bg-slate-800/50 border border-slate-700 rounded-lg p-4">
-            <div className="flex items-center gap-2 text-slate-400 text-sm mb-1">
+          <motion.div variants={itemVariants} className="bg-slate-800/50 border border-white rounded-lg p-4 [text-shadow:1px_1px_3px_rgba(0,0,0,1)]">
+            <div className="flex items-center gap-2 text-white text-sm mb-1 [text-shadow:1px_1px_3px_rgba(0,0,0,1)]">
               <TrendingUp className="h-4 w-4" />
               Total Predictions
             </div>
             <p className="text-3xl font-bold text-white">{data?.pagination?.no_of_docs_total || 0}</p>
           </motion.div>
           <motion.div variants={itemVariants} className="bg-slate-800/50 border border-slate-700 rounded-lg p-4">
-            <div className="text-slate-400 text-sm mb-1">Page</div>
+            <div className="text-white text-sm mb-1 [text-shadow:1px_1px_3px_rgba(0,0,0,1)]">Page</div>
             <p className="text-3xl font-bold text-white">{currentPage} / {totalPages}</p>
           </motion.div>
           <motion.div variants={itemVariants} className="bg-slate-800/50 border border-slate-700 rounded-lg p-4">
-            <div className="text-slate-400 text-sm mb-1">Matches Per Page</div>
+            <div className="text-white text-sm mb-1 [text-shadow:1px_1px_3px_rgba(0,0,0,1)]">Matches Per Page</div>
             <p className="text-3xl font-bold text-white">{data?.pagination?.no_of_docs_in_page || 0}</p>
           </motion.div>
         </motion.div>
