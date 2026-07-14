@@ -1,377 +1,657 @@
-import React, { useState, useMemo } from 'react';
-import { TrendingUp, Filter, Clock, Zap, CheckCircle, AlertCircle, Lock, Crown } from 'lucide-react';
-import { motion } from 'framer-motion';
-import { useAuth } from '@/app/context/AuthContext';
+import { useEffect, useState, useMemo } from "react";
+import { ChevronLeft, ChevronRight, Trophy, TrendingUp, Search, X, RefreshCw } from "lucide-react";
+import { motion } from "motion/react";
 
-interface SureBet {
-  id: string;
-  homeTeam: string;
-  awayTeam: string;
-  league: string;
-  prediction: '1' | 'X' | '2';
-  predictionLabel: string;
-  odds: number;
-  confidence: number;
-  matchTime: string;
-  matchDate: string;
-  status: 'upcoming' | 'live' | 'finished';
-  result?: '1' | 'X' | '2' | null;
-  isCorrect?: boolean;
-}
+const CACHE_DURATION = {
+  LEAGUES: 24,
+  PREDICTIONS: 8,
+};
+
+const cacheManager = {
+  get<T>(key: string): T | null {
+    const cached = localStorage.getItem(key);
+    if (!cached) return null;
+
+    const parsed = JSON.parse(cached) as { data: T; timestamp: number; duration: number };
+    if (Date.now() - parsed.timestamp > parsed.duration * 60 * 60 * 1000) {
+      localStorage.removeItem(key);
+      return null;
+    }
+
+    return parsed.data;
+  },
+  getLastUpdated(key: string): Date | null {
+    const cached = localStorage.getItem(key);
+    if (!cached) return null;
+    return new Date((JSON.parse(cached) as { timestamp: number }).timestamp);
+  },
+  set<T>(key: string, data: T, duration: number) {
+    localStorage.setItem(key, JSON.stringify({ data, timestamp: Date.now(), duration }));
+  },
+};
+
+const updateMetaTags = ({ title, description, keywords, url }: { title?: string; description?: string; keywords?: string; url?: string }) => {
+  if (title) document.title = title;
+  const metadata = { description, keywords, url };
+  Object.entries(metadata).forEach(([name, content]) => {
+    if (!content) return;
+    const attribute = name === "url" ? "property" : "name";
+    const key = name === "url" ? "og:url" : name;
+    let meta = document.querySelector<HTMLMetaElement>(`meta[${attribute}="${key}"]`);
+    if (!meta) {
+      meta = document.createElement("meta");
+      meta.setAttribute(attribute, key);
+      document.head.appendChild(meta);
+    }
+    meta.content = content;
+  });
+};
 
 const containerVariants = {
   hidden: {},
   show: {
     transition: {
-      staggerChildren: 0.08,
+      staggerChildren: 0.1,
     },
   },
 };
 
 const itemVariants = {
-  hidden: { opacity: 0, y: 20 },
+  hidden: {
+    opacity: 0,
+    y: 20,
+  },
   show: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.4 },
+    transition: {
+      duration: 0.4,
+    },
   },
 };
 
-const getPredictionColor = (prediction: string) => {
-  if (prediction === '1') return 'from-blue-600 to-blue-700';
-  if (prediction === 'X') return 'from-purple-600 to-purple-700';
-  if (prediction === '2') return 'from-orange-600 to-orange-700';
-  return 'from-gray-600 to-gray-700';
+const headerVariants = {
+  hidden: { opacity: 0, y: -30 },
+  show: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.5 },
+  },
 };
+
+interface Match {
+  id: string;
+  home_team: string;
+  away_team: string;
+  date: string;
+  date_time: string;
+  league: string;
+  prediction: string;
+  prediction_odd: number | null;
+  prediction_probability: number;
+  is_finished: boolean;
+  result_score?: string;
+  is_prediction_correct?: boolean;
+}
+
+interface Pagination {
+  no_of_docs_total: number;
+  no_of_docs_in_page: number;
+  page: number;
+}
+
+interface ApiResponse {
+  pagination: Pagination;
+  matches: Match[];
+}
+
+interface League {
+  id: string;
+  name: string;
+}
+
+interface LeaguesResponse {
+  league: League[];
+}
 
 const getPredictionLabel = (prediction: string) => {
   const labels: { [key: string]: string } = {
-    '1': 'Home Win',
-    X: 'Draw',
-    '2': 'Away Win',
+    "1": "Home Win",
+    X: "Draw",
+    "2": "Away Win",
   };
   return labels[prediction] || prediction;
 };
 
-export const SureBets: React.FC = () => {
-  const { user } = useAuth();
-  const isPremium = user?.plan === 'premium';
+const getPredictionColor = (prediction: string) => {
+  if (prediction === "1") return "from-blue-600 to-blue-700";
+  if (prediction === "X") return "from-purple-600 to-purple-700";
+  if (prediction === "2") return "from-orange-600 to-orange-700";
+  return "from-gray-600 to-gray-700";
+};
 
-  const [filterConfidence, setFilterConfidence] = useState<'all' | 'high' | 'very-high'>('all');
-  const [filterStatus, setFilterStatus] = useState<'all' | 'upcoming' | 'live' | 'finished'>(isPremium ? 'upcoming' : 'live');
+const formatTime = (dateString: string) => {
+  const date = new Date(dateString);
+  const hours = date.getHours().toString().padStart(2, "0");
+  const minutes = date.getMinutes().toString().padStart(2, "0");
+  return `${hours}:${minutes}`;
+};
 
-  const sureBets: SureBet[] = useMemo(
-    () => [
-      {
-        id: '1',
-        homeTeam: 'Manchester City',
-        awayTeam: 'Liverpool',
-        league: 'Premier League',
-        prediction: '1',
-        predictionLabel: 'Home Win',
-        odds: 1.85,
-        confidence: 96,
-        matchTime: '18:30',
-        matchDate: 'Dec 15, 2024',
-        status: 'upcoming',
-      },
-      {
-        id: '2',
-        homeTeam: 'Real Madrid',
-        awayTeam: 'Barcelona',
-        league: 'La Liga',
-        prediction: '2',
-        predictionLabel: 'Away Win',
-        odds: 2.45,
-        confidence: 92,
-        matchTime: '20:45',
-        matchDate: 'Dec 15, 2024',
-        status: 'upcoming',
-      },
-      {
-        id: '3',
-        homeTeam: 'Bayern Munich',
-        awayTeam: 'Borussia Dortmund',
-        league: 'Bundesliga',
-        prediction: '1',
-        predictionLabel: 'Home Win',
-        odds: 1.72,
-        confidence: 94,
-        matchTime: '19:30',
-        matchDate: 'Dec 14, 2024',
-        status: 'live',
-      },
-      {
-        id: '4',
-        homeTeam: 'PSG',
-        awayTeam: 'Monaco',
-        league: 'Ligue 1',
-        prediction: '1',
-        predictionLabel: 'Home Win',
-        odds: 1.65,
-        confidence: 95,
-        matchTime: '21:00',
-        matchDate: 'Dec 13, 2024',
-        status: 'finished',
-        result: '1',
-        isCorrect: true,
-      },
-      {
-        id: '5',
-        homeTeam: 'Juventus',
-        awayTeam: 'Inter Milan',
-        league: 'Serie A',
-        prediction: 'X',
-        predictionLabel: 'Draw',
-        odds: 3.20,
-        confidence: 88,
-        matchTime: '20:45',
-        matchDate: 'Dec 16, 2024',
-        status: 'upcoming',
-      },
-    ],
-    []
-  );
+const formatDate = (dateString: string) => {
+  const date = new Date(dateString);
+  return date.toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+};
 
-  const filteredBets = useMemo(() => {
-    return sureBets.filter((bet) => {
-      const confidenceMatch =
-        filterConfidence === 'all' ||
-        (filterConfidence === 'high' && bet.confidence >= 85) ||
-        (filterConfidence === 'very-high' && bet.confidence >= 92);
+export function SureBets() {
+  const [data, setData] = useState<ApiResponse | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [leagues, setLeagues] = useState<{ [key: string]: string }>({});
+  const [searchTerm, setSearchTerm] = useState("");
+  const [filterPrediction, setFilterPrediction] = useState<string>("");
+  const [filterStatus, setFilterStatus] = useState<string>("");
+  const [error, setError] = useState<string | null>(null);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [cacheInfo, setCacheInfo] = useState<string>("");
 
-      const statusMatch =
-        filterStatus === 'all' || bet.status === filterStatus;
+  const apiKey = import.meta.env.VITE_RAPIDAPI_KEY;
+  const apiHost = import.meta.env.VITE_RAPIDAPI_HOST;
 
-      return confidenceMatch && statusMatch;
+  const apiHeaders = {
+    "x-rapidapi-key": apiKey || "",
+    "x-rapidapi-host": apiHost || "today-football-prediction.p.rapidapi.com",
+    "Content-Type": "application/json",
+  };
+
+  const fetchLeagues = async () => {
+    const cacheKey = "leagues";
+
+    const cachedLeagues = cacheManager.get<{ [key: string]: string }>(cacheKey);
+    if (cachedLeagues) {
+      setLeagues(cachedLeagues);
+      const lastUpdated = cacheManager.getLastUpdated(cacheKey);
+      if (lastUpdated) {
+        setCacheInfo(`Leagues cached from ${lastUpdated.toLocaleTimeString()}`);
+      }
+      return;
+    }
+
+    try {
+      const response = await fetch(
+        "https://today-football-prediction.p.rapidapi.com/leagues/",
+        {
+          method: "GET",
+          headers: apiHeaders,
+        }
+      );
+
+      if (!response.ok) {
+        const errorData = await response.json() as any;
+        throw new Error(
+          errorData.message || `API Error: ${response.status} ${response.statusText}`
+        );
+      }
+
+      const result = (await response.json()) as LeaguesResponse;
+      const leagueMap: { [key: string]: string } = {};
+
+      if (result && result.league && Array.isArray(result.league)) {
+        result.league.forEach((league) => {
+          leagueMap[league.id] = league.name;
+        });
+        setLeagues(leagueMap);
+        cacheManager.set(cacheKey, leagueMap, CACHE_DURATION.LEAGUES);
+        setCacheInfo("Leagues loaded (cached for 24 hours)");
+      }
+    } catch (error) {
+      console.error("Error fetching leagues:", error);
+      const errorMsg = error instanceof Error ? error.message : "Failed to load leagues";
+      setError(errorMsg);
+    }
+  };
+
+  const fetchPredictions = async (page: number, forceRefresh: boolean = false) => {
+    const cacheKey = `predictions_page_${page}`;
+
+    if (!forceRefresh) {
+      const cachedData = cacheManager.get<ApiResponse>(cacheKey);
+      if (cachedData) {
+        setData(cachedData);
+        const lastUpdated = cacheManager.getLastUpdated(cacheKey);
+        if (lastUpdated) {
+          setLastUpdated(lastUpdated);
+          setCacheInfo(`Data cached from ${lastUpdated.toLocaleTimeString()}`);
+        }
+        setLoading(false);
+        return;
+      }
+    }
+
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await fetch(
+        `https://today-football-prediction.p.rapidapi.com/predictions/list?page=${page}`,
+        {
+          method: "GET",
+          headers: apiHeaders,
+        }
+      );
+
+      if (!response.ok) {
+        const errorData = await response.json() as any;
+        throw new Error(
+          errorData.message || `API Error: ${response.status} ${response.statusText}`
+        );
+      }
+
+      const result = (await response.json()) as ApiResponse;
+      setData(result);
+      setLastUpdated(new Date());
+
+      cacheManager.set(cacheKey, result, CACHE_DURATION.PREDICTIONS);
+      setCacheInfo(`Data cached for ${CACHE_DURATION.PREDICTIONS} hours`);
+    } catch (error) {
+      console.error("Error fetching predictions:", error);
+      const errorMsg = error instanceof Error ? error.message : "Failed to load predictions";
+      setError(errorMsg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchLeagues();
+    updateMetaTags({
+      title: "Football Predictions | Live Match Predictions & Analytics",
+      description: "Real-time football match predictions with odds, probability analysis, and prediction accuracy tracking across all major leagues.",
+      keywords: "football predictions, soccer predictions, match predictions, football odds, prediction probability",
+      url: window.location.href,
     });
-  }, [sureBets, filterConfidence, filterStatus]);
+  }, []);
 
-  const avgConfidence = filteredBets.length > 0
-    ? Math.round(filteredBets.reduce((sum, bet) => sum + bet.confidence, 0) / filteredBets.length)
+  useEffect(() => {
+    fetchPredictions(currentPage);
+  }, [currentPage]);
+
+  useEffect(() => {
+    if (data?.pagination) {
+      const matchCount = data.pagination.no_of_docs_total;
+      updateMetaTags({
+        description: `Explore ${matchCount} football match predictions with real-time odds and probability analysis. Get expert predictions for upcoming matches.`,
+      });
+    }
+  }, [data?.pagination?.no_of_docs_total]);
+
+  const totalPages = data && data.pagination
+    ? Math.ceil(data.pagination.no_of_docs_total / data.pagination.no_of_docs_in_page)
     : 0;
 
-  const winRate = filteredBets.filter((bet) => bet.isCorrect).length;
+  const filteredMatches = useMemo(() => {
+    if (!data || !Array.isArray(data.matches)) return [];
+
+    return data.matches.filter((match) => {
+      const searchLower = searchTerm.toLowerCase();
+      const matchesSearch =
+        !searchTerm ||
+        match.home_team.toLowerCase().includes(searchLower) ||
+        match.away_team.toLowerCase().includes(searchLower) ||
+        (leagues[match.league]?.toLowerCase().includes(searchLower) ?? false);
+
+      const matchesPrediction = !filterPrediction || match.prediction === filterPrediction;
+
+      const matchesStatus =
+        !filterStatus ||
+        (filterStatus === "finished" && match.is_finished) ||
+        (filterStatus === "live" && !match.is_finished);
+
+      return matchesSearch && matchesPrediction && matchesStatus;
+    });
+  }, [data, searchTerm, filterPrediction, filterStatus, leagues]);
+
+  const displayMatches = Array.isArray(filteredMatches) ? filteredMatches : [];
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950">
-      {/* Header Stats */}
-      <motion.div
-        className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8"
-        variants={containerVariants}
-        initial="hidden"
-        animate="show"
-      >
-        <motion.div variants={itemVariants} className="bg-slate-800/50 border border-slate-700 rounded-lg p-6" style={{ backgroundColor: 'rgba(126, 211, 33, 0.43)' }}>
-          <div className="flex items-center gap-2 text-white text-sm mb-2" style={{ textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>
-            <Zap className="h-4 w-4" />
-            Total Sure Bets
-          </div>
-          <p className="text-3xl font-bold text-white">{sureBets.length}</p>
-        </motion.div>
-
-        <motion.div variants={itemVariants} className="bg-slate-800/50 border border-slate-700 rounded-lg p-6" style={{ backgroundColor: 'rgba(3, 2, 24, 1)' }}>
-          <div className="text-white text-sm mb-2" style={{ textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>Average Confidence</div>
-          <p className="text-3xl font-bold text-cyan-400">{avgConfidence}%</p>
-        </motion.div>
-
-        <motion.div variants={itemVariants} className="bg-slate-800/50 border border-slate-700 rounded-lg p-6" style={{ backgroundColor: 'rgba(15, 37, 12, 1)' }}>
-          <div className="text-white text-sm mb-2" style={{ textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>Success Rate</div>
-          <p className="text-3xl font-bold text-green-400">{Math.round((winRate / sureBets.filter((b) => b.status === 'finished').length) * 100) || 0}%</p>
-        </motion.div>
-
-        <motion.div variants={itemVariants} className="bg-slate-800/50 border border-slate-700 rounded-lg p-6" style={{ backgroundColor: 'rgba(58, 6, 6, 1)' }}>
-          <div className="text-white text-sm mb-2" style={{ textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>Avg Odds</div>
-          <p className="text-3xl font-bold text-orange-400">
-            {(sureBets.reduce((sum, bet) => sum + bet.odds, 0) / sureBets.length).toFixed(2)}
-          </p>
-        </motion.div>
-      </motion.div>
-
-      {/* Filters */}
-      <motion.div
-        className="flex flex-col sm:flex-row gap-4 mb-8 p-4 bg-slate-800/30 border border-slate-700 rounded-lg"
-        style={{ backgroundColor: 'rgba(24, 3, 42, 1)' }}
-        variants={itemVariants}
-        initial="hidden"
-        animate="show"
-      >
-        <div className="flex items-center gap-2">
-          <Filter className="h-4 w-4 text-slate-400" />
-          <span className="text-sm text-slate-400">Filter by:</span>
-        </div>
-
-        <select
-          value={filterConfidence}
-          onChange={(e) => setFilterConfidence(e.target.value as any)}
-          className="px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:outline-none focus:border-cyan-500"
+      <header className="border-b border-slate-800 sticky top-0 z-50 bg-slate-950/80 backdrop-blur-sm">
+        <motion.div
+          className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6"
+          initial="hidden"
+          animate="show"
+          variants={headerVariants}
         >
-          <option value="all">All Confidence Levels</option>
-          <option value="high">High (85%+)</option>
-          <option value="very-high">Very High (92%+)</option>
-        </select>
+          <div className="flex items-center gap-3">
+            <motion.div
+              className="p-2 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-lg"
+              initial={{ opacity: 0, scale: 0 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: 0.2, duration: 0.4 }}
+            >
+              <Trophy className="h-6 w-6 text-white" />
+            </motion.div>
+            <div>
+              <h1 className="text-3xl font-bold text-white">Football Predictions</h1>
+              <p className="text-slate-400 text-sm">Real-time match predictions & analytics</p>
+            </div>
+          </div>
+        </motion.div>
+      </header>
 
-        <div className="relative">
-          <select
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value as any)}
-            className="px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:outline-none focus:border-cyan-500"
-          >
-            <option value="all">All Statuses</option>
-            {isPremium ? (
-              <>
-                <option value="upcoming">Upcoming</option>
-                <option value="live">Live</option>
-                <option value="finished">Finished</option>
-              </>
-            ) : (
-              <>
-                <option value="live">Live</option>
-                <option value="finished">Finished</option>
-              </>
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <div className="mb-8 space-y-4">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-slate-400" />
+            <input
+              type="text"
+              placeholder="Search by team name or league..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full pl-10 pr-4 py-3 bg-slate-800 border border-slate-700 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-colors"
+            />
+            {searchTerm && (
+              <button
+                onClick={() => setSearchTerm("")}
+                className="absolute right-3 top-1/2 transform -translate-y-1/2 text-slate-400 hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
             )}
-          </select>
-          {!isPremium && (
-            <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
-              <Crown className="h-4 w-4 text-amber-400" />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-semibold text-slate-300 mb-2">
+                Prediction Type
+              </label>
+              <select
+                value={filterPrediction}
+                onChange={(e) => setFilterPrediction(e.target.value)}
+                className="w-full px-4 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-colors"
+              >
+                <option value="">All Predictions</option>
+                <option value="1">Home Win</option>
+                <option value="X">Draw</option>
+                <option value="2">Away Win</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-slate-300 mb-2">
+                Match Status
+              </label>
+              <select
+                value={filterStatus}
+                onChange={(e) => setFilterStatus(e.target.value)}
+                className="w-full px-4 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-colors"
+              >
+                <option value="">All Matches</option>
+                <option value="live">Live/Upcoming</option>
+                <option value="finished">Finished</option>
+              </select>
+            </div>
+          </div>
+
+          {(searchTerm || filterPrediction || filterStatus) && (
+            <div className="flex flex-wrap gap-2 items-center">
+              <span className="text-sm text-slate-400">Active filters:</span>
+              {searchTerm && (
+                <span className="inline-flex items-center gap-2 px-3 py-1 bg-slate-700 rounded-full text-sm text-white">
+                  Search: "{searchTerm}"
+                  <button onClick={() => setSearchTerm("")} className="hover:text-cyan-400">
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              )}
+              {filterPrediction && (
+                <span className="inline-flex items-center gap-2 px-3 py-1 bg-slate-700 rounded-full text-sm text-white">
+                  Prediction: {getPredictionLabel(filterPrediction)}
+                  <button onClick={() => setFilterPrediction("")} className="hover:text-cyan-400">
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              )}
+              {filterStatus && (
+                <span className="inline-flex items-center gap-2 px-3 py-1 bg-slate-700 rounded-full text-sm text-white">
+                  Status: {filterStatus === "finished" ? "Finished" : "Live"}
+                  <button onClick={() => setFilterStatus("")} className="hover:text-cyan-400">
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              )}
             </div>
           )}
         </div>
-      </motion.div>
 
-      {/* Sure Bets List */}
-      <motion.div
-        className="space-y-4"
-        variants={containerVariants}
-        initial="hidden"
-        animate="show"
-      >
-        {filteredBets.length === 0 ? (
-          <div className="text-center py-12">
-            <AlertCircle className="h-12 w-12 text-slate-400 mx-auto mb-4 opacity-50" />
-            <p className="text-slate-400 text-lg">No sure bets match your filters</p>
+        <motion.div
+          className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8"
+          variants={containerVariants}
+          initial="hidden"
+          animate="show"
+        >
+          <motion.div variants={itemVariants} className="bg-slate-800/50 border border-slate-700 rounded-lg p-4">
+            <div className="flex items-center gap-2 text-slate-400 text-sm mb-1">
+              <TrendingUp className="h-4 w-4" />
+              Total Predictions
+            </div>
+            <p className="text-3xl font-bold text-white">{data?.pagination?.no_of_docs_total || 0}</p>
+          </motion.div>
+          <motion.div variants={itemVariants} className="bg-slate-800/50 border border-slate-700 rounded-lg p-4">
+            <div className="text-slate-400 text-sm mb-1">Page</div>
+            <p className="text-3xl font-bold text-white">{currentPage} / {totalPages}</p>
+          </motion.div>
+          <motion.div variants={itemVariants} className="bg-slate-800/50 border border-slate-700 rounded-lg p-4">
+            <div className="text-slate-400 text-sm mb-1">Matches Per Page</div>
+            <p className="text-3xl font-bold text-white">{data?.pagination?.no_of_docs_in_page || 0}</p>
+          </motion.div>
+        </motion.div>
+
+        <motion.div
+          className="mb-8 p-4 bg-slate-800/30 border border-slate-700/50 rounded-lg flex items-center justify-between"
+          variants={itemVariants}
+          initial="hidden"
+          animate="show"
+        >
+          <div>
+            <p className="text-sm text-slate-400">{cacheInfo || "Data loading..."}</p>
+            <p className="text-xs text-slate-500 mt-1">API Quota: ~3 calls/day (100/month limit) • Smart caching enabled</p>
+          </div>
+          <motion.button
+            onClick={() => fetchPredictions(currentPage, true)}
+            disabled={loading}
+            className="flex items-center gap-2 px-4 py-2 bg-cyan-500 hover:bg-cyan-600 disabled:bg-slate-600 text-white rounded-lg transition-colors"
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+            <span className="text-sm">Refresh</span>
+          </motion.button>
+        </motion.div>
+
+        {error ? (
+          <div className="flex justify-center items-center py-20">
+            <div className="text-center max-w-md">
+              <div className="mb-4 p-4 bg-red-500/10 border border-red-500/30 rounded-lg">
+                <p className="text-red-400 font-semibold mb-2">Error Loading Predictions</p>
+                <p className="text-red-300 text-sm mb-4">{error}</p>
+                {error.includes("exceeded") || error.includes("quota") ? (
+                  <div className="text-sm text-slate-400 space-y-2">
+                    <p>Your API quota has been exceeded. Please:</p>
+                    <ul className="list-disc list-inside text-left text-slate-400">
+                      <li>Upgrade your RapidAPI plan</li>
+                      <li>Or contact support for assistance</li>
+                    </ul>
+                  </div>
+                ) : null}
+              </div>
+              <button
+                onClick={() => {
+                  setError(null);
+                  fetchPredictions(currentPage);
+                }}
+                className="px-4 py-2 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg transition-colors"
+              >
+                Try Again
+              </button>
+            </div>
+          </div>
+        ) : loading ? (
+          <div className="flex justify-center items-center py-20">
+            <div className="text-center">
+              <div className="inline-block">
+                <svg className="animate-spin h-12 w-12 text-cyan-500" viewBox="0 0 50 50">
+                  <circle className="opacity-30" cx="25" cy="25" r="20" stroke="currentColor" strokeWidth="5" fill="none" />
+                  <circle className="text-cyan-500" cx="25" cy="25" r="20" stroke="currentColor" strokeWidth="5" fill="none" strokeDasharray="100" strokeDashoffset="75" />
+                </svg>
+              </div>
+              <p className="mt-4 text-slate-400">Loading predictions...</p>
+            </div>
+          </div>
+        ) : displayMatches.length === 0 ? (
+          <div className="flex justify-center items-center py-20">
+            <div className="text-center">
+              <p className="text-slate-400 text-lg">No matches found</p>
+              <p className="text-slate-500 text-sm mt-2">Try adjusting your search or filters</p>
+            </div>
           </div>
         ) : (
-          filteredBets.map((bet) => (
-            <motion.div
-              key={bet.id}
-              variants={itemVariants}
-              className={`bg-slate-800/30 border rounded-lg overflow-hidden transition-colors ${
-                bet.status === 'upcoming'
-                  ? 'border-slate-700/50 opacity-60 cursor-not-allowed'
-                  : 'border-slate-700 hover:border-slate-600'
-              }`}
-              whileHover={bet.status !== 'upcoming' ? { y: -2 } : {}}
-            >
-              <div className={`p-6 ${bet.status === 'upcoming' ? 'relative' : ''}`}>
-                {bet.status === 'upcoming' && (
-                  <div className="absolute inset-0 bg-gradient-to-r from-slate-950/50 to-slate-900/30 flex items-center justify-center rounded-lg backdrop-blur-sm pointer-events-none z-10">
-                    <div className="text-center">
-                      {isPremium ? (
-                        <>
-                          <Lock className="h-8 w-8 text-slate-400 mx-auto mb-2" />
-                          <p className="text-sm font-semibold text-slate-300">Locked Until Live</p>
-                        </>
-                      ) : (
-                        <>
-                          <Crown className="h-8 w-8 text-amber-400 mx-auto mb-2" />
-                          <p className="text-sm font-semibold text-slate-300">Premium Only</p>
-                          <p className="text-xs text-slate-400 mt-1">Upgrade to see upcoming</p>
-                        </>
+          <>
+            <div className="mb-4 text-slate-400 text-sm">
+              Showing {displayMatches.length} of {data?.pagination?.no_of_docs_in_page || 0} matches on this page
+            </div>
+
+            <motion.div className="space-y-4" variants={containerVariants} initial="hidden" animate="show">
+              {Array.isArray(displayMatches) && displayMatches.map((match) => (
+                <motion.div
+                  key={match.id}
+                  variants={itemVariants}
+                  className="bg-slate-800/30 border border-slate-700/50 rounded-lg overflow-hidden hover:border-slate-600 transition-colors group"
+                  whileHover={{ y: -2 }}
+                >
+                  <div className="p-4 sm:p-6">
+                    <div className="flex items-center justify-between mb-4">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-semibold text-slate-400 uppercase">{formatDate(match.date_time)}</span>
+                        <span className="text-xs text-slate-500">•</span>
+                        <span className="text-xs font-semibold text-cyan-400">{leagues[match.league] || `League ${match.league}`}</span>
+                      </div>
+                      {match.is_finished && (
+                        <span className="text-xs font-bold text-slate-400 bg-slate-700/50 px-2 py-1 rounded">FINISHED</span>
                       )}
                     </div>
-                  </div>
-                )}
-                {/* Top Row: Info & Badge */}
-                <div className="flex items-start justify-between mb-4" style={{ textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>
-                  <div>
-                    <div className="flex items-center gap-2 mb-2">
-                      <span className="text-xs font-semibold text-cyan-400 uppercase">
-                        {bet.league}
-                      </span>
-                      <span className="text-xs text-slate-500">•</span>
-                      <span className="text-xs text-white" style={{ textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>{bet.matchDate}</span>
+
+                    <div className="grid grid-cols-12 gap-4 items-center mb-4">
+                      <div className="col-span-5 sm:col-span-4">
+                        <p className="text-sm font-semibold text-white truncate">{match.home_team}</p>
+                        <p className="text-xs text-slate-400 mt-1">Home</p>
+                      </div>
+
+                      <div className="col-span-2 sm:col-span-4">
+                        <div className="text-center">
+                          {match.is_finished ? (
+                            <div>
+                              <p className="text-base sm:text-lg font-bold text-white">{match.result_score}</p>
+                              <p className="text-xs text-slate-400 mt-1">
+                                {match.is_prediction_correct ? (
+                                  <span className="text-success-DEFAULT font-semibold">✓ Correct</span>
+                                ) : (
+                                  <span className="text-red-400 font-semibold">✗ Wrong</span>
+                                )}
+                              </p>
+                            </div>
+                          ) : (
+                            <p className="text-xs text-slate-500 uppercase font-semibold">{formatTime(match.date_time)}</p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="col-span-5 sm:col-span-4 text-right">
+                        <p className="text-sm font-semibold text-white truncate">{match.away_team}</p>
+                        <p className="text-xs text-slate-400 mt-1">Away</p>
+                      </div>
+                    </div>
+
+                    <div className={`bg-gradient-to-r ${getPredictionColor(match.prediction)} rounded-lg p-4 flex items-center justify-between`}>
+                      <div>
+                        <p className="text-xs font-semibold text-white/80 uppercase">Prediction</p>
+                        <p className="text-lg font-bold text-white">{getPredictionLabel(match.prediction)}</p>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-white/90 text-center mb-1">
+                          {match.prediction_odd ? (
+                            <>
+                              <p className="text-xs font-semibold text-white/80 uppercase">Odds</p>
+                              <p className="text-2xl font-bold text-white">{match.prediction_odd.toFixed(2)}</p>
+                            </>
+                          ) : (
+                            <p className="text-xs font-semibold text-white/80 uppercase">N/A</p>
+                          )}
+                        </div>
+                        <p className="text-xs text-white/70">{match.prediction_probability}% probability</p>
+                      </div>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    {bet.status === 'live' && (
-                      <span className="flex items-center gap-1 px-2 py-1 bg-red-500/20 text-red-400 rounded text-xs font-semibold animate-pulse">
-                        <div className="w-2 h-2 bg-red-400 rounded-full" />
-                        LIVE
-                      </span>
-                    )}
-                    {bet.status === 'finished' && (
-                      <span
-                        className={`flex items-center gap-1 px-2 py-1 rounded text-xs font-semibold ${
-                          bet.isCorrect
-                            ? 'bg-green-500/20 text-green-400'
-                            : 'bg-red-500/20 text-red-400'
-                        }`}
-                      >
-                        {bet.isCorrect ? (
-                          <>
-                            <CheckCircle className="w-3 h-3" />
-                            CORRECT
-                          </>
-                        ) : (
-                          <>
-                            <AlertCircle className="w-3 h-3" />
-                            WRONG
-                          </>
-                        )}
-                      </span>
-                    )}
-                    {bet.status === 'upcoming' && (
-                      <span className="flex items-center gap-1 px-2 py-1 bg-slate-700/50 text-slate-400 rounded text-xs font-semibold">
-                        <Clock className="w-3 h-3" />
-                        {bet.matchTime}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Match & Prediction */}
-                <div className="grid grid-cols-12 gap-4 mb-4">
-                  {/* Home Team */}
-                  <div className="col-span-5">
-                    <p className="text-sm font-semibold text-white mb-1">{bet.homeTeam}</p>
-                    <p className="text-xs text-slate-400">Home</p>
-                  </div>
-
-                  {/* VS */}
-                  <div className="col-span-2 flex items-center justify-center">
-                    <span className="text-xs text-slate-500 font-semibold">vs</span>
-                  </div>
-
-                  {/* Away Team */}
-                  <div className="col-span-5 text-right">
-                    <p className="text-sm font-semibold text-white mb-1">{bet.awayTeam}</p>
-                    <p className="text-xs text-slate-400">Away</p>
-                  </div>
-                </div>
-
-                {/* Prediction & Stats */}
-                <div className={`bg-gradient-to-r ${getPredictionColor(bet.prediction)} rounded-lg p-4 flex items-center justify-between`}>
-                  <div>
-                    <p className="text-xs font-semibold text-white/80 uppercase">Prediction</p>
-                    <p className="text-lg font-bold text-white">{bet.predictionLabel}</p>
-                  </div>
-                  <div className="flex gap-6">
-                    <div className="text-right">
-                      <p className="text-xs font-semibold text-white/80 uppercase">Odds</p>
-                      <p className="text-2xl font-bold text-white">{bet.odds.toFixed(2)}</p>
-                    </div>
-                    <div className="text-right border-l border-white/20 pl-6">
-                      <p className="text-xs font-semibold text-white/80 uppercase">Confidence</p>
-                      <p className="text-2xl font-bold text-white">{bet.confidence}%</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
+                </motion.div>
+              ))}
             </motion.div>
-          ))
+
+            <motion.div className="flex items-center justify-center gap-4 mt-12" variants={itemVariants} initial="hidden" animate="show">
+              <button
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+                className="flex items-center gap-2 px-4 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              >
+                <ChevronLeft className="h-4 w-4" />
+                <span className="hidden sm:inline">Previous</span>
+              </button>
+
+              <div className="flex items-center gap-2">
+                {(() => {
+                  const pageNumbers = [];
+                  let startPage = Math.max(1, currentPage - 2);
+                  const endPage = Math.min(totalPages, startPage + 4);
+
+                  if (endPage - startPage < 4) {
+                    startPage = Math.max(1, endPage - 4);
+                  }
+
+                  for (let i = startPage; i <= endPage; i++) {
+                    pageNumbers.push(i);
+                  }
+
+                  return pageNumbers.map((pageNum) => (
+                    <button
+                      key={`page-${pageNum}`}
+                      onClick={() => setCurrentPage(pageNum)}
+                      className={`w-10 h-10 rounded-lg font-semibold transition-colors ${
+                        pageNum === currentPage
+                          ? "bg-cyan-500 text-white"
+                          : "bg-slate-800 border border-slate-700 text-white hover:bg-slate-700"
+                      }`}
+                    >
+                      {pageNum}
+                    </button>
+                  ));
+                })()}
+              </div>
+
+              <button
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                disabled={currentPage === totalPages}
+                className="flex items-center gap-2 px-4 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              >
+                <span className="hidden sm:inline">Next</span>
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </motion.div>
+          </>
         )}
-      </motion.div>
+      </main>
     </div>
   );
-};
+}
+
+export default SureBets;
