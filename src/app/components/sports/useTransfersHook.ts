@@ -10,6 +10,7 @@ export interface Transfer {
 }
 
 const POLL_INTERVAL = 300000;
+const LIVE_TRANSFERS_API_ENABLED = import.meta.env.VITE_ENABLE_LIVE_TRANSFERS_API === 'true';
 const fallbackTransfers: Transfer[] = [
   { id: 'demo-1', player: 'Recent transfer updates', from: 'Transfer window', to: 'Live feed', fee: 'Check back soon', date: 'Demo data' },
   { id: 'demo-2', player: 'Football transfer news', from: 'Clubs and leagues', to: 'Worldwide', fee: 'Latest moves', date: 'Demo data' },
@@ -53,6 +54,13 @@ export function useTransfers() {
   const unavailableUntilRef = useRef(0);
 
   const fetchTransfers = useCallback(async () => {
+    if (!LIVE_TRANSFERS_API_ENABLED) {
+      setTransfers(fallbackTransfers);
+      setSource('fallback-demo');
+      setLoading(false);
+      return;
+    }
+
     if (Date.now() < unavailableUntilRef.current) return;
 
     try {

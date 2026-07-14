@@ -3,6 +3,7 @@
 
 import { corsFetch } from './apiClient';
 
+const LIVE_FOOTBALL_API_ENABLED = import.meta.env.VITE_ENABLE_LIVE_FOOTBALL_API === 'true';
 const API_KEY = 'b9c6883414msh11dde2eba098703p1a13fdjsne11249e78db1';
 const API_HOST = 'football-prediction-api.p.rapidapi.com';
 const BASE_URL = 'https://football-prediction-api.p.rapidapi.com/api/v2';
@@ -59,6 +60,14 @@ async function callApi<T>(endpoint: string, params?: Record<string, string>): Pr
   error: string | null;
   proxy?: string;
 }> {
+  if (!LIVE_FOOTBALL_API_ENABLED) {
+    return {
+      data: null,
+      rawResponse: null,
+      error: 'Live football API is disabled; showing demo data.',
+    };
+  }
+
   const url = new URL(`${BASE_URL}${endpoint}`);
   if (params) {
     Object.entries(params).forEach(([k, v]) => {

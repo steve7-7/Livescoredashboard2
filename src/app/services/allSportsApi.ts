@@ -8,8 +8,8 @@ export async function getAllSportsLiveMatches(): Promise<{
   data: unknown[] | null;
   error: string | null;
 }> {
-  if (!API_KEY) {
-    return { data: null, error: 'RapidAPI key is not configured' };
+  if (!API_KEY || import.meta.env.VITE_ENABLE_ALLSPORTS_API !== 'true') {
+    return { data: null, error: 'Live AllSports API is disabled; showing demo data.' };
   }
 
   const response = await corsFetch<unknown>(LIVE_MATCHES_URL, {

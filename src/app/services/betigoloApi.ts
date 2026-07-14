@@ -3,6 +3,7 @@
 
 import { corsFetch } from './apiClient';
 
+const BETIGOLO_API_ENABLED = import.meta.env.VITE_ENABLE_BETIGOLO_API === 'true';
 const API_KEY = 'b9c6883414msh11dde2eba098703p1a13fdjsne11249e78db1';
 const API_HOST = 'betigolo-predictions.p.rapidapi.com';
 const BASE_URL = 'https://betigolo-predictions.p.rapidapi.com';
@@ -64,6 +65,10 @@ export async function getBetigoloHistory(): Promise<{
   error: string | null;
   rawResponse: any;
 }> {
+  if (!BETIGOLO_API_ENABLED) {
+    return { data: demoHistory, error: null, rawResponse: null };
+  }
+
   try {
     const url = 'https://betigolo-tips.p.rapidapi.com/premium/history';
     const res = await corsFetch<any>(url, { headers: {
@@ -118,6 +123,16 @@ export async function getPreviousResults(): Promise<{
   debug?: any;
 }> {
   const endpoint = `${BASE_URL}/sample`;
+  if (!BETIGOLO_API_ENABLED) {
+    return {
+      data: demoHistory,
+      rawResponse: demoHistory,
+      error: null,
+      endpoint,
+      usedProxy: 'demo',
+    };
+  }
+
   const res = await corsFetch<any>(endpoint, { headers: commonHeaders });
 
   const rawText = res.rawText ?? undefined;
