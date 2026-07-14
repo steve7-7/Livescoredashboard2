@@ -48,7 +48,6 @@ export function useNews() {
   const [source, setSource] = useState<string>('loading');
   const [loading, setLoading] = useState(true);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const controllerRef = useRef<AbortController | null>(null);
 
   const fetchNews = useCallback(async () => {
     try {
@@ -67,14 +66,7 @@ export function useNews() {
       const url = `https://${projectId}.supabase.co/functions/v1/make-server-ed1dd9fb/news`;
       console.log('Fetching news from URL:', url);
 
-      controllerRef.current?.abort();
-      const controller = new AbortController();
-      controllerRef.current = controller;
-      const timeoutId = setTimeout(() => controller.abort(), 10000);
-
-      let response: Response;
-      try {
-        response = await fetch(url, {
+      const response = await fetch(url, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -82,11 +74,7 @@ export function useNews() {
         },
         mode: 'cors',
         credentials: 'omit',
-        signal: controller.signal,
-        });
-      } finally {
-        clearTimeout(timeoutId);
-      }
+      });
 
       console.log('News response status:', response.status);
 
@@ -170,7 +158,6 @@ export function useNews() {
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
       }
-      controllerRef.current?.abort();
     };
   }, [fetchNews]);
 
