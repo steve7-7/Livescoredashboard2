@@ -150,7 +150,7 @@ const HistoryPredictions: React.FC = () => {
                 >
                   <div className="flex-1">
                     <div className="flex items-center gap-2 mb-2">
-                      <p className="text-xs text-gray-500 uppercase tracking-wider">{prediction.country} • {prediction.league} • {formatMatchDate(prediction.date)}</p>
+                      <p className="text-xs text-[#50e3c2] uppercase tracking-wider">{prediction.country} • {prediction.league} • {formatMatchDate(prediction.date)}</p>
                     </div>
                     <div className="flex items-center gap-4">
                       <div className="flex items-center gap-2">
