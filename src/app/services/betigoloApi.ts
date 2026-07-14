@@ -28,6 +28,9 @@ export interface BetigoloResult {
   match_dat?: string;
   league?: string;
   competition?: string;
+  country?: string;
+  country_name?: string;
+  nation?: string;
   odds?: number | string;
   tip_odd?: number | string;
   fair_odd?: number | string;
@@ -190,6 +193,7 @@ export function normalizeBetigoloResult(r: BetigoloResult, index: number) {
     ? `+${(parseFloat(odds) - 1).toFixed(2)}`
     : '-1.00';
 
+  const country = r.country || r.country_name || r.nation || 'International';
   const league = r.league || r.competition || 'Previous Matches';
   const date = r.date || r.match_date || r.match_dat || new Date(Date.now() - (index + 1) * 86400000 * 2).toISOString();
 
@@ -210,6 +214,7 @@ export function normalizeBetigoloResult(r: BetigoloResult, index: number) {
     awayTeam,
     homeLogo: `https://ui-avatars.com/api/?name=${encodeURIComponent(homeTeam)}&bold=true&background=334155&color=fff&size=64`,
     awayLogo: `https://ui-avatars.com/api/?name=${encodeURIComponent(awayTeam)}&bold=true&background=475569&color=fff&size=64`,
+    country,
     league,
     date,
     prediction,
