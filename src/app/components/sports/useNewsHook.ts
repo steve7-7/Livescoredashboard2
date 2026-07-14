@@ -2,15 +2,15 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { NewsArticle, newsArticles as fallbackNews } from '@/app/data/sportsData';
 
 const POLL_INTERVAL = 300000; // Poll every 5 minutes (news doesn't change frequently)
-const LIVE_SPORTS_API_ENABLED = import.meta.env.VITE_ENABLE_LIVE_SPORTS_API === 'true';
+const LIVE_SPORTS_API_ENABLED = import.meta.env.VITE_ENABLE_LIVE_SPORTS_API !== 'false';
 
 // Map API response to NewsArticle format
 function mapApiNewsToArticle(apiNews: any, index: number): NewsArticle | null {
   try {
     // Format date/time
     let timeStr = 'Just now';
-    if (apiNews.publishedAt || apiNews.date || apiNews.published) {
-      const dateStr = apiNews.publishedAt || apiNews.date || apiNews.published;
+    if (apiNews.publishedAt || apiNews.published_at || apiNews.date || apiNews.published || apiNews.news_date) {
+      const dateStr = apiNews.publishedAt || apiNews.published_at || apiNews.date || apiNews.published || apiNews.news_date;
       const date = new Date(dateStr);
       const now = new Date();
       const diffMs = now.getTime() - date.getTime();
@@ -30,12 +30,12 @@ function mapApiNewsToArticle(apiNews: any, index: number): NewsArticle | null {
 
     return {
       id: index + 1,
-      title: apiNews.title || apiNews.headline || 'No title',
-      excerpt: apiNews.description || apiNews.summary || apiNews.excerpt || 'Read more...',
+      title: apiNews.title || apiNews.headline || apiNews.news_title || 'No title',
+      excerpt: apiNews.description || apiNews.summary || apiNews.excerpt || apiNews.content || apiNews.news_description || 'Read more...',
       time: timeStr,
-      author: apiNews.author || apiNews.source || 'Football News',
-      category: apiNews.category || 'Football',
-      image: apiNews.image || apiNews.thumbnail || apiNews.imageUrl || 'https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=800',
+      author: apiNews.author || apiNews.source || apiNews.publisher || 'Football News',
+      category: apiNews.category || apiNews.league_name || 'Premier League',
+      image: apiNews.image || apiNews.image_url || apiNews.thumbnail || apiNews.imageUrl || 'https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=800',
       readTime: '5 min read',
     };
   } catch (err) {

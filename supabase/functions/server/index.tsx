@@ -183,15 +183,15 @@ app.get("/make-server-ed1dd9fb/news", async (c) => {
       return c.json([], 200);
     }
 
-    console.log("📡 Fetching football news...");
+    console.log("📡 Fetching Premier League football news...");
 
-    const url = `https://football-api12.p.rapidapi.com/players/news`;
+    const url = "https://football-news11.p.rapidapi.com/api/news-by-league?league_id=52&lang=en&page=1";
 
     const response = await fetch(url, {
       method: "GET",
       headers: {
         "x-rapidapi-key": apiKey,
-        "x-rapidapi-host": "football-api12.p.rapidapi.com",
+        "x-rapidapi-host": "football-news11.p.rapidapi.com",
         "Content-Type": "application/json",
       },
     });
@@ -215,7 +215,8 @@ app.get("/make-server-ed1dd9fb/news", async (c) => {
 
     try {
       const parsed = JSON.parse(responseText);
-      data = Array.isArray(parsed) ? parsed : (parsed.news || parsed.data || []);
+      const payload = Array.isArray(parsed) ? parsed : (parsed.data || parsed.news || parsed.articles || []);
+      data = Array.isArray(payload) ? payload : (payload.news || payload.articles || []);
       console.log(`✅ Got ${data.length} news items`);
     } catch (e) {
       console.error(`❌ Parse error: ${e}`);
