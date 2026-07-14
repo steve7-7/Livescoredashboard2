@@ -24,6 +24,7 @@ const HistoryPredictions: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [selectedCountry, setSelectedCountry] = useState('all');
   const [selectedLeague, setSelectedLeague] = useState('all');
+  const [visibleCount, setVisibleCount] = useState(20);
 
   useEffect(() => {
     const loadHistory = async () => {
@@ -47,6 +48,7 @@ const HistoryPredictions: React.FC = () => {
     (selectedCountry === 'all' || prediction.country === selectedCountry) &&
     (selectedLeague === 'all' || prediction.league === selectedLeague)
   );
+  const visiblePredictions = filteredPredictions.slice(0, visibleCount);
   const wins = filteredPredictions.filter((prediction) => prediction.outcome === 'win').length;
   const losses = filteredPredictions.filter((prediction) => prediction.outcome === 'loss').length;
   const totalReturn = filteredPredictions.reduce((total, prediction) => total + prediction.profitNum, 0);
@@ -91,7 +93,10 @@ const HistoryPredictions: React.FC = () => {
             <div className="flex flex-col sm:flex-row gap-3 mt-5">
               <select
                 value={selectedCountry}
-                onChange={(event) => setSelectedCountry(event.target.value)}
+                onChange={(event) => {
+                  setSelectedCountry(event.target.value);
+                  setVisibleCount(20);
+                }}
                 className="flex-1 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white focus:ring-2 focus:ring-[#00d4ff]/50 focus:outline-none"
                 aria-label="Filter by country"
               >
@@ -100,7 +105,10 @@ const HistoryPredictions: React.FC = () => {
               </select>
               <select
                 value={selectedLeague}
-                onChange={(event) => setSelectedLeague(event.target.value)}
+                onChange={(event) => {
+                  setSelectedLeague(event.target.value);
+                  setVisibleCount(20);
+                }}
                 className="flex-1 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white focus:ring-2 focus:ring-[#00d4ff]/50 focus:outline-none"
                 aria-label="Filter by league"
               >
@@ -140,7 +148,7 @@ const HistoryPredictions: React.FC = () => {
 
         {filteredPredictions.length > 0 ? (
           <div className="space-y-3">
-            {filteredPredictions.map((prediction) => {
+            {visiblePredictions.map((prediction) => {
               const isWin = prediction.outcome === 'win';
 
               return (
@@ -180,6 +188,15 @@ const HistoryPredictions: React.FC = () => {
                 </div>
               );
             })}
+            {visiblePredictions.length < filteredPredictions.length && (
+              <button
+                type="button"
+                onClick={() => setVisibleCount((count) => count + 20)}
+                className="w-full mt-5 px-4 py-3 rounded-xl border border-white/10 bg-white/5 text-sm font-semibold text-[#50e3c2] hover:bg-white/10 transition-all"
+              >
+                Load more history
+              </button>
+            )}
           </div>
         ) : !loading ? (
           <div className="text-center py-12">
