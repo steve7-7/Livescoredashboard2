@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { LiveMatch, liveMatches as fallbackMatches } from '@/app/data/sportsData';
+import { getAllSportsLiveMatches } from '@/app/services/allSportsApi';
 
 const POLL_INTERVAL = 30000; // Poll every 30 seconds
 const CACHE_KEY = 'scorehub_matches_cache';
@@ -305,7 +306,7 @@ export function useScoreSimulator() {
           userFriendlyError = 'Failed to fetch live data - displaying demo data';
         }
 
-        throw new Error(userFriendlyError);
+        throw Object.assign(new Error(userFriendlyError), { quotaExceeded: response.status === 503 || response.status === 429 || errorData.includes('usage_exceeded') });
       }
 
       const data = await response.json();
@@ -339,8 +340,8 @@ export function useScoreSimulator() {
         console.warn('⚠️ API returned error:', data.message || data.error);
 
         // Check for usage/quota issues
-        if (data.error?.includes('usage') || data.message?.includes('usage')) {
-          throw new Error('API usage limit exceeded - displaying demo data');
+        if (String(data.error || data.message).toLowerCase().includes('usage') || String(data.error || data.message).toLowerCase().includes('quota')) {
+          throw Object.assign(new Error('API usage limit exceeded - trying backup live data'), { quotaExceeded: true });
         }
         throw new Error(data.message || data.error || 'API returned an error');
       } else {
@@ -382,6 +383,28 @@ export function useScoreSimulator() {
       unavailableUntilRef.current = Date.now() + POLL_INTERVAL;
       if (err?.name !== 'AbortError' && !(err?.name === 'TypeError' && err?.message?.includes('fetch')) && !err?.message?.includes('service unavailable')) {
         console.warn('Live score service unavailable; using fallback data.', err);
+      }
+
+      if (err?.quotaExceeded) {
+        try {
+          console.log('Primary live API quota exceeded; trying AllSportsAPI fallback...');
+          const backupResponse = await getAllSportsLiveMatches();
+          if (backupResponse.data && backupResponse.data.length > 0) {
+            const backupMatches = backupResponse.data
+              .map(mapSupabaseMatchToLiveMatch)
+              .filter((match): match is LiveMatch => match !== null);
+
+            if (backupMatches.length > 0) {
+              setMatches(backupMatches);
+              setCacheMatches(backupMatches);
+              setSource('allsports-api');
+              setError('Primary live API quota exceeded; using AllSportsAPI.');
+              return;
+            }
+          }
+        } catch (backupError) {
+          console.warn('AllSportsAPI fallback failed:', backupError);
+        }
       }
 
       // Try to use cached data if available
