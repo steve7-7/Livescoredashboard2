@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { LiveMatch, standings, Sport } from '@/app/data/sportsData';
 import Header from './Header';
 import Breadcrumb from './Breadcrumb';
