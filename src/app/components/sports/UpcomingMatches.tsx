@@ -86,7 +86,7 @@ const HistoryPredictions: React.FC = () => {
               )}
             </div>
           </div>
-          <p className="text-gray-500 text-sm">
+          <p className="text-[rgba(245,166,35,1)] text-sm">
             {loading ? 'Loading completed predictions' : `${filteredPredictions.length} of ${predictions.length} completed predictions`}
           </p>
           {!loading && predictions.length > 0 && (
