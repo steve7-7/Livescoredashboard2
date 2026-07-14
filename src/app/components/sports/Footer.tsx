@@ -1,7 +1,11 @@
 import React, { useState } from 'react';
 import { TrendingUp, Send, CheckCircle, Twitter, Youtube, Instagram, Facebook } from 'lucide-react';
 
-const Footer: React.FC = () => {
+interface FooterProps {
+  onNavigate?: (href: string) => void;
+}
+
+const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
   const [emailError, setEmailError] = useState('');
@@ -176,12 +180,13 @@ const Footer: React.FC = () => {
             <ul className="space-y-2.5">
               {links.company.map((item) => (
                 <li key={item.label}>
-                  <a
-                    href={item.href}
+                  <button
+                    type="button"
+                    onClick={() => onNavigate?.(item.href)}
                     className="text-gray-500 text-sm hover:text-[#00d4ff] transition-colors"
                   >
                     {item.label}
-                  </a>
+                  </button>
                 </li>
               ))}
             </ul>
@@ -193,12 +198,13 @@ const Footer: React.FC = () => {
             <ul className="space-y-2.5">
               {links.support.map((item) => (
                 <li key={item.label}>
-                  <a
-                    href={item.href}
+                  <button
+                    type="button"
+                    onClick={() => onNavigate?.(item.href)}
                     className="text-gray-500 text-sm hover:text-[#00d4ff] transition-colors"
                   >
                     {item.label}
-                  </a>
+                  </button>
                 </li>
               ))}
             </ul>

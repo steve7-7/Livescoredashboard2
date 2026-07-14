@@ -26,12 +26,39 @@ import { SlideResults } from '../SlideResults';
 import { RecentResultsSlider } from '../RecentResultsSlider';
 import { SureBets } from './SureBets';
 import { MainTab } from './TabNavigation';
+import About from '@/app/pages/About';
+import AccessibilityStatement from '@/app/pages/AccessibilityStatement';
+import Advertise from '@/app/pages/Advertise';
+import Careers from '@/app/pages/Careers';
+import Contact from '@/app/pages/Contact';
+import CookiePolicy from '@/app/pages/CookiePolicy';
+import HelpCenter from '@/app/pages/HelpCenter';
+import Partners from '@/app/pages/Partners';
+import Press from '@/app/pages/Press';
+import PrivacyPolicy from '@/app/pages/PrivacyPolicy';
+import TermsOfService from '@/app/pages/TermsOfService';
+
+type InformationalPage = 'about' | 'careers' | 'press' | 'contact' | 'advertise' | 'partners' | 'help' | 'terms' | 'privacy' | 'cookies' | 'accessibility';
+const informationalPages: Record<InformationalPage, React.ComponentType> = {
+  about: About,
+  careers: Careers,
+  press: Press,
+  contact: Contact,
+  advertise: Advertise,
+  partners: Partners,
+  help: HelpCenter,
+  terms: TermsOfService,
+  privacy: PrivacyPolicy,
+  cookies: CookiePolicy,
+  accessibility: AccessibilityStatement,
+};
 
 const AppLayout: React.FC = () => {
   const [activeSport, setActiveSport] = useState<Sport>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedMatch, setSelectedMatch] = useState<LiveMatch | null>(null);
   const [activeTab, setActiveTab] = useState<MainTab>('dashboard');
+  const [activePage, setActivePage] = useState<InformationalPage | null>(null);
 
   const { matches: simulatedMatches, source, loading, error } = useScoreSimulator();
 
@@ -44,8 +71,12 @@ const AppLayout: React.FC = () => {
           onSearchChange={setSearchQuery}
         />
 
-        {/* Breadcrumb Navigation */}
-        <Breadcrumb activeTab={activeTab} activeSport={activeSport} />
+        {activePage ? (
+          React.createElement(informationalPages[activePage])
+        ) : (
+          <>
+            {/* Breadcrumb Navigation */}
+            <Breadcrumb activeTab={activeTab} activeSport={activeSport} />
 
         {/* Main tab nav */}
         <TabNavigation activeTab={activeTab} onChange={setActiveTab} />
@@ -183,10 +214,12 @@ const AppLayout: React.FC = () => {
           </div>
         )}
 
-        <Footer />
-        <BackToTop />
-
         <FeaturedMatch match={selectedMatch} onClose={() => setSelectedMatch(null)} />
+          </>
+        )}
+
+        <Footer onNavigate={(href) => setActivePage(href.slice(1) as InformationalPage)} />
+        <BackToTop />
     </div>
   );
 };
