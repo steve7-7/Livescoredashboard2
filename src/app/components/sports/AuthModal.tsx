@@ -62,17 +62,22 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
         onClose();
       }
     } else if (mode === 'forgot') {
-      const { createClient } = await import('@supabase/supabase-js');
-      const { projectId, publicAnonKey } = await import('/utils/supabase/info');
-      const sb = createClient(`https://${projectId}.supabase.co`, publicAnonKey);
-      const { error } = await sb.auth.resetPasswordForEmail(email, {
-        redirectTo: window.location.origin,
-      });
-      setLoading(false);
-      if (error) {
-        setError(friendlyError(error.message));
-      } else {
-        setSuccess('forgot');
+      try {
+        const { createClient } = await import('@supabase/supabase-js');
+        const { projectId, publicAnonKey } = await import('/utils/supabase/info');
+        const sb = createClient(`https://${projectId}.supabase.co`, publicAnonKey);
+        const { error } = await sb.auth.resetPasswordForEmail(email, {
+          redirectTo: window.location.origin,
+        });
+        if (error) {
+          setError(friendlyError(error.message));
+        } else {
+          setSuccess('forgot');
+        }
+      } catch {
+        setError('Unable to reach the authentication service. Please try again.');
+      } finally {
+        setLoading(false);
       }
     }
   };

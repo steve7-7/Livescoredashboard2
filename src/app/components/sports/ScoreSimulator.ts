@@ -4,6 +4,7 @@ import { LiveMatch, liveMatches as fallbackMatches } from '@/app/data/sportsData
 const POLL_INTERVAL = 30000; // Poll every 30 seconds
 const CACHE_KEY = 'scorehub_matches_cache';
 const CACHE_DURATION = 5 * 60 * 1000; // Cache for 5 minutes
+const LIVE_SPORTS_API_ENABLED = import.meta.env.VITE_ENABLE_LIVE_SPORTS_API === 'true';
 
 // Get cached matches if available and not expired
 function getCachedMatches(): LiveMatch[] | null {
@@ -228,6 +229,13 @@ export function useScoreSimulator() {
   const unavailableUntilRef = useRef(0);
 
   const fetchLiveScores = useCallback(async () => {
+    if (!LIVE_SPORTS_API_ENABLED) {
+      setMatches(getCachedMatches() || fallbackMatches);
+      setSource(getCachedMatches() ? 'cache' : 'fallback-demo');
+      setLoading(false);
+      return;
+    }
+
     if (Date.now() < unavailableUntilRef.current) {
       setMatches(getCachedMatches() || fallbackMatches);
       setSource(getCachedMatches() ? 'cache' : 'fallback-demo');
