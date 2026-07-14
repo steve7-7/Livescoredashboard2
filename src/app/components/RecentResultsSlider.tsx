@@ -1,7 +1,6 @@
-import React, { useEffect, useRef, useCallback } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, CheckCircle2, XCircle } from 'lucide-react';
 import { getBetigoloHistory, normalizeBetigoloResult, type BetigoloResult } from '../services/betigoloApi';
-import { useState } from 'react';
 
 interface ResultCard {
   id: string;
@@ -16,8 +15,6 @@ interface ResultCard {
 
 export function RecentResultsSlider() {
   const trackRef = useRef<HTMLDivElement>(null);
-  const prevBtnRef = useRef<HTMLButtonElement>(null);
-  const nextBtnRef = useRef<HTMLButtonElement>(null);
   const [results, setResults] = useState<ResultCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [autoScroll, setAutoScroll] = useState(true);
@@ -63,24 +60,8 @@ export function RecentResultsSlider() {
   }, []);
 
   useEffect(() => {
-    const handlePrev = () => scroll('left');
-    const handleNext = () => scroll('right');
-
-    const prevBtn = prevBtnRef.current;
-    const nextBtn = nextBtnRef.current;
-
-    if (prevBtn) prevBtn.addEventListener('click', handlePrev);
-    if (nextBtn) nextBtn.addEventListener('click', handleNext);
-
-    return () => {
-      if (prevBtn) prevBtn.removeEventListener('click', handlePrev);
-      if (nextBtn) nextBtn.removeEventListener('click', handleNext);
-    };
-  }, [scroll]);
-
-  useEffect(() => {
     const track = trackRef.current;
-    if (!track || results.length === 0 || !autoScroll) return;
+    if (!track || results.length === 0 || !autoScroll || track.scrollWidth <= track.clientWidth) return;
 
     let animationFrame = 0;
     let previousTimestamp = 0;
@@ -123,14 +104,16 @@ export function RecentResultsSlider() {
         </span>
         <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
           <button
-            ref={prevBtnRef}
+            type="button"
+            onClick={() => scroll('left')}
             className="p-1.5 rounded bg-slate-900 dark:bg-slate-800 border border-slate-800 dark:border-slate-700 text-slate-400 hover:text-white dark:hover:text-slate-200 transition-colors"
             aria-label="Scroll left"
           >
             <ChevronLeft className="w-3.5 h-3.5" />
           </button>
           <button
-            ref={nextBtnRef}
+            type="button"
+            onClick={() => scroll('right')}
             className="p-1.5 rounded bg-slate-900 dark:bg-slate-800 border border-slate-800 dark:border-slate-700 text-slate-400 hover:text-white dark:hover:text-slate-200 transition-colors"
             aria-label="Scroll right"
           >
