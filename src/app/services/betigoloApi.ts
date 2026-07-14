@@ -46,6 +46,15 @@ const commonHeaders = {
   'x-rapidapi-host': API_HOST,
 };
 
+const demoHistory: BetigoloResult[] = [
+  { id: 'demo-1', home_team: 'Manchester City', away_team: 'Liverpool', home_score: 2, away_score: 1, prediction: 'Home Win', result: 'home', league: 'Premier League', country: 'England', odds: '1.72', date: '2026-03-18' },
+  { id: 'demo-2', home_team: 'Arsenal', away_team: 'Chelsea', home_score: 2, away_score: 0, prediction: 'Home Win', result: 'home', league: 'Premier League', country: 'England', odds: '1.65', date: '2026-03-17' },
+  { id: 'demo-3', home_team: 'Barcelona', away_team: 'Atletico Madrid', home_score: 1, away_score: 1, prediction: 'Draw', result: 'draw', league: 'La Liga', country: 'Spain', odds: '3.20', date: '2026-03-16' },
+  { id: 'demo-4', home_team: 'Bayern Munich', away_team: 'Dortmund', home_score: 3, away_score: 1, prediction: 'Home Win', result: 'home', league: 'Bundesliga', country: 'Germany', odds: '1.58', date: '2026-03-15' },
+  { id: 'demo-5', home_team: 'Inter Milan', away_team: 'AC Milan', home_score: 0, away_score: 1, prediction: 'Away Win', result: 'away', league: 'Serie A', country: 'Italy', odds: '2.35', date: '2026-03-14' },
+  { id: 'demo-6', home_team: 'PSG', away_team: 'Marseille', home_score: 2, away_score: 0, prediction: 'Home Win', result: 'home', league: 'Ligue 1', country: 'France', odds: '1.45', date: '2026-03-13' },
+];
+
 /**
  * Fetches history/tips from Betigolo history endpoint
  * For use in LiveTickerStrip and other components
@@ -63,12 +72,12 @@ export async function getBetigoloHistory(): Promise<{
     }});
 
     if (res.error) {
-      console.error('Betigolo history error:', res.error);
-      return { data: null, error: res.error, rawResponse: null };
+      console.warn('Betigolo history unavailable; using demo history.', res.error);
+      return { data: demoHistory, error: res.error, rawResponse: null };
     }
 
     if (!res.data) {
-      return { data: null, error: 'No data received', rawResponse: null };
+      return { data: demoHistory, error: 'No data received', rawResponse: null };
     }
 
     let historyData: BetigoloResult[] = [];
@@ -82,11 +91,15 @@ export async function getBetigoloHistory(): Promise<{
       historyData = res.data.predictions;
     }
 
-    return { data: historyData, error: null, rawResponse: res.data };
+    return {
+      data: historyData.length > 0 ? historyData : demoHistory,
+      error: historyData.length > 0 ? null : 'No prediction history found; showing demo history.',
+      rawResponse: res.data,
+    };
   } catch (error) {
     const errorMsg = error instanceof Error ? error.message : 'Unknown error';
-    console.error('Failed to fetch Betigolo history:', errorMsg);
-    return { data: null, error: errorMsg, rawResponse: null };
+    console.warn('Failed to fetch Betigolo history; using demo history.', errorMsg);
+    return { data: demoHistory, error: errorMsg, rawResponse: null };
   }
 }
 
