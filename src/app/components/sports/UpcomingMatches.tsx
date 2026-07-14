@@ -50,7 +50,7 @@ const HistoryPredictions: React.FC = () => {
 
   return (
     <section id="history-predictions" className="py-12">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 font-[Times_New_Roman,serif] [text-shadow:1px_1px_3px_rgba(0,0,0,1)]">
         <div className="mb-8">
           <div className="flex items-center justify-between mb-2">
             <h2 className="text-2xl font-bold text-white flex items-center gap-3">
@@ -82,23 +82,23 @@ const HistoryPredictions: React.FC = () => {
           {!loading && predictions.length > 0 && (
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-5">
               <div className="p-3 bg-white/5 border border-white/5 rounded-lg">
-                <p className="text-xs text-gray-500 uppercase tracking-wider">Wins</p>
+                <p className="text-xs text-white uppercase tracking-wider">Wins</p>
                 <p className="mt-1 text-lg font-bold text-emerald-400">{wins}</p>
               </div>
               <div className="p-3 bg-white/5 border border-white/5 rounded-lg">
-                <p className="text-xs text-gray-500 uppercase tracking-wider">Losses</p>
+                <p className="text-xs text-white uppercase tracking-wider">Losses</p>
                 <p className="mt-1 text-lg font-bold text-red-400">{losses}</p>
               </div>
               <div className="p-3 bg-white/5 border border-white/5 rounded-lg">
-                <p className="text-xs text-gray-500 uppercase tracking-wider">Profit streak</p>
+                <p className="text-xs text-white uppercase tracking-wider">Profit streak</p>
                 <p className="mt-1 text-lg font-bold text-[#00d4ff]">{profitStreak}</p>
               </div>
               <div className="p-3 bg-white/5 border border-white/5 rounded-lg">
-                <p className="text-xs text-gray-500 uppercase tracking-wider">Average odds</p>
+                <p className="text-xs text-white uppercase tracking-wider">Average odds</p>
                 <p className="mt-1 text-lg font-bold text-white">{averageOdds.toFixed(2)}</p>
               </div>
               <div className="p-3 bg-white/5 border border-white/5 rounded-lg">
-                <p className="text-xs text-gray-500 uppercase tracking-wider">Total return</p>
+                <p className="text-xs text-white uppercase tracking-wider">Total return</p>
                 <p className={`mt-1 text-lg font-bold flex items-center gap-1 ${totalReturn >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
                   <TrendingUp className="w-4 h-4" />
                   {totalReturn >= 0 ? '+' : ''}{totalReturn.toFixed(2)}
