@@ -22,6 +22,8 @@ const HistoryPredictions: React.FC = () => {
   const [predictions, setPredictions] = useState<HistoryPrediction[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [selectedCountry, setSelectedCountry] = useState('all');
+  const [selectedLeague, setSelectedLeague] = useState('all');
 
   useEffect(() => {
     const loadHistory = async () => {
@@ -39,14 +41,20 @@ const HistoryPredictions: React.FC = () => {
     loadHistory();
   }, []);
 
-  const wins = predictions.filter((prediction) => prediction.outcome === 'win').length;
-  const losses = predictions.filter((prediction) => prediction.outcome === 'loss').length;
-  const totalReturn = predictions.reduce((total, prediction) => total + prediction.profitNum, 0);
-  const averageOdds = predictions.length
-    ? predictions.reduce((total, prediction) => total + (parseFloat(prediction.odds) || 0), 0) / predictions.length
+  const countries = Array.from(new Set(predictions.map((prediction) => prediction.country))).sort();
+  const leagues = Array.from(new Set(predictions.map((prediction) => prediction.league))).sort();
+  const filteredPredictions = predictions.filter((prediction) =>
+    (selectedCountry === 'all' || prediction.country === selectedCountry) &&
+    (selectedLeague === 'all' || prediction.league === selectedLeague)
+  );
+  const wins = filteredPredictions.filter((prediction) => prediction.outcome === 'win').length;
+  const losses = filteredPredictions.filter((prediction) => prediction.outcome === 'loss').length;
+  const totalReturn = filteredPredictions.reduce((total, prediction) => total + prediction.profitNum, 0);
+  const averageOdds = filteredPredictions.length
+    ? filteredPredictions.reduce((total, prediction) => total + (parseFloat(prediction.odds) || 0), 0) / filteredPredictions.length
     : 0;
-  const firstLoss = predictions.findIndex((prediction) => prediction.outcome !== 'win');
-  const profitStreak = firstLoss === -1 ? predictions.length : firstLoss;
+  const firstLoss = filteredPredictions.findIndex((prediction) => prediction.outcome !== 'win');
+  const profitStreak = firstLoss === -1 ? filteredPredictions.length : firstLoss;
 
   return (
     <section id="history-predictions" className="py-12">
@@ -77,9 +85,31 @@ const HistoryPredictions: React.FC = () => {
             </div>
           </div>
           <p className="text-gray-500 text-sm">
-            {loading ? 'Loading completed predictions' : `${predictions.length} completed predictions`}
+            {loading ? 'Loading completed predictions' : `${filteredPredictions.length} of ${predictions.length} completed predictions`}
           </p>
           {!loading && predictions.length > 0 && (
+            <div className="flex flex-col sm:flex-row gap-3 mt-5">
+              <select
+                value={selectedCountry}
+                onChange={(event) => setSelectedCountry(event.target.value)}
+                className="flex-1 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white focus:ring-2 focus:ring-[#00d4ff]/50 focus:outline-none"
+                aria-label="Filter by country"
+              >
+                <option value="all">All countries</option>
+                {countries.map((country) => <option key={country} value={country}>{country}</option>)}
+              </select>
+              <select
+                value={selectedLeague}
+                onChange={(event) => setSelectedLeague(event.target.value)}
+                className="flex-1 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white focus:ring-2 focus:ring-[#00d4ff]/50 focus:outline-none"
+                aria-label="Filter by league"
+              >
+                <option value="all">All leagues</option>
+                {leagues.map((league) => <option key={league} value={league}>{league}</option>)}
+              </select>
+            </div>
+          )}
+          {!loading && filteredPredictions.length > 0 && (
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-5">
               <div className="p-3 bg-white/5 border border-white/5 rounded-lg">
                 <p className="text-xs text-white uppercase tracking-wider">Wins</p>
@@ -108,9 +138,9 @@ const HistoryPredictions: React.FC = () => {
           )}
         </div>
 
-        {predictions.length > 0 ? (
+        {filteredPredictions.length > 0 ? (
           <div className="space-y-3">
-            {predictions.map((prediction) => {
+            {filteredPredictions.map((prediction) => {
               const isWin = prediction.outcome === 'win';
 
               return (
@@ -154,7 +184,7 @@ const HistoryPredictions: React.FC = () => {
         ) : !loading ? (
           <div className="text-center py-12">
             <Clock3 className="w-12 h-12 text-gray-600 mx-auto mb-4" />
-            <p className="text-gray-400 font-medium">{error || 'No prediction history available'}</p>
+            <p className="text-gray-400 font-medium">{error || (predictions.length > 0 ? 'No predictions match the selected filters' : 'No prediction history available')}</p>
           </div>
         ) : null}
       </div>
