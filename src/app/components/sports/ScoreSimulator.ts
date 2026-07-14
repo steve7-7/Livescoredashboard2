@@ -262,7 +262,11 @@ export function useScoreSimulator() {
         },
         mode: 'cors',
         credentials: 'omit',
-      });
+      }).catch(() => null);
+
+      if (!response) {
+        throw new Error('Live score service unavailable');
+      }
 
       console.log('Response received, status:', response.status);
 
@@ -359,7 +363,7 @@ export function useScoreSimulator() {
         setError(null);
       }
     } catch (err: any) {
-      if (err?.name !== 'AbortError' && !(err?.name === 'TypeError' && err?.message?.includes('fetch'))) {
+      if (err?.name !== 'AbortError' && !(err?.name === 'TypeError' && err?.message?.includes('fetch')) && !err?.message?.includes('service unavailable')) {
         console.warn('Live score service unavailable; using fallback data.', err);
       }
 
@@ -375,7 +379,7 @@ export function useScoreSimulator() {
         setMatches(fallbackMatches);
 
         // Provide user-friendly error message
-        if (err.message.includes('fetch') || err.name === 'TypeError') {
+        if (err.message.includes('fetch') || err.message.includes('service unavailable') || err.name === 'TypeError') {
           console.info('ℹ️ Network issue - this is expected in some environments. Using demo data.');
           setError(null); // Don't show error for network issues
         } else {

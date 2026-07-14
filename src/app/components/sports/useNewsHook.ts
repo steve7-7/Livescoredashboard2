@@ -74,7 +74,11 @@ export function useNews() {
         },
         mode: 'cors',
         credentials: 'omit',
-      });
+      }).catch(() => null);
+
+      if (!response) {
+        throw new Error('News service unavailable');
+      }
 
       console.log('News response status:', response.status);
 
@@ -135,7 +139,7 @@ export function useNews() {
         setSource('fallback-demo');
       }
     } catch (err: any) {
-      if (err?.name !== 'AbortError') {
+      if (err?.name !== 'AbortError' && !err?.message?.includes('service unavailable')) {
         console.warn('News service unavailable; using demo news.', err);
       }
 
