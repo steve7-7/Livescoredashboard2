@@ -79,7 +79,7 @@ export function useNews() {
         return;
       }
 
-      const url = `https://${projectId}.supabase.co/functions/v1/make-server-ed1dd9fb/news`;
+      const url = `https://${projectId}.supabase.co/functions/v1/football-news`;
       console.log('Fetching news from URL:', url);
 
       const response = await fetch(url, {

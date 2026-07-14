@@ -173,62 +173,6 @@ app.get("/make-server-ed1dd9fb/matches/live", async (c) => {
   }
 });
 
-// Fetch football news from Football API
-app.get("/make-server-ed1dd9fb/news", async (c) => {
-  try {
-    const apiKey = Deno.env.get("RAPIDAPI_KEY");
-
-    if (!apiKey) {
-      console.log("⚠️ RAPIDAPI_KEY not configured");
-      return c.json([], 200);
-    }
-
-    console.log("📡 Fetching Premier League football news...");
-
-    const url = "https://football-news11.p.rapidapi.com/api/news-by-league?league_id=52&lang=en&page=1";
-
-    const response = await fetch(url, {
-      method: "GET",
-      headers: {
-        "x-rapidapi-key": apiKey,
-        "x-rapidapi-host": "football-news11.p.rapidapi.com",
-        "Content-Type": "application/json",
-      },
-    });
-
-    console.log(`📊 News API: ${response.status}`);
-
-    // Handle rate limits gracefully
-    if (response.status === 429) {
-      console.warn("⚠️ News API Rate Limit (429)");
-      return c.json([], 200);
-    }
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error(`❌ News API ${response.status}: ${errorText}`);
-      return c.json([], 200);
-    }
-
-    const responseText = await response.text();
-    let data = [];
-
-    try {
-      const parsed = JSON.parse(responseText);
-      const payload = Array.isArray(parsed) ? parsed : (parsed.data || parsed.news || parsed.articles || []);
-      data = Array.isArray(payload) ? payload : (payload.news || payload.articles || []);
-      console.log(`✅ Got ${data.length} news items`);
-    } catch (e) {
-      console.error(`❌ Parse error: ${e}`);
-    }
-
-    return c.json(data);
-  } catch (error) {
-    console.error(`❌ Exception: ${error}`);
-    return c.json([], 200);
-  }
-});
-
 // Fetch detailed match information
 app.get("/make-server-ed1dd9fb/match/:matchId", async (c) => {
   try {
