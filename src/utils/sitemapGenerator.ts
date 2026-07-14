@@ -41,6 +41,12 @@ const routes: SitemapEntry[] = [
     changefreq: 'weekly',
     priority: 0.7,
   },
+  {
+    url: '/sure-bets',
+    lastmod: LAST_MOD,
+    changefreq: 'daily',
+    priority: 0.8,
+  },
 ];
 
 // Sport categories
