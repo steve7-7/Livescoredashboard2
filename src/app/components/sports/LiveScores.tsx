@@ -83,7 +83,7 @@ const LiveScores: React.FC<LiveScoresProps> = ({ matches, activeSport, searchQue
             <p className="text-white text-sm mt-1">{filteredMatches.length} matches found</p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 text-white [font-family:Times_New_Roman,serif] [text-shadow:1px_1px_3px_rgba(0,0,0,1)]">
             {/* Status filters */}
             {(['all', 'live', 'halftime', 'final'] as StatusFilter[]).map((status) => (
               <button
