@@ -225,6 +225,7 @@ export function useScoreSimulator() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const controllerRef = useRef<AbortController | null>(null);
 
   const fetchLiveScores = useCallback(async () => {
     try {
@@ -254,7 +255,14 @@ export function useScoreSimulator() {
       const url = `https://${projectId}.supabase.co/functions/v1/make-server-ed1dd9fb/matches/live`;
       console.log('Fetching from URL:', url);
 
-      const response = await fetch(url, {
+      controllerRef.current?.abort();
+      const controller = new AbortController();
+      controllerRef.current = controller;
+      const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+      let response: Response;
+      try {
+        response = await fetch(url, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -262,7 +270,11 @@ export function useScoreSimulator() {
         },
         mode: 'cors',
         credentials: 'omit',
-      });
+        signal: controller.signal,
+        });
+      } finally {
+        clearTimeout(timeoutId);
+      }
 
       console.log('Response received, status:', response.status);
 
@@ -359,13 +371,8 @@ export function useScoreSimulator() {
         setError(null);
       }
     } catch (err: any) {
-      console.error('Failed to fetch from Supabase Edge Function:', err);
-      console.error('Error type:', err.name);
-      console.error('Error message:', err.message);
-
-      // Only log stack for non-network errors
-      if (err.name !== 'TypeError' || !err.message.includes('fetch')) {
-        console.error('Error stack:', err.stack);
+      if (err?.name !== 'AbortError' && !(err?.name === 'TypeError' && err?.message?.includes('fetch'))) {
+        console.warn('Live score service unavailable; using fallback data.', err);
       }
 
       // Try to use cached data if available
@@ -405,6 +412,7 @@ export function useScoreSimulator() {
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
       }
+      controllerRef.current?.abort();
     };
   }, [fetchLiveScores]);
 

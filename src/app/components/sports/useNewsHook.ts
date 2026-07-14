@@ -48,6 +48,7 @@ export function useNews() {
   const [source, setSource] = useState<string>('loading');
   const [loading, setLoading] = useState(true);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const controllerRef = useRef<AbortController | null>(null);
 
   const fetchNews = useCallback(async () => {
     try {
@@ -66,11 +67,14 @@ export function useNews() {
       const url = `https://${projectId}.supabase.co/functions/v1/make-server-ed1dd9fb/news`;
       console.log('Fetching news from URL:', url);
 
-      // Add timeout to fetch
+      controllerRef.current?.abort();
       const controller = new AbortController();
+      controllerRef.current = controller;
       const timeoutId = setTimeout(() => controller.abort(), 10000);
 
-      const response = await fetch(url, {
+      let response: Response;
+      try {
+        response = await fetch(url, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -79,9 +83,10 @@ export function useNews() {
         mode: 'cors',
         credentials: 'omit',
         signal: controller.signal,
-      });
-
-      clearTimeout(timeoutId);
+        });
+      } finally {
+        clearTimeout(timeoutId);
+      }
 
       console.log('News response status:', response.status);
 
@@ -142,9 +147,9 @@ export function useNews() {
         setSource('fallback-demo');
       }
     } catch (err: any) {
-      console.error('Failed to fetch news:', err);
-      console.error('Error type:', err.name);
-      console.error('Error message:', err.message);
+      if (err?.name !== 'AbortError') {
+        console.warn('News service unavailable; using demo news.', err);
+      }
 
       console.log('Using demo news as fallback');
       setArticles(fallbackNews);
@@ -165,6 +170,7 @@ export function useNews() {
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
       }
+      controllerRef.current?.abort();
     };
   }, [fetchNews]);
 

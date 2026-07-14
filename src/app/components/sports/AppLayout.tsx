@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { LiveMatch, standings, Sport } from '@/app/data/sportsData';
-import { AuthProvider } from '@/app/context/AuthContext';
 import Header from './Header';
 import Breadcrumb from './Breadcrumb';
 import TabNavigation from './TabNavigation';
@@ -37,8 +36,7 @@ const AppLayout: React.FC = () => {
   const { matches: simulatedMatches, source, loading, error } = useScoreSimulator();
 
   return (
-    <AuthProvider>
-      <div className="min-h-screen bg-[#0d1117] text-white">
+    <div className="min-h-screen bg-[#0d1117] text-white">
         <Header
           activeSport={activeSport}
           onSportChange={setActiveSport}
@@ -89,7 +87,7 @@ const AppLayout: React.FC = () => {
                     {error.split(':')[0]}
                   </span>
                 )}
-                <span className="ml-auto" style={{ color: 'rgb(17, 16, 16)' }}>Auto-refreshes every 30s</span>
+                <span className="ml-auto text-[rgb(17,16,16)]">Auto-refreshes every 30s</span>
               </div>
             </div>
 
@@ -159,8 +157,7 @@ const AppLayout: React.FC = () => {
         <BackToTop />
 
         <FeaturedMatch match={selectedMatch} onClose={() => setSelectedMatch(null)} />
-      </div>
-    </AuthProvider>
+    </div>
   );
 };
 
