@@ -38,6 +38,7 @@ import Partners from '@/app/pages/Partners';
 import Press from '@/app/pages/Press';
 import PrivacyPolicy from '@/app/pages/PrivacyPolicy';
 import TermsOfService from '@/app/pages/TermsOfService';
+import { setPageMeta } from '@/utils/seoMeta';
 
 type InformationalPage = 'about' | 'careers' | 'press' | 'contact' | 'advertise' | 'partners' | 'help' | 'terms' | 'privacy' | 'cookies' | 'accessibility';
 const informationalPages: Record<InformationalPage, React.ComponentType> = {
@@ -71,6 +72,21 @@ const AppLayout: React.FC = () => {
     const popupTimer = window.setTimeout(() => setShowPricingPopup(true), 2000);
     return () => window.clearTimeout(popupTimer);
   }, [authLoading, user?.plan]);
+
+  useEffect(() => {
+    if (activePage) {
+      setPageMeta(activePage);
+      return;
+    }
+
+    const pageKey = activeTab === 'dashboard'
+      ? 'home'
+      : activeTab === 'sure-bets'
+        ? 'sureBets'
+        : activeTab;
+
+    setPageMeta(pageKey);
+  }, [activePage, activeTab]);
 
   return (
     <div className="min-h-screen bg-[#0d1117] text-white">
