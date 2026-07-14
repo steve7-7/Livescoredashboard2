@@ -1,4 +1,4 @@
-import { CheckCircle2, Clock3, Loader2, Radio, XCircle } from 'lucide-react';
+import { CheckCircle2, Clock3, Loader2, Radio, TrendingUp, XCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { getBetigoloHistory, normalizeBetigoloResult } from '@/app/services/betigoloApi';
 
@@ -39,6 +39,15 @@ const HistoryPredictions: React.FC = () => {
     loadHistory();
   }, []);
 
+  const wins = predictions.filter((prediction) => prediction.outcome === 'win').length;
+  const losses = predictions.filter((prediction) => prediction.outcome === 'loss').length;
+  const totalReturn = predictions.reduce((total, prediction) => total + prediction.profitNum, 0);
+  const averageOdds = predictions.length
+    ? predictions.reduce((total, prediction) => total + (parseFloat(prediction.odds) || 0), 0) / predictions.length
+    : 0;
+  const firstLoss = predictions.findIndex((prediction) => prediction.outcome !== 'win');
+  const profitStreak = firstLoss === -1 ? predictions.length : firstLoss;
+
   return (
     <section id="history-predictions" className="py-12">
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
@@ -70,6 +79,33 @@ const HistoryPredictions: React.FC = () => {
           <p className="text-gray-500 text-sm">
             {loading ? 'Loading completed predictions' : `${predictions.length} completed predictions`}
           </p>
+          {!loading && predictions.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-5">
+              <div className="p-3 bg-white/5 border border-white/5 rounded-lg">
+                <p className="text-xs text-gray-500 uppercase tracking-wider">Wins</p>
+                <p className="mt-1 text-lg font-bold text-emerald-400">{wins}</p>
+              </div>
+              <div className="p-3 bg-white/5 border border-white/5 rounded-lg">
+                <p className="text-xs text-gray-500 uppercase tracking-wider">Losses</p>
+                <p className="mt-1 text-lg font-bold text-red-400">{losses}</p>
+              </div>
+              <div className="p-3 bg-white/5 border border-white/5 rounded-lg">
+                <p className="text-xs text-gray-500 uppercase tracking-wider">Profit streak</p>
+                <p className="mt-1 text-lg font-bold text-[#00d4ff]">{profitStreak}</p>
+              </div>
+              <div className="p-3 bg-white/5 border border-white/5 rounded-lg">
+                <p className="text-xs text-gray-500 uppercase tracking-wider">Average odds</p>
+                <p className="mt-1 text-lg font-bold text-white">{averageOdds.toFixed(2)}</p>
+              </div>
+              <div className="p-3 bg-white/5 border border-white/5 rounded-lg">
+                <p className="text-xs text-gray-500 uppercase tracking-wider">Total return</p>
+                <p className={`mt-1 text-lg font-bold flex items-center gap-1 ${totalReturn >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                  <TrendingUp className="w-4 h-4" />
+                  {totalReturn >= 0 ? '+' : ''}{totalReturn.toFixed(2)}
+                </p>
+              </div>
+            </div>
+          )}
         </div>
 
         {predictions.length > 0 ? (
