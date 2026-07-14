@@ -156,7 +156,7 @@ export function RecentResultsSlider() {
                   <span className="font-bold text-slate-200 dark:text-white text-sm">
                     {result.homeTeam.slice(0, 3).toUpperCase()}
                   </span>
-                  <span className={`$${''}text-sm font-semibold ${result.homeScore > result.awayScore ? 'text-emerald-400' : result.homeScore < result.awayScore ? 'text-red-400' : 'text-white'}`}>
+                  <span className={`text-sm font-semibold ${result.outcome === 'win' ? 'text-emerald-400' : result.outcome === 'loss' ? 'text-red-400' : 'text-white'}`}>
                     {result.homeScore} - {result.awayScore}
                   </span>
                   <span className="font-bold text-slate-400 dark:text-slate-500 text-sm">
