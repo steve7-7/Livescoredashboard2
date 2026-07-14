@@ -15,7 +15,8 @@ import NewsFeed from './NewsFeed';
 import Footer from './Footer';
 import BackToTop from './BackToTop';
 import { useScoreSimulator } from './ScoreSimulator';
-import { Wifi, WifiOff, Loader2, Database, Radio, Crown, Sparkles, ArrowRight } from 'lucide-react';
+import { Wifi, WifiOff, Loader2, Database, Radio, Crown, Sparkles, ArrowRight, Check, X } from 'lucide-react';
+import { useAuth } from '@/app/context/AuthContext';
 import { PredictionsList } from '@/app/pages/PredictionsList';
 import { PremiumUpgrade } from '@/app/pages/PremiumUpgrade';
 import { LeaderboardPage } from '@/app/components/LeaderboardPage';
@@ -59,8 +60,17 @@ const AppLayout: React.FC = () => {
   const [selectedMatch, setSelectedMatch] = useState<LiveMatch | null>(null);
   const [activeTab, setActiveTab] = useState<MainTab>('dashboard');
   const [activePage, setActivePage] = useState<InformationalPage | null>(null);
+  const [showPricingPopup, setShowPricingPopup] = useState(false);
 
+  const { user, loading: authLoading } = useAuth();
   const { matches: simulatedMatches, source, loading, error } = useScoreSimulator();
+
+  useEffect(() => {
+    if (authLoading || user?.plan === 'premium') return;
+
+    const popupTimer = window.setTimeout(() => setShowPricingPopup(true), 2000);
+    return () => window.clearTimeout(popupTimer);
+  }, [authLoading, user?.plan]);
 
   return (
     <div className="min-h-screen bg-[#0d1117] text-white">
@@ -220,6 +230,38 @@ const AppLayout: React.FC = () => {
 
         <Footer onNavigate={(href) => setActivePage(href.slice(1) as InformationalPage)} />
         <BackToTop />
+
+        {showPricingPopup && user?.plan !== 'premium' && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="pricing-popup-title">
+            <div className="relative w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 text-gray-800 shadow-[0_24px_40px_-12px_rgba(139,92,246,0.25)] transition-transform duration-300 hover:-translate-y-2">
+              <button
+                type="button"
+                onClick={() => setShowPricingPopup(false)}
+                aria-label="Close premium offer"
+                className="absolute right-3 top-3 rounded-full p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+              <span className="inline-block rounded-full bg-gradient-to-br from-violet-500 to-pink-500 px-2.5 py-1 text-[10px] font-bold tracking-widest text-white">PRO</span>
+              <h2 id="pricing-popup-title" className="mt-3 text-4xl font-extrabold leading-none text-gray-900">
+                KSh 100<span className="ml-1 text-sm font-medium text-gray-500">/ unlimited predictions</span>
+              </h2>
+              <p className="mt-3 text-sm text-gray-500">Unlock the insight you need before the match starts.</p>
+              <ul className="my-5 space-y-2 text-sm text-gray-600">
+                {['Unlimited predictions', 'Live API-powered picks', 'Priority support'].map((feature) => (
+                  <li key={feature} className="flex items-center gap-2"><Check className="h-4 w-4 shrink-0 font-bold text-emerald-500" />{feature}</li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                onClick={() => { setShowPricingPopup(false); setActiveTab('premium'); }}
+                className="w-full rounded-lg bg-gray-800 px-3 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-gradient-to-br hover:from-violet-500 hover:to-pink-500"
+              >
+                Choose Pro
+              </button>
+            </div>
+          </div>
+        )}
     </div>
   );
 };
