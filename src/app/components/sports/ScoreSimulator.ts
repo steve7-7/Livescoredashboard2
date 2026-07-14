@@ -225,8 +225,16 @@ export function useScoreSimulator() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const unavailableUntilRef = useRef(0);
 
   const fetchLiveScores = useCallback(async () => {
+    if (Date.now() < unavailableUntilRef.current) {
+      setMatches(getCachedMatches() || fallbackMatches);
+      setSource(getCachedMatches() ? 'cache' : 'fallback-demo');
+      setLoading(false);
+      return;
+    }
+
     try {
       // Check cache first if API has failed recently
       const cachedMatches = getCachedMatches();
@@ -363,6 +371,7 @@ export function useScoreSimulator() {
         setError(null);
       }
     } catch (err: any) {
+      unavailableUntilRef.current = Date.now() + POLL_INTERVAL;
       if (err?.name !== 'AbortError' && !(err?.name === 'TypeError' && err?.message?.includes('fetch')) && !err?.message?.includes('service unavailable')) {
         console.warn('Live score service unavailable; using fallback data.', err);
       }

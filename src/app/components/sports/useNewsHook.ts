@@ -48,8 +48,16 @@ export function useNews() {
   const [source, setSource] = useState<string>('loading');
   const [loading, setLoading] = useState(true);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const unavailableUntilRef = useRef(0);
 
   const fetchNews = useCallback(async () => {
+    if (Date.now() < unavailableUntilRef.current) {
+      setArticles(fallbackNews);
+      setSource('fallback-demo');
+      setLoading(false);
+      return;
+    }
+
     try {
       console.log('Fetching football news from Supabase Edge Function...');
 
@@ -143,7 +151,7 @@ export function useNews() {
         console.warn('News service unavailable; using demo news.', err);
       }
 
-      console.log('Using demo news as fallback');
+      unavailableUntilRef.current = Date.now() + POLL_INTERVAL;
       setArticles(fallbackNews);
       setSource('fallback-demo');
     } finally {

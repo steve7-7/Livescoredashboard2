@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
 import { ChevronLeft, ChevronRight, Trophy, TrendingUp, Search, X, RefreshCw } from "lucide-react";
 import { motion } from "motion/react";
 
@@ -157,6 +157,9 @@ export function SureBets() {
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [cacheInfo, setCacheInfo] = useState<string>("");
+  const providerUnavailableRef = useRef(false);
+  const leaguesRequestInFlightRef = useRef(false);
+  const predictionsRequestInFlightRef = useRef(false);
 
   const apiKey = import.meta.env.VITE_RAPIDAPI_KEY;
   const apiHost = import.meta.env.VITE_RAPIDAPI_HOST;
@@ -170,6 +173,10 @@ export function SureBets() {
   const fetchLeagues = async () => {
     const cacheKey = "leagues";
 
+    if (!apiKey || providerUnavailableRef.current || leaguesRequestInFlightRef.current) {
+      return;
+    }
+
     const cachedLeagues = cacheManager.get<{ [key: string]: string }>(cacheKey);
     if (cachedLeagues) {
       setLeagues(cachedLeagues);
@@ -181,6 +188,7 @@ export function SureBets() {
     }
 
     try {
+      leaguesRequestInFlightRef.current = true;
       const response = await fetch(
         "https://today-football-prediction.p.rapidapi.com/leagues/",
         {
@@ -190,10 +198,8 @@ export function SureBets() {
       );
 
       if (!response.ok) {
-        const errorData = await response.json() as any;
-        throw new Error(
-          errorData.message || `API Error: ${response.status} ${response.statusText}`
-        );
+        const errorText = await response.text();
+        throw new Error(errorText || `API Error: ${response.status} ${response.statusText}`);
       }
 
       const result = (await response.json()) as LeaguesResponse;
@@ -208,14 +214,25 @@ export function SureBets() {
         setCacheInfo("Leagues loaded (cached for 24 hours)");
       }
     } catch (error) {
-      console.error("Error fetching leagues:", error);
-      const errorMsg = error instanceof Error ? error.message : "Failed to load leagues";
-      setError(errorMsg);
+      providerUnavailableRef.current = true;
+      setError("Live predictions are temporarily unavailable. Showing cached data when available.");
+    } finally {
+      leaguesRequestInFlightRef.current = false;
     }
   };
 
   const fetchPredictions = async (page: number, forceRefresh: boolean = false) => {
     const cacheKey = `predictions_page_${page}`;
+
+    if (predictionsRequestInFlightRef.current) {
+      return;
+    }
+
+    if (!apiKey || providerUnavailableRef.current) {
+      setLoading(false);
+      setError("Live predictions are temporarily unavailable. Showing cached data when available.");
+      return;
+    }
 
     if (!forceRefresh) {
       const cachedData = cacheManager.get<ApiResponse>(cacheKey);
@@ -234,6 +251,7 @@ export function SureBets() {
     setLoading(true);
     setError(null);
     try {
+      predictionsRequestInFlightRef.current = true;
       const response = await fetch(
         `https://today-football-prediction.p.rapidapi.com/predictions/list?page=${page}`,
         {
@@ -243,10 +261,8 @@ export function SureBets() {
       );
 
       if (!response.ok) {
-        const errorData = await response.json() as any;
-        throw new Error(
-          errorData.message || `API Error: ${response.status} ${response.statusText}`
-        );
+        const errorText = await response.text();
+        throw new Error(errorText || `API Error: ${response.status} ${response.statusText}`);
       }
 
       const result = (await response.json()) as ApiResponse;
@@ -256,10 +272,10 @@ export function SureBets() {
       cacheManager.set(cacheKey, result, CACHE_DURATION.PREDICTIONS);
       setCacheInfo(`Data cached for ${CACHE_DURATION.PREDICTIONS} hours`);
     } catch (error) {
-      console.error("Error fetching predictions:", error);
-      const errorMsg = error instanceof Error ? error.message : "Failed to load predictions";
-      setError(errorMsg);
+      providerUnavailableRef.current = true;
+      setError("Live predictions are temporarily unavailable. Showing cached data when available.");
     } finally {
+      predictionsRequestInFlightRef.current = false;
       setLoading(false);
     }
   };
