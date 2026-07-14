@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { NewsArticle, newsArticles as fallbackNews } from '@/app/data/sportsData';
 
 const POLL_INTERVAL = 300000; // Poll every 5 minutes (news doesn't change frequently)
-const LIVE_SPORTS_API_ENABLED = import.meta.env.VITE_ENABLE_LIVE_SPORTS_API !== 'false';
+const LIVE_SPORTS_API_ENABLED = import.meta.env.VITE_ENABLE_LIVE_SPORTS_API === 'true';
 
 // Map API response to NewsArticle format
 function mapApiNewsToArticle(apiNews: any, index: number): NewsArticle | null {
