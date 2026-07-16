@@ -1,12 +1,8 @@
 // Betigolo Predictions API - Previous Results endpoint
 // Routed through CORS proxy for browser compatibility
 
-import { corsFetch } from './apiClient';
+import { fetchSupabaseApi } from './supabaseApi';
 
-const BETIGOLO_API_ENABLED = import.meta.env.VITE_ENABLE_BETIGOLO_API === 'true';
-const API_KEY = 'b9c6883414msh11dde2eba098703p1a13fdjsne11249e78db1';
-const API_HOST = 'betigolo-predictions.p.rapidapi.com';
-const BASE_URL = 'https://betigolo-predictions.p.rapidapi.com';
 
 export interface BetigoloResult {
   id?: string | number;
@@ -65,25 +61,9 @@ export async function getBetigoloHistory(): Promise<{
   error: string | null;
   rawResponse: any;
 }> {
-  if (!BETIGOLO_API_ENABLED) {
-    return { data: demoHistory, error: null, rawResponse: null };
-  }
-
   try {
-    const url = 'https://betigolo-tips.p.rapidapi.com/premium/history';
-    const res = await corsFetch<any>(url, { headers: {
-      'x-rapidapi-key': API_KEY,
-      'x-rapidapi-host': 'betigolo-tips.p.rapidapi.com',
-    }});
-
-    if (res.error) {
-      console.warn('Betigolo history unavailable; using demo history.', res.error);
-      return { data: demoHistory, error: res.error, rawResponse: null };
-    }
-
-    if (!res.data) {
-      return { data: demoHistory, error: 'No data received', rawResponse: null };
-    }
+    const response = await fetchSupabaseApi<any>('betigoloHistory');
+    const res = { data: response, error: null as string | null };
 
     let historyData: BetigoloResult[] = [];
     if (Array.isArray(res.data)) {
@@ -103,7 +83,6 @@ export async function getBetigoloHistory(): Promise<{
     };
   } catch (error) {
     const errorMsg = error instanceof Error ? error.message : 'Unknown error';
-    console.warn('Failed to fetch Betigolo history; using demo history.', errorMsg);
     return { data: demoHistory, error: errorMsg, rawResponse: null };
   }
 }
@@ -122,29 +101,24 @@ export async function getPreviousResults(): Promise<{
   endpoint: string;
   debug?: any;
 }> {
-  const endpoint = `${BASE_URL}/sample`;
-  if (!BETIGOLO_API_ENABLED) {
+  const endpoint = 'supabase://rapidapi?service=betigoloSample';
+  let response: any;
+  try {
+    response = await fetchSupabaseApi<any>('betigoloSample');
+  } catch (error) {
     return {
       data: demoHistory,
-      rawResponse: demoHistory,
-      error: null,
+      rawResponse: null,
+      error: error instanceof Error ? error.message : 'Supabase API request failed',
       endpoint,
-      usedProxy: 'demo',
+      usedProxy: 'supabase',
     };
   }
 
-  const res = await corsFetch<any>(endpoint, { headers: commonHeaders });
+  const res = { data: response, proxy: 'supabase' as const, error: null as string | null };
 
-  const rawText = res.rawText ?? undefined;
-  const debug = {
-    proxy: res.proxy,
-    status: res.status,
-    url: res.url,
-    headersSent: res.headersSent,
-    responseHeaders: res.responseHeaders,
-    durationMs: res.durationMs,
-    attempts: res.attempts,
-  };
+  const rawText = undefined;
+  const debug = { proxy: res.proxy };
 
   if (!res.data) {
     return { 
@@ -153,7 +127,7 @@ export async function getPreviousResults(): Promise<{
       rawText,
       usedProxy: res.proxy,
       error: res.error || 'No data received',
-      status: res.status,
+      status: undefined,
       endpoint,
       debug
     };
@@ -178,7 +152,7 @@ export async function getPreviousResults(): Promise<{
     rawText,
     usedProxy: res.proxy,
     error: arr.length === 0 ? 'API returned valid JSON but no prediction array was found. Showing raw response instead.' : null,
-    status: res.status,
+    status: undefined,
     endpoint,
     debug,
   };

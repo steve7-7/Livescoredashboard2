@@ -16,7 +16,7 @@ Deno.serve(async (request) => {
     });
   }
 
-  const apiKey = Deno.env.get("RAPIDAPI_KEY");
+  const apiKey = Deno.env.get("RAPIDAPI_FOOTBALL_TRANSFERS_KEY");
   if (!apiKey) {
     return Response.json({ error: "API key not configured" }, {
       status: 500,

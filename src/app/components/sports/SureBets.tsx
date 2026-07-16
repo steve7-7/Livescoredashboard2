@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo, useRef } from "react";
 import { ChevronLeft, ChevronRight, Trophy, TrendingUp, Search, X, RefreshCw, Crown, Lock, Sparkles, CheckCircle2 } from "lucide-react";
 import { useAuth } from "@/app/context/AuthContext";
 import { motion } from "motion/react";
+import { fetchSupabaseApi } from '@/app/services/supabaseApi';
 
 const CACHE_DURATION = {
   LEAGUES: 24,
@@ -164,19 +165,10 @@ export function SureBets({ onUpgrade }: { onUpgrade: () => void }) {
   const leaguesRequestInFlightRef = useRef(false);
   const predictionsRequestInFlightRef = useRef(false);
 
-  const apiKey = import.meta.env.VITE_RAPIDAPI_KEY;
-  const apiHost = import.meta.env.VITE_RAPIDAPI_HOST;
-
-  const apiHeaders = {
-    "x-rapidapi-key": apiKey || "",
-    "x-rapidapi-host": apiHost || "today-football-prediction.p.rapidapi.com",
-    "Content-Type": "application/json",
-  };
-
   const fetchLeagues = async () => {
     const cacheKey = "leagues";
 
-    if (!apiKey || providerUnavailableRef.current || leaguesRequestInFlightRef.current) {
+    if (providerUnavailableRef.current || leaguesRequestInFlightRef.current) {
       return;
     }
 
@@ -192,20 +184,7 @@ export function SureBets({ onUpgrade }: { onUpgrade: () => void }) {
 
     try {
       leaguesRequestInFlightRef.current = true;
-      const response = await fetch(
-        "https://today-football-prediction.p.rapidapi.com/leagues/",
-        {
-          method: "GET",
-          headers: apiHeaders,
-        }
-      );
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(errorText || `API Error: ${response.status} ${response.statusText}`);
-      }
-
-      const result = (await response.json()) as LeaguesResponse;
+      const result = await fetchSupabaseApi<LeaguesResponse>('sureBetsLeagues');
       const leagueMap: { [key: string]: string } = {};
 
       if (result && result.league && Array.isArray(result.league)) {
@@ -231,7 +210,7 @@ export function SureBets({ onUpgrade }: { onUpgrade: () => void }) {
       return;
     }
 
-    if (!apiKey || providerUnavailableRef.current) {
+    if (providerUnavailableRef.current) {
       setLoading(false);
       setError("Live predictions are temporarily unavailable. Showing cached data when available.");
       return;
@@ -255,20 +234,7 @@ export function SureBets({ onUpgrade }: { onUpgrade: () => void }) {
     setError(null);
     try {
       predictionsRequestInFlightRef.current = true;
-      const response = await fetch(
-        `https://today-football-prediction.p.rapidapi.com/predictions/list?page=${page}`,
-        {
-          method: "GET",
-          headers: apiHeaders,
-        }
-      );
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(errorText || `API Error: ${response.status} ${response.statusText}`);
-      }
-
-      const result = (await response.json()) as ApiResponse;
+      const result = await fetchSupabaseApi<ApiResponse>('sureBetsPredictions', { page: String(page) });
       setData(result);
       setLastUpdated(new Date());
 

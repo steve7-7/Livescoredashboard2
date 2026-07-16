@@ -1,12 +1,8 @@
 // RapidAPI Football Prediction API service
 // Routed through CORS proxy for browser compatibility
 
-import { corsFetch } from './apiClient';
+import { fetchSupabaseApi } from './supabaseApi';
 
-const LIVE_FOOTBALL_API_ENABLED = import.meta.env.VITE_ENABLE_LIVE_FOOTBALL_API === 'true';
-const API_KEY = 'b9c6883414msh11dde2eba098703p1a13fdjsne11249e78db1';
-const API_HOST = 'football-prediction-api.p.rapidapi.com';
-const BASE_URL = 'https://football-prediction-api.p.rapidapi.com/api/v2';
 
 export interface ApiPrediction {
   id?: number | string;
@@ -48,11 +44,6 @@ export interface Federation {
   [key: string]: any;
 }
 
-const commonHeaders = {
-  'x-rapidapi-key': API_KEY,
-  'x-rapidapi-host': API_HOST,
-};
-
 async function callApi<T>(endpoint: string, params?: Record<string, string>): Promise<{
   data: T | null;
   rawResponse: any;
@@ -60,28 +51,19 @@ async function callApi<T>(endpoint: string, params?: Record<string, string>): Pr
   error: string | null;
   proxy?: string;
 }> {
-  if (!LIVE_FOOTBALL_API_ENABLED) {
+  const queryParams = params || {};
+  const service = endpoint === '/list-markets' ? 'markets' : endpoint === '/list-federations' ? 'federations' : 'predictions';
+  try {
+    const data = await fetchSupabaseApi<T>(service, queryParams);
+    return { data, rawResponse: data, error: null, proxy: 'supabase' };
+  } catch (error) {
     return {
       data: null,
       rawResponse: null,
-      error: 'Live football API is disabled; showing demo data.',
+      error: error instanceof Error ? error.message : 'Supabase API request failed',
+      proxy: 'supabase',
     };
   }
-
-  const url = new URL(`${BASE_URL}${endpoint}`);
-  if (params) {
-    Object.entries(params).forEach(([k, v]) => {
-      if (v !== undefined && v !== null && v !== '') url.searchParams.append(k, v);
-    });
-  }
-  const res = await corsFetch<T>(url.toString(), { headers: commonHeaders });
-  return {
-    data: res.data,
-    rawResponse: res.data,
-    rawText: res.rawText,
-    error: res.error,
-    proxy: res.proxy
-  };
 }
 
 export async function getPredictions(params?: {

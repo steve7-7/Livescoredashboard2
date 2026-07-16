@@ -26,7 +26,7 @@ app.get("/make-server-ed1dd9fb/health", (c) => {
 
 // Test endpoint to verify API key is set
 app.get("/make-server-ed1dd9fb/test-api", (c) => {
-  const apiKey = Deno.env.get("RAPIDAPI_KEY");
+  const apiKey = Deno.env.get("RAPIDAPI_FOOTBALL_HIGHLIGHTS_KEY");
   return c.json({ 
     apiKeySet: !!apiKey,
     apiKeyPrefix: apiKey ? apiKey.substring(0, 10) + "..." : "not set"
@@ -36,7 +36,7 @@ app.get("/make-server-ed1dd9fb/test-api", (c) => {
 // Fetch upcoming football matches from Football Highlights API
 app.get("/make-server-ed1dd9fb/matches/upcoming", async (c) => {
   try {
-    const apiKey = Deno.env.get("RAPIDAPI_KEY");
+    const apiKey = Deno.env.get("RAPIDAPI_FOOTBALL_HIGHLIGHTS_KEY");
 
     if (!apiKey) {
       console.log("⚠️ RAPIDAPI_KEY not configured - returning empty");
@@ -114,7 +114,7 @@ app.get("/make-server-ed1dd9fb/matches/upcoming", async (c) => {
 // Fetch current live football matches from Football Highlights API
 app.get("/make-server-ed1dd9fb/matches/live", async (c) => {
   try {
-    const apiKey = Deno.env.get("RAPIDAPI_KEY");
+    const apiKey = Deno.env.get("RAPIDAPI_FOOTBALL_HIGHLIGHTS_KEY");
 
     if (!apiKey) {
       console.log("⚠️ RAPIDAPI_KEY not configured - returning demo data");
@@ -176,7 +176,7 @@ app.get("/make-server-ed1dd9fb/matches/live", async (c) => {
 // Fetch detailed match information
 app.get("/make-server-ed1dd9fb/match/:matchId", async (c) => {
   try {
-    const apiKey = Deno.env.get("RAPIDAPI_KEY");
+    const apiKey = Deno.env.get("RAPIDAPI_FOOTBALL_HIGHLIGHTS_KEY");
 
     if (!apiKey) {
       console.log("Error fetching match details: RAPIDAPI_KEY environment variable not set");
@@ -259,7 +259,7 @@ app.get("/make-server-ed1dd9fb/match/:matchId", async (c) => {
 // Fetch live stream link for a specific football match
 app.get("/make-server-ed1dd9fb/stream/:matchSlug", async (c) => {
   try {
-    const apiKey = Deno.env.get("RAPIDAPI_KEY");
+    const apiKey = Deno.env.get("RAPIDAPI_FOOTBALL_LIVE_STREAM_KEY");
     
     if (!apiKey) {
       console.log("Error fetching stream link: RAPIDAPI_KEY environment variable not set");
@@ -320,7 +320,7 @@ app.get("/make-server-ed1dd9fb/stream/:matchSlug", async (c) => {
 // Fetch all available live football streams
 app.get("/make-server-ed1dd9fb/streams/live", async (c) => {
   try {
-    const apiKey = Deno.env.get("RAPIDAPI_KEY");
+    const apiKey = Deno.env.get("RAPIDAPI_ALLSPORTS_KEY");
     
     if (!apiKey) {
       console.log("Error fetching live streams: RAPIDAPI_KEY environment variable not set");
@@ -360,7 +360,7 @@ app.get("/make-server-ed1dd9fb/streams/live", async (c) => {
 // Fetch highlights for a specific match
 app.get("/make-server-ed1dd9fb/highlights/:matchId", async (c) => {
   try {
-    const apiKey = Deno.env.get("RAPIDAPI_KEY");
+    const apiKey = Deno.env.get("RAPIDAPI_LIVE_FOOTBALL_STREAMING_KEY");
     
     if (!apiKey) {
       console.log("Error fetching highlights: RAPIDAPI_KEY environment variable not set");
@@ -446,7 +446,7 @@ app.get("/make-server-ed1dd9fb/highlights/:matchId", async (c) => {
 // Fetch all available highlights from Free API Live Football Data
 app.get("/make-server-ed1dd9fb/highlights", async (c) => {
   try {
-    const apiKey = Deno.env.get("RAPIDAPI_KEY");
+    const apiKey = Deno.env.get("RAPIDAPI_FREE_FOOTBALL_HIGHLIGHTS_KEY");
 
     if (!apiKey) {
       console.log("Error fetching highlights list: RAPIDAPI_KEY environment variable not set");
@@ -516,7 +516,7 @@ app.get("/make-server-ed1dd9fb/highlights", async (c) => {
 // Fetch league standings
 app.get("/make-server-ed1dd9fb/standings/:leagueId", async (c) => {
   try {
-    const apiKey = Deno.env.get("RAPIDAPI_KEY");
+    const apiKey = Deno.env.get("RAPIDAPI_FREE_FOOTBALL_STANDINGS_KEY");
 
     if (!apiKey) {
       console.log("Error fetching standings: RAPIDAPI_KEY environment variable not set");
@@ -602,7 +602,7 @@ app.get("/make-server-ed1dd9fb/standings/:leagueId", async (c) => {
 // Fetch football event detail by event ID
 app.get("/make-server-ed1dd9fb/event/:eventId", async (c) => {
   try {
-    const apiKey = Deno.env.get("RAPIDAPI_KEY");
+    const apiKey = Deno.env.get("RAPIDAPI_FREE_FOOTBALL_EVENT_KEY");
 
     if (!apiKey) {
       console.log("Error fetching event detail: RAPIDAPI_KEY environment variable not set");
