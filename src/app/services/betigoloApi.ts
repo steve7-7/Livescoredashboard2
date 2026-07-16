@@ -38,11 +38,6 @@ export interface BetigoloResult {
   [key: string]: any;
 }
 
-const commonHeaders = {
-  'x-rapidapi-key': API_KEY,
-  'x-rapidapi-host': API_HOST,
-};
-
 const demoHistory: BetigoloResult[] = [
   { id: 'demo-1', home_team: 'Manchester City', away_team: 'Liverpool', home_score: 2, away_score: 1, prediction: 'Home Win', result: 'home', league: 'Premier League', country: 'England', odds: '1.72', date: '2026-03-18' },
   { id: 'demo-2', home_team: 'Arsenal', away_team: 'Chelsea', home_score: 2, away_score: 0, prediction: 'Home Win', result: 'home', league: 'Premier League', country: 'England', odds: '1.65', date: '2026-03-17' },
