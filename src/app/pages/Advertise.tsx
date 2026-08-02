@@ -1,19 +1,8 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { BarChart3, Users, TrendingUp, Zap } from 'lucide-react';
-import Header from '@/app/components/sports/Header';
-import Breadcrumb from '@/app/components/sports/Breadcrumb';
-import Footer from '@/app/components/sports/Footer';
-import type { Sport } from '@/app/data/sportsData';
 
 const Advertise: React.FC = () => {
-  const [activeSport, setActiveSport] = useState<Sport>('all');
-  const [searchQuery, setSearchQuery] = useState('');
-
   return (
-    <div className="min-h-screen bg-[#0d1117] text-white">
-      <Header activeSport={activeSport} onSportChange={setActiveSport} searchQuery={searchQuery} onSearchChange={setSearchQuery} />
-      <Breadcrumb activeTab="dashboard" activeSport={activeSport} />
-
       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-16">
         <h1 className="text-4xl font-black text-white mb-4">Advertise With ScoreHub</h1>
         <p className="text-gray-400 mb-12">Reach millions of passionate sports fans with targeted advertising.</p>
@@ -135,9 +124,6 @@ const Advertise: React.FC = () => {
           <p className="text-gray-500 text-sm mt-4">Email: partnerships@scorehub.com</p>
         </div>
       </div>
-
-      <Footer />
-    </div>
   );
 };
 

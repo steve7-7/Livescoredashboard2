@@ -1,13 +1,11 @@
 import React, { useState } from 'react';
 import { Mail, MapPin, Phone, Send } from 'lucide-react';
-import Header from '@/app/components/sports/Header';
-import Breadcrumb from '@/app/components/sports/Breadcrumb';
-import Footer from '@/app/components/sports/Footer';
-import type { Sport } from '@/app/data/sportsData';
 
-const Contact: React.FC = () => {
-  const [activeSport, setActiveSport] = useState<Sport>('all');
-  const [searchQuery, setSearchQuery] = useState('');
+interface ContactProps {
+  onNavigate?: (href: string) => void;
+}
+
+const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -29,10 +27,6 @@ const Contact: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#0d1117] text-white">
-      <Header activeSport={activeSport} onSportChange={setActiveSport} searchQuery={searchQuery} onSearchChange={setSearchQuery} />
-      <Breadcrumb activeTab="dashboard" activeSport={activeSport} />
-
       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-16">
         <h1 className="text-4xl font-black text-white mb-4">Contact Us</h1>
         <p className="text-gray-400 mb-12">Get in touch with the ScoreHub team. We'd love to hear from you.</p>
@@ -73,19 +67,31 @@ const Contact: React.FC = () => {
               <h3 className="text-white font-semibold mb-3">Quick Links</h3>
               <ul className="space-y-2">
                 <li>
-                  <a href="/help" className="text-gray-400 hover:text-[#00d4ff] transition-colors text-sm">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate?.('/help')}
+                    className="text-gray-400 hover:text-[#00d4ff] transition-colors text-sm"
+                  >
                     Help Center
-                  </a>
+                  </button>
                 </li>
                 <li>
-                  <a href="/careers" className="text-gray-400 hover:text-[#00d4ff] transition-colors text-sm">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate?.('/careers')}
+                    className="text-gray-400 hover:text-[#00d4ff] transition-colors text-sm"
+                  >
                     Careers
-                  </a>
+                  </button>
                 </li>
                 <li>
-                  <a href="/press" className="text-gray-400 hover:text-[#00d4ff] transition-colors text-sm">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate?.('/press')}
+                    className="text-gray-400 hover:text-[#00d4ff] transition-colors text-sm"
+                  >
                     Press Center
-                  </a>
+                  </button>
                 </li>
               </ul>
             </div>
@@ -170,9 +176,6 @@ const Contact: React.FC = () => {
           </div>
         </div>
       </div>
-
-      <Footer />
-    </div>
   );
 };
 

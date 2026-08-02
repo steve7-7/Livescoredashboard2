@@ -1,9 +1,5 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Calendar, ArrowRight } from 'lucide-react';
-import Header from '@/app/components/sports/Header';
-import Breadcrumb from '@/app/components/sports/Breadcrumb';
-import Footer from '@/app/components/sports/Footer';
-import type { Sport } from '@/app/data/sportsData';
 
 interface PressRelease {
   id: string;
@@ -14,9 +10,6 @@ interface PressRelease {
 }
 
 const Press: React.FC = () => {
-  const [activeSport, setActiveSport] = useState<Sport>('all');
-  const [searchQuery, setSearchQuery] = useState('');
-
   const releases: PressRelease[] = [
     {
       id: '1',
@@ -63,10 +56,6 @@ const Press: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-[#0d1117] text-white">
-      <Header activeSport={activeSport} onSportChange={setActiveSport} searchQuery={searchQuery} onSearchChange={setSearchQuery} />
-      <Breadcrumb activeTab="dashboard" activeSport={activeSport} />
-
       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-16">
         <h1 className="text-4xl font-black text-white mb-4">Press & News</h1>
         <p className="text-gray-400 mb-12">Latest news, announcements, and press releases from ScoreHub.</p>
@@ -131,9 +120,6 @@ const Press: React.FC = () => {
           </p>
         </div>
       </div>
-
-      <Footer />
-    </div>
   );
 };
 

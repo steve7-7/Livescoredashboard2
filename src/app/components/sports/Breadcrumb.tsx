@@ -3,16 +3,39 @@ import { ChevronRight, Home } from 'lucide-react';
 import { MainTab } from './TabNavigation';
 import { Sport } from '@/app/data/sportsData';
 
+export type InformationalPageKey = 'about' | 'careers' | 'press' | 'contact' | 'advertise' | 'partners' | 'help' | 'terms' | 'privacy' | 'cookies' | 'accessibility';
+
+const informationalLabels: Record<InformationalPageKey, string> = {
+  about: 'About',
+  careers: 'Careers',
+  press: 'Press',
+  contact: 'Contact',
+  advertise: 'Advertise',
+  partners: 'Partners',
+  help: 'Help Center',
+  terms: 'Terms of Service',
+  privacy: 'Privacy Policy',
+  cookies: 'Cookie Policy',
+  accessibility: 'Accessibility',
+};
+
 interface BreadcrumbProps {
   activeTab: MainTab;
   activeSport?: Sport;
+  activePage?: InformationalPageKey | null;
+  onHome?: () => void;
 }
 
-const Breadcrumb: React.FC<BreadcrumbProps> = ({ activeTab, activeSport }) => {
+const Breadcrumb: React.FC<BreadcrumbProps> = ({ activeTab, activeSport, activePage, onHome }) => {
   const getBreadcrumbs = (): Array<{ label: string; href?: string }> => {
     const breadcrumbs: Array<{ label: string; href?: string }> = [
       { label: 'Home', href: '/' },
     ];
+
+    if (activePage) {
+      breadcrumbs.push({ label: informationalLabels[activePage] ?? 'Page' });
+      return breadcrumbs;
+    }
 
     switch (activeTab) {
       case 'dashboard':
@@ -59,13 +82,15 @@ const Breadcrumb: React.FC<BreadcrumbProps> = ({ activeTab, activeSport }) => {
         {breadcrumbs.map((breadcrumb, index) => (
           <li key={index} className="flex items-center gap-2">
             {index === 0 ? (
-              <a
-                href={breadcrumb.href}
+              <button
+                type="button"
+                onClick={onHome}
                 className="flex items-center gap-1 text-gray-400 hover:text-[#00d4ff] transition-colors"
+                aria-label="Go to dashboard"
               >
                 <Home className="w-4 h-4" />
                 <span>{breadcrumb.label}</span>
-              </a>
+              </button>
             ) : (
               <>
                 <ChevronRight className="w-4 h-4 text-gray-600" />

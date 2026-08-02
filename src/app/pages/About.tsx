@@ -1,18 +1,7 @@
-import React, { useState } from 'react';
-import Header from '@/app/components/sports/Header';
-import Breadcrumb from '@/app/components/sports/Breadcrumb';
-import Footer from '@/app/components/sports/Footer';
-import type { Sport } from '@/app/data/sportsData';
+import React from 'react';
 
 const About: React.FC = () => {
-  const [activeSport, setActiveSport] = useState<Sport>('all');
-  const [searchQuery, setSearchQuery] = useState('');
-
   return (
-    <div className="min-h-screen bg-[#0d1117] text-white">
-      <Header activeSport={activeSport} onSportChange={setActiveSport} searchQuery={searchQuery} onSearchChange={setSearchQuery} />
-      <Breadcrumb activeTab="dashboard" activeSport={activeSport} />
-
       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-16">
         <h1 className="text-4xl font-black text-white mb-8">About ScoreHub</h1>
 
@@ -84,9 +73,6 @@ const About: React.FC = () => {
           </section>
         </div>
       </div>
-
-      <Footer />
-    </div>
   );
 };
 

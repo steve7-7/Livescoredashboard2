@@ -9,6 +9,8 @@ interface HeaderProps {
   onSportChange: (sport: Sport) => void;
   searchQuery: string;
   onSearchChange: (query: string) => void;
+  /** Optional callback invoked when the logo is clicked (e.g. return to dashboard). */
+  onHome?: () => void;
 }
 
 const sports: { key: Sport; label: string }[] = [
@@ -20,7 +22,7 @@ const sports: { key: Sport; label: string }[] = [
   { key: 'tennis', label: 'Tennis' },
 ];
 
-const Header: React.FC<HeaderProps> = ({ activeSport, onSportChange, searchQuery, onSearchChange }) => {
+const Header: React.FC<HeaderProps> = ({ activeSport, onSportChange, searchQuery, onSearchChange, onHome }) => {
   const { user, signOut } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -46,9 +48,17 @@ const Header: React.FC<HeaderProps> = ({ activeSport, onSportChange, searchQuery
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="flex items-center justify-between h-16">
             {/* Logo */}
-            <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                onHome?.();
+                setMobileMenuOpen(false);
+              }}
+              className="flex items-center gap-3 text-left group"
+              aria-label="Go to dashboard"
+            >
               <div className="relative">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#00d4ff] to-[#0066ff] flex items-center justify-center shadow-lg shadow-[#00d4ff]/20">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#00d4ff] to-[#0066ff] flex items-center justify-center shadow-lg shadow-[#00d4ff]/20 transition-transform group-hover:scale-105">
                   <TrendingUp className="w-5 h-5 text-white" />
                 </div>
                 <div className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-[#00ff88] rounded-full animate-pulse border-2 border-[#0d1117]" />
@@ -59,7 +69,7 @@ const Header: React.FC<HeaderProps> = ({ activeSport, onSportChange, searchQuery
                 </h1>
                 <p className="text-[10px] -mt-0.5 tracking-widest uppercase text-[rgb(141,197,255)]">Live Sports</p>
               </div>
-            </div>
+            </button>
 
             {/* Desktop Search */}
             <div className="hidden md:flex items-center flex-1 max-w-md mx-8">
