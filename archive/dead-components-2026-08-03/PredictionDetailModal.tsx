@@ -26,11 +26,11 @@ export function PredictionDetailModal({ match, isOpen, onClose }: PredictionDeta
 
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div className="bg-[#161b22] border border-white/10 rounded-2xl max-w-md w-full shadow-2xl">
+      <div className="bg-surface border border-white/10 rounded-2xl max-w-md w-full shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-white/5">
           <div className="flex items-center gap-2">
-            <TrendingUp className="w-5 h-5 text-[#00d4ff]" />
+            <TrendingUp className="w-5 h-5 text-accent" />
             <h2 className="text-xl font-bold text-white">Prediction Details</h2>
           </div>
           <button
@@ -48,7 +48,7 @@ export function PredictionDetailModal({ match, isOpen, onClose }: PredictionDeta
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-sm text-gray-400">{match.league}</span>
-                <span className="text-xs bg-[#00d4ff]/20 text-[#00d4ff] px-2 py-1 rounded">
+                <span className="text-xs bg-accent/20 text-accent px-2 py-1 rounded">
                   {match.sport.toUpperCase()}
                 </span>
               </div>
@@ -123,7 +123,7 @@ export function PredictionDetailModal({ match, isOpen, onClose }: PredictionDeta
           >
             Close
           </button>
-          <button className="flex-1 px-4 py-2 bg-[#00d4ff] hover:bg-[#00d4ff]/90 text-black rounded-lg transition-colors font-semibold">
+          <button className="flex-1 px-4 py-2 bg-accent hover:bg-accent/90 text-black rounded-lg transition-colors font-semibold">
             Set Alert
           </button>
         </div>

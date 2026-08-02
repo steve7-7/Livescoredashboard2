@@ -36,9 +36,8 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
 
   return (
     <div
-      className="group relative bg-[#161b22] rounded-2xl p-5 hover:bg-[#1c2333] transition-all cursor-pointer"
+      className="group relative cursor-pointer rounded-xl border border-border bg-surface p-5 transition-all hover:border-accent/30 hover:bg-surface-raised"
       onClick={() => onClick(match)}
-      style={{ border: 'none', textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}
     >
       {/* Top row */}
       <div className="flex items-center justify-between mb-4">
@@ -91,7 +90,7 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3 flex-1 min-w-0">
             {match.homeLogo ? (
-              <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-white/5 border border-white/10 shadow-md overflow-hidden flex-shrink-0">
+              <div className="w-9 h-9 rounded-full flex items-center justify-center bg-surface-raised border border-border overflow-hidden flex-shrink-0">
                 <img
                   src={match.homeLogo}
                   alt={match.homeTeam}
@@ -108,7 +107,7 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
               </div>
             ) : (
               <div
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-[10px] font-black shadow-md flex-shrink-0"
+                className="w-9 h-9 rounded-full flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0"
                 style={{ backgroundColor: match.homeColor }}
               >
                 {match.homeAbbr}
@@ -127,7 +126,7 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3 flex-1 min-w-0">
             {match.awayLogo ? (
-              <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-white/5 border border-white/10 shadow-md overflow-hidden flex-shrink-0">
+              <div className="w-9 h-9 rounded-full flex items-center justify-center bg-surface-raised border border-border overflow-hidden flex-shrink-0">
                 <img
                   src={match.awayLogo}
                   alt={match.awayTeam}
@@ -144,7 +143,7 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
               </div>
             ) : (
               <div
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-[10px] font-black shadow-md flex-shrink-0"
+                className="w-9 h-9 rounded-full flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0"
                 style={{ backgroundColor: match.awayColor }}
               >
                 {match.awayAbbr}
@@ -162,16 +161,10 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
 
       {/* Time bar */}
       <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between">
-        <span className="text-[#00d4ff] text-xs font-mono font-semibold">{match.time}</span>
-        <span className="text-gray-600 text-xs group-hover:text-[#00d4ff] transition-colors">View Details →</span>
+        <span className="text-accent text-xs font-mono font-semibold">{match.time}</span>
+        <span className="text-gray-600 text-xs group-hover:text-accent transition-colors">View Details →</span>
       </div>
 
-      {/* Glow effect on hover */}
-      {match.status === 'live' && (
-        <div className="absolute inset-0 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
-          <div className="absolute inset-0 rounded-2xl shadow-[0_0_30px_rgba(0,212,255,0.1)]" />
-        </div>
-      )}
     </div>
   );
 };

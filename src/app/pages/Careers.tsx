@@ -63,11 +63,8 @@ const Careers: React.FC = () => {
   ];
 
   return (
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-16">
-        <h1 className="text-4xl font-black text-white mb-4">Careers at ScoreHub</h1>
-        <p className="text-gray-400 mb-12">Join our team and help us build the future of sports information.</p>
-
-        <div className="mb-12">
+    <PageShell title="Careers at ScoreHub" subtitle="Join our team and help us build the future of sports information.">
+              <div className="mb-12">
           <h2 className="text-2xl font-bold text-white mb-6">Why Work With Us?</h2>
           <div className="grid md:grid-cols-3 gap-6">
             <div className="bg-white/5 border border-white/10 rounded-lg p-6">
@@ -96,9 +93,9 @@ const Careers: React.FC = () => {
                 <div className="flex items-start justify-between mb-3">
                   <div>
                     <h3 className="text-lg font-semibold text-white">{job.title}</h3>
-                    <p className="text-sm text-[#00d4ff]">{job.department}</p>
+                    <p className="text-sm text-accent">{job.department}</p>
                   </div>
-                  <span className="px-3 py-1 bg-[#00d4ff]/10 border border-[#00d4ff]/30 rounded-full text-xs text-[#00d4ff] font-semibold">
+                  <span className="px-3 py-1 bg-accent/10 border border-accent/30 rounded-full text-xs text-accent font-semibold">
                     {job.type}
                   </span>
                 </div>
@@ -113,7 +110,7 @@ const Careers: React.FC = () => {
                     {job.department}
                   </div>
                 </div>
-                <button className="mt-4 px-4 py-2 bg-gradient-to-r from-[#00d4ff] to-[#0066ff] text-white text-sm font-semibold rounded-lg hover:shadow-lg hover:shadow-[#00d4ff]/25 transition-all">
+                <button className="mt-4 px-4 py-2 bg-gradient-to-r from-accent to-accent-deep text-white text-sm font-semibold rounded-lg hover:shadow-lg hover:shadow-accent/25 transition-all">
                   Apply Now
                 </button>
               </div>
@@ -121,16 +118,16 @@ const Careers: React.FC = () => {
           </div>
         </div>
 
-        <div className="mt-12 bg-gradient-to-r from-[#00d4ff]/10 to-[#0066ff]/10 border border-[#00d4ff]/20 rounded-2xl p-8">
+        <div className="mt-12 bg-gradient-to-r from-accent/10 to-accent-deep/10 border border-accent/20 rounded-2xl p-8">
           <h2 className="text-2xl font-bold text-white mb-4">Don't see a fit?</h2>
           <p className="text-gray-400 mb-6">
             We're always looking for talented individuals. Send us your resume and let us know how you can contribute to ScoreHub.
           </p>
-          <button className="px-6 py-3 bg-gradient-to-r from-[#00d4ff] to-[#0066ff] text-white font-semibold rounded-lg hover:shadow-lg hover:shadow-[#00d4ff]/25 transition-all">
+          <button className="px-6 py-3 bg-gradient-to-r from-accent to-accent-deep text-white font-semibold rounded-lg hover:shadow-lg hover:shadow-accent/25 transition-all">
             Send Your Resume
           </button>
         </div>
-      </div>
+      </PageShell>
   );
 };
 

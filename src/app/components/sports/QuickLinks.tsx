@@ -21,12 +21,12 @@ const QuickLinks: React.FC<QuickLinksProps> = ({ onSportChange }) => {
     <section className="py-8">
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
         <div className="flex items-center justify-between mb-6">
-          <h3 className="text-lg font-bold text-white">Popular Leagues</h3>
+          <h3 className="section-title text-lg text-foreground">Popular Leagues</h3>
           <button
             onClick={() => {
               document.getElementById('live-scores')?.scrollIntoView({ behavior: 'smooth' });
             }}
-            className="text-[#00d4ff] text-sm font-medium hover:underline"
+            className="text-accent text-sm font-medium hover:underline"
           >
             View All
           </button>
@@ -39,7 +39,7 @@ const QuickLinks: React.FC<QuickLinksProps> = ({ onSportChange }) => {
                 onSportChange(league.sport);
                 document.getElementById('live-scores')?.scrollIntoView({ behavior: 'smooth' });
               }}
-              className="group flex flex-col items-center gap-2 p-4 bg-[#161b22] border border-white/5 rounded-xl hover:border-white/20 hover:bg-[#1c2333] transition-all"
+              className="group flex flex-col items-center gap-2 p-4 bg-surface border border-white/5 rounded-xl hover:border-white/20 hover:bg-surface-raised transition-all"
             >
               <div
                 className="w-12 h-12 rounded-xl flex items-center justify-center text-white text-[10px] font-black shadow-lg group-hover:scale-110 transition-transform"

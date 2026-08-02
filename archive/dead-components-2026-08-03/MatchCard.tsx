@@ -51,7 +51,7 @@ export function MatchCard({ match, onPredictionTap }: MatchCardProps) {
         );
       case "upcoming":
         return (
-          <span className="px-2 py-0.5 bg-[#00d4ff]/20 rounded-full text-[#00d4ff] text-[10px] font-bold uppercase">
+          <span className="px-2 py-0.5 bg-accent/20 rounded-full text-accent text-[10px] font-bold uppercase">
             Scheduled
           </span>
         );
@@ -59,7 +59,7 @@ export function MatchCard({ match, onPredictionTap }: MatchCardProps) {
   };
 
   return (
-    <div className="group relative bg-[#161b22] border border-white/5 rounded-2xl p-5 hover:border-[#00d4ff]/20 hover:bg-[#1c2333] transition-all cursor-pointer">
+    <div className="group relative bg-surface border border-white/5 rounded-2xl p-5 hover:border-accent/20 hover:bg-surface-raised transition-all cursor-pointer">
       {/* Top row */}
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
@@ -96,7 +96,7 @@ export function MatchCard({ match, onPredictionTap }: MatchCardProps) {
         {/* Home team */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#00d4ff]/20 to-[#0066ff]/20 flex items-center justify-center text-[#00d4ff] text-[10px] font-black">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-accent/20 to-accent-deep/20 flex items-center justify-center text-accent text-[10px] font-black">
               {match.homeTeam.substring(0, 3).toUpperCase()}
             </div>
             <span className="text-white font-medium text-sm">{match.homeTeam}</span>
@@ -136,9 +136,9 @@ export function MatchCard({ match, onPredictionTap }: MatchCardProps) {
       <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1">
           <Clock className="w-3 h-3 text-gray-600" />
-          <span className="text-[#00d4ff] text-xs font-mono font-semibold">{match.time}</span>
+          <span className="text-accent text-xs font-mono font-semibold">{match.time}</span>
           {match.minute && match.status === "live" && (
-            <span className="text-[#00ff88] text-xs font-bold ml-1">{match.minute}</span>
+            <span className="text-accent-success text-xs font-bold ml-1">{match.minute}</span>
           )}
         </div>
 
@@ -172,7 +172,7 @@ export function MatchCard({ match, onPredictionTap }: MatchCardProps) {
           )}
 
           <Link to={`/match/${match.id}`}>
-            <span className="text-gray-600 text-xs group-hover:text-[#00d4ff] transition-colors flex items-center gap-1">
+            <span className="text-gray-600 text-xs group-hover:text-accent transition-colors flex items-center gap-1">
               Details
               <ChevronRight className="w-3 h-3" />
             </span>

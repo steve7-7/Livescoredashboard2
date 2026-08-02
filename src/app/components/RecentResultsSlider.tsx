@@ -93,7 +93,7 @@ export function RecentResultsSlider() {
   return (
     <div
       className="w-full py-3 px-4 overflow-hidden relative group -mt-20 pt-20 z-10"
-      style={{ backgroundColor: 'rgba(74, 74, 74, 0)', borderBottomColor: 'rgba(74, 74, 74, 0)', borderBottomWidth: '1px', borderBottomStyle: 'solid', textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}
+      
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >
@@ -106,7 +106,7 @@ export function RecentResultsSlider() {
           <button
             type="button"
             onClick={() => scroll('left')}
-            className="p-1.5 rounded bg-slate-900 dark:bg-slate-800 border border-slate-800 dark:border-slate-700 text-slate-400 hover:text-white dark:hover:text-slate-200 transition-colors"
+            className="p-1.5 rounded bg-slate-800 border border-slate-700 text-slate-400 hover:text-white hover:text-slate-200 transition-colors"
             aria-label="Scroll left"
           >
             <ChevronLeft className="w-3.5 h-3.5" />
@@ -114,7 +114,7 @@ export function RecentResultsSlider() {
           <button
             type="button"
             onClick={() => scroll('right')}
-            className="p-1.5 rounded bg-slate-900 dark:bg-slate-800 border border-slate-800 dark:border-slate-700 text-slate-400 hover:text-white dark:hover:text-slate-200 transition-colors"
+            className="p-1.5 rounded bg-slate-800 border border-slate-700 text-slate-400 hover:text-white hover:text-slate-200 transition-colors"
             aria-label="Scroll right"
           >
             <ChevronRight className="w-3.5 h-3.5" />
@@ -130,19 +130,19 @@ export function RecentResultsSlider() {
         {results.map((result) => (
           <div
             key={result.id}
-            className="flex-shrink-0 w-48 bg-slate-900 dark:bg-slate-900 border border-slate-800/80 dark:border-slate-700/80 rounded-lg p-3 snap-start hover:border-slate-700 dark:hover:border-slate-600 transition-colors cursor-pointer group"
+            className="flex-shrink-0 w-48 bg-slate-900 border border-slate-700/80 rounded-lg p-3 snap-start hover:border-slate-600 transition-colors cursor-pointer group"
           >
             <div className="space-y-2">
               {/* Match Score */}
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5 text-xs font-semibold">
-                  <span className="font-bold text-slate-200 dark:text-white text-sm">
+                  <span className="font-bold text-white text-sm">
                     {result.homeTeam.slice(0, 3).toUpperCase()}
                   </span>
                   <span className={`text-sm font-semibold ${result.outcome === 'win' ? 'text-emerald-400' : result.outcome === 'loss' ? 'text-red-400' : 'text-white'}`}>
                     {result.homeScore} - {result.awayScore}
                   </span>
-                  <span className="font-bold text-slate-400 dark:text-slate-500 text-sm">
+                  <span className="font-bold text-slate-500 text-sm">
                     {result.awayTeam.slice(0, 3).toUpperCase()}
                   </span>
                 </div>
@@ -163,13 +163,13 @@ export function RecentResultsSlider() {
 
               {/* Prediction */}
               <div className="space-y-1">
-                <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                <p className="text-[10px] text-slate-400">
                   Pick:{' '}
-                  <span className="text-cyan-400 dark:text-cyan-400 font-medium">
+                  <span className="text-cyan-400 font-medium">
                     {result.prediction}
                   </span>
                 </p>
-                <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                <p className="text-[10px] text-slate-400">
                   {result.league}
                 </p>
               </div>

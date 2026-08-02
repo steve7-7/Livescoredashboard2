@@ -321,7 +321,7 @@ export function SureBets({ onUpgrade }: { onUpgrade: () => void }) {
               </motion.div>
               <div>
                 <div className="mb-1 flex items-center gap-2">
-                  <h1 className="text-3xl font-bold text-white">Sure Bets</h1>
+                  <h1 className="section-title text-3xl text-foreground">Sure Bets</h1>
                   <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300"><Crown className="h-3 w-3" /> Premium</span>
                 </div>
                 <p className="text-sm text-slate-400">High-confidence match analysis, refreshed throughout the day.</p>
@@ -446,19 +446,19 @@ export function SureBets({ onUpgrade }: { onUpgrade: () => void }) {
           initial="hidden"
           animate="show"
         >
-          <motion.div variants={itemVariants} className="bg-slate-800/50 border border-white rounded-lg p-4 [text-shadow:1px_1px_3px_rgba(0,0,0,1)]">
-            <div className="flex items-center gap-2 text-white text-sm mb-1 [text-shadow:1px_1px_3px_rgba(0,0,0,1)]">
+          <motion.div variants={itemVariants} className="rounded-lg border border-border bg-slate-800/50 p-4">
+            <div className="flex items-center gap-2 text-white text-sm mb-1">
               <TrendingUp className="h-4 w-4" />
               Total Predictions
             </div>
             <p className="text-3xl font-bold text-white">{data?.pagination?.no_of_docs_total || 0}</p>
           </motion.div>
           <motion.div variants={itemVariants} className="bg-slate-800/50 border border-slate-700 rounded-lg p-4">
-            <div className="text-white text-sm mb-1 [text-shadow:1px_1px_3px_rgba(0,0,0,1)]">Page</div>
+            <div className="text-white text-sm mb-1">Page</div>
             <p className="text-3xl font-bold text-white">{currentPage} / {totalPages}</p>
           </motion.div>
           <motion.div variants={itemVariants} className="bg-slate-800/50 border border-slate-700 rounded-lg p-4">
-            <div className="text-white text-sm mb-1 [text-shadow:1px_1px_3px_rgba(0,0,0,1)]">Matches Per Page</div>
+            <div className="text-white text-sm mb-1">Matches Per Page</div>
             <p className="text-3xl font-bold text-white">{data?.pagination?.no_of_docs_in_page || 0}</p>
           </motion.div>
         </motion.div>

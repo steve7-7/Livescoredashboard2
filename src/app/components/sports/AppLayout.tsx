@@ -122,7 +122,7 @@ const AppLayout: React.FC = () => {
   }, [activePage, activeTab]);
 
   return (
-    <div className="min-h-screen bg-[#0d1117] text-white">
+    <div className="min-h-screen bg-background text-white">
         <Header
           activeSport={activeSport}
           onSportChange={setActiveSport}
@@ -143,17 +143,17 @@ const AppLayout: React.FC = () => {
           <>
         {activeTab !== 'premium' && (
           <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-2" aria-label="Premium predictions promotion">
-            <div className="relative overflow-hidden rounded-2xl border border-[#00d4ff]/20 bg-gradient-to-r from-[#00d4ff]/10 via-[#161b22] to-[#00ff88]/10 px-5 py-4 sm:px-7 sm:py-5 shadow-lg shadow-[#00d4ff]/5">
-              <div className="absolute -right-10 -top-12 h-32 w-32 rounded-full bg-[#00ff88]/10 blur-3xl" />
+            <div className="relative overflow-hidden rounded-2xl border border-accent/20 bg-gradient-to-r from-accent/10 via-surface to-accent-success/10 px-5 py-4 sm:px-7 sm:py-5 shadow-lg shadow-accent/5">
+              <div className="absolute -right-10 -top-12 h-32 w-32 rounded-full bg-accent-success/10 blur-3xl" />
               <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-start gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#00d4ff] to-[#00ff88] text-[#0d1117] shadow-lg shadow-[#00d4ff]/20">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-accent to-accent-success text-background shadow-lg shadow-accent/20">
                     <Crown className="h-5 w-5" />
                   </div>
                   <div>
                     <div className="mb-1 flex items-center gap-2">
                       <h2 className="text-base font-bold text-white sm:text-lg">Premium Predictions</h2>
-                      <Sparkles className="h-4 w-4 text-[#00ff88]" />
+                      <Sparkles className="h-4 w-4 text-accent-success" />
                     </div>
                     <p className="max-w-2xl text-sm text-gray-400">Get expert picks, live API-powered predictions, and deeper match insights for just KSh 100.</p>
                   </div>
@@ -161,7 +161,7 @@ const AppLayout: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setActiveTab('premium')}
-                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#00d4ff] to-[#00ff88] px-4 py-2.5 text-sm font-bold text-[#0d1117] shadow-lg shadow-[#00d4ff]/20 transition-transform hover:scale-[1.02] active:scale-[0.98]"
+                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-accent to-accent-success px-4 py-2.5 text-sm font-bold text-background shadow-lg shadow-accent/20 transition-transform hover:scale-[1.02] active:scale-[0.98]"
                 >
                   Unlock Premium
                   <ArrowRight className="h-4 w-4" />
@@ -192,7 +192,7 @@ const AppLayout: React.FC = () => {
                     Live API Data ({simulatedMatches.length} matches)
                   </span>
                 ) : source === 'fallback-demo' ? (
-                  <span className="flex items-center gap-1.5 px-2.5 py-1 bg-[#00d4ff]/10 border border-[#00d4ff]/20 rounded-full text-[#00d4ff]">
+                  <span className="flex items-center gap-1.5 px-2.5 py-1 bg-accent/10 border border-accent/20 rounded-full text-accent">
                     <Radio className="w-3 h-3" />
                     Demo Data ({simulatedMatches.length} matches) {error && `- ${error.split(' - ')[0]}`}
                   </span>
@@ -208,7 +208,7 @@ const AppLayout: React.FC = () => {
                     {error.split(':')[0]}
                   </span>
                 )}
-                <span className="ml-auto text-[rgb(17,16,16)]">Auto-refreshes every 30s</span>
+                <span className="ml-auto text-text-tertiary">Auto-refreshes every 30s</span>
               </div>
             </div>
 

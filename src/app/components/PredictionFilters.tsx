@@ -64,7 +64,7 @@ export function PredictionFilters({
           <Filter className="w-4 h-4" />
           Filters
           {hasActiveFilters && (
-            <span className="ml-1 px-2 py-0.5 bg-[#00d4ff]/20 text-[#00d4ff] rounded-full text-xs font-semibold">
+            <span className="ml-1 px-2 py-0.5 bg-accent/20 text-accent rounded-full text-xs font-semibold">
               Active
             </span>
           )}
@@ -103,7 +103,7 @@ export function PredictionFilters({
                   onClick={() => updateOption('sport', sport)}
                   className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
                     options.sport === sport
-                      ? 'bg-[#00d4ff] text-black'
+                      ? 'bg-accent text-black'
                       : 'bg-white/5 text-gray-300 hover:bg-white/10'
                   }`}
                 >
@@ -127,7 +127,7 @@ export function PredictionFilters({
                   }
                   className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
                     options.confidence === level.id
-                      ? 'bg-[#00d4ff] text-black'
+                      ? 'bg-accent text-black'
                       : 'bg-white/5 text-gray-300 hover:bg-white/10'
                   }`}
                 >
@@ -154,7 +154,7 @@ export function PredictionFilters({
                   }
                   className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
                     options.timeRange === range.id
-                      ? 'bg-[#00d4ff] text-black'
+                      ? 'bg-accent text-black'
                       : 'bg-white/5 text-gray-300 hover:bg-white/10'
                   }`}
                 >
@@ -178,7 +178,7 @@ export function PredictionFilters({
                   }
                   className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
                     options.sortBy === sort.id
-                      ? 'bg-[#00d4ff] text-black'
+                      ? 'bg-accent text-black'
                       : 'bg-white/5 text-gray-300 hover:bg-white/10'
                   }`}
                 >
@@ -193,7 +193,7 @@ export function PredictionFilters({
             <button
               onClick={() => updateOption('savedOnly', !options.savedOnly)}
               className={`relative inline-flex h-6 w-11 rounded-full transition-colors ${
-                options.savedOnly ? 'bg-[#00d4ff]' : 'bg-white/10'
+                options.savedOnly ? 'bg-accent' : 'bg-white/10'
               }`}
             >
               <span

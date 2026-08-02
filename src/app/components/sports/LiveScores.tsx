@@ -74,16 +74,16 @@ const LiveScores: React.FC<LiveScoresProps> = ({ matches, activeSport, searchQue
     <section id="live-scores" className="py-12">
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
         {/* Section header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+        <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
-            <h2 className="text-2xl font-bold text-white flex items-center gap-3" style={{ textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>
-              <span className="w-1.5 h-8 bg-gradient-to-b from-[#00d4ff] to-[#0066ff] rounded-full" />
+            <h2 className="section-title flex items-center gap-3 text-2xl text-foreground">
+              <span className="h-8 w-1.5 rounded-full bg-accent" />
               Live Scores
             </h2>
-            <p className="text-white text-sm mt-1">{filteredMatches.length} matches found</p>
+            <p className="mt-1 text-sm text-text-secondary">{filteredMatches.length} matches found</p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-white [font-family:Times_New_Roman,serif] [text-shadow:1px_1px_3px_rgba(0,0,0,1)]">
+          <div className="flex flex-wrap items-center gap-2">
             {/* Status filters */}
             {(['all', 'live', 'halftime', 'final'] as StatusFilter[]).map((status) => (
               <button
@@ -91,7 +91,7 @@ const LiveScores: React.FC<LiveScoresProps> = ({ matches, activeSport, searchQue
                 onClick={() => setStatusFilter(status)}
                 className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all capitalize ${
                   statusFilter === status
-                    ? 'bg-[#00d4ff]/20 text-[#00d4ff] border border-[#00d4ff]/30'
+                    ? 'bg-accent/20 text-accent border border-accent/30'
                     : 'bg-white/5 text-gray-400 border border-transparent hover:bg-white/10'
                 }`}
               >
@@ -118,7 +118,7 @@ const LiveScores: React.FC<LiveScoresProps> = ({ matches, activeSport, searchQue
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortOption)}
-              className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#161b22] text-gray-400 border border-white/10 focus:outline-none focus:border-[#00d4ff]/30 cursor-pointer"
+              className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-surface text-gray-400 border border-white/10 focus:outline-none focus:border-accent/30 cursor-pointer"
               style={{ colorScheme: 'dark' }}
             >
               <option value="default">Default</option>

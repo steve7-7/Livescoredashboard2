@@ -28,23 +28,29 @@ interface TabNavigationProps {
 
 const TabNavigation: React.FC<TabNavigationProps> = ({ activeTab, onChange }) => {
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
-      <div className="flex gap-2 p-1.5 border border-white/10 rounded-2xl w-auto overflow-x-auto backdrop-blur-sm self-stretch" style={{ backgroundColor: 'rgba(158, 86, 16, 1)', textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>
+    <div className="mx-auto max-w-7xl px-4 pb-6 sm:px-6">
+      <nav
+        role="tablist"
+        aria-label="Main sections"
+        className="flex gap-1 self-stretch overflow-x-auto rounded-xl border border-border bg-surface p-1.5"
+      >
         {TABS.map((tab) => (
           <button
             key={tab.key}
+            role="tab"
+            aria-selected={activeTab === tab.key}
             onClick={() => onChange(tab.key)}
-            className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold transition-all whitespace-nowrap ${
+            className={`flex items-center gap-2 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
               activeTab === tab.key
-                ? 'bg-gradient-to-r from-[#00d4ff] to-[#00ff88] text-[#0d1117] shadow-lg shadow-[#00d4ff]/30'
-                : 'text-gray-300 hover:text-white hover:bg-white/10'
+                ? 'bg-accent text-background'
+                : 'text-text-secondary hover:bg-surface-raised hover:text-foreground'
             }`}
           >
             {tab.icon}
             {tab.label}
           </button>
         ))}
-      </div>
+      </nav>
     </div>
   );
 };

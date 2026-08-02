@@ -17,7 +17,7 @@ const BackToTop: React.FC = () => {
   return (
     <button
       onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-      className="fixed bottom-6 right-6 z-50 w-12 h-12 rounded-xl bg-[#00d4ff] text-white shadow-lg shadow-[#00d4ff]/25 hover:bg-[#00bbdd] transition-all flex items-center justify-center animate-in"
+      className="fixed bottom-6 right-6 z-50 w-12 h-12 rounded-xl bg-accent text-white shadow-lg shadow-accent/25 hover:bg-accent transition-all flex items-center justify-center animate-in"
     >
       <ChevronUp className="w-5 h-5" />
     </button>

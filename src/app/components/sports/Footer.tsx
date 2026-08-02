@@ -62,13 +62,13 @@ const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
   };
 
   return (
-    <footer className="bg-[#0a0d12] border-t border-white/5">
+    <footer className="bg-background-deep border-t border-white/5">
       {/* Newsletter */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12">
-        <div className="bg-gradient-to-r from-[#00d4ff]/10 to-[#0066ff]/10 border border-[#00d4ff]/20 rounded-2xl p-6 sm:p-8 mb-12">
+        <div className="rounded-2xl border border-border bg-surface p-6 sm:p-8 mb-12">
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
             <div>
-              <h3 className="text-xl font-bold text-white mb-1">Never Miss a Score</h3>
+              <h3 className="font-display mb-1 text-2xl font-semibold uppercase tracking-wide text-foreground">Never Miss a Score</h3>
               <p className="text-gray-400 text-sm">Get live score alerts and breaking sports news delivered to your inbox.</p>
             </div>
             <form onSubmit={handleSubscribe} className="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
@@ -79,14 +79,14 @@ const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
                   value={email}
                   onChange={(e) => { setEmail(e.target.value); setEmailError(''); }}
                   className={`w-full sm:w-64 px-4 py-3 bg-white/5 border rounded-xl text-sm text-white placeholder-gray-500 focus:outline-none transition-all ${
-                    emailError ? 'border-red-500/50' : 'border-white/10 focus:border-[#00d4ff]/50'
+                    emailError ? 'border-red-500/50' : 'border-white/10 focus:border-accent/50'
                   }`}
                 />
                 {emailError && <p className="text-red-400 text-xs mt-1 absolute">{emailError}</p>}
               </div>
               <button
                 type="submit"
-                className="px-6 py-3 bg-gradient-to-r from-[#00d4ff] to-[#0066ff] text-white font-semibold rounded-xl hover:shadow-lg hover:shadow-[#00d4ff]/25 transition-all flex items-center justify-center gap-2 whitespace-nowrap"
+                className="flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-accent px-6 py-3 font-semibold text-background transition-all hover:opacity-90"
               >
                 {subscribed ? (
                   <>
@@ -109,11 +109,11 @@ const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
           {/* Brand */}
           <div className="col-span-2 md:col-span-1">
             <div className="flex items-center gap-2 mb-4">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#00d4ff] to-[#0066ff] flex items-center justify-center">
-                <TrendingUp className="w-4 h-4 text-white" />
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent">
+                <TrendingUp className="w-4 h-4 text-background" />
               </div>
               <span className="text-lg font-bold text-white">
-                Score<span className="text-[#00d4ff]">Hub</span>
+                Score<span className="text-accent">Hub</span>
               </span>
             </div>
             <p className="text-gray-500 text-sm leading-relaxed mb-4">
@@ -148,7 +148,7 @@ const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
                 <li key={link}>
                   <button
                     onClick={() => scrollToSection('live-scores')}
-                    className="text-gray-500 text-sm hover:text-[#00d4ff] transition-colors"
+                    className="text-gray-500 text-sm hover:text-accent transition-colors"
                   >
                     {link}
                   </button>
@@ -165,7 +165,7 @@ const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
                 <li key={link}>
                   <button
                     onClick={() => scrollToSection('standings')}
-                    className="text-gray-500 text-sm hover:text-[#00d4ff] transition-colors"
+                    className="text-gray-500 text-sm hover:text-accent transition-colors"
                   >
                     {link}
                   </button>
@@ -183,7 +183,7 @@ const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
                   <button
                     type="button"
                     onClick={() => onNavigate?.(item.href)}
-                    className="text-gray-500 text-sm hover:text-[#00d4ff] transition-colors"
+                    className="text-gray-500 text-sm hover:text-accent transition-colors"
                   >
                     {item.label}
                   </button>
@@ -201,7 +201,7 @@ const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
                   <button
                     type="button"
                     onClick={() => onNavigate?.(item.href)}
-                    className="text-gray-500 text-sm hover:text-[#00d4ff] transition-colors"
+                    className="text-gray-500 text-sm hover:text-accent transition-colors"
                   >
                     {item.label}
                   </button>

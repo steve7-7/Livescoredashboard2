@@ -60,11 +60,11 @@ const HistoryPredictions: React.FC = () => {
 
   return (
     <section id="history-predictions" className="py-12">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 font-[Times_New_Roman,serif] [text-shadow:1px_1px_3px_rgba(0,0,0,1)]">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <div className="mb-8">
           <div className="flex items-center justify-between mb-2">
-            <h2 className="text-2xl font-bold text-white flex items-center gap-3">
-              <Clock3 className="w-6 h-6 text-[#00d4ff]" />
+            <h2 className="section-title flex items-center gap-3 text-2xl text-foreground">
+              <Clock3 className="w-6 h-6 text-accent" />
               History Predictions
             </h2>
             <div className="flex items-center gap-2 text-xs">
@@ -79,14 +79,14 @@ const HistoryPredictions: React.FC = () => {
                   History Unavailable
                 </span>
               ) : (
-                <span className="flex items-center gap-1.5 px-2.5 py-1 bg-[#00d4ff]/10 border border-[#00d4ff]/20 rounded-full text-[#00d4ff]">
+                <span className="flex items-center gap-1.5 px-2.5 py-1 bg-accent/10 border border-accent/20 rounded-full text-accent">
                   <Radio className="w-3 h-3" />
                   History Data
                 </span>
               )}
             </div>
           </div>
-          <p className="text-[rgba(245,166,35,1)] text-sm">
+          <p className="text-premium text-sm">
             {loading ? 'Loading completed predictions' : `${filteredPredictions.length} of ${predictions.length} completed predictions`}
           </p>
           {!loading && predictions.length > 0 && (
@@ -97,7 +97,7 @@ const HistoryPredictions: React.FC = () => {
                   setSelectedCountry(event.target.value);
                   setVisibleCount(20);
                 }}
-                className="flex-1 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white focus:ring-2 focus:ring-[#00d4ff]/50 focus:outline-none"
+                className="flex-1 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white focus:ring-2 focus:ring-accent/50 focus:outline-none"
                 aria-label="Filter by country"
               >
                 <option value="all">All countries</option>
@@ -109,7 +109,7 @@ const HistoryPredictions: React.FC = () => {
                   setSelectedLeague(event.target.value);
                   setVisibleCount(20);
                 }}
-                className="flex-1 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white focus:ring-2 focus:ring-[#00d4ff]/50 focus:outline-none"
+                className="flex-1 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white focus:ring-2 focus:ring-accent/50 focus:outline-none"
                 aria-label="Filter by league"
               >
                 <option value="all">All leagues</option>
@@ -129,7 +129,7 @@ const HistoryPredictions: React.FC = () => {
               </div>
               <div className="p-3 bg-white/5 border border-white/5 rounded-lg">
                 <p className="text-xs text-white uppercase tracking-wider">Profit streak</p>
-                <p className="mt-1 text-lg font-bold text-[#00d4ff]">{profitStreak}</p>
+                <p className="mt-1 text-lg font-bold text-accent">{profitStreak}</p>
               </div>
               <div className="p-3 bg-white/5 border border-white/5 rounded-lg">
                 <p className="text-xs text-white uppercase tracking-wider">Average odds</p>
@@ -154,11 +154,11 @@ const HistoryPredictions: React.FC = () => {
               return (
                 <div
                   key={prediction.id}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 bg-[#161b22] border border-white/5 rounded-xl hover:border-white/20 hover:bg-[#1c2333] transition-all"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 bg-surface border border-white/5 rounded-xl hover:border-white/20 hover:bg-surface-raised transition-all"
                 >
                   <div className="flex-1">
                     <div className="flex items-center gap-2 mb-2">
-                      <p className="text-xs text-[#50e3c2] uppercase tracking-wider">{prediction.country} • {prediction.league} • {formatMatchDate(prediction.date)}</p>
+                      <p className="text-xs text-accent-success uppercase tracking-wider">{prediction.country} • {prediction.league} • {formatMatchDate(prediction.date)}</p>
                     </div>
                     <div className="flex items-center gap-4">
                       <div className="flex items-center gap-2">
@@ -168,7 +168,7 @@ const HistoryPredictions: React.FC = () => {
                         <p className="text-white font-semibold text-sm">{prediction.homeTeam}</p>
                       </div>
 
-                      <span className={`text-xs font-semibold ${prediction.homeScore > prediction.awayScore ? 'text-[#85f509]' : prediction.homeScore < prediction.awayScore ? 'text-[rgba(238,9,18,0.96)]' : 'text-gray-600'}`}>
+                      <span className={`text-xs font-semibold ${prediction.homeScore > prediction.awayScore ? 'text-accent-success' : prediction.homeScore < prediction.awayScore ? 'text-red-500' : 'text-gray-600'}`}>
                         {prediction.homeScore} - {prediction.awayScore}
                       </span>
 
@@ -181,7 +181,7 @@ const HistoryPredictions: React.FC = () => {
                     </div>
                   </div>
                   <div className="text-right sm:text-right">
-                    <p className="text-[#00d4ff] font-mono font-semibold text-sm">{prediction.prediction}</p>
+                    <p className="text-accent font-mono font-semibold text-sm">{prediction.prediction}</p>
                     <span className={`mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg ${isWin ? 'bg-emerald-500/10 text-emerald-400' : 'bg-red-500/10 text-red-400'}`}>
                       {isWin ? <CheckCircle2 className="w-3.5 h-3.5" /> : <XCircle className="w-3.5 h-3.5" />}
                       {isWin ? `Won ${prediction.profit}` : 'Lost -1.00'}
@@ -194,7 +194,7 @@ const HistoryPredictions: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setVisibleCount((count) => count + 20)}
-                className="w-full mt-5 px-4 py-3 rounded-xl border border-white/10 bg-white/5 text-sm font-semibold text-[#50e3c2] hover:bg-white/10 transition-all"
+                className="w-full mt-5 px-4 py-3 rounded-xl border border-white/10 bg-white/5 text-sm font-semibold text-accent-success hover:bg-white/10 transition-all"
               >
                 Load more history
               </button>

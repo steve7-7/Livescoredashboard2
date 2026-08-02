@@ -9,7 +9,7 @@
 | Phase | Status | Date | Notes |
 |---|---|---|---|
 | 0 — Repository Hygiene & Safety Net | ✅ Done | 2026-08-03 | Tagged `pre-upgrade-audit` (`8b929ed`); archived stale duplicate app + orphaned root files; deduped `server/`; preserved SPA fallback as `public/_redirects`; added CI (frontend + backend builds); wrote `CONTRIBUTING.md`, filled `guidelines/Guidelines.md`, rewrote `README.md` |
-| 1 — Design Foundation | ⏳ Next | — | Tokens, typography, classic component refresh, shared primitives |
+| 1 — Design Foundation | ✅ Done | 2026-08-03 | Token system (dark palette: `surface`, `accent`, `accent-success`, `premium`, …) in `theme.css`; Oswald + Inter via @fontsource; `section-title` utility; swept 345 hardcoded hex classes → tokens; fixed orange/cyan junk (TabNavigation, HeroSection, LiveScores, LiveScoreCard, Footer); removed glow shadows & inline text-shadows; `dark:` dead-variant cleanup in 5 components (101 class strings) — fixes invisible-text bugs (black-on-dark, accent-on-accent); shared primitives (`SectionHeading`, `Stat`, `Crest`, `ScoreText`, `PageShell`); 11 info pages → `PageShell`; archived 13 dead components; `index.html` branding + `class="dark"` |
 
 ---
 

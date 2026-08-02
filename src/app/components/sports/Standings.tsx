@@ -12,15 +12,15 @@ const Standings: React.FC<StandingsProps> = ({ standings }) => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
         {/* Section header */}
         <div className="mb-8">
-          <h2 className="text-2xl font-bold text-white flex items-center gap-3 mb-2">
-            <BarChart3 className="w-6 h-6 text-[#00d4ff]" />
+          <h2 className="section-title flex items-center gap-3 text-2xl text-foreground mb-2">
+            <BarChart3 className="w-6 h-6 text-accent" />
             Standings
           </h2>
           <p className="text-gray-500 text-sm">League tables and rankings</p>
         </div>
 
         {/* Standings table */}
-        <div className="bg-[#161b22] border border-white/5 rounded-xl overflow-hidden">
+        <div className="bg-surface border border-white/5 rounded-xl overflow-hidden">
           {/* League header */}
           <div className="px-6 py-4 bg-white/5 border-b border-white/5">
             <h3 className="text-white font-bold text-lg">Premier League</h3>
@@ -52,7 +52,7 @@ const Standings: React.FC<StandingsProps> = ({ standings }) => {
                   return (
                     <tr key={`${standing.rank}-${standing.team}`} className="border-b border-white/5 hover:bg-white/5 transition-all">
                       <td className="px-6 py-3">
-                        <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-[#00d4ff]/20 text-[#00d4ff] font-bold text-xs">
+                        <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-accent/20 text-accent font-bold text-xs">
                           {standing.rank}
                         </span>
                       </td>
@@ -77,7 +77,7 @@ const Standings: React.FC<StandingsProps> = ({ standings }) => {
                         </span>
                       </td>
                       <td className="px-6 py-3 text-center">
-                        <span className="inline-flex items-center justify-center px-2.5 py-0.5 bg-[#00d4ff]/20 text-[#00d4ff] font-bold rounded text-sm">
+                        <span className="inline-flex items-center justify-center px-2.5 py-0.5 bg-accent/20 text-accent font-bold rounded text-sm">
                           {standing.points}
                         </span>
                       </td>

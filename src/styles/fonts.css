@@ -1,0 +1,8 @@
+/* ScoreHub font loading — Inter (variable, UI/body) + Oswald (display/headlines).
+   Bundled locally via @fontsource so the app has no runtime font CDN dependency. */
+
+@import "@fontsource-variable/inter";
+@import "@fontsource/oswald/400.css";
+@import "@fontsource/oswald/500.css";
+@import "@fontsource/oswald/600.css";
+@import "@fontsource/oswald/700.css";

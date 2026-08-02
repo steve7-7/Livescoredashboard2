@@ -85,7 +85,7 @@ const Breadcrumb: React.FC<BreadcrumbProps> = ({ activeTab, activeSport, activeP
               <button
                 type="button"
                 onClick={onHome}
-                className="flex items-center gap-1 text-gray-400 hover:text-[#00d4ff] transition-colors"
+                className="flex items-center gap-1 text-gray-400 hover:text-accent transition-colors"
                 aria-label="Go to dashboard"
               >
                 <Home className="w-4 h-4" />
@@ -97,8 +97,8 @@ const Breadcrumb: React.FC<BreadcrumbProps> = ({ activeTab, activeSport, activeP
                 <span
                   className={
                     index === breadcrumbs.length - 1
-                      ? 'text-[#00d4ff] font-medium'
-                      : 'text-gray-400 hover:text-[#00d4ff] transition-colors'
+                      ? 'text-accent font-medium'
+                      : 'text-gray-400 hover:text-accent transition-colors'
                   }
                 >
                   {breadcrumb.label}

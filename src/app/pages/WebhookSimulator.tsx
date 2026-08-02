@@ -71,7 +71,7 @@ export function WebhookSimulator() {
   return (
     <div className="space-y-6 max-w-4xl">
       <div>
-        <h1 className="text-2xl font-bold text-white">Webhook Simulator</h1>
+        <h1 className="section-title text-2xl text-foreground">Webhook Simulator</h1>
         <p className="text-slate-400 mt-1">Test the Paystack webhook integration with your account.</p>
       </div>
 

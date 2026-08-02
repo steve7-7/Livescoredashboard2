@@ -176,11 +176,11 @@ export function PredictionsList({ setActiveTab }: { setActiveTab: (tab: string) 
   };
 
   return (
-    <div className="space-y-6" style={{ textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4" style={{ textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>
+    <div className="space-y-6">
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4" >
         <div>
-          <h1 className="text-4xl font-black text-white">All Predictions</h1>
-          <p className="mt-2" style={{ color: 'rgb(255, 255, 255)' }}>
+          <h1 className="section-title text-3xl text-foreground sm:text-4xl">All Predictions</h1>
+          <p className="mt-2 text-foreground">
             {canSeeLive
               ? `Browse our latest picks. ${liveCount} live API predictions loaded.`
               : 'Review completed results for free. Upgrade to Premium to reveal upcoming picks and live API predictions.'}
@@ -190,8 +190,7 @@ export function PredictionsList({ setActiveTab }: { setActiveTab: (tab: string) 
           <button
             onClick={fetchLive}
             disabled={loading || !canSeeLive}
-            className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-            style={{ backgroundColor: 'rgb(8, 46, 29)', borderColor: 'rgb(83, 230, 18)', color: 'rgb(83, 230, 18)', border: '1px solid' }}
+            className="flex items-center gap-2 rounded-lg border border-accent-success/30 bg-accent-success/10 px-4 py-2 text-sm font-medium text-accent-success transition-all disabled:cursor-not-allowed disabled:opacity-50"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             {loading ? 'Loading...' : 'Refresh'}
@@ -199,7 +198,7 @@ export function PredictionsList({ setActiveTab }: { setActiveTab: (tab: string) 
           {lastRawResponse && canSeeLive && (
             <button
               onClick={() => setShowApiResponse(s => !s)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${showApiResponse ? 'bg-[#00d4ff] text-[#0d1117]' : 'bg-white/5 border border-white/10 hover:bg-white/10 text-gray-400'}`}
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${showApiResponse ? 'bg-accent text-background' : 'bg-white/5 border border-white/10 hover:bg-white/10 text-gray-400'}`}
             >
               <Code className="w-4 h-4" />
               {showApiResponse ? 'Hide JSON' : 'Show API JSON'}
@@ -209,11 +208,11 @@ export function PredictionsList({ setActiveTab }: { setActiveTab: (tab: string) 
       </div>
 
       {showApiResponse && lastRawResponse && (
-        <div className="border border-[#00d4ff]/20 bg-[#161b22] rounded-2xl p-4 space-y-3">
+        <div className="border border-accent/20 bg-surface rounded-2xl p-4 space-y-3">
           <div className="flex items-center justify-between flex-wrap gap-3">
             <div>
               <h3 className="font-semibold text-white text-sm flex items-center gap-2">
-                <Code className="w-4 h-4 text-[#00d4ff]" />
+                <Code className="w-4 h-4 text-accent" />
                 Live Raw JSON – football-prediction-api.p.rapidapi.com
               </h3>
               <p className="text-xs text-gray-500 mt-1 font-mono">
@@ -221,7 +220,7 @@ export function PredictionsList({ setActiveTab }: { setActiveTab: (tab: string) 
                 {selectedFederation && `&federation=${selectedFederation}`}
               </p>
               <div className="flex gap-2 mt-1.5">
-                <span className="text-[11px] bg-[#00d4ff]/20 text-[#00d4ff] px-2 py-1 rounded">Live API</span>
+                <span className="text-[11px] bg-accent/20 text-accent px-2 py-1 rounded">Live API</span>
                 <span className="text-[11px] text-gray-500">{lastApiMeta?.proxy || 'cors-proxy'}</span>
               </div>
             </div>
@@ -262,15 +261,15 @@ export function PredictionsList({ setActiveTab }: { setActiveTab: (tab: string) 
               disabled={isLocked}
               className={`px-4 py-1.5 text-sm font-medium rounded-full transition-colors inline-flex items-center gap-1.5 ${
                 filter === f.id
-                  ? 'bg-[#00d4ff] text-[#0d1117] shadow-lg shadow-[#00d4ff]/20'
+                  ? 'bg-accent text-background shadow-lg shadow-accent/20'
                   : isLocked
                   ? 'bg-white/5 text-gray-500 cursor-not-allowed border border-white/5'
                   : 'bg-white/5 border border-white/10 hover:bg-white/10 hover:text-gray-300'
               }`}
-              style={!isLocked && filter !== f.id ? { color: 'rgb(74, 74, 74)', backgroundColor: 'rgba(74, 74, 74, 0.17)', textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' } : { textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}
+
             >
               {f.label}
-              {!isLocked && <span className={filter === f.id ? 'text-[#0d1117]/80' : ''}>({f.count})</span>}
+              {!isLocked && <span className={filter === f.id ? 'text-background/80' : ''}>({f.count})</span>}
               {isLocked && <span className="ml-1 text-amber-500">🔒</span>}
             </button>
           );
@@ -289,7 +288,7 @@ export function PredictionsList({ setActiveTab }: { setActiveTab: (tab: string) 
                 type="date"
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
-                className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white focus:ring-2 focus:ring-[#00d4ff]/50 focus:outline-none"
+                className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white focus:ring-2 focus:ring-accent/50 focus:outline-none"
               />
             </div>
             <div>
@@ -299,7 +298,7 @@ export function PredictionsList({ setActiveTab }: { setActiveTab: (tab: string) 
               <select
                 value={selectedFederation}
                 onChange={(e) => setSelectedFederation(e.target.value)}
-                className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white focus:ring-2 focus:ring-[#00d4ff]/50 focus:outline-none"
+                className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white focus:ring-2 focus:ring-accent/50 focus:outline-none"
               >
                 <option value="">All Federations</option>
                 {federations.map(f => (
@@ -314,7 +313,7 @@ export function PredictionsList({ setActiveTab }: { setActiveTab: (tab: string) 
               <select
                 value={selectedMarket}
                 onChange={(e) => setSelectedMarket(e.target.value)}
-                className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white focus:ring-2 focus:ring-[#00d4ff]/50 focus:outline-none"
+                className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white focus:ring-2 focus:ring-accent/50 focus:outline-none"
               >
                 {markets.length > 0 ? (
                   markets.map(m => (
@@ -334,7 +333,7 @@ export function PredictionsList({ setActiveTab }: { setActiveTab: (tab: string) 
             </div>
           </div>
           <div className="flex justify-end mt-3">
-            <button onClick={fetchLive} disabled={loading} className="px-4 py-2 rounded-lg bg-[#00d4ff] text-[#0d1117] text-sm font-semibold hover:bg-[#00d4ff]/90 transition-all disabled:opacity-50">
+            <button onClick={fetchLive} disabled={loading} className="px-4 py-2 rounded-lg bg-accent text-background text-sm font-semibold hover:bg-accent/90 transition-all disabled:opacity-50">
               {loading ? 'Loading...' : 'Apply Filters'}
             </button>
           </div>
@@ -358,12 +357,12 @@ export function PredictionsList({ setActiveTab }: { setActiveTab: (tab: string) 
             <div className="w-10 h-10 bg-gradient-to-br from-amber-400 to-orange-500 rounded-xl flex items-center justify-center text-white shrink-0">
               <Wifi className="w-5 h-5" />
             </div>
-            <div style={{ textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>
-              <p className="font-semibold text-amber-200" style={{ textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>Live API Predictions Locked</p>
-              <p className="text-sm text-amber-400" style={{ textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>Upgrade to Premium to unlock real-time predictions from our RapidAPI feed, plus federation and market filters.</p>
+            <div >
+              <p className="font-semibold text-amber-200" >Live API Predictions Locked</p>
+              <p className="text-sm text-amber-400" >Upgrade to Premium to unlock real-time predictions from our RapidAPI feed, plus federation and market filters.</p>
             </div>
           </div>
-          <button onClick={() => setActiveTab('premium')} className="px-4 py-2 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 text-white font-semibold hover:shadow-lg hover:shadow-orange-500/30 transition-all whitespace-nowrap" style={{ textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>
+          <button onClick={() => setActiveTab('premium')} className="px-4 py-2 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 text-white font-semibold hover:shadow-lg hover:shadow-orange-500/30 transition-all whitespace-nowrap" >
             Unlock Premium
           </button>
         </div>
@@ -390,11 +389,11 @@ export function PredictionsList({ setActiveTab }: { setActiveTab: (tab: string) 
       ) : (
         <Card>
           <CardContent className="p-12 text-center">
-            <div className="w-16 h-16 bg-slate-100 dark:bg-slate-800 rounded-full flex items-center justify-center mx-auto mb-4">
+            <div className="w-16 h-16 bg-slate-800 rounded-full flex items-center justify-center mx-auto mb-4">
               <Filter className="w-8 h-8 text-slate-400" />
             </div>
-            <h3 className="font-semibold text-slate-900 dark:text-white mb-1">No predictions found</h3>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
+            <h3 className="font-semibold text-white mb-1">No predictions found</h3>
+            <p className="text-sm text-slate-400 mb-4">
               {filter === 'live' && canSeeLive
                 ? apiFailed
                   ? 'The live API is currently unreachable from this browser. Please try refreshing, or check your filters.'

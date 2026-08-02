@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Mail, MapPin, Phone, Send } from 'lucide-react';
+import { PageShell } from '../components/ui/PageShell';
 
 interface ContactProps {
   onNavigate?: (href: string) => void;
@@ -27,17 +28,14 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
   };
 
   return (
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-16">
-        <h1 className="text-4xl font-black text-white mb-4">Contact Us</h1>
-        <p className="text-gray-400 mb-12">Get in touch with the ScoreHub team. We'd love to hear from you.</p>
-
-        <div className="grid md:grid-cols-2 gap-12">
+    <PageShell title="Contact Us" subtitle="Get in touch with the ScoreHub team. We'd love to hear from you.">
+              <div className="grid md:grid-cols-2 gap-12">
           {/* Contact Info */}
           <div>
             <h2 className="text-2xl font-bold text-white mb-8">Get In Touch</h2>
             <div className="space-y-6">
               <div className="flex gap-4">
-                <Mail className="w-6 h-6 text-[#00d4ff] flex-shrink-0 mt-1" />
+                <Mail className="w-6 h-6 text-accent flex-shrink-0 mt-1" />
                 <div>
                   <h3 className="text-white font-semibold mb-1">Email</h3>
                   <p className="text-gray-400 text-sm">support@scorehub.com</p>
@@ -45,7 +43,7 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
                 </div>
               </div>
               <div className="flex gap-4">
-                <Phone className="w-6 h-6 text-[#00d4ff] flex-shrink-0 mt-1" />
+                <Phone className="w-6 h-6 text-accent flex-shrink-0 mt-1" />
                 <div>
                   <h3 className="text-white font-semibold mb-1">Phone</h3>
                   <p className="text-gray-400 text-sm">+1 (555) 123-4567</p>
@@ -53,7 +51,7 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
                 </div>
               </div>
               <div className="flex gap-4">
-                <MapPin className="w-6 h-6 text-[#00d4ff] flex-shrink-0 mt-1" />
+                <MapPin className="w-6 h-6 text-accent flex-shrink-0 mt-1" />
                 <div>
                   <h3 className="text-white font-semibold mb-1">Address</h3>
                   <p className="text-gray-400 text-sm">ScoreHub Inc.</p>
@@ -70,7 +68,7 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
                   <button
                     type="button"
                     onClick={() => onNavigate?.('/help')}
-                    className="text-gray-400 hover:text-[#00d4ff] transition-colors text-sm"
+                    className="text-gray-400 hover:text-accent transition-colors text-sm"
                   >
                     Help Center
                   </button>
@@ -79,7 +77,7 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
                   <button
                     type="button"
                     onClick={() => onNavigate?.('/careers')}
-                    className="text-gray-400 hover:text-[#00d4ff] transition-colors text-sm"
+                    className="text-gray-400 hover:text-accent transition-colors text-sm"
                   >
                     Careers
                   </button>
@@ -88,7 +86,7 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
                   <button
                     type="button"
                     onClick={() => onNavigate?.('/press')}
-                    className="text-gray-400 hover:text-[#00d4ff] transition-colors text-sm"
+                    className="text-gray-400 hover:text-accent transition-colors text-sm"
                   >
                     Press Center
                   </button>
@@ -108,7 +106,7 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
                   value={formData.name}
                   onChange={handleInputChange}
                   required
-                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-[#00d4ff]/50 transition-colors"
+                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-accent/50 transition-colors"
                   placeholder="Your name"
                 />
               </div>
@@ -121,7 +119,7 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
                   value={formData.email}
                   onChange={handleInputChange}
                   required
-                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-[#00d4ff]/50 transition-colors"
+                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-accent/50 transition-colors"
                   placeholder="your@email.com"
                 />
               </div>
@@ -133,7 +131,7 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
                   value={formData.subject}
                   onChange={handleInputChange}
                   required
-                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white focus:outline-none focus:border-[#00d4ff]/50 transition-colors"
+                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white focus:outline-none focus:border-accent/50 transition-colors"
                 >
                   <option value="">Select a subject</option>
                   <option value="general">General Inquiry</option>
@@ -152,14 +150,14 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
                   onChange={handleInputChange}
                   required
                   rows={6}
-                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-[#00d4ff]/50 transition-colors resize-none"
+                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-accent/50 transition-colors resize-none"
                   placeholder="Your message..."
                 />
               </div>
 
               <button
                 type="submit"
-                className="w-full px-6 py-3 bg-gradient-to-r from-[#00d4ff] to-[#0066ff] text-white font-semibold rounded-lg hover:shadow-lg hover:shadow-[#00d4ff]/25 transition-all flex items-center justify-center gap-2"
+                className="w-full px-6 py-3 bg-gradient-to-r from-accent to-accent-deep text-white font-semibold rounded-lg hover:shadow-lg hover:shadow-accent/25 transition-all flex items-center justify-center gap-2"
               >
                 {submitted ? 'Message Sent!' : 'Send Message'}
                 {!submitted && <Send className="w-4 h-4" />}
@@ -175,7 +173,7 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
             </form>
           </div>
         </div>
-      </div>
+      </PageShell>
   );
 };
 

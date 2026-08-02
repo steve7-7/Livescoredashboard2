@@ -30,11 +30,11 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
           alt="Sports action"
           className="w-full h-full object-cover"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#0d1117] via-[#0d1117]/90 to-[#0d1117]/60" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0d1117] via-transparent to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-r from-background via-background/90 to-background/60" />
+        <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent" />
       </div>
 
-      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 py-8 lg:py-12 [box-shadow:1px_1px_3px_0_rgba(252,121,9,1)]">
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 py-8 lg:py-12 ">
         <div className="grid lg:grid-cols-2 gap-8 lg:gap-12 items-center">
           {/* Left content */}
           <div>
@@ -44,13 +44,13 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
               <span className="text-gray-400 text-xs">{liveMatches.length} matches</span>
             </div>
 
-            <h2 className="text-4xl sm:text-5xl lg:text-6xl font-black text-white leading-tight mb-4">
+            <h2 className="font-display text-4xl sm:text-5xl lg:text-6xl font-semibold uppercase leading-tight text-foreground mb-4">
               Every Score.{' '}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#00d4ff] to-[#00ff88]">
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-accent to-accent-success">
                 Every Moment.
               </span>
             </h2>
-            <p className="text-white text-lg mb-8 max-w-lg [text-shadow:1px_1px_3px_rgba(0,0,0,1)]">
+            <p className="text-white text-lg mb-8 max-w-lg ">
               Real-time scores, stats, and highlights from every major league. Never miss a play.
             </p>
 
@@ -59,7 +59,7 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
                 onClick={() => {
                   document.getElementById('live-scores')?.scrollIntoView({ behavior: 'smooth' });
                 }}
-                className="px-6 py-3 bg-gradient-to-r from-[#00d4ff] to-[#0066ff] text-white font-semibold rounded-xl hover:shadow-lg hover:shadow-[#00d4ff]/25 transition-all flex items-center gap-2"
+                className="px-6 py-3 bg-gradient-to-r from-accent to-accent-deep text-white font-semibold rounded-xl hover:shadow-lg hover:shadow-accent/25 transition-all flex items-center gap-2"
               >
                 <Zap className="w-4 h-4" />
                 Live Scores
@@ -79,7 +79,7 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
           {/* Right - Featured match card */}
           {currentMatch && (
             <div
-              className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-6 cursor-pointer hover:border-[#00d4ff]/30 transition-all group opacity-100 [text-shadow:1px_1px_3px_rgba(0,0,0,1)] [box-shadow:1px_1px_3px_0_rgba(13,22,138,1)]"
+              className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-6 cursor-pointer hover:border-accent/30 transition-all group opacity-100 "
               onClick={() => onMatchClick(currentMatch)}
             >
               <div className="flex items-center justify-between mb-6">
@@ -113,7 +113,7 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
                       <span className="text-red-400 text-xs font-bold">LIVE</span>
                     </span>
                   )}
-                  <span className="text-[#00d4ff] text-sm font-mono font-bold">{currentMatch.time}</span>
+                  <span className="text-accent text-sm font-mono font-bold">{currentMatch.time}</span>
                 </div>
               </div>
 
@@ -206,7 +206,7 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
                       setCurrentSlide(i);
                     }}
                     className={`h-1.5 rounded-full transition-all ${
-                      i === currentSlide ? 'w-6 bg-[#00d4ff]' : 'w-1.5 bg-gray-600 hover:bg-gray-400'
+                      i === currentSlide ? 'w-6 bg-accent' : 'w-1.5 bg-gray-600 hover:bg-gray-400'
                     }`}
                   />
                 ))}
@@ -272,7 +272,7 @@ export const LiveMatchTicker: React.FC<LiveMatchTickerProps> = ({ matches, onMat
             onClick={() => onMatchClick(match)}
             className={`flex-shrink-0 flex items-center gap-3 px-4 py-2.5 rounded-xl border transition-all ${
               match.id === tickerMatches[tickerIndex]?.id
-                ? 'bg-[#00d4ff]/10 border-[#00d4ff]/30'
+                ? 'bg-accent/10 border-accent/30'
                 : 'bg-white/5 border-white/5 hover:border-white/20'
             }`}
           >

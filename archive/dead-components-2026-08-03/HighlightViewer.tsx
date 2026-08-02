@@ -73,7 +73,7 @@ export function HighlightViewer({ match, onClose }: HighlightViewerProps) {
   return (
     <Card className="bg-slate-800/95 border-slate-700 overflow-hidden">
       {/* Header */}
-      <div className="bg-gradient-to-r from-[#00d4ff] to-[#0066ff] p-4">
+      <div className="bg-gradient-to-r from-accent to-accent-deep p-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-2">
@@ -107,8 +107,8 @@ export function HighlightViewer({ match, onClose }: HighlightViewerProps) {
       <div className="relative bg-slate-900">
         {!highlights && !loading && !error && (
           <div className="flex flex-col items-center justify-center p-12 gap-4">
-            <div className="w-20 h-20 rounded-full bg-[#00d4ff]/20 flex items-center justify-center">
-              <Film className="w-10 h-10 text-[#00d4ff]" />
+            <div className="w-20 h-20 rounded-full bg-accent/20 flex items-center justify-center">
+              <Film className="w-10 h-10 text-accent" />
             </div>
             <div className="text-center">
               <h3 className="text-xl font-semibold text-white mb-2">
@@ -120,7 +120,7 @@ export function HighlightViewer({ match, onClose }: HighlightViewerProps) {
             </div>
             <Button
               onClick={fetchHighlights}
-              className="bg-[#00d4ff] hover:bg-[#00b8e6] text-white"
+              className="bg-accent hover:bg-accent text-white"
             >
               <Play className="w-4 h-4 mr-2" />
               Load Highlights
@@ -130,7 +130,7 @@ export function HighlightViewer({ match, onClose }: HighlightViewerProps) {
 
         {loading && (
           <div className="flex flex-col items-center justify-center p-12 gap-4">
-            <Loader2 className="w-12 h-12 text-[#00d4ff] animate-spin" />
+            <Loader2 className="w-12 h-12 text-accent animate-spin" />
             <p className="text-slate-400">Loading highlights...</p>
           </div>
         )}
@@ -197,7 +197,7 @@ export function HighlightViewer({ match, onClose }: HighlightViewerProps) {
             {/* Show raw API response for debugging */}
             <div className="mt-6 bg-slate-800 rounded-lg p-4">
               <p className="text-xs text-slate-400 mb-2">API Response:</p>
-              <pre className="text-xs text-[#00d4ff] overflow-auto max-h-40">
+              <pre className="text-xs text-accent overflow-auto max-h-40">
                 {JSON.stringify(highlights, null, 2)}
               </pre>
             </div>
@@ -266,7 +266,7 @@ function HighlightCard({ title, duration, views, thumbnail, onClick }: Highlight
   return (
     <button
       onClick={onClick}
-      className="w-full bg-slate-800 hover:bg-slate-750 border border-slate-700 hover:border-[#00d4ff]/50 rounded-lg p-4 transition-all group"
+      className="w-full bg-slate-800 hover:bg-slate-750 border border-slate-700 hover:border-accent/50 rounded-lg p-4 transition-all group"
     >
       <div className="flex items-center gap-4">
         {/* Thumbnail */}
@@ -280,7 +280,7 @@ function HighlightCard({ title, duration, views, thumbnail, onClick }: Highlight
 
         {/* Info */}
         <div className="flex-1 text-left">
-          <h4 className="text-white font-semibold mb-1 group-hover:text-[#00d4ff] transition-colors">
+          <h4 className="text-white font-semibold mb-1 group-hover:text-accent transition-colors">
             {title}
           </h4>
           <div className="flex items-center gap-3 text-xs text-slate-400">
@@ -296,7 +296,7 @@ function HighlightCard({ title, duration, views, thumbnail, onClick }: Highlight
         </div>
 
         {/* Play Icon */}
-        <div className="text-slate-500 group-hover:text-[#00d4ff] transition-colors">
+        <div className="text-slate-500 group-hover:text-accent transition-colors">
           <Play className="w-6 h-6" />
         </div>
       </div>

@@ -11,8 +11,8 @@ const NewsFeed: React.FC = () => {
         {/* Section header */}
         <div className="mb-8">
           <div className="flex items-center justify-between mb-2">
-            <h2 className="text-2xl font-bold text-white flex items-center gap-3">
-              <Newspaper className="w-6 h-6 text-[#00d4ff]" />
+            <h2 className="section-title flex items-center gap-3 text-2xl text-foreground">
+              <Newspaper className="w-6 h-6 text-accent" />
               Latest News
             </h2>
             <div className="flex items-center gap-2 text-xs">
@@ -27,7 +27,7 @@ const NewsFeed: React.FC = () => {
                   Live API Data
                 </span>
               ) : (
-                <span className="flex items-center gap-1.5 px-2.5 py-1 bg-[#00d4ff]/10 border border-[#00d4ff]/20 rounded-full text-[#00d4ff]">
+                <span className="flex items-center gap-1.5 px-2.5 py-1 bg-accent/10 border border-accent/20 rounded-full text-accent">
                   <Radio className="w-3 h-3" />
                   Demo News
                 </span>
@@ -42,10 +42,10 @@ const NewsFeed: React.FC = () => {
           {articles.map((article) => (
             <article
               key={article.id}
-              className="group bg-[#161b22] border border-white/5 rounded-xl overflow-hidden hover:border-[#00d4ff]/20 hover:bg-[#1c2333] transition-all cursor-pointer"
+              className="group bg-surface border border-white/5 rounded-xl overflow-hidden hover:border-accent/20 hover:bg-surface-raised transition-all cursor-pointer"
             >
               {/* Image */}
-              <div className="relative h-48 overflow-hidden bg-gradient-to-br from-[#00d4ff]/20 to-[#0066ff]/20">
+              <div className="relative h-48 overflow-hidden bg-gradient-to-br from-accent/20 to-accent-deep/20">
                 {article.image ? (
                   <img
                     src={article.image}
@@ -56,9 +56,9 @@ const NewsFeed: React.FC = () => {
                     }}
                   />
                 ) : (
-                  <div className="w-full h-full bg-gradient-to-br from-[#00d4ff]/20 to-[#0066ff]/20" />
+                  <div className="w-full h-full bg-gradient-to-br from-accent/20 to-accent-deep/20" />
                 )}
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0d1117] via-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent" />
               </div>
 
               {/* Content */}
@@ -69,7 +69,7 @@ const NewsFeed: React.FC = () => {
                   <span className="text-[10px] text-gray-500">{article.author}</span>
                 </div>
 
-                <h3 className="text-white font-bold text-base mb-2 line-clamp-2 group-hover:text-[#00d4ff] transition-colors">
+                <h3 className="text-white font-bold text-base mb-2 line-clamp-2 group-hover:text-accent transition-colors">
                   {article.title}
                 </h3>
 
@@ -83,7 +83,7 @@ const NewsFeed: React.FC = () => {
                     <span className="text-gray-700">•</span>
                     <span className="text-gray-600">{article.readTime}</span>
                   </div>
-                  <button className="flex items-center gap-1 text-[#00d4ff] hover:text-[#00e6ff] text-xs font-semibold transition-colors">
+                  <button className="flex items-center gap-1 text-accent hover:text-accent text-xs font-semibold transition-colors">
                     Read More
                     <ArrowRight className="w-3 h-3" />
                   </button>

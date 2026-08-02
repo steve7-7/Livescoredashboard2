@@ -93,12 +93,12 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
           <h3 className="text-lg font-semibold text-white mb-2">Check your email</h3>
           <p className="text-sm text-gray-400 mb-6">
             We sent a confirmation link to{' '}
-            <span className="text-[#00d4ff]">{email}</span>.<br />
+            <span className="text-accent">{email}</span>.<br />
             Click it to activate your account, then sign in.
           </p>
           <button
             onClick={() => { reset('signin'); }}
-            className="w-full py-2.5 rounded-xl bg-[#00d4ff]/10 border border-[#00d4ff]/20 text-[#00d4ff] text-sm font-medium hover:bg-[#00d4ff]/20 transition-all"
+            className="w-full py-2.5 rounded-xl bg-accent/10 border border-accent/20 text-accent text-sm font-medium hover:bg-accent/20 transition-all"
           >
             Go to Sign In
           </button>
@@ -116,11 +116,11 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
           </div>
           <h3 className="text-lg font-semibold text-white mb-2">Reset link sent</h3>
           <p className="text-sm text-gray-400 mb-6">
-            Check <span className="text-[#00d4ff]">{email}</span> for a password reset link.
+            Check <span className="text-accent">{email}</span> for a password reset link.
           </p>
           <button
             onClick={() => { reset('signin'); }}
-            className="w-full py-2.5 rounded-xl bg-[#00d4ff]/10 border border-[#00d4ff]/20 text-[#00d4ff] text-sm font-medium hover:bg-[#00d4ff]/20 transition-all"
+            className="w-full py-2.5 rounded-xl bg-accent/10 border border-accent/20 text-accent text-sm font-medium hover:bg-accent/20 transition-all"
           >
             Back to Sign In
           </button>
@@ -140,7 +140,7 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
               key={m}
               onClick={() => reset(m)}
               className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all ${
-                mode === m ? 'bg-[#00d4ff] text-[#0d1117]' : 'text-gray-400 hover:text-white'
+                mode === m ? 'bg-accent text-background' : 'text-gray-400 hover:text-white'
               }`}
             >
               {m === 'signin' ? 'Sign In' : 'Create Account'}
@@ -219,7 +219,7 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
         <button
           type="submit"
           disabled={loading}
-          className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#00d4ff] to-[#0066ff] text-white text-sm font-semibold hover:opacity-90 active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-lg shadow-[#00d4ff]/20 mt-2"
+          className="w-full py-2.5 rounded-xl bg-gradient-to-r from-accent to-accent-deep text-white text-sm font-semibold hover:opacity-90 active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-lg shadow-accent/20 mt-2"
         >
           {loading ? (
             <><Loader2 className="w-4 h-4 animate-spin" />
@@ -237,7 +237,7 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
           <>
             <p>
               {"Don't have an account? "}
-              <button onClick={() => reset('signup')} className="text-[#00d4ff] hover:underline font-medium">Sign up</button>
+              <button onClick={() => reset('signup')} className="text-accent hover:underline font-medium">Sign up</button>
             </p>
             <p>
               <button onClick={() => reset('forgot')} className="text-gray-400 hover:text-white hover:underline transition-colors">
@@ -249,7 +249,7 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
         {mode === 'signup' && (
           <p>
             {'Already have an account? '}
-            <button onClick={() => reset('signin')} className="text-[#00d4ff] hover:underline font-medium">Sign in</button>
+            <button onClick={() => reset('signin')} className="text-accent hover:underline font-medium">Sign in</button>
           </p>
         )}
       </div>
@@ -260,14 +260,14 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
 // ── Shared layout helpers ─────────────────────────────────────────────────────
 
 const inputCls =
-  'w-full pl-10 pr-4 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder-gray-500 focus:outline-none focus:border-[#00d4ff]/50 focus:bg-white/8 transition-all';
+  'w-full pl-10 pr-4 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder-gray-500 focus:outline-none focus:border-accent/50 focus:bg-white/8 transition-all';
 
 function ModalShell({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-md bg-[#161b22] border border-white/10 rounded-2xl shadow-2xl overflow-hidden">
-        <div className="h-1 w-full bg-gradient-to-r from-[#00d4ff] via-[#0066ff] to-[#00ff88]" />
+      <div className="relative w-full max-w-md bg-surface border border-white/10 rounded-2xl shadow-2xl overflow-hidden">
+        <div className="h-1 w-full bg-gradient-to-r from-accent via-accent-deep to-accent-success" />
         <button
           onClick={onClose}
           className="absolute top-4 right-4 p-1.5 rounded-lg text-gray-500 hover:text-white hover:bg-white/10 transition-all"
@@ -277,12 +277,12 @@ function ModalShell({ children, onClose }: { children: React.ReactNode; onClose:
         <div className="p-8">
           {/* Logo */}
           <div className="flex items-center gap-3 mb-8">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#00d4ff] to-[#0066ff] flex items-center justify-center shadow-lg shadow-[#00d4ff]/20">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-accent to-accent-deep flex items-center justify-center shadow-lg shadow-accent/20">
               <TrendingUp className="w-5 h-5 text-white" />
             </div>
             <div>
               <h1 className="text-xl font-bold text-white tracking-tight">
-                Score<span className="text-[#00d4ff]">Hub</span>
+                Score<span className="text-accent">Hub</span>
               </h1>
               <p className="text-[10px] text-gray-500 -mt-0.5 tracking-widest uppercase">Live Sports</p>
             </div>
