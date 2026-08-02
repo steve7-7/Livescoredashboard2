@@ -106,7 +106,7 @@ export function SubscriptionManagement() {
     <div className="max-w-4xl mx-auto space-y-10">
       <div>
         <h1 className="section-title text-3xl text-accent-success">Subscription Management</h1>
-        <p className="mt-2 text-text-secondary">Manage your FootyPredict Premium Daily Pass.</p>
+        <p className="mt-2 text-text-secondary">Manage your ScoreHub Premium Daily Pass.</p>
       </div>
 
       {/* Current Subscription Status */}

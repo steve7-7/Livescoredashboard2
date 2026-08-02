@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router';
-import { Search, Menu, X, Bell, User, TrendingUp, LogOut, ChevronDown, Crown } from 'lucide-react';
+import { Search, Menu, X, Bell, User, TrendingUp, LogOut, ChevronDown, Crown, Settings, CreditCard } from 'lucide-react';
 import { Sport } from '@/app/data/sportsData';
 import { useAuth } from '@/app/context/AuthContext';
 import { useSportFilter } from '@/app/hooks/useSportFilter';
@@ -85,9 +85,13 @@ const Header: React.FC = () => {
                 <Search className="w-5 h-5" />
               </button>
 
-              <button className="relative p-2.5 rounded-xl bg-white/5 text-gray-400 hover:text-white hover:bg-white/10 transition-all">
+              <button
+                type="button"
+                className="relative p-2.5 rounded-xl bg-white/5 text-gray-400 hover:text-white hover:bg-white/10 transition-all"
+                title="Notifications — coming soon"
+                aria-label="Notifications (coming soon)"
+              >
                 <Bell className="w-5 h-5" />
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full" />
               </button>
 
               {user ? (
@@ -124,6 +128,22 @@ const Header: React.FC = () => {
                           )}
                         </div>
                         <div className="p-1">
+                          <Link
+                            to="/settings"
+                            onClick={() => setUserMenuOpen(false)}
+                            className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-gray-300 hover:text-white hover:bg-white/10 transition-all"
+                          >
+                            <Settings className="w-4 h-4" />
+                            Settings
+                          </Link>
+                          <Link
+                            to="/subscription"
+                            onClick={() => setUserMenuOpen(false)}
+                            className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-gray-300 hover:text-white hover:bg-white/10 transition-all"
+                          >
+                            <CreditCard className="w-4 h-4" />
+                            My Subscription
+                          </Link>
                           <button
                             onClick={handleSignOut}
                             className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-red-400 hover:text-red-300 hover:bg-red-500/10 transition-all"

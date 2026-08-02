@@ -11,18 +11,45 @@ const Contact: React.FC = () => {
     subject: '',
     message: ''
   });
-  const [submitted, setSubmitted] = useState(false);
+  const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  const [errorMessage, setErrorMessage] = useState('');
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitted(true);
-    setFormData({ name: '', email: '', subject: '', message: '' });
-    setTimeout(() => setSubmitted(false), 5000);
+    setStatus('sending');
+    setErrorMessage('');
+
+    try {
+      // POST through the Supabase edge function (Resend backend)
+      const { projectId, publicAnonKey } = await import('/utils/supabase/info');
+      const response = await fetch(
+        `https://${projectId}.supabase.co/functions/v1/send-contact-email`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${publicAnonKey}`,
+          },
+          body: JSON.stringify(formData),
+        }
+      );
+
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(body?.error || `Request failed (${response.status})`);
+      }
+
+      setStatus('sent');
+      setFormData({ name: '', email: '', subject: '', message: '' });
+    } catch (error) {
+      setStatus('error');
+      setErrorMessage(error instanceof Error ? error.message : 'Something went wrong. Please try again.');
+    }
   };
 
   return (
@@ -155,16 +182,25 @@ const Contact: React.FC = () => {
 
               <button
                 type="submit"
-                className="w-full px-6 py-3 bg-gradient-to-r from-accent to-accent-deep text-white font-semibold rounded-lg hover:shadow-lg hover:shadow-accent/25 transition-all flex items-center justify-center gap-2"
+                disabled={status === 'sending'}
+                className="w-full px-6 py-3 bg-accent text-background font-semibold rounded-lg hover:opacity-90 transition-all flex items-center justify-center gap-2 disabled:opacity-60"
               >
-                {submitted ? 'Message Sent!' : 'Send Message'}
-                {!submitted && <Send className="w-4 h-4" />}
+                {status === 'sending' ? 'Sending...' : status === 'sent' ? 'Message Sent!' : 'Send Message'}
+                {status !== 'sending' && status !== 'sent' && <Send className="w-4 h-4" />}
               </button>
 
-              {submitted && (
+              {status === 'sent' && (
                 <div className="p-4 bg-green-500/10 border border-green-500/30 rounded-lg">
                   <p className="text-green-400 text-sm">
                     Thank you for your message! We'll get back to you as soon as possible.
+                  </p>
+                </div>
+              )}
+
+              {status === 'error' && (
+                <div className="p-4 bg-red-500/10 border border-red-500/30 rounded-lg">
+                  <p className="text-red-400 text-sm">
+                    {errorMessage} — please try again, or email us directly at support@scorehub.app.
                   </p>
                 </div>
               )}

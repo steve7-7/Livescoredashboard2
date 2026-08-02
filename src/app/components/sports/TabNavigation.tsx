@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink, useLocation } from 'react-router';
-import { Radio, Target, Crown, Settings, Webhook, CreditCard, BarChart3, Zap, Trophy } from 'lucide-react';
+import { Radio, Target, Crown, Settings, BarChart3, Zap, Trophy } from 'lucide-react';
 
 interface Tab {
   path: string;
@@ -16,9 +16,7 @@ const TABS: Tab[] = [
   { path: '/sure-bets', label: 'Sure Bets', icon: <Zap className="w-4 h-4" /> },
   { path: '/leaderboard', label: 'Leaderboard', icon: <Trophy className="w-4 h-4" /> },
   { path: '/premium', label: 'Premium', icon: <Crown className="w-4 h-4" /> },
-  { path: '/subscription', label: 'Subscription', icon: <CreditCard className="w-4 h-4" /> },
   { path: '/settings', label: 'Settings', icon: <Settings className="w-4 h-4" /> },
-  { path: '/webhook', label: 'Webhook', icon: <Webhook className="w-4 h-4" /> },
 ];
 
 const TabLink: React.FC<Tab> = ({ path, label, icon, end }) => {

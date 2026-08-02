@@ -302,3 +302,22 @@ grant select on public.user_account_summary to anon, authenticated;
 -- - is_plan_active() function checks premium subscription validity
 -- - user_account_summary view provides convenient account overview
 -- ============================================================================
+
+-- ============================================================================
+-- 9. Newsletter Subscribers Table (Phase 4)
+-- Backs the footer newsletter form via supabase/functions/subscribe-newsletter
+-- ============================================================================
+create table if not exists public.newsletter_subscribers (
+  email      text primary key,
+  created_at timestamptz not null default now()
+);
+
+-- No sensitive data: allow service-role (edge function) writes only.
+alter table public.newsletter_subscribers enable row level security;
+
+create policy "Newsletter subscribers are managed by edge functions"
+  on public.newsletter_subscribers
+  for all
+  to service_role
+  using (true)
+  with check (true);

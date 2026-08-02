@@ -8,7 +8,9 @@ const Footer: React.FC = () => {
   const [subscribed, setSubscribed] = useState(false);
   const [emailError, setEmailError] = useState('');
 
-  const handleSubscribe = (e: React.FormEvent) => {
+  const [subscribing, setSubscribing] = useState(false);
+
+  const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email) {
       setEmailError('Please enter your email');
@@ -19,9 +21,33 @@ const Footer: React.FC = () => {
       return;
     }
     setEmailError('');
-    setSubscribed(true);
-    setEmail('');
-    setTimeout(() => setSubscribed(false), 5000);
+    setSubscribing(true);
+    try {
+      // POST to the subscribe-newsletter edge function (service-role upsert)
+      const { projectId, publicAnonKey } = await import('/utils/supabase/info');
+      const response = await fetch(
+        `https://${projectId}.supabase.co/functions/v1/subscribe-newsletter`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${publicAnonKey}`,
+          },
+          body: JSON.stringify({ email }),
+        }
+      );
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(body?.error || `Request failed (${response.status})`);
+      }
+      setSubscribed(true);
+      setEmail('');
+      setTimeout(() => setSubscribed(false), 5000);
+    } catch (error) {
+      setEmailError(error instanceof Error ? error.message : 'Subscription failed. Please try again.');
+    } finally {
+      setSubscribing(false);
+    }
   };
 
   const links = {
@@ -84,9 +110,12 @@ const Footer: React.FC = () => {
               </div>
               <button
                 type="submit"
-                className="flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-accent px-6 py-3 font-semibold text-background transition-all hover:opacity-90"
+                disabled={subscribing}
+                className="flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-accent px-6 py-3 font-semibold text-background transition-all hover:opacity-90 disabled:opacity-60"
               >
-                {subscribed ? (
+                {subscribing ? (
+                  'Subscribing...'
+                ) : subscribed ? (
                   <>
                     <CheckCircle className="w-4 h-4" />
                     Subscribed!

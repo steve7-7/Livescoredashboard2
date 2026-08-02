@@ -6,7 +6,8 @@ The contact form is now fully connected with email sending via Supabase Edge Fun
 
 **Files**:
 - `supabase/functions/send-contact-email.ts` - Email backend
-- `ContactPage.tsx` - Updated with form submission
+- `src/app/pages/Contact.tsx` - Contact form (posts to the edge function; Phase 4 wired real submission with loading/error/success states)
+- `supabase/functions/subscribe-newsletter/` - Footer newsletter backend (stores emails in `newsletter_subscribers`, table SQL in `supabase_setup.sql` §9)
 
 ## Prerequisites
 
@@ -47,7 +48,18 @@ In **Supabase Dashboard → Settings → Edge Functions → Secrets**:
 |----------|-------|
 | `RESEND_API_KEY` | Your Resend API key (re_...) |
 
-## Step 4: Configure Email Addresses
+## Step 4: Deploy the Newsletter Function (Phase 4)
+
+```bash
+supabase functions deploy subscribe-newsletter
+```
+
+Then run the `newsletter_subscribers` table SQL from `supabase_setup.sql` (§9) in the
+Supabase SQL Editor. The footer form in `src/app/components/sports/Footer.tsx` posts to
+`/functions/v1/subscribe-newsletter` with the anon key; the function writes via the
+service role.
+
+## Step 5: Configure Email Addresses
 
 Update these in `supabase/functions/send-contact-email.ts` (lines 85-86):
 
@@ -62,7 +74,7 @@ from: "noreply@footypredict.ai",  // Change to your Resend domain
 
 **Note**: The `from` email must be from your verified domain or use `onboarding@resend.dev` for testing.
 
-## Step 5: Test the Connection
+## Step 6: Test the Connection
 
 ### Test in ContactPage.tsx
 

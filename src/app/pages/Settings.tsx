@@ -1,9 +1,10 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { useAuth } from '../context/AuthContext';
 import { format } from 'date-fns';
 import {
   User, Mail, Globe, FileText, Bell, Shield, Crown,
-  Edit3, Save, X, Lock
+  Edit3, Save, X, Lock, CreditCard, Webhook
 } from 'lucide-react';
 
 export function Settings() {
@@ -241,6 +242,56 @@ export function Settings() {
               </div>
             </div>
           </div>
+
+          {/* Subscription */}
+          <div className="bg-slate-800 rounded-lg p-6 border border-slate-700">
+            <h3 className="text-lg font-bold text-white flex items-center gap-2 mb-4">
+              <CreditCard className="w-5 h-5 text-blue-400" /> Subscription
+            </h3>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                {user.plan === 'premium' ? (
+                  <p className="text-sm text-slate-200">
+                    <span className="font-semibold text-amber-400">Premium pass active</span>
+                    {user.plan_expires_at && (
+                      <> — expires {format(new Date(user.plan_expires_at), 'MMM d, yyyy, h:mm a')}</>
+                    )}
+                  </p>
+                ) : (
+                  <p className="text-sm text-slate-200">
+                    You&apos;re on the <span className="font-semibold">free plan</span>. Upgrade for a 24-hour
+                    premium pass with unlimited predictions.
+                  </p>
+                )}
+              </div>
+              <Link
+                to="/subscription"
+                className="inline-flex items-center gap-2 shrink-0 px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 transition-colors"
+              >
+                <CreditCard className="w-4 h-4" />
+                {user.plan === 'premium' ? 'Manage Subscription' : 'View Plans'}
+              </Link>
+            </div>
+          </div>
+
+          {/* Developer tools (dev builds only) */}
+          {import.meta.env.DEV && (
+            <div className="bg-slate-800 rounded-lg p-6 border border-slate-700">
+              <h3 className="text-lg font-bold text-white flex items-center gap-2 mb-4">
+                <Webhook className="w-5 h-5 text-blue-400" /> Developer Tools
+              </h3>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <p className="text-sm text-slate-400">Paystack webhook simulator for local testing.</p>
+                <Link
+                  to="/webhook"
+                  className="inline-flex items-center gap-2 shrink-0 px-4 py-2 rounded-lg bg-slate-700 text-white text-sm font-medium hover:bg-slate-600 transition-colors"
+                >
+                  <Webhook className="w-4 h-4" />
+                  Webhook Simulator
+                </Link>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

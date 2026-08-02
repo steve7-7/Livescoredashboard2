@@ -49,10 +49,10 @@ export const seoMetaData: Record<string, SEOMeta> = {
     twitterCard: 'summary_large_image',
   },
   premium: {
-    title: 'Premium Membership - ScoreHub Pro & Basic Tiers',
+    title: 'Premium Daily Pass - ScoreHub',
     description:
-      'Unlock premium features: expert picks, advanced filters, detailed stats, and ad-free experience. Choose Basic ($4.99/mo) or Pro ($9.99/mo).',
-    keywords: 'premium, subscription, expert picks, advanced filters, betting alerts',
+      'Unlock unlimited predictions for KSh 100 per day: live API-powered picks, advanced market filters, expert rationale, and priority alerts.',
+    keywords: 'premium, daily pass, expert picks, predictions, KSh 100, betting alerts',
     ogType: 'website',
     canonicalUrl: `${DOMAIN}/premium`,
     twitterCard: 'summary_large_image',

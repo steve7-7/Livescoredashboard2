@@ -133,7 +133,7 @@ export function PremiumUpgrade() {
     try {
       const handler = window.PaystackPop.setup({
         key: PAYSTACK_KEY,
-        email: user?.email || 'customer@footypredict.ai',
+        email: user?.email || 'customer@scorehub.app',
         amount: PLAN.amountInKobo,
         currency: PLAN.code,
         ref: 'FP_DAY_' + Math.floor(Math.random() * 1000000000 + 1),
@@ -312,7 +312,7 @@ export function PremiumUpgrade() {
                   <input
                     type="text"
                     disabled
-                    value={user?.email || 'customer@footypredict.ai'}
+                    value={user?.email || 'customer@scorehub.app'}
                     className="w-full rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-slate-400 text-xs cursor-not-allowed"
                   />
                 </div>
