@@ -255,10 +255,12 @@ export const LiveMatchTicker: React.FC<LiveMatchTickerProps> = ({ matches, onMat
   useEffect(() => {
     if (!tickerRef.current || tickerMatches.length === 0) return;
 
-    tickerRef.current.scrollTo({
-      left: tickerIndex * 200,
-      behavior: 'smooth',
-    });
+    if (typeof tickerRef.current.scrollTo === 'function') {
+      tickerRef.current.scrollTo({
+        left: tickerIndex * 200,
+        behavior: 'smooth',
+      });
+    }
   }, [tickerIndex, tickerMatches.length]);
 
   if (tickerMatches.length === 0) return null;

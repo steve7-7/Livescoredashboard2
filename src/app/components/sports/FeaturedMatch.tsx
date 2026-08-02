@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, MapPin, User, Cloud, Activity, TrendingUp, Loader2 } from 'lucide-react';
 import { LiveMatch } from '@/app/data/sportsData';
 
@@ -93,10 +93,37 @@ const FeaturedMatch: React.FC<FeaturedMatchProps> = ({ match, onClose }) => {
     fetchMatchDetails();
   }, [match?.id]);
 
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+
+  // Escape closes the dialog; focus moves to the close button on open
+  useEffect(() => {
+    if (!match) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    closeButtonRef.current?.focus();
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [match, onClose]);
+
+  // Lock body scroll while open
+  useEffect(() => {
+    if (!match) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previous; };
+  }, [match]);
+
   if (!match) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${match.homeTeam} vs ${match.awayTeam} — match details`}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
       <div className="bg-surface border border-white/10 rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto">
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-white/5">
@@ -124,8 +151,10 @@ const FeaturedMatch: React.FC<FeaturedMatchProps> = ({ match, onClose }) => {
             <h2 className="text-xl font-bold text-white">{match.league}</h2>
           </div>
           <button
+            ref={closeButtonRef}
             onClick={onClose}
-            className="p-1 rounded-lg hover:bg-white/10 transition-colors"
+            className="rounded-lg p-1 hover:bg-white/10 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            aria-label="Close match details"
           >
             <X className="w-5 h-5 text-text-secondary" />
           </button>

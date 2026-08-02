@@ -1,17 +1,12 @@
 import { createBrowserRouter } from "react-router";
+import { lazy, Suspense } from "react";
 import AppLayout from "./components/sports/AppLayout";
-import { MatchDetail } from "./components/MatchDetail";
 import { Dashboard } from "./pages/Dashboard";
-import { PredictionsList } from "./pages/PredictionsList";
-import { PremiumUpgrade } from "./pages/PremiumUpgrade";
-import { Settings } from "./pages/Settings";
-import { WebhookSimulator } from "./pages/WebhookSimulator";
-import { SubscriptionManagement } from "./pages/SubscriptionManagement";
-import { LeaderboardPage } from "./components/LeaderboardPage";
-import { SlideResults } from "./components/SlideResults";
-import { SureBets } from "./components/sports/SureBets";
 import NotFound from "./pages/NotFound";
 import { PageContainer } from "./components/ui/PageContainer";
+import { Settings } from "./pages/Settings";
+import { SubscriptionManagement } from "./pages/SubscriptionManagement";
+import { WebhookSimulator } from "./pages/WebhookSimulator";
 import TermsOfService from "./pages/TermsOfService";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
 import CookiePolicy from "./pages/CookiePolicy";
@@ -34,25 +29,122 @@ import Partners from "./pages/Partners";
  *   /premium          → premium upgrade
  *   /settings         → account settings
  *   /subscription     → subscription management
- *   /webhook          → webhook simulator (dev)
+ *   /webhook          → webhook simulator (dev tool, under Settings)
  *   /match/:id        → match detail
  *   /about, /careers, … → informational pages
+ *
+ * Heavy pages are code-split (React.lazy) so the initial bundle stays small:
+ * Predictions, Results, Sure Bets, Leaderboard, Premium, Match detail.
  */
+const PredictionsList = lazy(() => import("./pages/PredictionsList").then((m) => ({ default: m.PredictionsList })));
+const SlideResults = lazy(() => import("./components/SlideResults").then((m) => ({ default: m.SlideResults })));
+const SureBets = lazy(() => import("./components/sports/SureBets").then((m) => ({ default: m.SureBets })));
+const LeaderboardPage = lazy(() => import("./components/LeaderboardPage").then((m) => ({ default: m.LeaderboardPage })));
+const PremiumUpgrade = lazy(() => import("./pages/PremiumUpgrade").then((m) => ({ default: m.PremiumUpgrade })));
+const MatchDetail = lazy(() => import("./components/MatchDetail").then((m) => ({ default: m.MatchDetail })));
+
+function LazyPage({ children }: { children: React.ReactNode }) {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex items-center justify-center py-24" role="status" aria-label="Loading page">
+          <span className="h-8 w-8 animate-spin rounded-full border-2 border-border border-t-accent" />
+        </div>
+      }
+    >
+      {children}
+    </Suspense>
+  );
+}
+
 export const router = createBrowserRouter([
   {
     path: "/",
     Component: AppLayout,
     children: [
       { index: true, Component: Dashboard },
-      { path: "match/:id", Component: MatchDetail },
-      { path: "predictions", element: <PageContainer><PredictionsList /></PageContainer> },
-      { path: "results", element: <PageContainer><SlideResults /></PageContainer> },
-      { path: "sure-bets", element: <PageContainer><SureBets /></PageContainer> },
-      { path: "leaderboard", element: <PageContainer><LeaderboardPage /></PageContainer> },
-      { path: "premium", element: <PageContainer><PremiumUpgrade /></PageContainer> },
-      { path: "settings", element: <PageContainer><Settings /></PageContainer> },
-      { path: "subscription", element: <PageContainer><SubscriptionManagement /></PageContainer> },
-      { path: "webhook", element: <PageContainer><WebhookSimulator /></PageContainer> },
+      {
+        path: "match/:id",
+        element: (
+          <LazyPage>
+            <MatchDetail />
+          </LazyPage>
+        ),
+      },
+      {
+        path: "predictions",
+        element: (
+          <PageContainer>
+            <LazyPage>
+              <PredictionsList />
+            </LazyPage>
+          </PageContainer>
+        ),
+      },
+      {
+        path: "results",
+        element: (
+          <PageContainer>
+            <LazyPage>
+              <SlideResults />
+            </LazyPage>
+          </PageContainer>
+        ),
+      },
+      {
+        path: "sure-bets",
+        element: (
+          <PageContainer>
+            <LazyPage>
+              <SureBets />
+            </LazyPage>
+          </PageContainer>
+        ),
+      },
+      {
+        path: "leaderboard",
+        element: (
+          <PageContainer>
+            <LazyPage>
+              <LeaderboardPage />
+            </LazyPage>
+          </PageContainer>
+        ),
+      },
+      {
+        path: "premium",
+        element: (
+          <PageContainer>
+            <LazyPage>
+              <PremiumUpgrade />
+            </LazyPage>
+          </PageContainer>
+        ),
+      },
+      {
+        path: "settings",
+        element: (
+          <PageContainer>
+            <Settings />
+          </PageContainer>
+        ),
+      },
+      {
+        path: "subscription",
+        element: (
+          <PageContainer>
+            <SubscriptionManagement />
+          </PageContainer>
+        ),
+      },
+      {
+        path: "webhook",
+        element: (
+          <PageContainer>
+            <WebhookSimulator />
+          </PageContainer>
+        ),
+      },
       { path: "terms", Component: TermsOfService },
       { path: "privacy", Component: PrivacyPolicy },
       { path: "cookies", Component: CookiePolicy },

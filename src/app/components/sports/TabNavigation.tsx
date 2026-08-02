@@ -40,11 +40,26 @@ const TabLink: React.FC<Tab> = ({ path, label, icon, end }) => {
 };
 
 const TabNavigation: React.FC = () => {
+  // Arrow-key navigation between tabs (WAI-ARIA tabs pattern)
+  const onKeyDown = (e: React.KeyboardEvent, index: number) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    const max = TABS.length - 1;
+    let next = index;
+    if (e.key === 'ArrowRight') next = index === max ? 0 : index + 1;
+    else if (e.key === 'ArrowLeft') next = index === 0 ? max : index - 1;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = max;
+    document.querySelector<HTMLAnchorElement>(`a[href="${TABS[next].path}"]`)?.focus();
+  };
+
   return (
     <div className="mx-auto max-w-7xl px-4 pb-6 sm:px-6">
       <nav role="tablist" aria-label="Main sections" className="flex gap-1 self-stretch overflow-x-auto rounded-xl border border-border bg-surface p-1.5">
-        {TABS.map((tab) => (
-          <TabLink key={tab.path} {...tab} />
+        {TABS.map((tab, index) => (
+          <span key={tab.path} onKeyDown={(e) => onKeyDown(e, index)}>
+            <TabLink {...tab} />
+          </span>
         ))}
       </nav>
     </div>
