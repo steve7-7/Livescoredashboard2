@@ -42,7 +42,13 @@ import TermsOfService from '@/app/pages/TermsOfService';
 import { setPageMeta } from '@/utils/seoMeta';
 
 type InformationalPage = 'about' | 'careers' | 'press' | 'contact' | 'advertise' | 'partners' | 'help' | 'terms' | 'privacy' | 'cookies' | 'accessibility';
-const informationalPages: Record<InformationalPage, React.ComponentType> = {
+
+interface InformationalPageProps {
+  /** Optional SPA navigation callback used for internal cross-page links. */
+  onNavigate?: (href: string) => void;
+}
+
+const informationalPages: Record<InformationalPage, React.ComponentType<InformationalPageProps>> = {
   about: About,
   careers: Careers,
   press: Press,
@@ -66,6 +72,32 @@ const AppLayout: React.FC = () => {
 
   const { user, loading: authLoading } = useAuth();
   const { matches: simulatedMatches, source, loading, error } = useScoreSimulator();
+
+  /** Navigate to an informational page from a "/path" style href (SPA, no reload). */
+  const navigateToPage = (href: string) => {
+    const key = href.replace(/^\//, '') as InformationalPage;
+    if (key in informationalPages) {
+      setActivePage(key);
+      setSelectedMatch(null);
+      window.scrollTo(0, 0);
+    }
+  };
+
+  /** Return to the dashboard (clears any informational page). */
+  const goHome = () => {
+    setActivePage(null);
+    setActiveTab('dashboard');
+    setSelectedMatch(null);
+    window.scrollTo(0, 0);
+  };
+
+  /** Switch main tab (leaves informational pages back into the dashboard flow). */
+  const handleTabChange = (tab: MainTab) => {
+    setActiveTab(tab);
+    setActivePage(null);
+    setSelectedMatch(null);
+    window.scrollTo(0, 0);
+  };
 
   useEffect(() => {
     if (authLoading || user?.plan === 'premium') return;
@@ -96,18 +128,19 @@ const AppLayout: React.FC = () => {
           onSportChange={setActiveSport}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
+          onHome={goHome}
         />
 
-        {activePage ? (
-          React.createElement(informationalPages[activePage])
-        ) : (
-          <>
-            {/* Breadcrumb Navigation */}
-            <Breadcrumb activeTab={activeTab} activeSport={activeSport} />
+        {/* Breadcrumb Navigation */}
+        <Breadcrumb activeTab={activeTab} activeSport={activeSport} activePage={activePage} onHome={goHome} />
 
         {/* Main tab nav */}
-        <TabNavigation activeTab={activeTab} onChange={setActiveTab} />
+        <TabNavigation activeTab={activeTab} onChange={handleTabChange} />
 
+        {activePage ? (
+          React.createElement(informationalPages[activePage], { onNavigate: navigateToPage })
+        ) : (
+          <>
         {activeTab !== 'premium' && (
           <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-2" aria-label="Premium predictions promotion">
             <div className="relative overflow-hidden rounded-2xl border border-[#00d4ff]/20 bg-gradient-to-r from-[#00d4ff]/10 via-[#161b22] to-[#00ff88]/10 px-5 py-4 sm:px-7 sm:py-5 shadow-lg shadow-[#00d4ff]/5">
@@ -246,7 +279,7 @@ const AppLayout: React.FC = () => {
           </>
         )}
 
-        <Footer onNavigate={(href) => setActivePage(href.slice(1) as InformationalPage)} />
+        <Footer onNavigate={navigateToPage} />
         <BackToTop />
 
         {showPricingPopup && user?.plan !== 'premium' && (

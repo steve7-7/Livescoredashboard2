@@ -1,13 +1,11 @@
+import React from 'react';
 import { Handshake, Globe2, BarChart3, ShieldCheck } from 'lucide-react';
-import Header from '@/app/components/sports/Header';
-import Breadcrumb from '@/app/components/sports/Breadcrumb';
-import Footer from '@/app/components/sports/Footer';
-import type { Sport } from '@/app/data/sportsData';
 
-const Partners: React.FC = () => {
-  const [activeSport, setActiveSport] = useState<Sport>('all');
-  const [searchQuery, setSearchQuery] = useState('');
+interface PartnersProps {
+  onNavigate?: (href: string) => void;
+}
 
+const Partners: React.FC<PartnersProps> = ({ onNavigate }) => {
   const benefits = [
     {
       icon: Globe2,
@@ -27,10 +25,6 @@ const Partners: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-[#0d1117] text-white">
-      <Header activeSport={activeSport} onSportChange={setActiveSport} searchQuery={searchQuery} onSearchChange={setSearchQuery} />
-      <Breadcrumb activeTab="dashboard" activeSport={activeSport} />
-
       <main className="max-w-4xl mx-auto px-4 sm:px-6 py-16">
         <div className="flex items-center gap-4 mb-6">
           <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#00d4ff] to-[#0066ff] flex items-center justify-center">
@@ -63,17 +57,15 @@ const Partners: React.FC = () => {
           <p className="text-gray-400 mb-6">
             Tell us about your organization and what you want to build for sports fans. Our partnerships team will be in touch.
           </p>
-          <a
-            href="/contact"
+          <button
+            type="button"
+            onClick={() => onNavigate?.('/contact')}
             className="inline-flex items-center px-6 py-3 bg-gradient-to-r from-[#00d4ff] to-[#0066ff] text-white font-semibold rounded-lg hover:shadow-lg hover:shadow-[#00d4ff]/25 transition-all"
           >
             Contact Partnerships
-          </a>
+          </button>
         </section>
       </main>
-
-      <Footer />
-    </div>
   );
 };
 
