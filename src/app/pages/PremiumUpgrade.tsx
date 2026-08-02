@@ -10,7 +10,7 @@ declare global {
   }
 }
 
-const PAYSTACK_KEY = import.meta.env.VITE_PAYSTACK_PUBLIC_KEY || 'pk_live_d4e12fc3d689e19440973a66eaa985fcfdf1a7cc';
+const PAYSTACK_KEY = import.meta.env.VITE_PAYSTACK_PUBLIC_KEY || '';
 const PLAN = { code: 'KES', symbol: 'KSh', amount: 100, amountInKobo: 10000 };
 
 export function PremiumUpgrade() {
@@ -122,7 +122,7 @@ export function PremiumUpgrade() {
       return;
     }
 
-    if (!PAYSTACK_KEY || PAYSTACK_KEY.includes('pk_test') === false && PAYSTACK_KEY.includes('pk_live') === false) {
+    if (!PAYSTACK_KEY || (PAYSTACK_KEY.includes('pk_test') === false && PAYSTACK_KEY.includes('pk_live') === false)) {
       console.error('Invalid Paystack key:', PAYSTACK_KEY);
       alert('Payment gateway is not properly configured. Please contact support.');
       return;
@@ -131,8 +131,6 @@ export function PremiumUpgrade() {
     setLoadingPaystack(true);
 
     try {
-      console.log('Initializing Paystack with key:', PAYSTACK_KEY.substring(0, 10) + '...');
-
       const handler = window.PaystackPop.setup({
         key: PAYSTACK_KEY,
         email: user?.email || 'customer@footypredict.ai',

@@ -31,17 +31,33 @@ const providers: Record<string, Provider> = {
     keyName: "RAPIDAPI_TODAY_FOOTBALL_PREDICTION_KEY",
     baseUrl: "https://today-football-prediction.p.rapidapi.com",
   },
+  allsports: {
+    host: "allsportsapi2.p.rapidapi.com",
+    keyName: "RAPIDAPI_ALLSPORTS_KEY",
+    baseUrl: "https://allsportsapi2.p.rapidapi.com/api",
+  },
 };
 
-const routes: Record<string, { provider: string; path: (url: URL) => string }> = {
-  predictions: { provider: "footballPredictions", path: (url) => `/predictions?${url.searchParams.toString()}` },
-  markets: { provider: "footballPredictions", path: () => "/list-markets" },
-  federations: { provider: "footballPredictions", path: () => "/list-federations" },
-  betigoloSample: { provider: "betigoloSample", path: () => "/sample" },
-  betigoloHistory: { provider: "betigoloHistory", path: () => "/premium/history" },
-  sureBetsLeagues: { provider: "sureBets", path: () => "/leagues/" },
-  sureBetsPredictions: { provider: "sureBets", path: (url) => `/predictions/list?page=${encodeURIComponent(url.searchParams.get("page") || "1")}` },
+const routes: Record<string, { provider: string; path: (url: URL) => string; ttlSeconds?: number }> = {
+  predictions: { provider: "footballPredictions", path: (url) => `/predictions?${url.searchParams.toString()}`, ttlSeconds: 300 },
+  markets: { provider: "footballPredictions", path: () => "/list-markets", ttlSeconds: 3600 },
+  federations: { provider: "footballPredictions", path: () => "/list-federations", ttlSeconds: 3600 },
+  betigoloSample: { provider: "betigoloSample", path: () => "/sample", ttlSeconds: 300 },
+  betigoloHistory: { provider: "betigoloHistory", path: () => "/premium/history", ttlSeconds: 300 },
+  sureBetsLeagues: { provider: "sureBets", path: () => "/leagues/", ttlSeconds: 600 },
+  sureBetsPredictions: { provider: "sureBets", path: (url) => `/predictions/list?page=${encodeURIComponent(url.searchParams.get("page") || "1")}`, ttlSeconds: 300 },
+  // AllSports live matches — the browser-facing fallback feed (client holds NO API key)
+  allsportsLive: { provider: "allsports", path: () => "/matches/live", ttlSeconds: 30 },
 };
+
+/**
+ * In-memory TTL cache (per warm instance). Keeps RapidAPI quota usage low:
+ * live data is cached for 30s, slower-moving data for 5–60min.
+ * @type {Map<string, { expiresAt: number; body: string; contentType: string }>}
+ */
+const cache = new Map<string, { expiresAt: number; body: string; contentType: string }>();
+
+const DEFAULT_TTL_SECONDS = 300;
 
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -56,6 +72,21 @@ Deno.serve(async (request) => {
   const apiKey = Deno.env.get(provider.keyName);
   if (!apiKey) return Response.json({ error: `${provider.keyName} is not configured` }, { status: 503, headers: corsHeaders });
 
+  const ttlSeconds = route.ttlSeconds ?? DEFAULT_TTL_SECONDS;
+  const cacheKey = `${service}?${requestUrl.searchParams.toString()}`;
+  const cached = cache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return new Response(cached.body, {
+      status: 200,
+      headers: {
+        ...corsHeaders,
+        "Content-Type": cached.contentType,
+        "Cache-Control": `public, max-age=${ttlSeconds}`,
+        "X-Cache": "HIT",
+      },
+    });
+  }
+
   try {
     const upstream = await fetch(`${provider.baseUrl}${route.path(requestUrl)}`, {
       headers: {
@@ -65,12 +96,25 @@ Deno.serve(async (request) => {
       },
     });
     const body = await upstream.text();
+    const contentType = upstream.headers.get("content-type") || "application/json";
+
+    // Only cache successful upstream responses (avoid caching quota/error bodies)
+    if (upstream.ok) {
+      cache.set(cacheKey, { expiresAt: Date.now() + ttlSeconds * 1000, body, contentType });
+      // Keep the map bounded
+      if (cache.size > 200) {
+        const oldestKey = cache.keys().next().value;
+        if (oldestKey) cache.delete(oldestKey);
+      }
+    }
+
     return new Response(body, {
       status: upstream.status,
       headers: {
         ...corsHeaders,
-        "Content-Type": upstream.headers.get("content-type") || "application/json",
-        "Cache-Control": "public, max-age=300",
+        "Content-Type": contentType,
+        "Cache-Control": `public, max-age=${ttlSeconds}`,
+        "X-Cache": "MISS",
       },
     });
   } catch (error) {

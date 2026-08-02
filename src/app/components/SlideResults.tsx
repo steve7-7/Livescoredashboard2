@@ -610,7 +610,7 @@ export function SlideResults() {
                     <pre className="bg-slate-900 text-emerald-300 rounded-md p-3 mt-2 overflow-x-auto text-[11px]">{`curl --request GET \\
   --url https://betigolo-predictions.p.rapidapi.com/sample \\
   --header 'x-rapidapi-host: betigolo-predictions.p.rapidapi.com' \\
-  --header 'x-rapidapi-key: b9c6883414msh11dde2eba098703p1a13fdjsne11249e78db1'`}</pre>
+  --header 'x-rapidapi-key: YOUR_RAPIDAPI_KEY'`}</pre>
                   </div>
                 </div>
               </div>

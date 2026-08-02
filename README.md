@@ -10,7 +10,7 @@ payments, and live API data (with demo fallback).
 ## Stack
 
 - **Frontend:** Vite 6 · React 18 · TypeScript · Tailwind CSS 4 · shadcn-style UI components · react-router 7
-- **Backend:** Supabase (auth, Postgres, edge functions) · optional Express server in `server/`
+- **Backend:** Supabase (auth, Postgres, edge functions) — the Express `server/` was retired in Phase 3
 - **Payments:** Paystack (premium subscriptions)
 - **Data:** RapidAPI sports feeds via Supabase edge-function proxy · demo fallback data
 
@@ -20,6 +20,7 @@ payments, and live API data (with demo fallback).
 npm ci          # install dependencies (lockfile committed)
 npm run dev     # start dev server → http://localhost:5173
 npm run build   # production build → dist/
+npm test        # unit tests (vitest)
 ```
 
 The build requires **no environment variables** (CI verifies this). Runtime config:
@@ -28,11 +29,9 @@ The build requires **no environment variables** (CI verifies this). Runtime conf
 cp .env.example .env   # optional local runtime vars (see .env.example)
 ```
 
-Optional Express backend (`server/`) for extra API endpoints:
-
-```bash
-cd server && npm install && npm run dev
-```
+> **Security:** `.env` is no longer tracked (Phase 3). RapidAPI keys live only in the
+> Supabase edge-function environment; the browser holds no API keys. If you ever committed
+> real keys, **rotate them** in the provider dashboards.
 
 ## Project structure
 

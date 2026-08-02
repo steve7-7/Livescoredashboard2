@@ -28,8 +28,7 @@ src/                    # Live Vite + React app (single app tree — the ONLY ap
     hooks/              # data hooks (useMatches, useStandings, usePredictions, …)
     services/           # API clients (supabaseApi, footballApi, betigoloApi, allSportsApi)
     utils/              # SEO meta, sitemap generator
-supabase/functions/     # edge functions (rapidapi proxy, paystack-webhook, …)
-server/src/             # optional Express backend (single source — no duplicates)
+supabase/functions/     # edge functions (rapidapi proxy, paystack-webhook, …) — the ONLY backend
 public/                 # static assets (robots.txt, sitemap.xml, _redirects)
 archive/                # superseded code, kept one release cycle (see archive/README.md)
 ```
@@ -40,9 +39,7 @@ archive/                # superseded code, kept one release cycle (see archive/R
 npm ci                  # install (root app; lockfile committed)
 npm run dev             # dev server (default http://localhost:5173)
 npm run build           # production build -> dist/
-
-# optional backend
-cd server && npm install && npm run dev
+npm test                # unit tests (vitest)
 ```
 
 The build **must not depend on `.env`** — CI builds with no environment variables.
@@ -61,13 +58,16 @@ Never introduce a build-time dependency on local secrets.
   simulators) belong in `import.meta.env.DEV` blocks or behind Settings, never on the main
   nav in production builds.
 - **No `console.log` in data paths** (e.g. the score mapping shims) — remove before committing.
-- **Secrets:** never commit keys. `VITE_*` vars in `.env` ship to the browser; keys that must
-  stay secret belong in Supabase edge-function env vars (`RAPIDAPI_*`). `.env` itself is
-  slated for removal from git — prefer `.env.example`.
+- **Secrets:** never commit keys. `.env` is gitignored (it was removed from tracking in
+  Phase 3 — **rotate any keys that were ever committed**). `VITE_*` vars ship to the browser
+  and must be public-safe (e.g. `VITE_PAYSTACK_PUBLIC_KEY`); secret keys (RapidAPI) live only
+  in Supabase edge-function env vars (`RAPIDAPI_*`) and are read server-side. The browser
+  never holds an API key and never talks to third-party CORS proxies.
 - **Dead code:** move it to `archive/<name>-<date>/` instead of deleting outright; remove
   from git only after one full release cycle. Never leave orphaned files at the repo root.
-- **Duplication:** there is exactly one app tree (`src/`), one server entry (`server/src/`),
-  one route table (`src/app/routes.tsx`). If you find a duplicate, archive the stale copy.
+- **Duplication:** there is exactly one app tree (`src/`), one backend (Supabase edge
+  functions — the Express `server/` was retired in Phase 3), one route table
+  (`src/app/routes.tsx`). If you find a duplicate, archive the stale copy.
 
 ## Branching & PRs
 

@@ -1,44 +1,40 @@
-import { corsFetch } from './apiClient';
+// AllSports live matches — routed through the Supabase `rapidapi` edge function.
+// The API key lives ONLY in the edge-function environment (RAPIDAPI_ALLSPORTS_KEY);
+// the browser holds no key and never talks to third-party CORS proxies.
 
-const API_HOST = import.meta.env.VITE_ALLSPORTS_API_HOST || 'allsportsapi2.p.rapidapi.com';
-const API_KEY = import.meta.env.VITE_RAPIDAPI_KEY;
-const LIVE_MATCHES_URL = 'https://allsportsapi2.p.rapidapi.com/api/matches/live';
+import { fetchSupabaseApi } from './supabaseApi';
+
+const ENABLED = import.meta.env.VITE_ENABLE_ALLSPORTS_API === 'true';
 
 export async function getAllSportsLiveMatches(): Promise<{
   data: unknown[] | null;
   error: string | null;
 }> {
-  if (!API_KEY || import.meta.env.VITE_ENABLE_ALLSPORTS_API !== 'true') {
+  if (!ENABLED) {
     return { data: null, error: 'Live AllSports API is disabled; showing demo data.' };
   }
 
-  const response = await corsFetch<unknown>(LIVE_MATCHES_URL, {
-    headers: {
-      'x-rapidapi-key': API_KEY,
-      'x-rapidapi-host': API_HOST,
-      'Content-Type': 'application/json',
-    },
-  });
+  try {
+    const payload = await fetchSupabaseApi<unknown>('allsportsLive');
 
-  if (!response.data) {
-    return { data: null, error: response.error || 'AllSports live matches request failed' };
+    const matches = Array.isArray(payload)
+      ? payload
+      : (() => {
+          const record = payload as Record<string, unknown>;
+          for (const key of ['matches', 'response', 'data', 'result', 'live']) {
+            if (Array.isArray(record[key])) return record[key];
+          }
+          return null;
+        })();
+
+    return {
+      data: matches,
+      error: matches ? null : 'AllSports live matches response had an unsupported format',
+    };
+  } catch (error) {
+    return {
+      data: null,
+      error: error instanceof Error ? error.message : 'AllSports live matches request failed',
+    };
   }
-
-  const payload = response.data as Record<string, unknown>;
-  const matches = Array.isArray(response.data)
-    ? response.data
-    : Array.isArray(payload.matches)
-      ? payload.matches
-      : Array.isArray(payload.response)
-        ? payload.response
-        : Array.isArray(payload.data)
-          ? payload.data
-          : Array.isArray(payload.result)
-            ? payload.result
-            : null;
-
-  return {
-    data: matches,
-    error: matches ? null : 'AllSports live matches response had an unsupported format',
-  };
 }

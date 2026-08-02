@@ -52,7 +52,6 @@ const FeaturedMatch: React.FC<FeaturedMatchProps> = ({ match, onClose }) => {
         const { projectId, publicAnonKey } = await import('/utils/supabase/info');
         const url = `https://${projectId}.supabase.co/functions/v1/make-server-ed1dd9fb/match/${match.id}`;
 
-        console.log('Fetching match details from:', url);
 
         const response = await fetch(url, {
           method: 'GET',
@@ -64,7 +63,6 @@ const FeaturedMatch: React.FC<FeaturedMatchProps> = ({ match, onClose }) => {
           credentials: 'omit',
         });
 
-        console.log('Match details response status:', response.status);
 
         if (!response.ok) {
           if (response.status === 404) return;
@@ -72,7 +70,6 @@ const FeaturedMatch: React.FC<FeaturedMatchProps> = ({ match, onClose }) => {
         }
 
         const data = await response.json();
-        console.log('Match details received:', data);
 
         if (data.success && data.match) {
           setDetails(data.match);

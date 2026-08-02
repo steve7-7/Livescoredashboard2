@@ -27,7 +27,8 @@ export function Dashboard() {
 
   return (
     <>
-      {/* Data source indicator */}
+      {/* Data source indicator — dev-only debugging aid, hidden in production */}
+      {import.meta.env.DEV && (
       <div className="mx-auto max-w-7xl px-4 pt-3 sm:px-6">
         <div className="flex items-center gap-2 text-xs">
           {loading ? (
@@ -65,6 +66,7 @@ export function Dashboard() {
           <span className="ml-auto text-text-tertiary">Auto-refreshes every 30s</span>
         </div>
       </div>
+      )}
 
       <RecentResultsSlider />
       <LiveMatchTicker matches={matches} onMatchClick={onMatchClick} />
