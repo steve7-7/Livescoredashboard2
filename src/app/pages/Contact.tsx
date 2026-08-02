@@ -1,12 +1,10 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router';
 import { Mail, MapPin, Phone, Send } from 'lucide-react';
 import { PageShell } from '../components/ui/PageShell';
 
-interface ContactProps {
-  onNavigate?: (href: string) => void;
-}
-
-const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
+const Contact: React.FC = () => {
+  const navigate = useNavigate();
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -67,7 +65,7 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
                 <li>
                   <button
                     type="button"
-                    onClick={() => onNavigate?.('/help')}
+                    onClick={() => navigate('/help')}
                     className="text-gray-400 hover:text-accent transition-colors text-sm"
                   >
                     Help Center
@@ -76,7 +74,7 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
                 <li>
                   <button
                     type="button"
-                    onClick={() => onNavigate?.('/careers')}
+                    onClick={() => navigate('/careers')}
                     className="text-gray-400 hover:text-accent transition-colors text-sm"
                   >
                     Careers
@@ -85,7 +83,7 @@ const Contact: React.FC<ContactProps> = ({ onNavigate }) => {
                 <li>
                   <button
                     type="button"
-                    onClick={() => onNavigate?.('/press')}
+                    onClick={() => navigate('/press')}
                     className="text-gray-400 hover:text-accent transition-colors text-sm"
                   >
                     Press Center

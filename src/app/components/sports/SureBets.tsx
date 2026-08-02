@@ -148,8 +148,9 @@ const formatDate = (dateString: string) => {
   });
 };
 
-export function SureBets({ onUpgrade }: { onUpgrade: () => void }) {
+export function SureBets() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const isPremium = user?.plan === "premium";
   const [data, setData] = useState<ApiResponse | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
@@ -328,7 +329,7 @@ export function SureBets({ onUpgrade }: { onUpgrade: () => void }) {
               </div>
             </div>
             {!isPremium && (
-              <button onClick={onUpgrade} className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-orange-500/20 transition-transform hover:scale-[1.02] active:scale-[0.98]">
+              <button onClick={() => navigate('/premium')} className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-orange-500/20 transition-transform hover:scale-[1.02] active:scale-[0.98]">
                 <Crown className="h-4 w-4" /> Unlock today’s picks
               </button>
             )}
@@ -352,7 +353,7 @@ export function SureBets({ onUpgrade }: { onUpgrade: () => void }) {
                   </div>
                 </div>
               </div>
-              <button onClick={onUpgrade} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-amber-300/30 bg-amber-400/10 px-4 py-2.5 text-sm font-bold text-amber-200 transition-colors hover:bg-amber-400/20"><Crown className="h-4 w-4" /> Go Premium</button>
+              <button onClick={() => navigate('/premium')} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-amber-300/30 bg-amber-400/10 px-4 py-2.5 text-sm font-bold text-amber-200 transition-colors hover:bg-amber-400/20"><Crown className="h-4 w-4" /> Go Premium</button>
             </div>
           </section>
         )}
@@ -600,7 +601,7 @@ export function SureBets({ onUpgrade }: { onUpgrade: () => void }) {
                               <p className="mt-0.5 text-xs text-slate-400">Selection, odds, and confidence unlock before kick-off.</p>
                             </div>
                           </div>
-                          <button onClick={onUpgrade} className="inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-amber-400 to-orange-500 px-3.5 py-2 text-xs font-bold text-white transition-transform hover:scale-[1.02]"><Crown className="h-3.5 w-3.5" /> Reveal pick</button>
+                          <button onClick={() => navigate('/premium')} className="inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-amber-400 to-orange-500 px-3.5 py-2 text-xs font-bold text-white transition-transform hover:scale-[1.02]"><Crown className="h-3.5 w-3.5" /> Reveal pick</button>
                         </div>
                       </div>
                     ) : (

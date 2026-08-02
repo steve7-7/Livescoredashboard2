@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useNavigate } from 'react-router';
 import { Button, Card, CardContent } from '../components/ui';
 import { Check, Crown, Zap, ShieldCheck, CreditCard, ExternalLink, RefreshCw, Lock, Clock, Loader2, Star, Sparkles, TrendingUp } from 'lucide-react';
 
@@ -12,8 +13,9 @@ declare global {
 const PAYSTACK_KEY = import.meta.env.VITE_PAYSTACK_PUBLIC_KEY || 'pk_live_d4e12fc3d689e19440973a66eaa985fcfdf1a7cc';
 const PLAN = { code: 'KES', symbol: 'KSh', amount: 100, amountInKobo: 10000 };
 
-export function PremiumUpgrade({ setActiveTab }: { setActiveTab: (tab: string) => void }) {
+export function PremiumUpgrade() {
   const { user, upgrade, planLoading } = useAuth();
+  const navigate = useNavigate();
   const [loadingPaystack, setLoadingPaystack] = useState(false);
   const [scriptLoaded, setScriptLoaded] = useState(false);
   const [scriptError, setScriptError] = useState<string | null>(null);
@@ -101,7 +103,7 @@ export function PremiumUpgrade({ setActiveTab }: { setActiveTab: (tab: string) =
         )}
 
         <div className="flex gap-3 justify-center">
-          <Button onClick={() => setActiveTab('predictions')} size="lg" className="shadow-lg">
+          <Button onClick={() => navigate('/predictions')} size="lg" className="shadow-lg">
             View Live Premium Picks
           </Button>
         </div>

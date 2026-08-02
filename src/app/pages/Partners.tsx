@@ -1,12 +1,10 @@
 import React from 'react';
+import { useNavigate } from 'react-router';
 import { Handshake, Globe2, BarChart3, ShieldCheck } from 'lucide-react';
 import { PageShell } from '../components/ui/PageShell';
 
-interface PartnersProps {
-  onNavigate?: (href: string) => void;
-}
-
-const Partners: React.FC<PartnersProps> = ({ onNavigate }) => {
+const Partners: React.FC = () => {
+  const navigate = useNavigate();
   const benefits = [
     {
       icon: Globe2,
@@ -51,7 +49,7 @@ const Partners: React.FC<PartnersProps> = ({ onNavigate }) => {
           </p>
           <button
             type="button"
-            onClick={() => onNavigate?.('/contact')}
+            onClick={() => navigate('/contact')}
             className="inline-flex items-center px-6 py-3 bg-gradient-to-r from-accent to-accent-deep text-white font-semibold rounded-lg hover:shadow-lg hover:shadow-accent/25 transition-all"
           >
             Contact Partnerships

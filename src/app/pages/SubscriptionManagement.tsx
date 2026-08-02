@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useNavigate } from 'react-router';
 import { supabase } from '@/lib/supabase';
 import { Button, Card, CardContent, CardHeader, CardTitle, Badge } from '../components/ui';
 import { Crown, CreditCard, Trash2, AlertCircle, Clock } from 'lucide-react';
@@ -13,8 +14,9 @@ interface PaymentRecord {
   reference: string;
 }
 
-export function SubscriptionManagement({ setActiveTab }: { setActiveTab: (tab: string) => void }) {
+export function SubscriptionManagement() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [isCancelling, setIsCancelling] = useState(false);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [subscriptionHistory, setSubscriptionHistory] = useState<PaymentRecord[]>([]);
@@ -92,7 +94,7 @@ export function SubscriptionManagement({ setActiveTab }: { setActiveTab: (tab: s
   };
 
   const renewSubscription = () => {
-    setActiveTab('premium');
+    navigate('/premium');
   };
 
   // Calculate remaining time

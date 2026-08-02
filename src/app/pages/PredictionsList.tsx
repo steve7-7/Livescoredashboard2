@@ -6,12 +6,14 @@ import { Button, Card, CardContent, Badge } from '../components/ui';
 import { getPredictions, getFederations, getMarkets, normalizeApiPrediction } from '../services/footballApi';
 import { RefreshCw, WifiOff, Wifi, Calendar, Globe2, Filter, Target, Code, Copy, Check, TrendingUp } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useNavigate } from 'react-router';
 import { useSavedPredictions } from '../hooks/useSavedPredictions';
 
 type PredictionT = typeof MOCK_PREDICTIONS[number] & { source?: 'mock' | 'live-api'; federation?: string; market?: string; status?: string };
 
-export function PredictionsList({ setActiveTab }: { setActiveTab: (tab: string) => void }) {
+export function PredictionsList() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const { savedPredictions } = useSavedPredictions();
   const [filter, setFilter] = useState<'all' | 'free' | 'premium' | 'live'>('all');
   const [selectedFederation, setSelectedFederation] = useState<string>('');
@@ -362,7 +364,7 @@ export function PredictionsList({ setActiveTab }: { setActiveTab: (tab: string) 
               <p className="text-sm text-amber-400" >Upgrade to Premium to unlock real-time predictions from our RapidAPI feed, plus federation and market filters.</p>
             </div>
           </div>
-          <button onClick={() => setActiveTab('premium')} className="px-4 py-2 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 text-white font-semibold hover:shadow-lg hover:shadow-orange-500/30 transition-all whitespace-nowrap" >
+          <button onClick={() => navigate('/premium')} className="px-4 py-2 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 text-white font-semibold hover:shadow-lg hover:shadow-orange-500/30 transition-all whitespace-nowrap" >
             Unlock Premium
           </button>
         </div>
@@ -381,7 +383,7 @@ export function PredictionsList({ setActiveTab }: { setActiveTab: (tab: string) 
               <PredictionCard
                 prediction={pred}
                 forceLocked={!canSeeLive && new Date(pred.date).getTime() > Date.now()}
-                onUpgrade={() => setActiveTab('premium')}
+                onUpgrade={() => navigate('/premium')}
               />
             </div>
           ))}

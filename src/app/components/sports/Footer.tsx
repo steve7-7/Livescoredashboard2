@@ -1,11 +1,9 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router';
 import { TrendingUp, Send, CheckCircle, Twitter, Youtube, Instagram, Facebook } from 'lucide-react';
 
-interface FooterProps {
-  onNavigate?: (href: string) => void;
-}
-
-const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
+const Footer: React.FC = () => {
+  const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
   const [emailError, setEmailError] = useState('');
@@ -182,7 +180,7 @@ const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
                 <li key={item.label}>
                   <button
                     type="button"
-                    onClick={() => onNavigate?.(item.href)}
+                    onClick={() => navigate(item.href)}
                     className="text-gray-500 text-sm hover:text-accent transition-colors"
                   >
                     {item.label}
@@ -200,7 +198,7 @@ const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
                 <li key={item.label}>
                   <button
                     type="button"
-                    onClick={() => onNavigate?.(item.href)}
+                    onClick={() => navigate(item.href)}
                     className="text-gray-500 text-sm hover:text-accent transition-colors"
                   >
                     {item.label}

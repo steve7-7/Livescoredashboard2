@@ -1,10 +1,11 @@
 import { AuthProvider } from './context/AuthContext';
-import AppLayout from './components/sports/AppLayout';
+import { RouterProvider } from 'react-router';
+import { router } from './routes';
 
 export default function App() {
   return (
     <AuthProvider>
-      <AppLayout />
+      <RouterProvider router={router} />
     </AuthProvider>
   );
 }

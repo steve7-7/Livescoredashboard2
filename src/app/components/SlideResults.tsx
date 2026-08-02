@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { getPreviousResults, normalizeBetigoloResult, type BetigoloResult } from '../services/betigoloApi';
 import { useAuth } from '../context/AuthContext';
+import { useNavigate } from 'react-router';
 import { Button, Card, CardContent, Badge } from './ui';
 import {
   TrendingUp, CheckCircle2, XCircle, BarChart3, Filter,
@@ -32,8 +33,9 @@ interface ResultDisplay {
 
 const EMPTY: ResultDisplay[] = [];
 
-export function SlideResults({ setActiveTab }: { setActiveTab: (tab: string) => void }) {
+export function SlideResults() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [slide, setSlide] = useState(0);
   const [filter, setFilter] = useState<'all' | 'win' | 'loss'>('all');
   const [activeSection, setActiveSection] = useState<'slideshow' | 'table' | 'raw_api'>('slideshow');
@@ -649,7 +651,7 @@ export function SlideResults({ setActiveTab }: { setActiveTab: (tab: string) => 
               <h3 className="font-bold text-lg mb-1">Unlock Premium Features</h3>
               <p className="text-blue-100 text-sm">{`Get full access to ${results[0]?.source === 'betigolo-api' ? 'BetiGolo API' : 'prediction'} data, live predictions, and advanced analytics.`}</p>
             </div>
-            <Button variant="secondary" onClick={() => setActiveTab('premium')} className="shrink-0">
+            <Button variant="secondary" onClick={() => navigate('/premium')} className="shrink-0">
               {`Upgrade for KSh ${100}`}
             </Button>
           </CardContent>

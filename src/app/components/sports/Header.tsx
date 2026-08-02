@@ -1,17 +1,10 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router';
 import { Search, Menu, X, Bell, User, TrendingUp, LogOut, ChevronDown, Crown } from 'lucide-react';
 import { Sport } from '@/app/data/sportsData';
 import { useAuth } from '@/app/context/AuthContext';
+import { useSportFilter } from '@/app/hooks/useSportFilter';
 import AuthModal from './AuthModal';
-
-interface HeaderProps {
-  activeSport: Sport;
-  onSportChange: (sport: Sport) => void;
-  searchQuery: string;
-  onSearchChange: (query: string) => void;
-  /** Optional callback invoked when the logo is clicked (e.g. return to dashboard). */
-  onHome?: () => void;
-}
 
 const sports: { key: Sport; label: string }[] = [
   { key: 'all', label: 'All Sports' },
@@ -22,8 +15,9 @@ const sports: { key: Sport; label: string }[] = [
   { key: 'tennis', label: 'Tennis' },
 ];
 
-const Header: React.FC<HeaderProps> = ({ activeSport, onSportChange, searchQuery, onSearchChange, onHome }) => {
+const Header: React.FC = () => {
   const { user, signOut } = useAuth();
+  const { sport: activeSport, searchQuery, setSport: onSportChange, setSearchQuery: onSearchChange } = useSportFilter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
@@ -48,13 +42,10 @@ const Header: React.FC<HeaderProps> = ({ activeSport, onSportChange, searchQuery
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="flex items-center justify-between h-16">
             {/* Logo */}
-            <button
-              type="button"
-              onClick={() => {
-                onHome?.();
-                setMobileMenuOpen(false);
-              }}
-              className="flex items-center gap-3 text-left group"
+            <Link
+              to="/"
+              onClick={() => setMobileMenuOpen(false)}
+              className="group flex items-center gap-3 text-left"
               aria-label="Go to dashboard"
             >
               <div className="relative">
@@ -69,7 +60,7 @@ const Header: React.FC<HeaderProps> = ({ activeSport, onSportChange, searchQuery
                 </h1>
                 <p className="-mt-0.5 text-[10px] uppercase tracking-widest text-text-tertiary">Live Sports</p>
               </div>
-            </button>
+            </Link>
 
             {/* Desktop Search */}
             <div className="hidden md:flex items-center flex-1 max-w-md mx-8">
