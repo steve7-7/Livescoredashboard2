@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Database, Loader2, Radio, Wifi, WifiOff } from 'lucide-react';
 import { standings } from '@/app/data/sportsData';
 import { useScoreSimulator } from '@/app/components/sports/ScoreSimulator';
@@ -13,6 +13,8 @@ import Standings from '@/app/components/sports/Standings';
 import NewsFeed from '@/app/components/sports/NewsFeed';
 import TransfersFeed from '@/app/components/sports/TransfersFeed';
 import { RecentResultsSlider } from '@/app/components/RecentResultsSlider';
+import MyMatches from '@/app/components/sports/MyMatches';
+import { useAlerts } from '@/app/context/AlertsContext';
 import { useMatchModal } from '@/app/components/sports/AppLayout';
 
 /**
@@ -24,6 +26,12 @@ export function Dashboard() {
   const { matches, source, loading, error } = useScoreSimulator();
   const { sport, searchQuery, setSport } = useSportFilter();
   const { onMatchClick } = useMatchModal();
+  const { setFeed } = useAlerts();
+
+  // Push the live feed into the app-wide alert engine (followed teams)
+  useEffect(() => {
+    setFeed(matches);
+  }, [matches, setFeed]);
 
   return (
     <>
@@ -72,6 +80,7 @@ export function Dashboard() {
       <LiveMatchTicker matches={matches} onMatchClick={onMatchClick} />
 
       <HeroSection featuredMatches={matches} onMatchClick={onMatchClick} />
+      <MyMatches matches={matches} onMatchClick={onMatchClick} />
       <StatsBar />
       <QuickLinks onSportChange={setSport} />
       <LiveScores matches={matches} activeSport={sport} searchQuery={searchQuery} onMatchClick={onMatchClick} />

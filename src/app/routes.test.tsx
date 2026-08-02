@@ -3,10 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { AuthProvider } from './context/AuthContext';
+import { AlertsProvider } from './context/AlertsContext';
 
 /**
  * Smoke tests for the route table — every real URL must render without
- * crashing (rendering through AuthProvider, which the app uses).
+ * crashing (rendering through the same provider tree the app uses).
  * Heavy pages are code-split; here we render the route tree directly.
  */
 async function renderAt(path: string) {
@@ -16,7 +17,9 @@ async function renderAt(path: string) {
   const memoryRouter = createMemoryRouter(router.routes, { initialEntries: [path] });
   render(
     <AuthProvider>
-      <RouterProvider router={memoryRouter} />
+      <AlertsProvider>
+        <RouterProvider router={memoryRouter} />
+      </AlertsProvider>
     </AuthProvider>
   );
   return memoryRouter;

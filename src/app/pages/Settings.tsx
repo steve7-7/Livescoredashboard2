@@ -1,16 +1,28 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../context/AuthContext';
 import { format } from 'date-fns';
 import {
   User, Mail, Globe, FileText, Bell, Shield, Crown,
-  Edit3, Save, X, Lock, CreditCard, Webhook
+  Edit3, Save, X, Lock, CreditCard, Webhook, Star, Search
 } from 'lucide-react';
+import { useFavoriteTeams } from '../hooks/useFavoriteTeams';
+import { getKnownTeams } from '../data/sportsData';
+import { normalizeTeamName } from '../services/matchAlerts';
 
 export function Settings() {
   const { user, updateProfile } = useAuth();
   const [editMode, setEditMode] = useState(false);
   const [saving, setSaving] = useState(false);
+  const { favorites, isFavorite, toggleFavorite, clearFavorites } = useFavoriteTeams();
+  const [teamSearch, setTeamSearch] = useState('');
+
+  const knownTeams = useMemo(() => getKnownTeams(), []);
+  const filteredTeams = useMemo(() => {
+    const q = teamSearch.trim().toLowerCase();
+    if (!q) return knownTeams;
+    return knownTeams.filter((t) => t.toLowerCase().includes(q));
+  }, [knownTeams, teamSearch]);
   const [form, setForm] = useState({
     name: user?.name || '',
     country: user?.country || '',
@@ -213,6 +225,78 @@ export function Settings() {
                   </button>
                 </div>
               ))}
+            </div>
+          </div>
+
+          {/* Favorite Teams */}
+          <div className="bg-slate-800 rounded-lg p-6 border border-slate-700">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                <Star className="w-5 h-5 text-yellow-400" /> Favorite Teams
+              </h3>
+              {favorites.length > 0 && (
+                <button
+                  onClick={clearFavorites}
+                  className="text-xs text-slate-400 hover:text-red-400 transition-colors"
+                >
+                  Clear all ({favorites.length})
+                </button>
+              )}
+            </div>
+            <p className="text-xs text-slate-400 mb-4">
+              Follow teams to see their matches first on the dashboard and get in-app alerts
+              when they go live, score, or finish.
+            </p>
+
+            <div className="relative mb-4">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+              <input
+                type="text"
+                value={teamSearch}
+                onChange={(e) => setTeamSearch(e.target.value)}
+                placeholder="Search teams..."
+                className="w-full border border-slate-600 rounded-lg pl-9 pr-3 py-2 text-sm bg-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+              />
+            </div>
+
+            {favorites.length > 0 && (
+              <div className="mb-4">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2">Following</p>
+                <div className="flex flex-wrap gap-2">
+                  {favorites.map((team) => (
+                    <button
+                      key={normalizeTeamName(team)}
+                      onClick={() => toggleFavorite(team)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-blue-600/20 border border-blue-500/40 text-blue-300 text-sm font-medium hover:bg-blue-600/30 transition-colors"
+                    >
+                      <Star className="w-3 h-3 fill-blue-400 text-blue-400" />
+                      {team}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap gap-2">
+              {filteredTeams.map((team) => {
+                const active = isFavorite(team);
+                return (
+                  <button
+                    key={team}
+                    onClick={() => toggleFavorite(team)}
+                    className={`px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${
+                      active
+                        ? 'bg-blue-600/20 border-blue-500/40 text-blue-300'
+                        : 'bg-slate-700/60 border-slate-600 text-slate-300 hover:border-slate-500 hover:text-white'
+                    }`}
+                  >
+                    {team}
+                  </button>
+                );
+              })}
+              {filteredTeams.length === 0 && (
+                <p className="text-sm text-slate-500">No teams match "{teamSearch}".</p>
+              )}
             </div>
           </div>
 

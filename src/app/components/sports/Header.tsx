@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router';
-import { Search, Menu, X, Bell, User, TrendingUp, LogOut, ChevronDown, Crown, Settings, CreditCard } from 'lucide-react';
+import { Search, Menu, X, User, TrendingUp, LogOut, ChevronDown, Crown, Settings, CreditCard } from 'lucide-react';
 import { Sport } from '@/app/data/sportsData';
 import { useAuth } from '@/app/context/AuthContext';
 import { useSportFilter } from '@/app/hooks/useSportFilter';
 import AuthModal from './AuthModal';
+import NotificationsPanel from './NotificationsPanel';
 
 const sports: { key: Sport; label: string }[] = [
   { key: 'all', label: 'All Sports' },
@@ -85,14 +86,7 @@ const Header: React.FC = () => {
                 <Search className="w-5 h-5" />
               </button>
 
-              <button
-                type="button"
-                className="relative p-2.5 rounded-xl bg-white/5 text-gray-400 hover:text-white hover:bg-white/10 transition-all"
-                title="Notifications — coming soon"
-                aria-label="Notifications (coming soon)"
-              >
-                <Bell className="w-5 h-5" />
-              </button>
+              <NotificationsPanel />
 
               {user ? (
                 <div className="relative">

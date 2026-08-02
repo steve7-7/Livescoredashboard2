@@ -5,7 +5,7 @@ import { LiveMatch } from '@/app/data/sportsData';
 interface LiveScoreCardProps {
   match: LiveMatch;
   isFavorite: boolean;
-  onToggleFavorite: (id: number) => void;
+  onToggleFavorite: (match: LiveMatch) => void;
   onClick: (match: LiveMatch) => void;
 }
 
@@ -71,7 +71,7 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
           <button
             onClick={(e) => {
               e.stopPropagation();
-              onToggleFavorite(match.id);
+              onToggleFavorite(match);
             }}
             className="p-1 rounded-lg hover:bg-white/10 transition-colors"
           >

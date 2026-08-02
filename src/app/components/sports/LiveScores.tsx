@@ -2,7 +2,8 @@ import React, { useState, useMemo } from 'react';
 import { Filter, ArrowUpDown } from 'lucide-react';
 import { LiveMatch, Sport } from '@/app/data/sportsData';
 import LiveScoreCard from './LiveScoreCard';
-import { useMatches } from "@/app/hooks/useMatches";
+import { useFavoriteTeams } from '@/app/hooks/useFavoriteTeams';
+import { matchInvolvesFavorite, nextFavoritesForMatch } from '@/app/services/matchAlerts';
 
 interface LiveScoresProps {
   matches: LiveMatch[];
@@ -15,18 +16,16 @@ type SortOption = 'default' | 'league' | 'status';
 type StatusFilter = 'all' | 'live' | 'halftime' | 'final';
 
 const LiveScores: React.FC<LiveScoresProps> = ({ matches, activeSport, searchQuery, onMatchClick }) => {
-  const [favorites, setFavorites] = useState<Set<number>>(new Set());
   const [sortBy, setSortBy] = useState<SortOption>('default');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
+  const { favorites, replaceFavorites } = useFavoriteTeams();
 
-  const toggleFavorite = (id: number) => {
-    setFavorites((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  const isFavoriteMatch = (match: LiveMatch) => matchInvolvesFavorite(match, favorites);
+
+  /** Starring a card follows/unfollows both teams of the match. */
+  const toggleFavorite = (match: LiveMatch) => {
+    replaceFavorites(nextFavoritesForMatch(favorites, match));
   };
 
   const filteredMatches = useMemo(() => {
@@ -54,9 +53,9 @@ const LiveScores: React.FC<LiveScoresProps> = ({ matches, activeSport, searchQue
       result = result.filter((m) => m.status === statusFilter);
     }
 
-    // Favorites filter
+    // Favorites filter — matches involving any followed team
     if (showFavoritesOnly) {
-      result = result.filter((m) => favorites.has(m.id));
+      result = result.filter((m) => matchInvolvesFavorite(m, favorites));
     }
 
     // Sort
@@ -65,6 +64,9 @@ const LiveScores: React.FC<LiveScoresProps> = ({ matches, activeSport, searchQue
     } else if (sortBy === 'status') {
       const order = { live: 0, halftime: 1, final: 2 };
       result.sort((a, b) => order[a.status] - order[b.status]);
+    } else {
+      // Default: followed teams' matches first (stable sort keeps rest in order)
+      result.sort((a, b) => Number(matchInvolvesFavorite(b, favorites)) - Number(matchInvolvesFavorite(a, favorites)));
     }
 
     return result;
@@ -136,7 +138,7 @@ const LiveScores: React.FC<LiveScoresProps> = ({ matches, activeSport, searchQue
               <LiveScoreCard
                 key={match.id}
                 match={match}
-                isFavorite={favorites.has(match.id)}
+                isFavorite={isFavoriteMatch(match)}
                 onToggleFavorite={toggleFavorite}
                 onClick={onMatchClick}
               />
