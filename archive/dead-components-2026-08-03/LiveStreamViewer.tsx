@@ -98,7 +98,7 @@ export function LiveStreamViewer({ match, onClose }: LiveStreamViewerProps) {
   return (
     <Card className="bg-slate-800/95 border-slate-700 overflow-hidden">
       {/* Header */}
-      <div className="bg-gradient-to-r from-[#00d4ff] to-[#0066ff] p-4">
+      <div className="bg-gradient-to-r from-accent to-accent-deep p-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-2">
@@ -130,8 +130,8 @@ export function LiveStreamViewer({ match, onClose }: LiveStreamViewerProps) {
       <div className="relative bg-slate-900">
         {!streamUrl && !loading && !error && (
           <div className="flex flex-col items-center justify-center p-12 gap-4">
-            <div className="w-20 h-20 rounded-full bg-[#00d4ff]/20 flex items-center justify-center">
-              <Play className="w-10 h-10 text-[#00d4ff]" />
+            <div className="w-20 h-20 rounded-full bg-accent/20 flex items-center justify-center">
+              <Play className="w-10 h-10 text-accent" />
             </div>
             <div className="text-center">
               <h3 className="text-xl font-semibold text-white mb-2">
@@ -143,7 +143,7 @@ export function LiveStreamViewer({ match, onClose }: LiveStreamViewerProps) {
             </div>
             <Button
               onClick={fetchStreamLink}
-              className="bg-[#00d4ff] hover:bg-[#00b8e6] text-white"
+              className="bg-accent hover:bg-accent text-white"
             >
               <Play className="w-4 h-4 mr-2" />
               Load Stream
@@ -153,7 +153,7 @@ export function LiveStreamViewer({ match, onClose }: LiveStreamViewerProps) {
 
         {loading && (
           <div className="flex flex-col items-center justify-center p-12 gap-4">
-            <Loader2 className="w-12 h-12 text-[#00d4ff] animate-spin" />
+            <Loader2 className="w-12 h-12 text-accent animate-spin" />
             <p className="text-slate-400">Loading live stream...</p>
           </div>
         )}
@@ -186,7 +186,7 @@ export function LiveStreamViewer({ match, onClose }: LiveStreamViewerProps) {
               </Button>
               <Button
                 onClick={() => setUseDemoMode(true)}
-                className="bg-[#00d4ff] hover:bg-[#00b8e6] text-white"
+                className="bg-accent hover:bg-accent text-white"
               >
                 Use Demo Stream
               </Button>
@@ -202,7 +202,7 @@ export function LiveStreamViewer({ match, onClose }: LiveStreamViewerProps) {
                 <p className="text-white mb-4">Stream content would be displayed here</p>
                 <div className="bg-slate-800 rounded-lg p-4 max-w-2xl overflow-auto max-h-96">
                   <p className="text-xs text-slate-400 mb-2">Stream Data (Raw API Response):</p>
-                  <pre className="text-xs text-left text-[#00d4ff]">
+                  <pre className="text-xs text-left text-accent">
                     {typeof streamUrl === 'string' ? streamUrl.substring(0, 500) : JSON.stringify(streamUrl, null, 2).substring(0, 500)}
                   </pre>
                 </div>

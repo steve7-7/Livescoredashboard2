@@ -2,10 +2,8 @@ import React from 'react';
 
 const About: React.FC = () => {
   return (
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-16">
-        <h1 className="text-4xl font-black text-white mb-8">About ScoreHub</h1>
-
-        <div className="space-y-8">
+    <PageShell title="About ScoreHub">
+              <div className="space-y-8">
           <section>
             <h2 className="text-2xl font-bold text-white mb-4">Our Mission</h2>
             <p className="text-gray-300 leading-relaxed">
@@ -49,21 +47,21 @@ const About: React.FC = () => {
             <h2 className="text-2xl font-bold text-white mb-4">Our Values</h2>
             <ul className="space-y-3">
               <li className="flex items-start gap-3">
-                <span className="text-[#00d4ff] font-bold mt-1">✓</span>
+                <span className="text-accent font-bold mt-1">✓</span>
                 <div>
                   <h3 className="text-white font-semibold">Accuracy</h3>
                   <p className="text-gray-400 text-sm">We're committed to providing accurate, real-time sports data.</p>
                 </div>
               </li>
               <li className="flex items-start gap-3">
-                <span className="text-[#00d4ff] font-bold mt-1">✓</span>
+                <span className="text-accent font-bold mt-1">✓</span>
                 <div>
                   <h3 className="text-white font-semibold">Reliability</h3>
                   <p className="text-gray-400 text-sm">Count on ScoreHub for consistent, dependable service.</p>
                 </div>
               </li>
               <li className="flex items-start gap-3">
-                <span className="text-[#00d4ff] font-bold mt-1">✓</span>
+                <span className="text-accent font-bold mt-1">✓</span>
                 <div>
                   <h3 className="text-white font-semibold">Innovation</h3>
                   <p className="text-gray-400 text-sm">We continuously improve and add new features for our users.</p>
@@ -72,7 +70,7 @@ const About: React.FC = () => {
             </ul>
           </section>
         </div>
-      </div>
+      </PageShell>
   );
 };
 

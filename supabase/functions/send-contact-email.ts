@@ -66,7 +66,7 @@ serve(async (req: Request): Promise<Response> => {
     }
 
     // Send email to support team
-    const supportEmail = "support@footypredict.ai";
+    const supportEmail = "support@scorehub.app";
     
     const emailContent = `
 <html>
@@ -92,7 +92,7 @@ serve(async (req: Request): Promise<Response> => {
       </tr>
       <tr>
         <td style="padding: 20px 30px; background: #f5f5f5; text-align: center; font-size: 12px; color: #999;">
-          <p style="margin: 0;">Sent via FootyPredict Contact Form</p>
+          <p style="margin: 0;">Sent via ScoreHub Contact Form</p>
         </td>
       </tr>
     </table>
@@ -108,7 +108,7 @@ serve(async (req: Request): Promise<Response> => {
         Authorization: `Bearer ${resendApiKey}`,
       },
       body: JSON.stringify({
-        from: "noreply@footypredict.ai",
+        from: "noreply@scorehub.app",
         to: supportEmail,
         replyTo: email,
         subject: `[Contact Form] ${subject}`,
@@ -142,7 +142,7 @@ serve(async (req: Request): Promise<Response> => {
         <td style="padding: 30px;">
           <p style="margin: 0 0 20px; color: #374151;">Hi ${name},</p>
           <p style="margin: 0 0 20px; color: #374151; line-height: 1.6;">
-            Thank you for contacting FootyPredict! We've received your message and our team will get back to you within 24 hours.
+            Thank you for contacting ScoreHub! We've received your message and our team will get back to you within 24 hours.
           </p>
           <p style="margin: 0 0 20px; color: #374151; line-height: 1.6;">
             <strong>Your Message Subject:</strong> ${subject}
@@ -150,12 +150,12 @@ serve(async (req: Request): Promise<Response> => {
           <p style="margin: 0 0 30px; color: #374151; line-height: 1.6;">
             In the meantime, if your question is urgent, feel free to reach out via our social media channels or call us during business hours.
           </p>
-          <p style="margin: 0; color: #374151;">Best regards,<br><strong>FootyPredict Support Team</strong></p>
+          <p style="margin: 0; color: #374151;">Best regards,<br><strong>ScoreHub Support Team</strong></p>
         </td>
       </tr>
       <tr>
         <td style="padding: 20px 30px; background: #f5f5f5; text-align: center; font-size: 12px; color: #999;">
-          <p style="margin: 0;">© 2024 FootyPredict. All rights reserved.</p>
+          <p style="margin: 0;">© 2026 ScoreHub. All rights reserved.</p>
         </td>
       </tr>
     </table>
@@ -170,9 +170,9 @@ serve(async (req: Request): Promise<Response> => {
         Authorization: `Bearer ${resendApiKey}`,
       },
       body: JSON.stringify({
-        from: "noreply@footypredict.ai",
+        from: "noreply@scorehub.app",
         to: email,
-        subject: "We received your message - FootyPredict",
+        subject: "We received your message - ScoreHub",
         html: confirmationEmail,
       }),
     });

@@ -1,10 +1,14 @@
 import { AuthProvider } from './context/AuthContext';
-import AppLayout from './components/sports/AppLayout';
+import { AlertsProvider } from './context/AlertsContext';
+import { RouterProvider } from 'react-router';
+import { router } from './routes';
 
 export default function App() {
   return (
     <AuthProvider>
-      <AppLayout />
+      <AlertsProvider>
+        <RouterProvider router={router} />
+      </AlertsProvider>
     </AuthProvider>
   );
 }

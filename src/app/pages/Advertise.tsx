@@ -3,29 +3,26 @@ import { BarChart3, Users, TrendingUp, Zap } from 'lucide-react';
 
 const Advertise: React.FC = () => {
   return (
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-16">
-        <h1 className="text-4xl font-black text-white mb-4">Advertise With ScoreHub</h1>
-        <p className="text-gray-400 mb-12">Reach millions of passionate sports fans with targeted advertising.</p>
-
-        {/* Key Stats */}
+    <PageShell title="Advertise With ScoreHub" subtitle="Reach millions of passionate sports fans with targeted advertising.">
+              {/* Key Stats */}
         <div className="grid md:grid-cols-4 gap-6 mb-12">
           <div className="bg-white/5 border border-white/10 rounded-lg p-6">
-            <Users className="w-8 h-8 text-[#00d4ff] mb-3" />
+            <Users className="w-8 h-8 text-accent mb-3" />
             <h3 className="text-2xl font-bold text-white">10M+</h3>
             <p className="text-gray-400 text-sm mt-1">Monthly Active Users</p>
           </div>
           <div className="bg-white/5 border border-white/10 rounded-lg p-6">
-            <TrendingUp className="w-8 h-8 text-[#00d4ff] mb-3" />
+            <TrendingUp className="w-8 h-8 text-accent mb-3" />
             <h3 className="text-2xl font-bold text-white">50M+</h3>
             <p className="text-gray-400 text-sm mt-1">Monthly Page Views</p>
           </div>
           <div className="bg-white/5 border border-white/10 rounded-lg p-6">
-            <BarChart3 className="w-8 h-8 text-[#00d4ff] mb-3" />
+            <BarChart3 className="w-8 h-8 text-accent mb-3" />
             <h3 className="text-2xl font-bold text-white">95%</h3>
             <p className="text-gray-400 text-sm mt-1">User Engagement Rate</p>
           </div>
           <div className="bg-white/5 border border-white/10 rounded-lg p-6">
-            <Zap className="w-8 h-8 text-[#00d4ff] mb-3" />
+            <Zap className="w-8 h-8 text-accent mb-3" />
             <h3 className="text-2xl font-bold text-white">50+</h3>
             <p className="text-gray-400 text-sm mt-1">Countries Covered</p>
           </div>
@@ -113,17 +110,17 @@ const Advertise: React.FC = () => {
         </div>
 
         {/* Call to Action */}
-        <div className="bg-gradient-to-r from-[#00d4ff]/10 to-[#0066ff]/10 border border-[#00d4ff]/20 rounded-2xl p-8">
+        <div className="bg-gradient-to-r from-accent/10 to-accent-deep/10 border border-accent/20 rounded-2xl p-8">
           <h2 className="text-2xl font-bold text-white mb-4">Ready to Reach Millions?</h2>
           <p className="text-gray-400 mb-6">
             Connect with our advertising team to discuss custom packages and opportunities tailored to your brand.
           </p>
-          <button className="px-6 py-3 bg-gradient-to-r from-[#00d4ff] to-[#0066ff] text-white font-semibold rounded-lg hover:shadow-lg hover:shadow-[#00d4ff]/25 transition-all">
+          <button className="px-6 py-3 bg-gradient-to-r from-accent to-accent-deep text-white font-semibold rounded-lg hover:shadow-lg hover:shadow-accent/25 transition-all">
             Get In Touch
           </button>
           <p className="text-gray-500 text-sm mt-4">Email: partnerships@scorehub.com</p>
         </div>
-      </div>
+      </PageShell>
   );
 };
 

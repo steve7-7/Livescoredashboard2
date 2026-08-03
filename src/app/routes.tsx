@@ -1,6 +1,12 @@
 import { createBrowserRouter } from "react-router";
-import { MatchDetail } from "./components/MatchDetail";
+import { lazy, Suspense } from "react";
 import AppLayout from "./components/sports/AppLayout";
+import { Dashboard } from "./pages/Dashboard";
+import NotFound from "./pages/NotFound";
+import { PageContainer } from "./components/ui/PageContainer";
+import { Settings } from "./pages/Settings";
+import { SubscriptionManagement } from "./pages/SubscriptionManagement";
+import { WebhookSimulator } from "./pages/WebhookSimulator";
 import TermsOfService from "./pages/TermsOfService";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
 import CookiePolicy from "./pages/CookiePolicy";
@@ -13,57 +19,144 @@ import Contact from "./pages/Contact";
 import Advertise from "./pages/Advertise";
 import Partners from "./pages/Partners";
 
+/**
+ * Single source of truth for routes. Every tab is a real URL:
+ *   /                 → dashboard (live scores)
+ *   /predictions      → predictions feed
+ *   /results          → results & performance
+ *   /sure-bets        → sure bets
+ *   /leaderboard      → accuracy leaderboard
+ *   /premium          → premium upgrade
+ *   /settings         → account settings
+ *   /subscription     → subscription management
+ *   /webhook          → webhook simulator (dev tool, under Settings)
+ *   /match/:id        → match detail
+ *   /about, /careers, … → informational pages
+ *
+ * Heavy pages are code-split (React.lazy) so the initial bundle stays small:
+ * Predictions, Results, Sure Bets, Leaderboard, Premium, Match detail.
+ */
+const PredictionsList = lazy(() => import("./pages/PredictionsList").then((m) => ({ default: m.PredictionsList })));
+const SlideResults = lazy(() => import("./components/SlideResults").then((m) => ({ default: m.SlideResults })));
+const SureBets = lazy(() => import("./components/sports/SureBets").then((m) => ({ default: m.SureBets })));
+const LeaderboardPage = lazy(() => import("./components/LeaderboardPage").then((m) => ({ default: m.LeaderboardPage })));
+const PremiumUpgrade = lazy(() => import("./pages/PremiumUpgrade").then((m) => ({ default: m.PremiumUpgrade })));
+const MatchDetail = lazy(() => import("./components/MatchDetail").then((m) => ({ default: m.MatchDetail })));
+
+function LazyPage({ children }: { children: React.ReactNode }) {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex items-center justify-center py-24" role="status" aria-label="Loading page">
+          <span className="h-8 w-8 animate-spin rounded-full border-2 border-border border-t-accent" />
+        </div>
+      }
+    >
+      {children}
+    </Suspense>
+  );
+}
+
 export const router = createBrowserRouter([
   {
     path: "/",
     Component: AppLayout,
-  },
-  {
-    path: "/match/:id",
-    Component: MatchDetail,
-  },
-  {
-    path: "/terms",
-    Component: TermsOfService,
-  },
-  {
-    path: "/privacy",
-    Component: PrivacyPolicy,
-  },
-  {
-    path: "/cookies",
-    Component: CookiePolicy,
-  },
-  {
-    path: "/accessibility",
-    Component: AccessibilityStatement,
-  },
-  {
-    path: "/help",
-    Component: HelpCenter,
-  },
-  {
-    path: "/about",
-    Component: About,
-  },
-  {
-    path: "/careers",
-    Component: Careers,
-  },
-  {
-    path: "/press",
-    Component: Press,
-  },
-  {
-    path: "/contact",
-    Component: Contact,
-  },
-  {
-    path: "/advertise",
-    Component: Advertise,
-  },
-  {
-    path: "/partners",
-    Component: Partners,
+    children: [
+      { index: true, Component: Dashboard },
+      {
+        path: "match/:id",
+        element: (
+          <LazyPage>
+            <MatchDetail />
+          </LazyPage>
+        ),
+      },
+      {
+        path: "predictions",
+        element: (
+          <PageContainer>
+            <LazyPage>
+              <PredictionsList />
+            </LazyPage>
+          </PageContainer>
+        ),
+      },
+      {
+        path: "results",
+        element: (
+          <PageContainer>
+            <LazyPage>
+              <SlideResults />
+            </LazyPage>
+          </PageContainer>
+        ),
+      },
+      {
+        path: "sure-bets",
+        element: (
+          <PageContainer>
+            <LazyPage>
+              <SureBets />
+            </LazyPage>
+          </PageContainer>
+        ),
+      },
+      {
+        path: "leaderboard",
+        element: (
+          <PageContainer>
+            <LazyPage>
+              <LeaderboardPage />
+            </LazyPage>
+          </PageContainer>
+        ),
+      },
+      {
+        path: "premium",
+        element: (
+          <PageContainer>
+            <LazyPage>
+              <PremiumUpgrade />
+            </LazyPage>
+          </PageContainer>
+        ),
+      },
+      {
+        path: "settings",
+        element: (
+          <PageContainer>
+            <Settings />
+          </PageContainer>
+        ),
+      },
+      {
+        path: "subscription",
+        element: (
+          <PageContainer>
+            <SubscriptionManagement />
+          </PageContainer>
+        ),
+      },
+      {
+        path: "webhook",
+        element: (
+          <PageContainer>
+            <WebhookSimulator />
+          </PageContainer>
+        ),
+      },
+      { path: "terms", Component: TermsOfService },
+      { path: "privacy", Component: PrivacyPolicy },
+      { path: "cookies", Component: CookiePolicy },
+      { path: "accessibility", Component: AccessibilityStatement },
+      { path: "help", Component: HelpCenter },
+      { path: "about", Component: About },
+      { path: "careers", Component: Careers },
+      { path: "press", Component: Press },
+      { path: "contact", Component: Contact },
+      { path: "advertise", Component: Advertise },
+      { path: "partners", Component: Partners },
+      { path: "*", Component: NotFound },
+    ],
   },
 ]);

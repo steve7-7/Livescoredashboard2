@@ -51,7 +51,7 @@ export function PredictorProfile({
       </div>
 
       {/* Main Profile Card */}
-      <Card className="bg-gradient-to-br from-[#00d4ff]/10 via-[#0066ff]/10 to-purple-500/10 border border-[#00d4ff]/20">
+      <Card className="bg-gradient-to-br from-accent/10 via-accent-deep/10 to-purple-500/10 border border-accent/20">
         <CardContent className="p-8">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
             {/* Avatar */}
@@ -59,12 +59,12 @@ export function PredictorProfile({
               <img
                 src={predictor.predictorAvatar}
                 alt={predictor.predictorName}
-                className="w-24 h-24 rounded-full border-2 border-[#00d4ff]"
+                className="w-24 h-24 rounded-full border-2 border-accent"
               />
               <div className="flex gap-2">
                 <Button
                   size="sm"
-                  className="bg-[#00d4ff] hover:bg-[#00d4ff]/90 text-black"
+                  className="bg-accent hover:bg-accent/90 text-black"
                   onClick={onFollowToggle}
                 >
                   <UserPlus className="w-4 h-4 mr-2" />
@@ -118,10 +118,10 @@ export function PredictorProfile({
       {/* Recent Activity & Stats */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Accuracy Trend */}
-        <Card className="bg-[#161b22] border border-white/5">
+        <Card className="bg-surface border border-white/5">
           <CardContent className="p-6">
             <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
-              <TrendingUp className="w-5 h-5 text-[#00d4ff]" />
+              <TrendingUp className="w-5 h-5 text-accent" />
               7-Day Accuracy Trend
             </h3>
             <div className="space-y-2">
@@ -130,11 +130,11 @@ export function PredictorProfile({
                   <span className="text-xs text-gray-400 w-8">Day {day.day}</span>
                   <div className="flex-1 h-2 bg-white/5 rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-gradient-to-r from-[#00d4ff] to-[#0066ff]"
+                      className="h-full bg-gradient-to-r from-accent to-accent-deep"
                       style={{ width: `${day.accuracy}%` }}
                     />
                   </div>
-                  <span className="text-xs font-bold text-[#00d4ff]">{day.accuracy}%</span>
+                  <span className="text-xs font-bold text-accent">{day.accuracy}%</span>
                 </div>
               ))}
             </div>
@@ -142,7 +142,7 @@ export function PredictorProfile({
         </Card>
 
         {/* Performance Summary */}
-        <Card className="bg-[#161b22] border border-white/5">
+        <Card className="bg-surface border border-white/5">
           <CardContent className="p-6">
             <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
               <Target className="w-5 h-5 text-green-400" />
@@ -183,7 +183,7 @@ export function PredictorProfile({
 
       {/* Premium CTA */}
       {!isPremiumUser && (
-        <Card className="bg-gradient-to-r from-[#00d4ff]/10 to-purple-500/10 border-[#00d4ff]/30">
+        <Card className="bg-gradient-to-r from-accent/10 to-purple-500/10 border-accent/30">
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
@@ -192,7 +192,7 @@ export function PredictorProfile({
                   Upgrade to Premium to get alerts when {predictor.predictorName} makes a new prediction.
                 </p>
               </div>
-              <Button className="bg-[#00d4ff] hover:bg-[#00d4ff]/90 text-black">
+              <Button className="bg-accent hover:bg-accent/90 text-black">
                 Unlock Premium
               </Button>
             </div>

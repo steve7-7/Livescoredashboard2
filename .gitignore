@@ -16,6 +16,10 @@ npm-debug.log*
 .vscode/
 *.swp
 
-# Local env (values are already committed via .env for this project, but ignore backups)
+# Local environment — NEVER commit real keys.
+# The build requires no env vars; runtime secrets live in the host's
+# environment (Supabase edge-function env, Netlify env) and edge functions
+# hold the RapidAPI keys (RAPIDAPI_*). Copy .env.example for local dev.
+.env
 .env.local
 .env.*.local

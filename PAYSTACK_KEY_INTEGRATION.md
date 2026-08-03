@@ -2,7 +2,7 @@
 
 ## ✅ Live Key Integration Complete
 
-**Live Paystack Key**: `pk_live_d4e12fc3d689e19440973a66eaa985fcfdf1a7cc`
+**Live Paystack Key**: `<YOUR_PAYSTACK_PUBLIC_KEY>`
 
 ### Integration Status
 
@@ -17,7 +17,7 @@
 
 ### Frontend (PremiumUpgrade.tsx)
 ```typescript
-const PAYSTACK_KEY = import.meta.env.VITE_PAYSTACK_PUBLIC_KEY || 'pk_live_d4e12fc3d689e19440973a66eaa985fcfdf1a7cc';
+const PAYSTACK_KEY = import.meta.env.VITE_PAYSTACK_PUBLIC_KEY || '<YOUR_PAYSTACK_PUBLIC_KEY>';
 ```
 
 **Flow:**
@@ -46,7 +46,7 @@ Paystack → HTTPS POST → supabase/functions/paystack-webhook.ts
 
 ### Current Configuration
 ```env
-VITE_PAYSTACK_PUBLIC_KEY=pk_live_d4e12fc3d689e19440973a66eaa985fcfdf1a7cc
+VITE_PAYSTACK_PUBLIC_KEY=<YOUR_PAYSTACK_PUBLIC_KEY>
 VITE_SUPABASE_URL=https://your-project.supabase.co
 VITE_SUPABASE_ANON_KEY=eyJhbGc...
 ```
@@ -101,7 +101,7 @@ VITE_SUPABASE_ANON_KEY=eyJhbGc...
 **URL**: https://dashboard.paystack.com/settings/developer
 
 Your live key is configured:
-- ✅ Public Key (Frontend): `pk_live_d4e12fc3d689e19440973a66eaa985fcfdf1a7cc`
+- ✅ Public Key (Frontend): `<YOUR_PAYSTACK_PUBLIC_KEY>`
 - ⚠️ Secret Key (Backend): Keep in Supabase secrets only
 
 ## Payment Flow Summary

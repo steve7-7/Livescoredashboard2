@@ -27,7 +27,7 @@ export function PredictionCard({ prediction, onUpgrade, forceLocked = false, onS
   };
 
   return (
-    <div className="bg-[#161b22] border border-white/5 rounded-2xl overflow-hidden transition-all duration-200 hover:border-[#00d4ff]/20 hover:shadow-lg hover:shadow-[#00d4ff]/10">
+    <div className="bg-surface border border-white/5 rounded-2xl overflow-hidden transition-all duration-200 hover:border-accent/20 hover:shadow-lg hover:shadow-accent/10">
       <div className="p-5 flex flex-col h-full">
         {/* Header: League & Date */}
         <div className="flex justify-between items-start mb-4">
@@ -93,9 +93,9 @@ export function PredictionCard({ prediction, onUpgrade, forceLocked = false, onS
             </div>
           ) : (
             <div className="space-y-3">
-              <div className="flex justify-between items-center bg-[#00d4ff]/10 px-3 py-2 rounded-md border border-[#00d4ff]/20">
+              <div className="flex justify-between items-center bg-accent/10 px-3 py-2 rounded-md border border-accent/20">
                 <span className="text-sm font-medium text-gray-400">Pick:</span>
-                <span className="text-sm font-bold text-[#00d4ff]">{prediction.prediction}</span>
+                <span className="text-sm font-bold text-accent">{prediction.prediction}</span>
               </div>
               <div className="flex justify-between items-center px-1">
                 <div className="flex flex-col">
@@ -111,7 +111,7 @@ export function PredictionCard({ prediction, onUpgrade, forceLocked = false, onS
               </div>
               {prediction.rationale && (
                 <div className="text-xs text-gray-400 bg-white/5 border border-white/5 p-2 rounded flex items-start gap-2">
-                  <Info className="w-3.5 h-3.5 mt-0.5 shrink-0 text-[#00d4ff]" />
+                  <Info className="w-3.5 h-3.5 mt-0.5 shrink-0 text-accent" />
                   <p>{prediction.rationale}</p>
                 </div>
               )}
