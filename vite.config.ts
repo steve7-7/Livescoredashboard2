@@ -50,6 +50,17 @@ export default defineConfig({
     allowedHosts: true,
   },
 
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          // Vendor chunk for the animation library (used by SureBets, hero, nav)
+          'vendor-motion': ['motion'],
+        },
+      },
+    },
+  },
+
   // File types to support raw imports. Never add .css, .tsx, or .ts files to this.
   assetsInclude: ['**/*.svg', '**/*.csv'],
 })

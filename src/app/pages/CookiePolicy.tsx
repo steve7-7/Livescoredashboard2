@@ -1,4 +1,5 @@
 import React from 'react';
+import { PageShell } from '../components/ui/PageShell';
 
 const CookiePolicy: React.FC = () => {
   const cookies = [
@@ -10,11 +11,8 @@ const CookiePolicy: React.FC = () => {
   ];
 
   return (
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-16">
-        <h1 className="text-4xl font-black text-white mb-2">Cookie Policy</h1>
-        <p className="text-gray-400 text-sm mb-8">Last updated: January 2026</p>
-
-        <div className="space-y-8">
+    <PageShell title="Cookie Policy" subtitle="Last updated: January 2026">
+              <div className="space-y-8">
           <section className="bg-white/5 border border-white/10 rounded-lg p-6">
             <p className="text-gray-300 leading-relaxed">
               At ScoreHub, we use cookies to enhance your browsing experience, provide personalized content, and understand how users interact with our platform. This policy explains what cookies are, the types we use, and how you can manage them.
@@ -32,7 +30,7 @@ const CookiePolicy: React.FC = () => {
             <h2 className="text-2xl font-bold text-white mb-4">2. Types of Cookies We Use</h2>
             <div className="space-y-4">
               <div>
-                <h3 className="text-lg font-semibold text-[#00d4ff] mb-2">Essential Cookies</h3>
+                <h3 className="text-lg font-semibold text-accent mb-2">Essential Cookies</h3>
                 <p className="text-gray-300 mb-2">
                   These cookies are necessary for the website to function properly. Without them, you cannot log in, navigate between pages, or submit forms.
                 </p>
@@ -41,7 +39,7 @@ const CookiePolicy: React.FC = () => {
                 </ul>
               </div>
               <div>
-                <h3 className="text-lg font-semibold text-[#00d4ff] mb-2">Functional Cookies</h3>
+                <h3 className="text-lg font-semibold text-accent mb-2">Functional Cookies</h3>
                 <p className="text-gray-300 mb-2">
                   These cookies remember your choices and personalize your experience on ScoreHub.
                 </p>
@@ -51,7 +49,7 @@ const CookiePolicy: React.FC = () => {
                 </ul>
               </div>
               <div>
-                <h3 className="text-lg font-semibold text-[#00d4ff] mb-2">Analytics Cookies</h3>
+                <h3 className="text-lg font-semibold text-accent mb-2">Analytics Cookies</h3>
                 <p className="text-gray-300 mb-2">
                   These cookies help us understand how you use our website. They track page views, features accessed, and user interactions to improve ScoreHub.
                 </p>
@@ -69,10 +67,10 @@ const CookiePolicy: React.FC = () => {
               <table className="w-full text-sm border-collapse">
                 <thead>
                   <tr className="border-b border-white/10">
-                    <th className="text-left py-3 px-3 text-[#00d4ff] font-semibold">Cookie Name</th>
-                    <th className="text-left py-3 px-3 text-[#00d4ff] font-semibold">Purpose</th>
-                    <th className="text-left py-3 px-3 text-[#00d4ff] font-semibold">Duration</th>
-                    <th className="text-left py-3 px-3 text-[#00d4ff] font-semibold">Type</th>
+                    <th className="text-left py-3 px-3 text-accent font-semibold">Cookie Name</th>
+                    <th className="text-left py-3 px-3 text-accent font-semibold">Purpose</th>
+                    <th className="text-left py-3 px-3 text-accent font-semibold">Duration</th>
+                    <th className="text-left py-3 px-3 text-accent font-semibold">Type</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -163,12 +161,12 @@ const CookiePolicy: React.FC = () => {
               If you have questions about this Cookie Policy or wish to withdraw your consent to certain cookies, please contact us:
             </p>
             <div className="bg-white/5 border border-white/10 rounded-lg p-4 ml-4">
-              <p className="text-gray-300"><strong>Email:</strong> <a href="mailto:support@scorehub.com" className="text-[#00d4ff] hover:text-[#00d4ff]/80 transition-colors">support@scorehub.com</a></p>
+              <p className="text-gray-300"><strong>Email:</strong> <a href="mailto:support@scorehub.com" className="text-accent hover:text-accent/80 transition-colors">support@scorehub.com</a></p>
               <p className="text-gray-300 mt-2"><strong>Address:</strong> ScoreHub Support Team</p>
             </div>
           </section>
         </div>
-      </div>
+      </PageShell>
   );
 };
 

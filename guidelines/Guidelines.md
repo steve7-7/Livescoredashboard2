@@ -1,61 +1,74 @@
-**Add your own guidelines here**
-<!--
+# ScoreHub Design Guidelines
 
-System Guidelines
+Rules for generating/editing UI in this codebase. Follow these so every change looks
+professional and classic — not neon and experimental.
 
-Use this file to provide the AI with rules and guidelines you want it to follow.
-This template outlines a few examples of things you can add. You can add your own sections and format it to suit your needs
+## Brand & direction
 
-TIP: More context isn't always better. It can confuse the LLM. Try and add the most important rules you need
+- **Identity:** ScoreHub, a trusted live-sports platform. Reference feel: ESPN / BBC Sport /
+  Sky Sports / FotMob — calm, editorial, scoreboard-like. Dark theme is the default.
+- **One accent.** The brand accent is ScoreHub cyan (`#00d4ff`, token `--accent`). Use it
+  sparingly: live indicators, active states, primary CTAs, links. Gradients
+  (cyan→green) are reserved for the hero and premium moments — never for chrome/buttons
+  in the nav or cards.
 
-# General guidelines
+## Tokens (never hardcode colors)
 
-Any general rules you want the AI to follow.
-For example:
+Use the CSS variables in `src/styles/theme.css` via Tailwind theme colors:
 
-* Only use absolute positioning when necessary. Opt for responsive and well structured layouts that use flexbox and grid by default
-* Refactor code as you go to keep code clean
-* Keep file sizes small and put helper functions and components in their own files.
+| Token | Tailwind class | Purpose |
+|---|---|---|
+| `--background` | `bg-background` | page background (`#0d1117`) |
+| `--surface` | `bg-surface` | cards, nav, panels (`#161b22`) |
+| `--surface-raised` | `bg-surface-raised` | hover, dropdowns, modals (`#1c2128`) |
+| `--border` | `border-border` | hairline dividers (`rgba(255,255,255,0.08)`) |
+| `--accent` | `text-accent bg-accent border-accent` | ScoreHub cyan `#00d4ff` |
+| `--accent-success` | `text-accent-success …` | "live" indicators, correct picks (`#3fb950`) |
+| `--premium` | `text-premium …` | premium/gold accents only (`#d4a72c`) |
+| text colors | `text-foreground`, `text-muted-foreground` | primary / secondary text |
 
---------------
+Rules:
+- Never write `bg-[#…]`, `text-[#…]`, `border-[#…]` with brand colors — use tokens.
+- No inline `style={{…}}` for colors/shadows. Zero exceptions.
+- Gray text on dark background must keep contrast ≥ 4.5:1 (`text-gray-400` on `#0d1117` is
+  borderline — prefer `text-gray-300` for body copy on dark).
 
-# Design system guidelines
-Rules for how the AI should make generations look like your company's design system
+## Typography
 
-Additionally, if you select a design system to use in the prompt box, you can reference
-your design system's components, tokens, variables and components.
-For example:
+- Headlines: `font-display` (condensed/serif display face). Section headers: uppercase,
+  wide letter-spacing, small size (`text-xs tracking-widest uppercase`).
+- Body/UI: the UI sans (Inter/Manrope stack). Base size 16px.
+- **Scores always use `tabular-nums`** so digits don't jitter while updating.
+- Headings weights: bold for display, medium for UI controls — do not invent weights.
 
-* Use a base font-size of 14px
-* Date formats should always be in the format “Jun 10”
-* The bottom toolbar should only ever have a maximum of 4 items
-* Never use the floating action button with the bottom toolbar
-* Chips should always come in sets of 3 or more
-* Don't use a dropdown if there are 2 or fewer options
+## Components
 
-You can also create sub sections and add more specific details
-For example:
+- Cards: `rounded-lg`, `bg-surface`, `border border-border`, subtle shadow at most.
+  Flat + hairline borders beat glow shadows. No neon drop shadows (`shadow-[#00d4ff]/…`).
+- Buttons: primary = accent bg, dark text, `rounded-lg`; secondary = `bg-surface` +
+  border. No gradient buttons except hero/premium.
+- Live badge: small pill, `bg-accent-success/10 border border-accent-success/30
+  text-accent-success` with a subtle pulsing dot.
+- Team crests: circles with fallback (use `ImageWithFallback`); abbreviation fallbacks
+  uppercase, max 3 letters.
+- Navigation: one primary nav row maximum. Secondary items (settings, account) live in the
+  user menu. Internal links use SPA navigation (`Link`/`useNavigate`) — never
+  `window.location.href`.
 
+## States & behavior
 
-## Button
-The Button component is a fundamental interactive element in our design system, designed to trigger actions or navigate
-users through the application. It provides visual feedback and clear affordances to enhance user experience.
+- Every async section needs loading, error, and empty states; on API failure show cached
+  or demo data rather than a blank screen (existing pattern).
+- Focus states: visible `focus-visible` rings on all interactive elements.
+- Dialogs/modals: trap focus, close on Escape, `aria-modal`, labelled.
+- Tab navigation: real `role="tablist"` / `aria-selected`, or plain links — pick one.
+- No timed popups. No auto-playing modals for marketing.
 
-### Usage
-Buttons should be used for important actions that users need to take, such as form submissions, confirming choices,
-or initiating processes. They communicate interactivity and should have clear, action-oriented labels.
+## Hygiene
 
-### Variants
-* Primary Button
-  * Purpose : Used for the main action in a section or page
-  * Visual Style : Bold, filled with the primary brand color
-  * Usage : One primary button per section to guide users toward the most important action
-* Secondary Button
-  * Purpose : Used for alternative or supporting actions
-  * Visual Style : Outlined with the primary color, transparent background
-  * Usage : Can appear alongside a primary button for less important actions
-* Tertiary Button
-  * Purpose : Used for the least important actions
-  * Visual Style : Text-only with no border, using primary color
-  * Usage : For actions that should be available but not emphasized
--->
+- Keep existing component props/exports when restyling — no demolition.
+- No developer-facing text in production UI (data-source badges, API keys, "demo mode"
+  labels belong in `import.meta.env.DEV` or Settings).
+- No `console.log` in production data paths.
+- Match/score data: prefer the canonical types in `src/app/data/sportsData.ts`; never add
+  a third parallel data model.

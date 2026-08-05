@@ -2,25 +2,6 @@ import React from 'react';
 import { NavLink, useLocation } from 'react-router';
 import { Radio, Target, Crown, Settings, BarChart3, Zap, Trophy } from 'lucide-react';
 
-/**
- * Every top-level app section. Only the public-facing subset below appears in
- * the tab bar — `subscription` and `webhook` are reachable from Settings and
- * by direct URL, and `matches` / `streams` are linked from the footer,
- * exactly like the main branch.
- */
-export type MainTab =
-  | 'dashboard'
-  | 'predictions'
-  | 'results'
-  | 'sure-bets'
-  | 'premium'
-  | 'settings'
-  | 'subscription'
-  | 'webhook'
-  | 'leaderboard'
-  | 'matches'
-  | 'streams';
-
 interface Tab {
   path: string;
   label: string;

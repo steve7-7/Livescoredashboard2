@@ -35,7 +35,7 @@ export function LeaderboardPage() {
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center py-20">
-        <Loader2 className="w-12 h-12 text-[#00d4ff] animate-spin mb-4" />
+        <Loader2 className="w-12 h-12 text-accent animate-spin mb-4" />
         <p className="text-slate-400">Loading leaderboard...</p>
       </div>
     );
@@ -47,15 +47,15 @@ export function LeaderboardPage() {
   return (
     <div className="space-y-8">
       {/* Header */}
-      <div className="bg-gradient-to-r from-[#00d4ff]/20 via-[#0066ff]/20 to-purple-500/20 border border-[#00d4ff]/20 rounded-2xl p-8">
+      <div className="bg-gradient-to-r from-accent/20 via-accent-deep/20 to-purple-500/20 border border-accent/20 rounded-2xl p-8">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-3">
-            <Trophy className="w-8 h-8 text-[#00d4ff]" />
-            <h1 className="text-4xl font-black text-white">Accuracy Leaderboard</h1>
+            <Trophy className="w-8 h-8 text-accent" />
+            <h1 className="section-title text-3xl text-foreground sm:text-4xl">Accuracy Leaderboard</h1>
           </div>
           <div className="text-right">
             <p className="text-sm text-gray-400">Total Predictors</p>
-            <p className="text-3xl font-black text-[#00d4ff]">{leaderboard.length}</p>
+            <p className="text-3xl font-black text-accent">{leaderboard.length}</p>
           </div>
         </div>
         <p className="text-gray-300">Top predictions ranked by accuracy and consistency</p>
@@ -67,7 +67,7 @@ export function LeaderboardPage() {
           onClick={() => setTimeRange('week')}
           className={`px-4 py-2 rounded-lg font-semibold transition-all ${
             timeRange === 'week'
-              ? 'bg-[#00d4ff] text-black'
+              ? 'bg-accent text-black'
               : 'bg-white/5 text-gray-300 hover:bg-white/10'
           }`}
         >
@@ -77,7 +77,7 @@ export function LeaderboardPage() {
           onClick={() => setTimeRange('month')}
           className={`px-4 py-2 rounded-lg font-semibold transition-all ${
             timeRange === 'month'
-              ? 'bg-[#00d4ff] text-black'
+              ? 'bg-accent text-black'
               : 'bg-white/5 text-gray-300 hover:bg-white/10'
           }`}
         >
@@ -87,7 +87,7 @@ export function LeaderboardPage() {
           onClick={() => setTimeRange('allTime')}
           className={`px-4 py-2 rounded-lg font-semibold transition-all ${
             timeRange === 'allTime'
-              ? 'bg-[#00d4ff] text-black'
+              ? 'bg-accent text-black'
               : 'bg-white/5 text-gray-300 hover:bg-white/10'
           }`}
         >
@@ -117,7 +117,7 @@ export function LeaderboardPage() {
             <Users className="w-5 h-5 text-gray-400" />
             Rest of Rankings
           </h2>
-          <Card className="bg-[#161b22] border border-white/5">
+          <Card className="bg-surface border border-white/5">
             <CardContent className="p-0">
               {others.map((entry, idx) => (
                 <LeaderboardRow
@@ -180,7 +180,7 @@ function PodiumCard({ entry, onSelect }: PodiumCardProps) {
           <div className="space-y-2 text-sm">
             <div className="flex items-center justify-between">
               <span className="text-gray-400">Accuracy</span>
-              <span className="font-bold text-lg text-[#00d4ff]">{entry.accuracy.toFixed(1)}%</span>
+              <span className="font-bold text-lg text-accent">{entry.accuracy.toFixed(1)}%</span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-gray-400">Predictions</span>
@@ -218,7 +218,7 @@ function LeaderboardRow({ entry, isLast, onSelect }: LeaderboardRowProps) {
       <div className="flex items-center gap-4 flex-1">
         {/* Rank */}
         <div className="w-10 text-center">
-          <span className="text-lg font-black text-[#00d4ff]">#{entry.rank}</span>
+          <span className="text-lg font-black text-accent">#{entry.rank}</span>
         </div>
 
         {/* Avatar & Name */}
@@ -241,7 +241,7 @@ function LeaderboardRow({ entry, isLast, onSelect }: LeaderboardRowProps) {
         {/* Accuracy */}
         <div className="text-right">
           <p className="text-xs text-gray-400 uppercase tracking-wider">Accuracy</p>
-          <p className="text-xl font-black text-[#00d4ff]">{entry.accuracy.toFixed(1)}%</p>
+          <p className="text-xl font-black text-accent">{entry.accuracy.toFixed(1)}%</p>
         </div>
 
         {/* Correct */}

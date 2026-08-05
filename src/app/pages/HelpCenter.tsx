@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
+import { PageShell } from '../components/ui/PageShell';
 
 interface FAQItem {
   question: string;
@@ -53,11 +54,8 @@ const HelpCenter: React.FC = () => {
   ];
 
   return (
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-16">
-        <h1 className="text-4xl font-black text-white mb-4">Help Center</h1>
-        <p className="text-gray-400 mb-8">Find answers to common questions about ScoreHub</p>
-
-        <div className="space-y-4">
+    <PageShell title="Help Center" subtitle="Find answers to common questions about ScoreHub">
+              <div className="space-y-4">
           {faqs.map((faq, index) => (
             <div
               key={index}
@@ -83,7 +81,7 @@ const HelpCenter: React.FC = () => {
           ))}
         </div>
 
-        <div className="mt-12 bg-gradient-to-r from-[#00d4ff]/10 to-[#0066ff]/10 border border-[#00d4ff]/20 rounded-2xl p-8">
+        <div className="mt-12 bg-gradient-to-r from-accent/10 to-accent-deep/10 border border-accent/20 rounded-2xl p-8">
           <h2 className="text-2xl font-bold text-white mb-4">Still need help?</h2>
           <p className="text-gray-400 mb-6">
             If you couldn't find the answer you're looking for, our support team is here to help. Reach out to us through any of these channels:
@@ -100,7 +98,7 @@ const HelpCenter: React.FC = () => {
             </p>
           </div>
         </div>
-      </div>
+      </PageShell>
   );
 };
 

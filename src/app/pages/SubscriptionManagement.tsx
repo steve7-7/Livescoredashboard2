@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useNavigate } from 'react-router';
 import { supabase } from '@/lib/supabase';
 import { Button, Card, CardContent, CardHeader, CardTitle, Badge } from '../components/ui';
 import { Crown, CreditCard, Trash2, AlertCircle, Clock } from 'lucide-react';
 import { format, addHours } from 'date-fns';
-import type { MainTab } from '../components/sports/TabNavigation';
 
 interface PaymentRecord {
   id: string;
@@ -14,8 +14,9 @@ interface PaymentRecord {
   reference: string;
 }
 
-export function SubscriptionManagement({ setActiveTab }: { setActiveTab: (tab: MainTab) => void }) {
+export function SubscriptionManagement() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [isCancelling, setIsCancelling] = useState(false);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [subscriptionHistory, setSubscriptionHistory] = useState<PaymentRecord[]>([]);
@@ -93,7 +94,7 @@ export function SubscriptionManagement({ setActiveTab }: { setActiveTab: (tab: M
   };
 
   const renewSubscription = () => {
-    setActiveTab('premium');
+    navigate('/premium');
   };
 
   // Calculate remaining time
@@ -104,21 +105,21 @@ export function SubscriptionManagement({ setActiveTab }: { setActiveTab: (tab: M
   return (
     <div className="max-w-4xl mx-auto space-y-10">
       <div>
-        <h1 className="text-3xl font-bold" style={{ color: 'rgba(16, 224, 30, 1)' }}>Subscription Management</h1>
-        <p className="mt-2" style={{ color: 'rgba(255, 255, 255, 1)' }}>Manage your FootyPredict Premium Daily Pass.</p>
+        <h1 className="section-title text-3xl text-accent-success">Subscription Management</h1>
+        <p className="mt-2 text-text-secondary">Manage your ScoreHub Premium Daily Pass.</p>
       </div>
 
       {/* Current Subscription Status */}
       <Card className={`border-2 ${isPremium ? 'border-emerald-400' : 'border-slate-300'}`}>
-        <CardHeader className={`${isPremium ? 'dark:bg-emerald-900/20' : ''}`} style={isPremium ? { backgroundColor: 'rgba(62, 99, 33, 1)' } : {}}>
+        <CardHeader className={`${isPremium ? 'bg-emerald-900/20' : ''}`} style={isPremium ? { backgroundColor: 'rgba(62, 99, 33, 1)' } : {}}>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className={`w-11 h-11 rounded-2xl flex items-center justify-center ${isPremium ? 'bg-emerald-100 dark:bg-emerald-900' : 'bg-slate-100 dark:bg-slate-800'}`}>
+              <div className={`w-11 h-11 rounded-2xl flex items-center justify-center ${isPremium ? 'bg-emerald-900' : 'bg-slate-800'}`}>
                 <Crown className={`w-6 h-6 ${isPremium ? 'text-emerald-600' : 'text-slate-400'}`} />
               </div>
               <div>
-                <CardTitle className="text-xl" style={{ color: 'rgba(255, 255, 255, 1)' }}>{isPremium ? 'Premium Pass Active' : 'No Active Pass'}</CardTitle>
-                <p className="text-sm" style={{ color: 'rgba(255, 255, 255, 0.97)' }}>{isPremium ? 'Expires in 24 hours' : 'Get a 24-hour premium pass'}</p>
+                <CardTitle className="text-xl">{isPremium ? 'Premium Pass Active' : 'No Active Pass'}</CardTitle>
+                <p className="text-sm text-text-secondary">{isPremium ? 'Expires in 24 hours' : 'Get a 24-hour premium pass'}</p>
               </div>
             </div>
             {isPremium && (
@@ -129,43 +130,43 @@ export function SubscriptionManagement({ setActiveTab }: { setActiveTab: (tab: M
 
         {isPremium && (
           <CardContent className="p-6 space-y-6">
-            <div className="grid grid-cols-2 gap-6 p-4 rounded-lg" style={{ backgroundColor: 'rgba(74, 74, 74, 1)' }}>
+            <div className="grid grid-cols-2 gap-6 rounded-lg bg-slate-700/60 p-4">
               <div className="space-y-1">
-                <div className="text-xs" style={{ color: 'rgba(255, 255, 255, 1)' }}>EXPIRES IN</div>
-                <div className="font-semibold text-lg flex items-center gap-2" style={{ color: 'rgba(99, 254, 7, 1)' }}>
-                  <Clock className="w-4 h-4" style={{ color: 'rgba(255, 255, 255, 1)' }} />
+                <div className="text-xs">EXPIRES IN</div>
+                <div className="font-semibold text-lg flex items-center gap-2" text-accent-success>
+                  <Clock className="w-4 h-4" />
                   {remainingHours}h {remainingMinutes}m remaining
                 </div>
-                <div className="text-xs" style={{ color: 'rgba(255, 255, 255, 1)' }}>
+                <div className="text-xs">
                   Ends {format(subscription.expiresAt, 'MMM dd, yyyy • hh:mm a')}
                 </div>
               </div>
               <div className="space-y-1">
-                <div className="text-xs" style={{ color: 'rgba(255, 252, 252, 1)' }}>PASS PRICE</div>
-                <div className="font-semibold text-lg" style={{ color: 'rgba(136, 247, 11, 1)' }}>KSh {subscription.amount}</div>
-                <div className="text-xs" style={{ color: 'rgba(255, 255, 255, 1)' }}>One-time payment</div>
+                <div className="text-xs">PASS PRICE</div>
+                <div className="font-semibold text-lg" text-accent-success>KSh {subscription.amount}</div>
+                <div className="text-xs">One-time payment</div>
               </div>
             </div>
 
-            <div className="p-4 rounded-xl text-sm" style={{ backgroundColor: 'rgba(255, 255, 255, 1)' }}>
-              <div className="flex justify-between py-2 border-b border-slate-200 dark:border-slate-700">
-                <span style={{ color: 'rgba(0, 0, 0, 1)' }}>Payment Method</span>
-                <span className="font-medium" style={{ color: 'rgba(0, 0, 0, 1)' }}>{subscription.paymentMethod}</span>
+            <div className="rounded-xl border border-border bg-surface p-4 text-sm">
+              <div className="flex justify-between py-2 border-b border-slate-700">
+                <span>Payment Method</span>
+                <span className="font-medium">{subscription.paymentMethod}</span>
               </div>
-              <div className="flex justify-between py-2 border-b border-slate-200 dark:border-slate-700">
-                <span style={{ color: 'rgba(0, 0, 0, 1)' }}>Started On</span>
-                <span className="font-medium" style={{ color: 'rgba(0, 0, 0, 1)' }}>{format(subscription.startedAt, 'MMMM dd, yyyy • hh:mm a')}</span>
+              <div className="flex justify-between py-2 border-b border-slate-700">
+                <span>Started On</span>
+                <span className="font-medium">{format(subscription.startedAt, 'MMMM dd, yyyy • hh:mm a')}</span>
               </div>
               <div className="flex justify-between py-2">
-                <span style={{ color: 'rgba(0, 0, 0, 1)' }}>Reference</span>
-                <span className="font-mono text-xs bg-white dark:bg-slate-800 px-3 py-1 rounded" style={{ color: 'rgba(0, 0, 0, 1)' }}>{subscription.reference}</span>
+                <span>Reference</span>
+                <span className="rounded bg-slate-800 px-3 py-1 font-mono text-xs text-accent">{subscription.reference}</span>
               </div>
             </div>
 
             <div className="flex gap-3">
               <Button 
                 variant="outline" 
-                className="flex-1 text-red-600 border-red-200 hover:bg-red-50"
+                className="flex-1 border-red-800 text-red-400 hover:bg-red-900/20"
                 onClick={() => setShowCancelConfirm(true)}
               >
                 <Trash2 className="w-4 h-4 mr-2" /> Deactivate
@@ -201,7 +202,7 @@ export function SubscriptionManagement({ setActiveTab }: { setActiveTab: (tab: M
             {loadingHistory ? (
               <p className="text-sm text-slate-500 text-center py-6">Loading payment history...</p>
             ) : historyError ? (
-              <div className="flex items-center gap-2 text-sm text-amber-600 dark:text-amber-400 py-6">
+              <div className="flex items-center gap-2 text-sm text-amber-400 py-6">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{historyError}</span>
               </div>
@@ -209,9 +210,9 @@ export function SubscriptionManagement({ setActiveTab }: { setActiveTab: (tab: M
               <p className="text-sm text-slate-500 text-center py-6">No payment history yet.</p>
             ) : (
               subscriptionHistory.map((payment) => (
-                <div key={payment.id} className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4 last:border-0 last:pb-0">
+                <div key={payment.id} className="flex items-center justify-between border-b border-slate-800 pb-4 last:border-0 last:pb-0">
                   <div className="flex items-center gap-4">
-                    <div className="w-9 h-9 bg-emerald-100 dark:bg-emerald-900 rounded-2xl flex items-center justify-center text-emerald-600">
+                    <div className="w-9 h-9 bg-emerald-900 rounded-2xl flex items-center justify-center text-emerald-600">
                       <CreditCard className="w-4 h-4" />
                     </div>
                     <div>
@@ -238,12 +239,12 @@ export function SubscriptionManagement({ setActiveTab }: { setActiveTab: (tab: M
               <AlertCircle className="w-12 h-12 text-red-500 mx-auto" />
               <div>
                 <h3 className="text-xl font-bold mb-2">End Premium Pass Early?</h3>
-                <p className="text-slate-600 dark:text-slate-400 text-sm">
+                <p className="text-slate-400 text-sm">
                   Your 24-hour premium access will stop immediately. You can always purchase a new pass later.
                 </p>
               </div>
 
-              <div className="bg-amber-50 dark:bg-amber-900/30 p-4 rounded-xl text-left text-sm">
+              <div className="bg-amber-900/30 p-4 rounded-xl text-left text-sm">
                 Your pass currently has <span className="font-semibold">{remainingHours}h {remainingMinutes}m</span> remaining out of 24 hours.
               </div>
 

@@ -9,14 +9,14 @@ const TopScorers: React.FC = () => {
         {/* Section header */}
         <div className="mb-8">
           <h2 className="text-2xl font-bold text-white flex items-center gap-3 mb-2">
-            <Target className="w-6 h-6 text-[#00d4ff]" />
+            <Target className="w-6 h-6 text-accent" />
             Top Scorers
           </h2>
           <p className="text-gray-500 text-sm">Leading goal scorers across all leagues</p>
         </div>
 
         {/* Leaderboard */}
-        <div className="bg-[#161b22] border border-white/5 rounded-xl overflow-hidden">
+        <div className="bg-surface border border-white/5 rounded-xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
@@ -32,7 +32,7 @@ const TopScorers: React.FC = () => {
                 {topScorers.map((scorer, i) => (
                   <tr key={scorer.id} className="border-b border-white/5 hover:bg-white/5 transition-all">
                     <td className="px-6 py-4">
-                      <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#00d4ff]/20 text-[#00d4ff] font-bold text-sm">
+                      <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-accent/20 text-accent font-bold text-sm">
                         {i + 1}
                       </span>
                     </td>

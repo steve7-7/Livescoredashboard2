@@ -2,6 +2,13 @@
 
 Use this checklist when moving each RapidAPI integration behind a dedicated Supabase Edge Function. Keep RapidAPI secrets server-side and preserve the response shapes and fallbacks currently expected by the client.
 
+> **Phase 3 status (2026-08-03):** the browser no longer holds any RapidAPI key and no
+> longer routes through public CORS proxies. All client API calls go to the `rapidapi`
+> edge function (`service=` param) with server-side `RAPIDAPI_*` secrets. The Express
+> `server/` was retired. **Action required: rotate every key that was ever committed**
+> (the old `.env`, the `pk_live_…` Paystack fallback in `PremiumUpgrade.tsx`, and the
+> curl example in `SlideResults.tsx`) — they are compromised by git history.
+
 ## Function and secret mapping
 
 - [ ] `supabase/functions/football-predictions/index.ts`
@@ -20,8 +27,14 @@ Use this checklist when moving each RapidAPI integration behind a dedicated Supa
 - [ ] `supabase/functions/betigolo-history/index.ts`
   - Upstream: `betigolo-tips.p.rapidapi.com`
   - Secret: `RAPIDAPI_BETIGOLO_TIPS_KEY`
-  - Replace `server/routes/betigolo-history.ts` and `server/src/routes/betigolo-history.ts` callers.
+  - Replace `server/routes/betigolo-history.ts` and `server/src/routes/betigolo-history.ts` callers (both retired with `server/` in Phase 3).
   - Preserve `demoHistory` and `{ data | history | predictions | results | matches | sample }` parsing.
+
+- [ ] `supabase/functions/rapidapi/index.ts` (the single live proxy — Phase 3)
+  - Upstreams: football-predictions, betigolo (sample + history), sure-bets, allsports (live matches)
+  - Secrets: `RAPIDAPI_FOOTBALL_PREDICTIONS_KEY`, `RAPIDAPI_BETIGOLO_PREDICTIONS_KEY`, `RAPIDAPI_BETIGOLO_TIPS_KEY`, `RAPIDAPI_TODAY_FOOTBALL_PREDICTION_KEY`, `RAPIDAPI_ALLSPORTS_KEY`
+  - In-memory TTL cache per service (live = 30s, other = 5min+).
+
 
 - [ ] `supabase/functions/sure-bets/index.ts`
   - Upstream: `today-football-prediction.p.rapidapi.com`

@@ -1,12 +1,10 @@
 import React from 'react';
+import { PageShell } from '../components/ui/PageShell';
 
 const PrivacyPolicy: React.FC = () => {
   return (
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-16">
-        <h1 className="text-4xl font-black text-white mb-8">Privacy Policy</h1>
-        <p className="text-gray-400 text-sm mb-8">Last updated: January 2026</p>
-
-        <div className="space-y-8">
+    <PageShell title="Privacy Policy" subtitle="Last updated: January 2026">
+              <div className="space-y-8">
           <section>
             <h2 className="text-2xl font-bold text-white mb-4">1. Introduction</h2>
             <p className="text-gray-300 leading-relaxed">
@@ -74,7 +72,7 @@ const PrivacyPolicy: React.FC = () => {
             </p>
           </section>
         </div>
-      </div>
+      </PageShell>
   );
 };
 
