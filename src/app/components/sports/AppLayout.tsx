@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import { LiveMatch, standings, Sport } from '@/app/data/sportsData';
 import Header from './Header';
 import Breadcrumb from './Breadcrumb';
@@ -16,7 +17,7 @@ import TransfersFeed from './TransfersFeed';
 import Footer from './Footer';
 import BackToTop from './BackToTop';
 import { useScoreSimulator } from './ScoreSimulator';
-import { Wifi, WifiOff, Loader2, Database, Radio, Crown, Sparkles, ArrowRight, Check, X } from 'lucide-react';
+import { Wifi, WifiOff, Loader2, Database, Radio, Crown, Sparkles, ArrowRight, Check, X, Home } from 'lucide-react';
 import { useAuth } from '@/app/context/AuthContext';
 import { PredictionsList } from '@/app/pages/PredictionsList';
 import { PremiumUpgrade } from '@/app/pages/PremiumUpgrade';
@@ -24,6 +25,10 @@ import { LeaderboardPage } from '@/app/components/LeaderboardPage';
 import { Settings } from '@/app/pages/Settings';
 import { WebhookSimulator } from '@/app/pages/WebhookSimulator';
 import { SubscriptionManagement } from '@/app/pages/SubscriptionManagement';
+import { MatchDetail } from '@/app/components/MatchDetail';
+import { MatchCenter } from '@/app/pages/MatchCenter';
+import { StreamsPage } from '@/app/pages/StreamsPage';
+import { LiveTickerStrip } from '../LiveTickerStrip';
 import { SlideResults } from '../SlideResults';
 import { RecentResultsSlider } from '../RecentResultsSlider';
 import { SureBets } from './SureBets';
@@ -62,42 +67,116 @@ const informationalPages: Record<InformationalPage, React.ComponentType<Informat
   accessibility: AccessibilityStatement,
 };
 
+/** URL path for every main tab — the single source of truth for in-app navigation. */
+const tabRoutes: Record<MainTab, string> = {
+  dashboard: '/',
+  predictions: '/predictions',
+  results: '/results',
+  'sure-bets': '/sure-bets',
+  leaderboard: '/leaderboard',
+  premium: '/premium',
+  settings: '/settings',
+  subscription: '/subscription',
+  webhook: '/webhook',
+  matches: '/matches',
+  streams: '/streams',
+};
+
+/** Normalise a browser path: strip trailing slashes (except root) and lowercase it. */
+const normalizePath = (pathname: string): string => {
+  const trimmed = pathname.replace(/\/+$/, '') || '/';
+  return trimmed.toLowerCase();
+};
+
+/** Sports that have deep-linkable filter URLs ("/sport/football", ...). */
+const SPORT_ROUTES: ReadonlyArray<Exclude<Sport, 'all'>> = ['football', 'basketball', 'soccer', 'baseball', 'tennis'];
+
+/** Extra paths that render the dashboard tab (kept for sitemap/back-compat). */
+const DASHBOARD_ALIASES: readonly string[] = ['/live-scores'];
+
 const AppLayout: React.FC = () => {
-  const [activeSport, setActiveSport] = useState<Sport>('all');
+  const [sportSelection, setSportSelection] = useState<Sport>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedMatch, setSelectedMatch] = useState<LiveMatch | null>(null);
-  const [activeTab, setActiveTab] = useState<MainTab>('dashboard');
-  const [activePage, setActivePage] = useState<InformationalPage | null>(null);
   const [showPricingPopup, setShowPricingPopup] = useState(false);
+
+  const location = useLocation();
+  const navigate = useNavigate();
+  const path = useMemo(() => normalizePath(location.pathname), [location.pathname]);
+
+  // Derive what to render from the URL so every page is addressable, shareable,
+  // and works with the browser back/forward buttons.
+  const infoKey = path.slice(1) as InformationalPage;
+  const activePage: InformationalPage | null = infoKey in informationalPages ? infoKey : null;
+
+  // Deep-linkable sport filters: "/sport/football" -> dashboard filtered to football.
+  const sportMatch = path.match(/^\/sport\/([a-z]+)$/);
+  const sportFromPath: Sport | null =
+    sportMatch && (SPORT_ROUTES as string[]).includes(sportMatch[1]) ? (sportMatch[1] as Sport) : null;
+  const isDashboardRoute = sportFromPath !== null || path === '/' || DASHBOARD_ALIASES.includes(path);
+
+  const activeSport: Sport = sportFromPath ?? sportSelection;
+
+  const activeTab: MainTab = useMemo(() => {
+    if (activePage) return 'dashboard';
+    const match = (Object.entries(tabRoutes) as Array<[MainTab, string]>).find(
+      ([tab, route]) => tab !== 'dashboard' && route === path
+    );
+    return match ? match[0] : 'dashboard';
+  }, [activePage, path]);
+
+  const isMatchDetailRoute = /^\/match\/[^/]+$/.test(path);
+  const isKnownRoute =
+    activePage !== null ||
+    isMatchDetailRoute ||
+    sportFromPath !== null ||
+    DASHBOARD_ALIASES.includes(path) ||
+    (Object.values(tabRoutes) as string[]).includes(path);
 
   const { user, loading: authLoading } = useAuth();
   const { matches: simulatedMatches, source, loading, error } = useScoreSimulator();
 
-  /** Navigate to an informational page from a "/path" style href (SPA, no reload). */
-  const navigateToPage = (href: string) => {
-    const key = href.replace(/^\//, '') as InformationalPage;
-    if (key in informationalPages) {
-      setActivePage(key);
-      setSelectedMatch(null);
-      window.scrollTo(0, 0);
+  /** Change the sport filter; on dashboard routes this also updates the URL. */
+  const setActiveSport = (sport: Sport) => {
+    setSportSelection(sport);
+    if (isDashboardRoute) {
+      const target = sport === 'all' ? '/' : `/sport/${sport}`;
+      if (target !== path) navigate(target);
     }
   };
 
-  /** Return to the dashboard (clears any informational page). */
+  /** Navigate to an in-app page from a "/path" style href. */
+  const navigateToPage = (href: string) => {
+    const key = href.replace(/^\//, '') as InformationalPage;
+    if (key in informationalPages) {
+      setSelectedMatch(null);
+      navigate(`/${key}`);
+      return;
+    }
+    // Any other known app path (tabs, match center, streams, ...).
+    if (Object.values(tabRoutes).includes(normalizePath(href))) {
+      setSelectedMatch(null);
+      navigate(href);
+    }
+  };
+
+  /** Return to the dashboard. */
   const goHome = () => {
-    setActivePage(null);
-    setActiveTab('dashboard');
     setSelectedMatch(null);
-    window.scrollTo(0, 0);
+    setSportSelection('all');
+    navigate('/');
   };
 
   /** Switch main tab (leaves informational pages back into the dashboard flow). */
-  const handleTabChange = (tab: MainTab) => {
-    setActiveTab(tab);
-    setActivePage(null);
+  const setActiveTab = (tab: MainTab) => {
     setSelectedMatch(null);
-    window.scrollTo(0, 0);
+    navigate(tabRoutes[tab]);
   };
+
+  // Scroll to top whenever the URL changes (covers back/forward navigation too).
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [path]);
 
   useEffect(() => {
     if (authLoading || user?.plan === 'premium') return;
@@ -112,6 +191,11 @@ const AppLayout: React.FC = () => {
       return;
     }
 
+    if (sportFromPath !== null || DASHBOARD_ALIASES.includes(path)) {
+      setPageMeta('liveScores');
+      return;
+    }
+
     const pageKey = activeTab === 'dashboard'
       ? 'home'
       : activeTab === 'sure-bets'
@@ -119,7 +203,37 @@ const AppLayout: React.FC = () => {
         : activeTab;
 
     setPageMeta(pageKey);
-  }, [activePage, activeTab]);
+  }, [activePage, activeTab, sportFromPath, path]);
+
+  // Standalone match detail page ("/match/:id").
+  if (isMatchDetailRoute) {
+    return (
+      <div className="min-h-screen bg-[#0d1117] text-white">
+        <MatchDetail />
+      </div>
+    );
+  }
+
+  // 404 for any unknown URL.
+  if (!isKnownRoute) {
+    return (
+      <div className="min-h-screen bg-[#0d1117] text-white flex flex-col items-center justify-center px-4 text-center">
+        <h1 className="text-6xl font-extrabold bg-gradient-to-r from-[#00d4ff] to-[#00ff88] bg-clip-text text-transparent">404</h1>
+        <p className="mt-4 text-lg font-semibold text-white">Page not found</p>
+        <p className="mt-2 max-w-md text-sm text-gray-400">
+          The page <span className="font-mono text-[#00d4ff]">{location.pathname}</span> doesn&apos;t exist or may have been moved.
+        </p>
+        <button
+          type="button"
+          onClick={goHome}
+          className="mt-6 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#00d4ff] to-[#00ff88] px-5 py-2.5 text-sm font-bold text-[#0d1117] shadow-lg shadow-[#00d4ff]/20 transition-transform hover:scale-[1.02] active:scale-[0.98]"
+        >
+          <Home className="h-4 w-4" />
+          Back to Live Scores
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#0d1117] text-white">
@@ -134,8 +248,8 @@ const AppLayout: React.FC = () => {
         {/* Breadcrumb Navigation */}
         <Breadcrumb activeTab={activeTab} activeSport={activeSport} activePage={activePage} onHome={goHome} />
 
-        {/* Main tab nav */}
-        <TabNavigation activeTab={activeTab} onChange={handleTabChange} />
+        {/* Main tab nav (derives its active tab from the URL; informational pages show no active tab) */}
+        <TabNavigation />
 
         {activePage ? (
           React.createElement(informationalPages[activePage], { onNavigate: navigateToPage })
@@ -214,6 +328,7 @@ const AppLayout: React.FC = () => {
 
             <RecentResultsSlider />
             <LiveMatchTicker matches={simulatedMatches} onMatchClick={setSelectedMatch} />
+            <LiveTickerStrip />
 
             <HeroSection featuredMatches={simulatedMatches} onMatchClick={setSelectedMatch} />
             <StatsBar />
@@ -250,6 +365,10 @@ const AppLayout: React.FC = () => {
             <LeaderboardPage />
           </div>
         )}
+
+        {activeTab === 'matches' && <MatchCenter />}
+
+        {activeTab === 'streams' && <StreamsPage />}
 
         {activeTab === 'premium' && (
           <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">

@@ -144,6 +144,24 @@ const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
           <div>
             <h4 className="text-white font-semibold text-sm mb-4">Sports</h4>
             <ul className="space-y-2.5">
+              <li>
+                <button
+                  type="button"
+                  onClick={() => onNavigate?.('/matches')}
+                  className="text-gray-500 text-sm hover:text-[#00d4ff] transition-colors"
+                >
+                  Match Center
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => onNavigate?.('/streams')}
+                  className="text-gray-500 text-sm hover:text-[#00d4ff] transition-colors"
+                >
+                  Live Streams
+                </button>
+              </li>
               {links.sports.map((link) => (
                 <li key={link}>
                   <button

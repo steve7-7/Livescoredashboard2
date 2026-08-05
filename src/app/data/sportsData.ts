@@ -249,3 +249,23 @@ export const featuredMatchStats = {
     { time: '72\'', event: 'Yellow Card', team: 'home', player: 'R. Dias', detail: 'Handball' },
   ],
 };
+
+/**
+ * Every team name that appears anywhere in the app's data (live matches,
+ * upcoming matches, top scorers) — used by the favorite-teams picker.
+ */
+export function getKnownTeams(): string[] {
+  const teams = new Set<string>();
+  for (const match of liveMatches) {
+    teams.add(match.homeTeam);
+    teams.add(match.awayTeam);
+  }
+  for (const match of upcomingMatches) {
+    teams.add(match.homeTeam);
+    teams.add(match.awayTeam);
+  }
+  for (const scorer of topScorers) {
+    teams.add(scorer.team);
+  }
+  return Array.from(teams).sort((a, b) => a.localeCompare(b));
+}

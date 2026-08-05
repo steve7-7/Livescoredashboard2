@@ -8,6 +8,7 @@ import {
   Copy, Check, Server, Globe, Database, FileJson, AlertTriangle,
   ShieldCheck, Target, Clock
 } from 'lucide-react';
+import type { MainTab } from './sports/TabNavigation';
 
 interface ResultDisplay {
   id: string;
@@ -32,7 +33,7 @@ interface ResultDisplay {
 
 const EMPTY: ResultDisplay[] = [];
 
-export function SlideResults({ setActiveTab }: { setActiveTab: (tab: string) => void }) {
+export function SlideResults({ setActiveTab }: { setActiveTab: (tab: MainTab) => void }) {
   const { user } = useAuth();
   const [slide, setSlide] = useState(0);
   const [filter, setFilter] = useState<'all' | 'win' | 'loss'>('all');

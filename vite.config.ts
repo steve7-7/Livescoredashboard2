@@ -45,6 +45,11 @@ export default defineConfig({
     },
   },
 
+  server: {
+    // Allow the Arena live-preview host (and any other remote dev host)
+    allowedHosts: true,
+  },
+
   // File types to support raw imports. Never add .css, .tsx, or .ts files to this.
   assetsInclude: ['**/*.svg', '**/*.csv'],
 })

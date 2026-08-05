@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { Button, Card, CardContent, CardHeader, CardTitle, Badge } from '../components/ui';
 import { Crown, CreditCard, Trash2, AlertCircle, Clock } from 'lucide-react';
 import { format, addHours } from 'date-fns';
+import type { MainTab } from '../components/sports/TabNavigation';
 
 interface PaymentRecord {
   id: string;
@@ -13,7 +14,7 @@ interface PaymentRecord {
   reference: string;
 }
 
-export function SubscriptionManagement({ setActiveTab }: { setActiveTab: (tab: string) => void }) {
+export function SubscriptionManagement({ setActiveTab }: { setActiveTab: (tab: MainTab) => void }) {
   const { user } = useAuth();
   const [isCancelling, setIsCancelling] = useState(false);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);

@@ -50,6 +50,15 @@ const Breadcrumb: React.FC<BreadcrumbProps> = ({ activeTab, activeSport, activeP
       case 'results':
         breadcrumbs.push({ label: 'Results & Performance' });
         break;
+      case 'sure-bets':
+        breadcrumbs.push({ label: 'Sure Bets' });
+        break;
+      case 'matches':
+        breadcrumbs.push({ label: 'Match Center' });
+        break;
+      case 'streams':
+        breadcrumbs.push({ label: 'Live Streams' });
+        break;
       case 'leaderboard':
         breadcrumbs.push({ label: 'Leaderboard' });
         break;

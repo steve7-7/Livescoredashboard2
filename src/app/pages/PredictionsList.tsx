@@ -7,10 +7,11 @@ import { getPredictions, getFederations, getMarkets, normalizeApiPrediction } fr
 import { RefreshCw, WifiOff, Wifi, Calendar, Globe2, Filter, Target, Code, Copy, Check, TrendingUp } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useSavedPredictions } from '../hooks/useSavedPredictions';
+import type { MainTab } from '../components/sports/TabNavigation';
 
 type PredictionT = typeof MOCK_PREDICTIONS[number] & { source?: 'mock' | 'live-api'; federation?: string; market?: string; status?: string };
 
-export function PredictionsList({ setActiveTab }: { setActiveTab: (tab: string) => void }) {
+export function PredictionsList({ setActiveTab }: { setActiveTab: (tab: MainTab) => void }) {
   const { user } = useAuth();
   const { savedPredictions } = useSavedPredictions();
   const [filter, setFilter] = useState<'all' | 'free' | 'premium' | 'live'>('all');

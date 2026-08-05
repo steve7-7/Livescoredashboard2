@@ -1,50 +1,86 @@
 import React from 'react';
-import { Radio, Target, Crown, Settings, Webhook, CreditCard, BarChart3, Zap, Trophy } from 'lucide-react';
+import { NavLink, useLocation } from 'react-router';
+import { Radio, Target, Crown, Settings, BarChart3, Zap, Trophy } from 'lucide-react';
 
-export type MainTab = 'dashboard' | 'predictions' | 'results' | 'sure-bets' | 'premium' | 'settings' | 'subscription' | 'webhook' | 'leaderboard';
+/**
+ * Every top-level app section. Only the public-facing subset below appears in
+ * the tab bar — `subscription` and `webhook` are reachable from Settings and
+ * by direct URL, and `matches` / `streams` are linked from the footer,
+ * exactly like the main branch.
+ */
+export type MainTab =
+  | 'dashboard'
+  | 'predictions'
+  | 'results'
+  | 'sure-bets'
+  | 'premium'
+  | 'settings'
+  | 'subscription'
+  | 'webhook'
+  | 'leaderboard'
+  | 'matches'
+  | 'streams';
 
 interface Tab {
-  key: MainTab;
+  path: string;
   label: string;
   icon: React.ReactNode;
+  end?: boolean;
 }
 
 const TABS: Tab[] = [
-  { key: 'dashboard', label: 'Live Scores', icon: <Radio className="w-4 h-4" /> },
-  { key: 'predictions', label: 'Predictions', icon: <Target className="w-4 h-4" /> },
-  { key: 'results', label: 'Results', icon: <BarChart3 className="w-4 h-4" /> },
-  { key: 'sure-bets', label: 'Sure Bets', icon: <Zap className="w-4 h-4" /> },
-  { key: 'leaderboard', label: 'Leaderboard', icon: <Trophy className="w-4 h-4" /> },
-  { key: 'premium', label: 'Premium', icon: <Crown className="w-4 h-4" /> },
-  { key: 'subscription', label: 'Subscription', icon: <CreditCard className="w-4 h-4" /> },
-  { key: 'settings', label: 'Settings', icon: <Settings className="w-4 h-4" /> },
-  { key: 'webhook', label: 'Webhook', icon: <Webhook className="w-4 h-4" /> },
+  { path: '/', label: 'Live Scores', icon: <Radio className="w-4 h-4" />, end: true },
+  { path: '/predictions', label: 'Predictions', icon: <Target className="w-4 h-4" /> },
+  { path: '/results', label: 'Results', icon: <BarChart3 className="w-4 h-4" /> },
+  { path: '/sure-bets', label: 'Sure Bets', icon: <Zap className="w-4 h-4" /> },
+  { path: '/leaderboard', label: 'Leaderboard', icon: <Trophy className="w-4 h-4" /> },
+  { path: '/premium', label: 'Premium', icon: <Crown className="w-4 h-4" /> },
+  { path: '/settings', label: 'Settings', icon: <Settings className="w-4 h-4" /> },
 ];
 
-interface TabNavigationProps {
-  activeTab: MainTab;
-  onChange: (tab: MainTab) => void;
-}
+const TabLink: React.FC<Tab> = ({ path, label, icon, end }) => {
+  const location = useLocation();
+  const isActive = end ? location.pathname === path : location.pathname.startsWith(path);
 
-const TabNavigation: React.FC<TabNavigationProps> = ({ activeTab, onChange }) => {
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
-      <div className="flex gap-2 p-1.5 border border-white/10 rounded-2xl w-auto overflow-x-auto backdrop-blur-sm self-stretch" style={{ backgroundColor: 'rgba(158, 86, 16, 1)', textShadow: '1px 1px 3px rgba(0, 0, 0, 1)' }}>
-        {TABS.map((tab) => (
-          <button
-            key={tab.key}
-            onClick={() => onChange(tab.key)}
-            className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold transition-all whitespace-nowrap ${
-              activeTab === tab.key
-                ? 'bg-gradient-to-r from-[#00d4ff] to-[#00ff88] text-[#0d1117] shadow-lg shadow-[#00d4ff]/30'
-                : 'text-gray-300 hover:text-white hover:bg-white/10'
-            }`}
-          >
-            {tab.icon}
-            {tab.label}
-          </button>
+    <NavLink
+      to={path}
+      end={end}
+      role="tab"
+      aria-selected={isActive}
+      className={`flex items-center gap-2 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+        isActive ? 'bg-accent text-background' : 'text-text-secondary hover:bg-surface-raised hover:text-foreground'
+      }`}
+    >
+      {icon}
+      {label}
+    </NavLink>
+  );
+};
+
+const TabNavigation: React.FC = () => {
+  // Arrow-key navigation between tabs (WAI-ARIA tabs pattern)
+  const onKeyDown = (e: React.KeyboardEvent, index: number) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    const max = TABS.length - 1;
+    let next = index;
+    if (e.key === 'ArrowRight') next = index === max ? 0 : index + 1;
+    else if (e.key === 'ArrowLeft') next = index === 0 ? max : index - 1;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = max;
+    document.querySelector<HTMLAnchorElement>(`a[href="${TABS[next].path}"]`)?.focus();
+  };
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 pb-6 sm:px-6">
+      <nav role="tablist" aria-label="Main sections" className="flex gap-1 self-stretch overflow-x-auto rounded-xl border border-border bg-surface p-1.5">
+        {TABS.map((tab, index) => (
+          <span key={tab.path} onKeyDown={(e) => onKeyDown(e, index)}>
+            <TabLink {...tab} />
+          </span>
         ))}
-      </div>
+      </nav>
     </div>
   );
 };
