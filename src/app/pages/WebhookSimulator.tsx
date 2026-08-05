@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { ApiStatus } from '../components/ApiStatus';
 import { CreditCard, Send, CheckCircle, AlertCircle, Code } from 'lucide-react';
 
 export function WebhookSimulator() {
@@ -11,7 +12,14 @@ export function WebhookSimulator() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<{ success: boolean; message: string } | null>(null);
 
-  if (!user) return null;
+  // The API status panel is useful even when signed out (it's a dev tool page).
+  if (!user) {
+    return (
+      <div className="space-y-6 max-w-4xl">
+        <ApiStatus />
+      </div>
+    );
+  }
 
   const handleSimulateWebhook = async () => {
     setLoading(true);
@@ -70,6 +78,8 @@ export function WebhookSimulator() {
 
   return (
     <div className="space-y-6 max-w-4xl">
+      {/* Live integration health checks (backend, API key, streams, highlights) */}
+      <ApiStatus />
       <div>
         <h1 className="section-title text-2xl text-foreground">Webhook Simulator</h1>
         <p className="text-slate-400 mt-1">Test the Paystack webhook integration with your account.</p>

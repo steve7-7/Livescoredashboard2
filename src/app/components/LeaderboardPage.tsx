@@ -1,14 +1,36 @@
 import { useState } from 'react';
-import { useLeaderboard, LeaderboardFilters } from '../hooks/useLeaderboard';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
+import { useLeaderboard, LeaderboardEntry } from '../hooks/useLeaderboard';
+import { useAuth } from '../context/AuthContext';
+import { PredictorProfile } from './PredictorProfile';
 import { Card, CardContent } from './ui/card';
-import { Loader2, TrendingUp, Flame, Medal, Trophy, ArrowUp, Users } from 'lucide-react';
+import { Loader2, TrendingUp, Flame, Trophy, Users } from 'lucide-react';
+
+/** Medal emoji for the podium ranks (shared by LeaderboardPage and PodiumCard). */
+const getMedalIcon = (rank: number) => {
+  if (rank === 1) return '🥇';
+  if (rank === 2) return '🥈';
+  if (rank === 3) return '🥉';
+  return null;
+};
 
 export function LeaderboardPage() {
   const [timeRange, setTimeRange] = useState<'week' | 'month' | 'allTime'>('week');
-  const [filters] = useState<LeaderboardFilters>({ timeRange });
+  const [selectedPredictor, setSelectedPredictor] = useState<LeaderboardEntry | null>(null);
+  const { user } = useAuth();
 
-  const { leaderboard, loading, error, refetch } = useLeaderboard(filters);
+  // Pass the filter directly so changing the time range refetches the data.
+  const { leaderboard, loading, error } = useLeaderboard({ timeRange });
+
+  // Predictor profile view (click any predictor to open it; data already loaded).
+  if (selectedPredictor) {
+    return (
+      <PredictorProfile
+        predictor={selectedPredictor}
+        onBack={() => setSelectedPredictor(null)}
+        isPremiumUser={user?.plan === 'premium'}
+      />
+    );
+  }
 
   if (loading) {
     return (
@@ -21,13 +43,6 @@ export function LeaderboardPage() {
 
   const topThree = leaderboard.slice(0, 3);
   const others = leaderboard.slice(3);
-
-  const getMedalIcon = (rank: number) => {
-    if (rank === 1) return '🥇';
-    if (rank === 2) return '🥈';
-    if (rank === 3) return '🥉';
-    return null;
-  };
 
   return (
     <div className="space-y-8">
@@ -90,7 +105,7 @@ export function LeaderboardPage() {
       {topThree.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {topThree.map((entry) => (
-            <PodiumCard key={entry.predictorId} entry={entry} />
+            <PodiumCard key={entry.predictorId} entry={entry} onSelect={setSelectedPredictor} />
           ))}
         </div>
       )}
@@ -105,7 +120,12 @@ export function LeaderboardPage() {
           <Card className="bg-surface border border-white/5">
             <CardContent className="p-0">
               {others.map((entry, idx) => (
-                <LeaderboardRow key={entry.predictorId} entry={entry} isLast={idx === others.length - 1} />
+                <LeaderboardRow
+                  key={entry.predictorId}
+                  entry={entry}
+                  isLast={idx === others.length - 1}
+                  onSelect={setSelectedPredictor}
+                />
               ))}
             </CardContent>
           </Card>
@@ -122,10 +142,11 @@ export function LeaderboardPage() {
 }
 
 interface PodiumCardProps {
-  entry: typeof useLeaderboard extends (...args: any[]) => infer R ? R['leaderboard'][number] : never;
+  entry: LeaderboardEntry;
+  onSelect?: (entry: LeaderboardEntry) => void;
 }
 
-function PodiumCard({ entry }: PodiumCardProps) {
+function PodiumCard({ entry, onSelect }: PodiumCardProps) {
   const bgColor =
     entry.rank === 1
       ? 'bg-gradient-to-br from-yellow-500/20 to-orange-500/20 border-yellow-500/30'
@@ -134,7 +155,10 @@ function PodiumCard({ entry }: PodiumCardProps) {
       : 'bg-gradient-to-br from-orange-600/20 to-orange-700/20 border-orange-600/30';
 
   return (
-    <Card className={`${bgColor} border-2 relative overflow-hidden`}>
+    <Card
+      className={`${bgColor} border-2 relative overflow-hidden cursor-pointer transition-transform hover:scale-[1.02]`}
+      onClick={() => onSelect?.(entry)}
+    >
       <CardContent className="p-6">
         <div className="relative z-10">
           {/* Rank Badge */}
@@ -178,14 +202,16 @@ function PodiumCard({ entry }: PodiumCardProps) {
 }
 
 interface LeaderboardRowProps {
-  entry: typeof useLeaderboard extends (...args: any[]) => infer R ? R['leaderboard'][number] : never;
+  entry: LeaderboardEntry;
   isLast: boolean;
+  onSelect?: (entry: LeaderboardEntry) => void;
 }
 
-function LeaderboardRow({ entry, isLast }: LeaderboardRowProps) {
+function LeaderboardRow({ entry, isLast, onSelect }: LeaderboardRowProps) {
   return (
     <div
-      className={`flex items-center justify-between p-4 hover:bg-white/5 transition-colors ${
+      onClick={() => onSelect?.(entry)}
+      className={`flex items-center justify-between p-4 hover:bg-white/5 transition-colors cursor-pointer ${
         !isLast ? 'border-b border-white/5' : ''
       }`}
     >

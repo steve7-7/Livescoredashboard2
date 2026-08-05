@@ -1,14 +1,22 @@
-import { useSearchParams } from 'react-router';
+import { useLocation, useSearchParams } from 'react-router';
 import { Sport } from '@/app/data/sportsData';
 
+const PATH_SPORTS = ['football', 'basketball', 'soccer', 'baseball', 'tennis'] as const;
+
 /**
- * URL-driven sport filter + search (e.g. /?sport=football&q=arsenal).
- * Shareable filters that survive reloads and the back button.
+ * URL-driven sport filter + search (e.g. /?sport=football&q=arsenal or the
+ * legacy /sport/football path). Shareable filters that survive reloads and
+ * the back button. Explicit ?sport= wins over the legacy path segment.
  */
 export function useSportFilter() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
 
-  const sport = (searchParams.get('sport') as Sport) || 'all';
+  const pathSport = PATH_SPORTS.find((s) =>
+    location.pathname.toLowerCase().startsWith(`/sport/${s}`)
+  ) as Sport | undefined;
+
+  const sport = (searchParams.get('sport') as Sport) || pathSport || 'all';
   const searchQuery = searchParams.get('q') || '';
 
   const setSport = (next: Sport) => {

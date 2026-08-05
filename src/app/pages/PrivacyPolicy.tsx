@@ -1,4 +1,5 @@
 import React from 'react';
+import { PageShell } from '../components/ui/PageShell';
 
 const PrivacyPolicy: React.FC = () => {
   return (

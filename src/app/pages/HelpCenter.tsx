@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
+import { PageShell } from '../components/ui/PageShell';
 
 interface FAQItem {
   question: string;

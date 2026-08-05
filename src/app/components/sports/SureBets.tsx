@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo, useRef } from "react";
+import { useNavigate } from "react-router";
 import { ChevronLeft, ChevronRight, Trophy, TrendingUp, Search, X, RefreshCw, Crown, Lock, Sparkles, CheckCircle2 } from "lucide-react";
 import { useAuth } from "@/app/context/AuthContext";
 import { motion } from "motion/react";

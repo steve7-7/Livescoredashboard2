@@ -45,6 +45,11 @@ export default defineConfig({
     },
   },
 
+  server: {
+    // Allow the Arena live-preview host (and any other remote dev host)
+    allowedHosts: true,
+  },
+
   build: {
     rollupOptions: {
       output: {

@@ -73,6 +73,24 @@ export const seoMetaData: Record<string, SEOMeta> = {
     canonicalUrl: `${DOMAIN}/sure-bets`,
     twitterCard: 'summary_large_image',
   },
+  streams: {
+    title: 'Live Streams - Watch Matches Live | ScoreHub',
+    description:
+      'Watch live football streams in real time. Follow ongoing matches with in-app stream viewing and live stats.',
+    keywords: 'live streams, watch sports live, live football streams, match streams',
+    ogType: 'website',
+    canonicalUrl: `${DOMAIN}/streams`,
+    twitterCard: 'summary_large_image',
+  },
+  matches: {
+    title: 'Match Center - Live Scores, Streams, Standings & Highlights | ScoreHub',
+    description:
+      'The complete match center: live, upcoming and finished matches with streams, highlights, predictions and league standings.',
+    keywords: 'match center, live scores, standings, highlights, match streams',
+    ogType: 'website',
+    canonicalUrl: `${DOMAIN}/matches`,
+    twitterCard: 'summary_large_image',
+  },
   settings: {
     title: 'Account Settings - ScoreHub',
     description: 'Manage your ScoreHub account preferences and notification settings.',

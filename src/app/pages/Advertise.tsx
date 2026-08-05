@@ -1,4 +1,5 @@
 import React from 'react';
+import { PageShell } from '../components/ui/PageShell';
 import { BarChart3, Users, TrendingUp, Zap } from 'lucide-react';
 
 const Advertise: React.FC = () => {

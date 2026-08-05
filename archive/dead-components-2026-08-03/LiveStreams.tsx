@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Card } from "./ui/card";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
@@ -83,8 +83,11 @@ interface StreamCardProps {
 }
 
 function StreamCard({ match, onWatch }: StreamCardProps) {
-  // Generate random viewer count for demo
-  const viewers = Math.floor(Math.random() * 50000) + 5000;
+  // Stable demo viewer count per match (memoized so re-renders don't flicker)
+  const viewers = useMemo(
+    () => Math.floor(Math.random() * 50000) + 5000,
+    [match.id]
+  );
 
   return (
     <Card className="bg-slate-800/50 border-slate-700 overflow-hidden hover:border-emerald-500/50 transition-all group">

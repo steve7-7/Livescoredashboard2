@@ -13,6 +13,7 @@ import Standings from '@/app/components/sports/Standings';
 import NewsFeed from '@/app/components/sports/NewsFeed';
 import TransfersFeed from '@/app/components/sports/TransfersFeed';
 import { RecentResultsSlider } from '@/app/components/RecentResultsSlider';
+import { LiveTickerStrip } from '@/app/components/LiveTickerStrip';
 import MyMatches from '@/app/components/sports/MyMatches';
 import { useAlerts } from '@/app/context/AlertsContext';
 import { useMatchModal } from '@/app/components/sports/AppLayout';
@@ -78,6 +79,7 @@ export function Dashboard() {
 
       <RecentResultsSlider />
       <LiveMatchTicker matches={matches} onMatchClick={onMatchClick} />
+      <LiveTickerStrip />
 
       <HeroSection featuredMatches={matches} onMatchClick={onMatchClick} />
       <MyMatches matches={matches} onMatchClick={onMatchClick} />

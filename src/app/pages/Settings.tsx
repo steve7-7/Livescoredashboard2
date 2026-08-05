@@ -9,6 +9,7 @@ import {
 import { useFavoriteTeams } from '../hooks/useFavoriteTeams';
 import { getKnownTeams } from '../data/sportsData';
 import { normalizeTeamName } from '../services/matchAlerts';
+import { ReferralsSection } from '../components/ReferralsSection';
 
 export function Settings() {
   const { user, updateProfile } = useAuth();
@@ -299,6 +300,9 @@ export function Settings() {
               )}
             </div>
           </div>
+
+          {/* Refer & Earn */}
+          <ReferralsSection />
 
           {/* Security */}
           <div className="bg-slate-800 rounded-lg p-6 border border-slate-700">

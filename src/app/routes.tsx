@@ -42,6 +42,8 @@ const SureBets = lazy(() => import("./components/sports/SureBets").then((m) => (
 const LeaderboardPage = lazy(() => import("./components/LeaderboardPage").then((m) => ({ default: m.LeaderboardPage })));
 const PremiumUpgrade = lazy(() => import("./pages/PremiumUpgrade").then((m) => ({ default: m.PremiumUpgrade })));
 const MatchDetail = lazy(() => import("./components/MatchDetail").then((m) => ({ default: m.MatchDetail })));
+const MatchCenter = lazy(() => import("./pages/MatchCenter").then((m) => ({ default: m.MatchCenter })));
+const StreamsPage = lazy(() => import("./pages/StreamsPage").then((m) => ({ default: m.StreamsPage })));
 
 function LazyPage({ children }: { children: React.ReactNode }) {
   return (
@@ -145,6 +147,26 @@ export const router = createBrowserRouter([
           </PageContainer>
         ),
       },
+      {
+        path: "matches",
+        element: (
+          <LazyPage>
+            <MatchCenter />
+          </LazyPage>
+        ),
+      },
+      {
+        path: "streams",
+        element: (
+          <LazyPage>
+            <StreamsPage />
+          </LazyPage>
+        ),
+      },
+      // Legacy aliases render the dashboard directly; useSportFilter picks
+      // up the sport from these paths as well as from ?sport=.
+      { path: "live-scores", Component: Dashboard },
+      { path: "sport/:sport", Component: Dashboard },
       { path: "terms", Component: TermsOfService },
       { path: "privacy", Component: PrivacyPolicy },
       { path: "cookies", Component: CookiePolicy },

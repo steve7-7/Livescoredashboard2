@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { User, Session, AuthError } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
+import { claimPendingReferral, getStoredReferralCode } from '../services/referrals';
 
 export type Plan = 'free' | 'premium';
 
@@ -17,6 +18,7 @@ export interface UserPreferences {
   favorite_leagues: string[];
   dark_mode: boolean;
   language: string;
+  referral_code?: string;
 }
 
 export interface AuthUser extends User {
@@ -148,6 +150,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setSession(session);
       if (session?.user) {
         loadPlan(session.user);
+        // Claim a pending referral (from a ?ref= link) once per account; no-ops otherwise.
+        claimPendingReferral(session.user.id, session.user.user_metadata?.referral_code).catch(() => {});
       } else {
         setUser(null);
       }
@@ -158,10 +162,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signUp = async (email: string, password: string, displayName?: string) => {
     try {
+      const referralCode = getStoredReferralCode();
       const { error } = await supabase.auth.signUp({
         email,
         password,
-        options: { data: { display_name: displayName } },
+        options: {
+          data: {
+            display_name: displayName,
+            // Lets the referral trigger attribute this signup even if the
+            // local capture was cleared before the first session starts.
+            ...(referralCode ? { referral_code: referralCode } : {}),
+          },
+        },
       });
       return { error };
     } catch {

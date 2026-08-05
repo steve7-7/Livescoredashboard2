@@ -14,6 +14,8 @@ interface SitemapEntry {
 // webhook simulator is a dev-only tool).
 const routes: SitemapEntry[] = [
   { url: '/', lastmod: LAST_MOD, changefreq: 'hourly', priority: 1.0 },
+  { url: '/matches', lastmod: LAST_MOD, changefreq: 'hourly', priority: 0.9 },
+  { url: '/streams', lastmod: LAST_MOD, changefreq: 'hourly', priority: 0.8 },
   { url: '/predictions', lastmod: LAST_MOD, changefreq: 'hourly', priority: 0.9 },
   { url: '/results', lastmod: LAST_MOD, changefreq: 'daily', priority: 0.8 },
   { url: '/sure-bets', lastmod: LAST_MOD, changefreq: 'daily', priority: 0.8 },

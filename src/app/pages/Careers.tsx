@@ -1,4 +1,5 @@
 import React from 'react';
+import { PageShell } from '../components/ui/PageShell';
 import { Briefcase, MapPin, Clock } from 'lucide-react';
 
 interface Job {
