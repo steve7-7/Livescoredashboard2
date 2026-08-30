@@ -17,21 +17,45 @@ interface PredictionFiltersProps {
 
 const SPORTS = ['all', 'football', 'basketball', 'cricket', 'tennis'];
 const CONFIDENCE_LEVELS = [
-  { id: 'all', label: 'All Levels' },
+  { id: 'all', label: 'All levels' },
   { id: 'high', label: 'High (70%+)', min: 70 },
-  { id: 'medium', label: 'Medium (50-70%)', min: 50, max: 70 },
+  { id: 'medium', label: 'Medium (50–70%)', min: 50, max: 70 },
   { id: 'low', label: 'Low (<50%)', max: 50 },
 ];
 const TIME_RANGES = [
-  { id: 'today', label: '📅 Today' },
-  { id: 'tomorrow', label: '📅 Tomorrow' },
-  { id: 'week', label: '📅 This Week' },
+  { id: 'today', label: 'Today' },
+  { id: 'tomorrow', label: 'Tomorrow' },
+  { id: 'week', label: 'This week' },
 ];
 const SORT_OPTIONS = [
-  { id: 'confidence', label: '⭐ Confidence' },
-  { id: 'recent', label: '⏱️ Latest Added' },
-  { id: 'odds', label: '💰 Best Odds' },
+  { id: 'confidence', label: 'Confidence' },
+  { id: 'recent', label: 'Latest added' },
+  { id: 'odds', label: 'Best odds' },
 ];
+
+function Chip({
+  active,
+  children,
+  onClick,
+}: {
+  active: boolean;
+  children: React.ReactNode;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+        active
+          ? 'bg-accent text-background'
+          : 'border border-border bg-surface text-foreground hover:bg-surface-raised'
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
 
 export function PredictionFilters({
   options,
@@ -55,22 +79,23 @@ export function PredictionFilters({
 
   return (
     <div className="space-y-3">
-      {/* Filter Toggle Button */}
       <div className="flex items-center gap-2">
         <button
+          type="button"
           onClick={() => setIsExpanded(!isExpanded)}
-          className="flex items-center gap-2 px-4 py-2 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 transition-colors text-sm font-medium text-white"
+          className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-surface-raised"
         >
-          <Filter className="w-4 h-4" />
+          <Filter className="h-4 w-4" />
           Filters
           {hasActiveFilters && (
-            <span className="ml-1 px-2 py-0.5 bg-accent/20 text-accent rounded-full text-xs font-semibold">
+            <span className="ml-1 rounded-full bg-accent/20 px-2 py-0.5 text-xs font-semibold text-accent">
               Active
             </span>
           )}
         </button>
         {hasActiveFilters && (
           <button
+            type="button"
             onClick={() =>
               onChange({
                 sport: 'all',
@@ -80,129 +105,104 @@ export function PredictionFilters({
                 savedOnly: false,
               })
             }
-            className="flex items-center gap-1 px-3 py-2 text-xs text-gray-400 hover:text-gray-200 transition-colors"
+            className="inline-flex items-center gap-1 px-3 py-2 text-xs text-muted-foreground hover:text-foreground"
           >
-            <X className="w-3 h-3" />
+            <X className="h-3 w-3" />
             Clear
           </button>
         )}
       </div>
 
-      {/* Expanded Filter Panel */}
       {isExpanded && showAdvanced && (
-        <div className="bg-white/5 border border-white/10 rounded-xl p-4 space-y-4">
-          {/* Sport Filter */}
+        <div className="space-y-4 rounded-lg border border-border bg-card p-4">
           <div>
-            <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">
+            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Sport
-            </label>
+            </p>
             <div className="flex flex-wrap gap-2">
               {SPORTS.map((sport) => (
-                <button
-                  key={sport}
-                  onClick={() => updateOption('sport', sport)}
-                  className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
-                    options.sport === sport
-                      ? 'bg-accent text-black'
-                      : 'bg-white/5 text-gray-300 hover:bg-white/10'
-                  }`}
-                >
+                <Chip key={sport} active={options.sport === sport} onClick={() => updateOption('sport', sport)}>
                   {sport.charAt(0).toUpperCase() + sport.slice(1)}
-                </button>
+                </Chip>
               ))}
             </div>
           </div>
 
-          {/* Confidence Filter */}
           <div>
-            <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">
-              Confidence Level
-            </label>
+            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Confidence
+            </p>
             <div className="flex flex-wrap gap-2">
               {CONFIDENCE_LEVELS.map((level) => (
-                <button
+                <Chip
                   key={level.id}
+                  active={options.confidence === level.id}
                   onClick={() =>
                     updateOption('confidence', level.id as PredictionFilterOptions['confidence'])
                   }
-                  className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
-                    options.confidence === level.id
-                      ? 'bg-accent text-black'
-                      : 'bg-white/5 text-gray-300 hover:bg-white/10'
-                  }`}
                 >
                   {level.label}
-                </button>
+                </Chip>
               ))}
             </div>
           </div>
 
-          {/* Time Range Filter */}
           <div>
-            <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">
-              Time Range
-            </label>
+            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Time range
+            </p>
             <div className="flex flex-wrap gap-2">
               {TIME_RANGES.map((range) => (
-                <button
+                <Chip
                   key={range.id}
+                  active={options.timeRange === range.id}
                   onClick={() =>
                     updateOption(
                       'timeRange',
-                      options.timeRange === range.id ? undefined : (range.id as any)
+                      options.timeRange === range.id ? undefined : (range.id as PredictionFilterOptions['timeRange'])
                     )
                   }
-                  className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
-                    options.timeRange === range.id
-                      ? 'bg-accent text-black'
-                      : 'bg-white/5 text-gray-300 hover:bg-white/10'
-                  }`}
                 >
                   {range.label}
-                </button>
+                </Chip>
               ))}
             </div>
           </div>
 
-          {/* Sort Option */}
           <div>
-            <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">
-              Sort By
-            </label>
+            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Sort by
+            </p>
             <div className="flex flex-wrap gap-2">
               {SORT_OPTIONS.map((sort) => (
-                <button
+                <Chip
                   key={sort.id}
-                  onClick={() =>
-                    updateOption('sortBy', sort.id as PredictionFilterOptions['sortBy'])
-                  }
-                  className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
-                    options.sortBy === sort.id
-                      ? 'bg-accent text-black'
-                      : 'bg-white/5 text-gray-300 hover:bg-white/10'
-                  }`}
+                  active={options.sortBy === sort.id}
+                  onClick={() => updateOption('sortBy', sort.id as PredictionFilterOptions['sortBy'])}
                 >
                   {sort.label}
-                </button>
+                </Chip>
               ))}
             </div>
           </div>
 
-          {/* Saved Only Toggle */}
           <div className="flex items-center gap-2 pt-2">
             <button
+              type="button"
+              role="switch"
+              aria-checked={!!options.savedOnly}
               onClick={() => updateOption('savedOnly', !options.savedOnly)}
               className={`relative inline-flex h-6 w-11 rounded-full transition-colors ${
-                options.savedOnly ? 'bg-accent' : 'bg-white/10'
+                options.savedOnly ? 'bg-accent' : 'bg-surface-raised'
               }`}
             >
               <span
-                className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${
+                className={`inline-block h-5 w-5 translate-y-0.5 transform rounded-full bg-foreground transition-transform ${
                   options.savedOnly ? 'translate-x-5' : 'translate-x-0.5'
                 }`}
               />
             </button>
-            <span className="text-sm text-gray-300">Saved Only</span>
+            <span className="text-sm text-foreground">Saved only</span>
           </div>
         </div>
       )}

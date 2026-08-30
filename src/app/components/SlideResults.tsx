@@ -7,7 +7,7 @@ import {
   TrendingUp, CheckCircle2, XCircle, BarChart3, Filter,
   ChevronLeft, ChevronRight, RefreshCw, Wifi, WifiOff,
   Copy, Check, Server, Globe, Database, FileJson, AlertTriangle,
-  ShieldCheck, Target, Clock
+  ShieldCheck, Target, Clock, LayoutGrid, Table2
 } from 'lucide-react';
 
 interface ResultDisplay {
@@ -33,12 +33,76 @@ interface ResultDisplay {
 
 const EMPTY: ResultDisplay[] = [];
 
+type Section = 'slideshow' | 'table' | 'raw_api';
+type OutcomeFilter = 'all' | 'win' | 'loss';
+
+function teamInitials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return name.slice(0, 3).toUpperCase();
+}
+
+function OutcomePill({ outcome }: { outcome: ResultDisplay['outcome'] }) {
+  const win = outcome === 'win';
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider ${
+        win
+          ? 'border-accent-success/30 bg-accent-success/10 text-accent-success'
+          : outcome === 'push'
+            ? 'border-border bg-surface-raised text-muted-foreground'
+            : 'border-destructive/30 bg-destructive/10 text-destructive'
+      }`}
+    >
+      {win ? <CheckCircle2 className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
+      {outcome}
+    </span>
+  );
+}
+
+function FilterPills({
+  filter,
+  onChange,
+  winLabel,
+  lossLabel,
+}: {
+  filter: OutcomeFilter;
+  onChange: (id: OutcomeFilter) => void;
+  winLabel: string;
+  lossLabel: string;
+}) {
+  const options: Array<{ id: OutcomeFilter; label: string }> = [
+    { id: 'all', label: 'All results' },
+    { id: 'win', label: winLabel },
+    { id: 'loss', label: lossLabel },
+  ];
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Filter className="h-4 w-4 text-muted-foreground" aria-hidden />
+      {options.map((f) => (
+        <button
+          key={f.id}
+          type="button"
+          onClick={() => onChange(f.id)}
+          className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+            filter === f.id
+              ? 'bg-accent text-background'
+              : 'border border-border bg-surface text-muted-foreground hover:bg-surface-raised hover:text-foreground'
+          }`}
+        >
+          {f.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function SlideResults() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [slide, setSlide] = useState(0);
-  const [filter, setFilter] = useState<'all' | 'win' | 'loss'>('all');
-  const [activeSection, setActiveSection] = useState<'slideshow' | 'table' | 'raw_api'>('slideshow');
+  const [filter, setFilter] = useState<OutcomeFilter>('all');
+  const [activeSection, setActiveSection] = useState<Section>('slideshow');
 
   const [results, setResults] = useState<ResultDisplay[]>(EMPTY);
   const [rawResponse, setRawResponse] = useState<any>(null);
@@ -57,29 +121,29 @@ export function SlideResults() {
       setDebug(res.debug);
 
       if (res.data && res.data.length > 0) {
-          const normalized = res.data.map((r: BetigoloResult, i: number) => {
-            const n = normalizeBetigoloResult(r, i);
-            return {
-              id: n.id,
-              homeTeam: n.homeTeam,
-              awayTeam: n.awayTeam,
-              league: n.league,
-              date: n.date,
-              homeScore: n.homeScore,
-              awayScore: n.awayScore,
-              prediction: n.prediction,
-              odds: n.odds,
-              outcome: n.outcome,
-              profit: n.profit,
-              profitNum: (n as any).profitNum ?? (n.outcome === 'win' ? parseFloat((parseFloat(n.odds) - 1).toFixed(2)) : -1),
-              goalDiff: (n as any).goalDiff ?? n.homeScore - n.awayScore,
-              goalDiffStr: (n as any).goalDiffStr ?? String(n.homeScore - n.awayScore),
-              resultType: (n as any).resultType ?? (n.homeScore > n.awayScore ? 'H' : n.awayScore > n.homeScore ? 'A' : 'D'),
-              confidence: n.confidence,
-              isPremium: n.isPremium,
-              source: 'betigolo-api' as const,
-            };
-          });
+        const normalized = res.data.map((r: BetigoloResult, i: number) => {
+          const n = normalizeBetigoloResult(r, i);
+          return {
+            id: n.id,
+            homeTeam: n.homeTeam,
+            awayTeam: n.awayTeam,
+            league: n.league,
+            date: n.date,
+            homeScore: n.homeScore,
+            awayScore: n.awayScore,
+            prediction: n.prediction,
+            odds: n.odds,
+            outcome: n.outcome,
+            profit: n.profit,
+            profitNum: (n as any).profitNum ?? (n.outcome === 'win' ? parseFloat((parseFloat(n.odds) - 1).toFixed(2)) : -1),
+            goalDiff: (n as any).goalDiff ?? n.homeScore - n.awayScore,
+            goalDiffStr: (n as any).goalDiffStr ?? String(n.homeScore - n.awayScore),
+            resultType: (n as any).resultType ?? (n.homeScore > n.awayScore ? 'H' : n.awayScore > n.homeScore ? 'A' : 'D'),
+            confidence: n.confidence,
+            isPremium: n.isPremium,
+            source: 'betigolo-api' as const,
+          };
+        });
         setResults(normalized);
       } else {
         setError(res.error || 'No data returned from API');
@@ -97,14 +161,14 @@ export function SlideResults() {
     if (!fetched) doFetch();
   }, [doFetch]);
 
-  const filteredResults = results.filter(r => {
+  const filteredResults = results.filter((r) => {
     if (filter === 'win') return r.outcome === 'win';
     if (filter === 'loss') return r.outcome === 'loss';
     return true;
   });
 
-  const totalWins = results.filter(r => r.outcome === 'win').length;
-  const totalLosses = results.filter(r => r.outcome === 'loss').length;
+  const totalWins = results.filter((r) => r.outcome === 'win').length;
+  const totalLosses = results.filter((r) => r.outcome === 'loss').length;
   const winRate = results.length > 0 ? Math.round((totalWins / results.length) * 100) : 0;
   const totalProfit = results.reduce((s, r) => {
     const val = parseFloat(r.profit);
@@ -113,13 +177,18 @@ export function SlideResults() {
 
   const current = filteredResults[slide] || filteredResults[0];
 
-  const prev = () => setSlide(s => (s - 1 + filteredResults.length) % filteredResults.length);
-  const next = () => setSlide(s => (s + 1) % filteredResults.length);
+  const prev = () => setSlide((s) => (s - 1 + filteredResults.length) % filteredResults.length);
+  const next = () => setSlide((s) => (s + 1) % filteredResults.length);
+
+  const applyFilter = (id: OutcomeFilter) => {
+    setFilter(id);
+    setSlide(0);
+  };
 
   useEffect(() => {
     if (activeSection !== 'slideshow') return;
     const timer = setInterval(() => {
-      setSlide(s => (s + 1) % Math.max(filteredResults.length, 1));
+      setSlide((s) => (s + 1) % Math.max(filteredResults.length, 1));
     }, 3800);
     return () => clearInterval(timer);
   }, [filteredResults.length, activeSection]);
@@ -134,44 +203,55 @@ export function SlideResults() {
   const jsonSize = rawResponse ? new Blob([JSON.stringify(rawResponse)]).size : 0;
   const jsonSizeKb = jsonSize ? (jsonSize / 1024).toFixed(1) : '0';
   const isConnected = fetched && !error && results.length > 0;
+  const sourceLabel = results[0]?.source === 'betigolo-api' ? 'BetiGolo API' : 'prediction data';
+
+  const viewTabs: Array<{ id: Section; label: string; icon: typeof LayoutGrid }> = [
+    { id: 'slideshow', label: 'Scoreboard', icon: LayoutGrid },
+    { id: 'table', label: 'Full table', icon: Table2 },
+    { id: 'raw_api', label: 'API response', icon: FileJson },
+  ];
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div className="space-y-8">
+      <header className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-accent-success">Results & Performance</h1>
-          <p className="mt-1 text-text-secondary">
+          <p className="section-title text-xs text-accent">Performance</p>
+          <h1 className="font-display mt-1 text-3xl font-semibold uppercase tracking-wide text-foreground sm:text-4xl">
+            Results
+          </h1>
+          <p className="mt-2 max-w-xl text-sm text-text-secondary">
             {isConnected
-              ? `Showing ${results.length} ${results.length === 1 ? 'result' : 'results'} from ${results[0]?.source === 'betigolo-api' ? 'BetiGolo API' : 'prediction data'}`
-              : 'Match results from prediction data'}
+              ? `${results.length} settled ${results.length === 1 ? 'pick' : 'picks'} from ${sourceLabel}`
+              : 'Settled prediction results and profit & loss'}
           </p>
         </div>
-        <div className="flex gap-2 flex-wrap">
-          {(() => {
-            const tabs: Array<{ id: 'slideshow' | 'table' | 'raw_api'; label: string; icon?: any }> = [
-              { id: 'slideshow', label: 'Slideshow' },
-              { id: 'table', label: 'Full Table' },
-              { id: 'raw_api', label: 'API Response', icon: FileJson },
-            ];
-            return tabs.map(tab => (
-              <Button
-                key={tab.id}
-                variant={activeSection === tab.id ? 'primary' : 'outline'}
-                size="sm"
-                onClick={() => setActiveSection(tab.id)}
-                className="flex items-center gap-1.5"
-              >
-                {tab.icon && <tab.icon className="w-3.5 h-3.5" />}
-                {tab.label}
-              </Button>
-            ));
-          })()}
-        </div>
-      </div>
 
-      {/* Controls */}
-      <div className="flex flex-wrap gap-3 items-center">
+        <div
+          role="tablist"
+          aria-label="Results views"
+          className="flex w-full gap-1 overflow-x-auto rounded-lg border border-border bg-surface p-1 sm:w-auto"
+        >
+          {viewTabs.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={activeSection === tab.id}
+              onClick={() => setActiveSection(tab.id)}
+              className={`inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:flex-none ${
+                activeSection === tab.id
+                  ? 'bg-accent text-background'
+                  : 'text-text-secondary hover:bg-surface-raised hover:text-foreground'
+              }`}
+            >
+              <tab.icon className="h-3.5 w-3.5" />
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </header>
+
+      <div className="flex flex-wrap items-center gap-3">
         <Button
           variant="premium"
           size="sm"
@@ -179,334 +259,374 @@ export function SlideResults() {
           disabled={loading}
           className="flex items-center gap-2"
         >
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          {loading ? `Fetching ${results[0]?.source === 'betigolo-api' ? 'BetiGolo' : 'API'}...` : `Fetch from ${results[0]?.source === 'betigolo-api' ? 'BetiGolo API' : 'API'}`}
+          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+          {loading ? 'Fetching…' : 'Refresh results'}
         </Button>
 
         {isConnected && (
-          <div className="flex items-center gap-2 text-sm bg-emerald-900/20 text-emerald-400 px-3 py-1.5 rounded-full border border-emerald-800">
-            <Wifi className="w-4 h-4" />
-            {`Connected — ${results.length} ${results.length === 1 ? 'result' : 'results'} · ${winRate}% win rate`}
+          <div className="inline-flex items-center gap-2 rounded-full border border-accent-success/30 bg-accent-success/10 px-3 py-1.5 text-sm text-accent-success">
+            <Wifi className="h-4 w-4" />
+            Connected · {results.length} results · {winRate}% win rate
           </div>
         )}
 
         {fetched && !isConnected && !loading && (
-          <div className="flex items-center gap-2 text-sm bg-amber-900/20 text-amber-400 px-3 py-1.5 rounded-full border border-amber-800">
-            <WifiOff className="w-4 h-4" />
+          <div className="inline-flex items-center gap-2 rounded-full border border-premium/30 bg-premium/10 px-3 py-1.5 text-sm text-premium">
+            <WifiOff className="h-4 w-4" />
             {error || 'No results found'}
           </div>
         )}
       </div>
 
-      {/* Stats Row */}
       {activeSection !== 'raw_api' && results.length > 0 && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {(() => {
-            const stats = [
-              { label: 'Win Rate', value: `${winRate}%`, icon: BarChart3, color: 'text-blue-500', bg: 'bg-blue-900/20' },
-              { label: 'Total Wins', value: String(totalWins), icon: CheckCircle2, color: 'text-green-500', bg: 'bg-green-900/20' },
-              { label: 'Total Losses', value: String(totalLosses), icon: XCircle, color: 'text-red-500', bg: 'bg-red-900/20' },
-              { label: 'Total P/L', value: `${totalProfit >= 0 ? '+' : ''}${totalProfit.toFixed(2)}u`, icon: TrendingUp, color: totalProfit >= 0 ? 'text-emerald-500' : 'text-red-500', bg: totalProfit >= 0 ? 'bg-emerald-900/20' : 'bg-red-900/20' },
-            ];
-            return stats.map(stat => (
-              <Card key={stat.label}>
-                <CardContent className="p-4 flex items-center gap-3">
-                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${stat.bg}`}>
-                    <stat.icon className={`w-5 h-5 ${stat.color}`} />
-                  </div>
-                  <div>
-                    <p className="text-xs font-medium text-slate-400">{stat.label}</p>
-                    <p className="text-xl font-bold text-white">{stat.value}</p>
-                  </div>
-                </CardContent>
-              </Card>
-            ));
-          })()}
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[
+            { label: 'Win rate', value: `${winRate}%`, icon: BarChart3 },
+            { label: 'Wins', value: String(totalWins), icon: CheckCircle2 },
+            { label: 'Losses', value: String(totalLosses), icon: XCircle },
+            {
+              label: 'Net P/L',
+              value: `${totalProfit >= 0 ? '+' : ''}${totalProfit.toFixed(2)}u`,
+              icon: TrendingUp,
+            },
+          ].map((stat) => (
+            <Card key={stat.label} className="border-border bg-card">
+              <CardContent className="flex items-center gap-3 p-4">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-surface-raised">
+                  <stat.icon className="h-5 w-5 text-accent" />
+                </div>
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    {stat.label}
+                  </p>
+                  <p className="font-display text-xl font-semibold tabular-nums text-foreground">
+                    {stat.value}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
         </div>
       )}
 
       {fetched && !loading && results.length === 0 && (
-        <Card className="border-dashed border-slate-700">
-          <CardContent className="p-10 text-center space-y-3">
-            <Server className="w-10 h-10 text-slate-400 mx-auto" />
-            <p className="font-semibold text-slate-400">
-              {error || 'No results loaded from API'}
-            </p>
+        <Card className="border-dashed">
+          <CardContent className="space-y-3 p-10 text-center">
+            <Server className="mx-auto h-10 w-10 text-muted-foreground" />
+            <p className="font-semibold text-muted-foreground">{error || 'No results loaded from API'}</p>
             <Button variant="premium" size="sm" onClick={doFetch}>
-              <RefreshCw className="w-4 h-4 mr-2" />
-              Retry Fetch
+              <RefreshCw className="mr-2 h-4 w-4" />
+              Retry fetch
             </Button>
           </CardContent>
         </Card>
       )}
 
-      {/* ─── SLIDESHOW ─── */}
       {activeSection === 'slideshow' && results.length > 0 && (
         <div className="space-y-4">
-          <div className="flex items-center gap-2">
-            <Filter className="w-4 h-4 text-slate-400" />
-            {(() => {
-              const filterOptions: Array<{ id: 'all' | 'win' | 'loss'; label: string }> = [
-                { id: 'all', label: 'All Results' },
-                { id: 'win', label: '✅ Wins' },
-                { id: 'loss', label: '❌ Losses' },
-              ];
-              return filterOptions.map(f => (
-                <button
-                  key={f.id}
-                  onClick={() => { setFilter(f.id); setSlide(0); }}
-                  className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors capitalize ${
-                    filter === f.id
-                      ? 'bg-accent text-background'
-                      : 'bg-slate-800 text-slate-400 hover:bg-slate-700'
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ));
-            })()}
-          </div>
+          <FilterPills filter={filter} onChange={applyFilter} winLabel="Wins" lossLabel="Losses" />
 
           {current && (
             <div className="relative">
-              <Card className={`overflow-hidden border-2 transition-all duration-300 ${
-                current.outcome === 'win'
-                  ? 'border-green-700'
-                  : 'border-red-700'
-              }`}>
-                <div className="px-6 py-3 text-sm font-semibold flex items-center gap-2" bg-accent text-background>
-                  {current.outcome === 'win' ? <CheckCircle2 className="w-4 h-4" /> : <XCircle className="w-4 h-4" />}
-                  {`${current.outcome.toUpperCase()} — ${current.league}`}
-                  <Badge variant="premium" className="ml-2">{current.source.toUpperCase()}</Badge>
-                  <span className="ml-auto font-normal text-xs">
+              <Card
+                className={`overflow-hidden border ${
+                  current.outcome === 'win' ? 'border-accent-success/40' : 'border-destructive/40'
+                }`}
+              >
+                <div className="flex items-center gap-2 border-b border-border bg-surface-raised px-5 py-3 text-sm font-semibold">
+                  <OutcomePill outcome={current.outcome} />
+                  <span className="text-muted-foreground">{current.league}</span>
+                  {import.meta.env.DEV && (
+                    <Badge variant="premium" className="ml-1">
+                      {current.source.toUpperCase()}
+                    </Badge>
+                  )}
+                  <span className="ml-auto inline-flex items-center gap-1 text-xs font-normal text-muted-foreground">
+                    <Clock className="h-3 w-3" />
                     {current.date}
                   </span>
                 </div>
 
-                <CardContent className="p-6">
-                  {/* Teams & Score */}
-                  <div className="flex items-center justify-between mb-6">
-                    <div className="flex flex-col items-center gap-2 flex-1">
-                      <div className="w-16 h-16 rounded-full bg-gradient-to-br from-slate-700 to-slate-800 flex items-center justify-center text-2xl font-black text-slate-300">
-                        {current.homeTeam.charAt(0).toUpperCase()}
+                <CardContent className="p-6 sm:p-8">
+                  <div className="mb-8 flex items-center justify-between gap-3">
+                    <div className="flex flex-1 flex-col items-center gap-2">
+                      <div className="flex h-16 w-16 items-center justify-center rounded-full border border-border bg-surface-raised font-display text-lg font-semibold text-foreground">
+                        {teamInitials(current.homeTeam)}
                       </div>
-                      <span className="font-semibold text-center text-sm">{current.homeTeam}</span>
+                      <span className="max-w-[9rem] text-center text-sm font-semibold leading-tight">
+                        {current.homeTeam}
+                      </span>
                     </div>
 
-                    <div className="px-6 text-center">
-                      <div className="text-4xl font-black text-white">
-                        <span className={current.outcome === 'win' ? 'text-green-400' : 'text-red-400'}>
+                    <div className="px-2 text-center sm:px-6">
+                      <div className="font-display text-4xl font-bold tabular-nums tracking-tight sm:text-5xl">
+                        <span
+                          className={
+                            current.homeScore > current.awayScore
+                              ? 'text-foreground'
+                              : 'text-muted-foreground'
+                          }
+                        >
                           {current.homeScore}
                         </span>
-                        <span className="text-slate-400 mx-2">—</span>
-                        <span>{current.awayScore}</span>
+                        <span className="mx-2 text-muted-foreground">–</span>
+                        <span
+                          className={
+                            current.awayScore > current.homeScore
+                              ? 'text-foreground'
+                              : 'text-muted-foreground'
+                          }
+                        >
+                          {current.awayScore}
+                        </span>
                       </div>
-                      <div className="flex items-center justify-center gap-2 mt-1">
-                        <Clock className="w-3 h-3 text-slate-400" />
-                        <span className="text-xs">{`${current.homeTeam} vs ${current.awayTeam}`}</span>
-                      </div>
+                      <p className="mt-2 text-[11px] uppercase tracking-widest text-muted-foreground">
+                        Full time
+                      </p>
                     </div>
 
-                    <div className="flex flex-col items-center gap-2 flex-1">
-                      <div className="w-16 h-16 rounded-full bg-gradient-to-br from-slate-700 to-slate-800 flex items-center justify-center text-2xl font-black text-slate-300">
-                        {current.awayTeam.charAt(0).toUpperCase()}
+                    <div className="flex flex-1 flex-col items-center gap-2">
+                      <div className="flex h-16 w-16 items-center justify-center rounded-full border border-border bg-surface-raised font-display text-lg font-semibold text-foreground">
+                        {teamInitials(current.awayTeam)}
                       </div>
-                      <span className="font-semibold text-center text-sm">{current.awayTeam}</span>
+                      <span className="max-w-[9rem] text-center text-sm font-semibold leading-tight">
+                        {current.awayTeam}
+                      </span>
                     </div>
                   </div>
 
-                  {/* Details Grid */}
-                  <div className="grid grid-cols-3 gap-4 border-t border-slate-800 pt-4">
+                  <div className="grid grid-cols-3 gap-3 border-t border-border pt-5">
                     <div className="text-center">
-                      <p className="text-xs mb-1 text-accent">{`${current.source === 'betigolo-api' ? 'BetiGolo' : 'AI'} Pick`}</p>
-                      <p className="font-semibold text-sm border border-accent px-1.5 py-0.5 rounded">{current.prediction}</p>
+                      <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-accent">
+                        Pick
+                      </p>
+                      <p className="rounded-md border border-border px-2 py-1 text-sm font-semibold">
+                        {current.prediction}
+                      </p>
                     </div>
                     <div className="text-center">
-                      <p className="text-xs mb-1 text-accent-success">Odds</p>
-                      <p className="font-semibold text-sm">{current.odds}</p>
+                      <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        Odds
+                      </p>
+                      <p className="font-display text-lg font-semibold tabular-nums">{current.odds}</p>
                     </div>
                     <div className="text-center">
-                      <p className="text-xs text-slate-500 mb-1">P/L</p>
-                      <p className={`font-bold text-sm ${current.outcome === 'win' ? 'text-green-400' : 'text-red-400'}`}>
-                        {`${current.profit} U`}
+                      <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        P/L
+                      </p>
+                      <p
+                        className={`font-display text-lg font-semibold tabular-nums ${
+                          current.outcome === 'win' ? 'text-accent-success' : 'text-destructive'
+                        }`}
+                      >
+                        {current.profit}u
                       </p>
                     </div>
                   </div>
 
-                  {/* Navigation dots */}
-                  <div className="flex items-center justify-center mt-4 gap-2">
+                  <div className="mt-6 flex items-center justify-center gap-1.5">
                     {filteredResults.map((_, i) => (
                       <button
                         key={i}
+                        type="button"
+                        aria-label={`Show result ${i + 1}`}
                         onClick={() => setSlide(i)}
-                        className={`rounded-full transition-all ${i === slide ? 'w-6 h-2 bg-accent' : 'w-2 h-2 bg-slate-600'}`}
+                        className={`rounded-full transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                          i === slide ? 'h-2 w-6 bg-accent' : 'h-2 w-2 bg-muted-foreground/40'
+                        }`}
                       />
                     ))}
                   </div>
                 </CardContent>
               </Card>
 
-              <button onClick={prev} className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-4 w-8 h-8 bg-white bg-slate-800 border border-slate-700 rounded-full flex items-center justify-center shadow-md hover:bg-slate-700 transition-colors">
-                <ChevronLeft className="w-4 h-4" />
+              <button
+                type="button"
+                onClick={prev}
+                aria-label="Previous result"
+                className="absolute left-0 top-1/2 hidden h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card shadow-sm hover:bg-surface-raised sm:flex"
+              >
+                <ChevronLeft className="h-4 w-4" />
               </button>
-              <button onClick={next} className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-4 w-8 h-8 bg-white bg-slate-800 border border-slate-700 rounded-full flex items-center justify-center shadow-md hover:bg-slate-700 transition-colors">
-                <ChevronRight className="w-4 h-4" />
+              <button
+                type="button"
+                onClick={next}
+                aria-label="Next result"
+                className="absolute right-0 top-1/2 hidden h-9 w-9 translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card shadow-sm hover:bg-surface-raised sm:flex"
+              >
+                <ChevronRight className="h-4 w-4" />
               </button>
             </div>
           )}
         </div>
       )}
 
-      {/* ─── TABLE VIEW ─── */}
       {activeSection === 'table' && (
         <>
-          <div className="flex items-center gap-2">
-            <Filter className="w-4 h-4 text-slate-400" />
-            {(() => {
-              const tableFilterOptions: Array<{ id: 'all' | 'win' | 'loss'; label: string }> = [
-                { id: 'all', label: 'All Results' },
-                { id: 'win', label: '✅ Wins Only' },
-                { id: 'loss', label: '❌ Losses Only' },
-              ];
-              return tableFilterOptions.map(f => (
-                <button
-                  key={f.id}
-                  onClick={() => { setFilter(f.id); setSlide(0); }}
-                  className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors capitalize ${
-                    filter === f.id
-                      ? 'bg-accent text-background'
-                      : 'bg-slate-800 text-slate-400 hover:bg-slate-700'
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ));
-            })()}
-            {filter !== 'all' && (
-              <span className="text-xs text-slate-400 ml-2">
-                {`${filteredResults.length} match${filteredResults.length !== 1 ? 'es' : ''} found`}
-              </span>
-            )}
-          </div>
-        <Card>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-slate-700 bg-slate-800/50">
-                  <th className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Match</th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">League</th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Pick</th>
-                  <th className="text-center px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Score</th>
-                  <th className="text-center px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">GD</th>
-                  <th className="text-center px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">H/A</th>
-                  <th className="text-center px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Odds</th>
-                  <th className="text-center px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">P/L</th>
-                  <th className="text-center px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Result</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
-                {filteredResults.length === 0 ? (
-                  <tr>
-                    <td colSpan={9} className="px-4 py-8 text-center text-slate-500">
-                      {loading ? 'Loading...' : results.length === 0 ? 'No results loaded. Click "Fetch from API".' : 'No matches match the current filter.'}
-                    </td>
+          <FilterPills
+            filter={filter}
+            onChange={applyFilter}
+            winLabel="Wins only"
+            lossLabel="Losses only"
+          />
+          {filter !== 'all' && (
+            <p className="text-xs text-muted-foreground">
+              {filteredResults.length} match{filteredResults.length !== 1 ? 'es' : ''} found
+            </p>
+          )}
+          <Card>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border bg-surface-raised/60">
+                    {[
+                      { h: 'Match', a: 'left' },
+                      { h: 'League', a: 'left' },
+                      { h: 'Pick', a: 'left' },
+                      { h: 'Score', a: 'center' },
+                      { h: 'GD', a: 'center' },
+                      { h: 'H/A', a: 'center' },
+                      { h: 'Odds', a: 'center' },
+                      { h: 'P/L', a: 'center' },
+                      { h: 'Result', a: 'center' },
+                    ].map((col) => (
+                      <th
+                        key={col.h}
+                        className={`${col.a === 'center' ? 'text-center' : 'text-left'} px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground`}
+                      >
+                        {col.h}
+                      </th>
+                    ))}
                   </tr>
-                ) : (
-                  filteredResults.map(r => (
-                    <tr key={r.id} className="hover:bg-slate-800/30 transition-colors">
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-2">
-                          <span className={`font-semibold ${r.outcome === 'win' ? 'text-slate-200' : 'text-red-400'}`}>{r.homeTeam}</span>
-                          <span className="text-slate-400">vs</span>
-                          <span className={`font-semibold ${r.outcome === 'win' ? 'text-slate-200' : 'text-slate-200'}`}>{r.awayTeam}</span>
-                        </div>
-                        <div className="text-xs text-slate-400 mt-0.5">{r.date}</div>
-                      </td>
-                      <td className="px-4 py-3 text-slate-400">{r.league}</td>
-                      <td className="px-4 py-3">
-                        <span className="font-medium text-slate-300">{r.prediction}</span>
-                        <Badge variant="premium" className="ml-2 text-[10px]">{r.source.toUpperCase()}</Badge>
-                      </td>
-                      <td className="px-4 py-3 text-center font-bold text-white">
-                        {r.homeScore} — {r.awayScore}
-                      </td>
-                      <td className={`px-4 py-3 text-center font-bold text-sm ${
-                        r.goalDiff > 0 ? 'text-green-400' :
-                        r.goalDiff < 0 ? 'text-red-400' :
-                        'text-slate-400'
-                      }`}>
-                        {r.goalDiffStr}
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        <span className={`inline-flex items-center justify-center w-7 h-6 rounded-md text-xs font-black ${
-                          r.resultType === 'H'
-                            ? 'bg-emerald-900/40 text-emerald-300'
-                            : r.resultType === 'A'
-                            ? 'bg-red-900/40 text-red-300'
-                            : 'bg-slate-700 text-slate-300'
-                        }`}>
-                          {r.resultType === 'H' ? 'H' : r.resultType === 'A' ? 'A' : 'D'}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-center text-slate-300">{r.odds}</td>
-                      <td className={`px-4 py-3 text-center font-semibold ${r.outcome === 'win' ? 'text-green-400' : 'text-red-400'}`}>
-                        <span className="font-bold">{`${r.profit} U`}</span>
-                        <div className="text-[10px] opacity-60">
-                          {r.outcome === 'win'
-                            ? `+${((parseFloat(r.odds) - 1) * 1).toFixed(2)}u`
-                            : `-${r.profitNum >= 0 ? r.profitNum.toFixed(2) : '1.00'}u staked`}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        {r.outcome === 'win'
-                          ? <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-green-900/30 text-green-400 border border-green-700"><CheckCircle2 className="w-3 h-3" /> {r.outcome.charAt(0).toUpperCase()}</span>
-                          : <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-red-900/30 text-red-400 border border-red-700"><XCircle className="w-3 h-3" /> {r.outcome.charAt(0).toUpperCase()}</span>
-                        }
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {filteredResults.length === 0 ? (
+                    <tr>
+                      <td colSpan={9} className="px-4 py-8 text-center text-muted-foreground">
+                        {loading
+                          ? 'Loading...'
+                          : results.length === 0
+                            ? 'No results loaded. Click “Refresh results”.'
+                            : 'No matches match the current filter.'}
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-          {results.length > 0 && (
-            <div className="px-4 py-3 border-t border-slate-800 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-2">
-              <span>
-                {`${filteredResults.length} of ${results.length} shown · ${totalWins}W / ${totalLosses}L · ${winRate}% win rate`}
-                {filter !== 'all' && (
-                  <span className="ml-2 text-blue-500">
-                    {`(filtered: ${filter === 'win' ? 'wins only' : 'losses only'})`}
-                  </span>
-                )}
-              </span>
-              <span>
-                {`Avg profit per match: `}
-                <span className={`font-bold ${totalProfit / results.length >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                  {`${totalProfit / results.length >= 0 ? '+' : ''}${(totalProfit / results.length).toFixed(2)}u`}
-                </span>
-                {' · '}Net P/L:{' '}
-                <span className={`font-bold ${totalProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                  {`${totalProfit >= 0 ? '+' : ''}${totalProfit.toFixed(2)}u`}
-                </span>
-              </span>
+                  ) : (
+                    filteredResults.map((r) => (
+                      <tr key={r.id} className="transition-colors hover:bg-surface-raised/40">
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-foreground">{r.homeTeam}</span>
+                            <span className="text-muted-foreground">vs</span>
+                            <span className="font-semibold text-foreground">{r.awayTeam}</span>
+                          </div>
+                          <div className="mt-0.5 text-xs text-muted-foreground">{r.date}</div>
+                        </td>
+                        <td className="px-4 py-3 text-muted-foreground">{r.league}</td>
+                        <td className="px-4 py-3">
+                          <span className="font-medium text-foreground">{r.prediction}</span>
+                          {import.meta.env.DEV && (
+                            <Badge variant="premium" className="ml-2 text-[10px]">
+                              {r.source.toUpperCase()}
+                            </Badge>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-center font-display font-bold tabular-nums text-foreground">
+                          {r.homeScore} – {r.awayScore}
+                        </td>
+                        <td
+                          className={`px-4 py-3 text-center font-bold tabular-nums ${
+                            r.goalDiff > 0
+                              ? 'text-accent-success'
+                              : r.goalDiff < 0
+                                ? 'text-destructive'
+                                : 'text-muted-foreground'
+                          }`}
+                        >
+                          {r.goalDiffStr}
+                        </td>
+                        <td className="px-4 py-3 text-center">
+                          <span
+                            className={`inline-flex h-6 w-7 items-center justify-center rounded-md text-xs font-black ${
+                              r.resultType === 'H'
+                                ? 'bg-accent-success/15 text-accent-success'
+                                : r.resultType === 'A'
+                                  ? 'bg-destructive/15 text-destructive'
+                                  : 'bg-surface-raised text-muted-foreground'
+                            }`}
+                          >
+                            {r.resultType}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-center tabular-nums text-foreground">{r.odds}</td>
+                        <td
+                          className={`px-4 py-3 text-center font-semibold tabular-nums ${
+                            r.outcome === 'win' ? 'text-accent-success' : 'text-destructive'
+                          }`}
+                        >
+                          <span className="font-bold">{r.profit}u</span>
+                          <div className="text-[10px] opacity-70">
+                            {r.outcome === 'win'
+                              ? `+${((parseFloat(r.odds) - 1) * 1).toFixed(2)}u`
+                              : `-${r.profitNum >= 0 ? r.profitNum.toFixed(2) : '1.00'}u staked`}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-center">
+                          <OutcomePill outcome={r.outcome} />
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
             </div>
-          )}
-        </Card>
+            {results.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3 text-xs text-muted-foreground">
+                <span>
+                  {filteredResults.length} of {results.length} shown · {totalWins}W / {totalLosses}L · {winRate}%
+                  win rate
+                  {filter !== 'all' && (
+                    <span className="ml-2 text-accent">
+                      (filtered: {filter === 'win' ? 'wins only' : 'losses only'})
+                    </span>
+                  )}
+                </span>
+                <span>
+                  Avg profit:{' '}
+                  <span
+                    className={`font-bold tabular-nums ${
+                      totalProfit / results.length >= 0 ? 'text-accent-success' : 'text-destructive'
+                    }`}
+                  >
+                    {totalProfit / results.length >= 0 ? '+' : ''}
+                    {(totalProfit / results.length).toFixed(2)}u
+                  </span>
+                  {' · '}Net P/L:{' '}
+                  <span
+                    className={`font-bold tabular-nums ${
+                      totalProfit >= 0 ? 'text-accent-success' : 'text-destructive'
+                    }`}
+                  >
+                    {totalProfit >= 0 ? '+' : ''}
+                    {totalProfit.toFixed(2)}u
+                  </span>
+                </span>
+              </div>
+            )}
+          </Card>
         </>
       )}
 
-      {/* ─── RAW API RESPONSE ─── */}
       {activeSection === 'raw_api' && (
-        <Card className="border-2 border-blue-900 bg-gradient-to-br from-slate-900 to-blue-950/30">
+        <Card>
           <CardContent className="p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow">
-                  <FileJson className="w-5 h-5" />
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent text-background">
+                  <FileJson className="h-5 w-5" />
                 </div>
                 <div>
-                  <h2 className="text-base font-bold text-white">BetiGolo API – Response Inspector</h2>
-                  <p className="text-xs text-slate-400 font-mono mt-0.5">
+                  <h2 className="text-base font-bold text-foreground">API response inspector</h2>
+                  <p className="mt-0.5 font-mono text-xs text-muted-foreground">
                     GET https://betigolo-predictions.p.rapidapi.com/sample
                   </p>
                 </div>
@@ -514,76 +634,94 @@ export function SlideResults() {
               <div className="flex gap-2">
                 {rawResponse && (
                   <Button size="sm" variant="outline" onClick={copyJson} className="h-8 text-xs">
-                    {copied ? <><Check className="w-3.5 h-3.5 mr-1.5 text-emerald-500" />Copied</> : <><Copy className="w-3.5 h-3.5 mr-1.5" />Copy JSON</>}
+                    {copied ? (
+                      <>
+                        <Check className="mr-1.5 h-3.5 w-3.5 text-accent-success" />
+                        Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="mr-1.5 h-3.5 w-3.5" />
+                        Copy JSON
+                      </>
+                    )}
                   </Button>
                 )}
                 <Button size="sm" onClick={doFetch} disabled={loading}>
-                  <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loading ? 'animate-spin' : ''}`} />
+                  <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
                   {loading ? 'Fetching…' : 'Re-fetch'}
                 </Button>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4 text-[11px]">
-              {(() => {
-                const metadata = [
-                  { label: 'Host', icon: Globe, value: 'betigolo-predictions.p.rapidapi.com' },
-                  { label: 'Endpoint', icon: Server, value: '/sample' },
-                  { label: 'Method', icon: Database, value: 'GET' },
-                  { label: 'Auth', icon: ShieldCheck, value: 'x-rapidapi-key' },
-                ];
-                return metadata.map(m => (
-                  <div key={m.label} className="bg-white bg-slate-800 rounded-lg border border-slate-700 px-3 py-2">
-                    <div className="text-slate-400 uppercase tracking-wider font-semibold flex items-center gap-1">{<m.icon className="w-3 h-3" />}{m.label}</div>
-                    <div className="text-slate-300 font-mono mt-0.5 truncate">{m.value}</div>
+            <div className="mb-4 grid grid-cols-2 gap-3 text-[11px] sm:grid-cols-4">
+              {[
+                { label: 'Host', icon: Globe, value: 'betigolo-predictions.p.rapidapi.com' },
+                { label: 'Endpoint', icon: Server, value: '/sample' },
+                { label: 'Method', icon: Database, value: 'GET' },
+                { label: 'Auth', icon: ShieldCheck, value: 'x-rapidapi-key' },
+              ].map((m) => (
+                <div key={m.label} className="rounded-lg border border-border bg-surface px-3 py-2">
+                  <div className="flex items-center gap-1 font-semibold uppercase tracking-wider text-muted-foreground">
+                    <m.icon className="h-3 w-3" />
+                    {m.label}
                   </div>
-                ));
-              })()}
+                  <div className="mt-0.5 truncate font-mono text-foreground">{m.value}</div>
+                </div>
+              ))}
             </div>
 
             {loading && (
-              <div className="text-center py-14 bg-white bg-slate-800 rounded-xl border border-slate-700">
-                <RefreshCw className="w-8 h-8 text-blue-500 animate-spin mx-auto mb-3" />
-                <p className="text-sm font-medium text-slate-300">Fetching from BetiGolo API…</p>
+              <div className="rounded-lg border border-border bg-surface py-14 text-center">
+                <RefreshCw className="mx-auto mb-3 h-8 w-8 animate-spin text-accent" />
+                <p className="text-sm font-medium text-foreground">Fetching from BetiGolo API…</p>
               </div>
             )}
 
             {!loading && rawResponse && (
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                  <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-semibold ${
-                    results.length > 0
-                      ? 'bg-emerald-900/30 text-emerald-400'
-                      : 'bg-amber-900/30 text-amber-400'
-                  }`}>
-                    {results.length > 0 ? <CheckCircle2 className="w-3 h-3" /> : <AlertTriangle className="w-3 h-3" />}
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold ${
+                      results.length > 0
+                        ? 'bg-accent-success/10 text-accent-success'
+                        : 'bg-premium/10 text-premium'
+                    }`}
+                  >
+                    {results.length > 0 ? (
+                      <CheckCircle2 className="h-3 w-3" />
+                    ) : (
+                      <AlertTriangle className="h-3 w-3" />
+                    )}
                     {results.length > 0 ? 'OK' : 'Partial'}
                   </span>
-                  <span className="text-slate-500">Size: {jsonSizeKb} KB</span>
-                  <span className="text-slate-500">·</span>
-                  <span className="text-slate-500">
+                  <span className="text-muted-foreground">Size: {jsonSizeKb} KB</span>
+                  <span className="text-muted-foreground">·</span>
+                  <span className="text-muted-foreground">
                     {Array.isArray(rawResponse)
                       ? `${rawResponse.length} items`
                       : typeof rawResponse === 'object'
-                      ? 'Object'
-                      : 'response'
-                    }
+                        ? 'Object'
+                        : 'response'}
                   </span>
                   {debug?.proxy && (
-                    <><span className="text-slate-500">·</span><span className="text-slate-500">via {debug.proxy}</span></>
+                    <>
+                      <span className="text-muted-foreground">·</span>
+                      <span className="text-muted-foreground">via {debug.proxy}</span>
+                    </>
                   )}
                 </div>
 
-                <div className="relative rounded-xl overflow-hidden border border-slate-800 bg-background-deep shadow-2xl">
-                  <div className="bg-slate-900 border-b border-slate-800 px-4 py-2.5 flex items-center justify-between text-[11px]">
-                    <span className="text-slate-400 font-mono flex items-center gap-2">
-                      <Database className="w-3.5 h-3.5 text-blue-400" />
+                <div className="relative overflow-hidden rounded-lg border border-border bg-background-deep">
+                  <div className="flex items-center justify-between border-b border-border px-4 py-2.5 text-[11px]">
+                    <span className="flex items-center gap-2 font-mono text-muted-foreground">
+                      <Database className="h-3.5 w-3.5 text-accent" />
                       response.json
                     </span>
-                    <span className="text-slate-500">UTF-8</span>
+                    <span className="text-muted-foreground">UTF-8</span>
                   </div>
                   <div className="max-h-[560px] overflow-auto p-4 text-[11.5px] leading-relaxed">
-                    <pre className="text-emerald-300 font-mono whitespace-pre-wrap break-words">
+                    <pre className="whitespace-pre-wrap break-words font-mono text-accent-success">
                       {JSON.stringify(rawResponse, null, 2)}
                     </pre>
                   </div>
@@ -592,22 +730,22 @@ export function SlideResults() {
             )}
 
             {!loading && !rawResponse && !fetched && (
-              <div className="bg-white bg-slate-800 border border-dashed border-slate-700 rounded-xl p-10 text-center space-y-3">
-                <Server className="w-8 h-8 text-slate-400 mx-auto" />
-                <p className="font-semibold text-slate-300">Click "Fetch from BetiGolo API"</p>
+              <div className="space-y-3 rounded-lg border border-dashed border-border bg-surface p-10 text-center">
+                <Server className="mx-auto h-8 w-8 text-muted-foreground" />
+                <p className="font-semibold text-foreground">Click “Refresh results”</p>
               </div>
             )}
 
             {!loading && !rawResponse && fetched && (
-              <div className="bg-amber-950/30 border border-amber-900 rounded-xl p-5 text-sm">
+              <div className="rounded-lg border border-premium/30 bg-premium/5 p-5 text-sm">
                 <div className="flex items-start gap-3">
-                  <AlertTriangle className="w-5 h-5 text-amber-600 mt-0.5 shrink-0" />
+                  <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-premium" />
                   <div>
-                    <p className="font-bold text-amber-300">Could not reach BetiGolo API</p>
-                    <p className="text-amber-400 text-xs mt-1">
+                    <p className="font-bold text-foreground">Could not reach BetiGolo API</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
                       RapidAPI blocks CORS requests from browsers. Try using the terminal cURL command instead:
                     </p>
-                    <pre className="bg-slate-900 text-emerald-300 rounded-md p-3 mt-2 overflow-x-auto text-[11px]">{`curl --request GET \\
+                    <pre className="mt-2 overflow-x-auto rounded-md bg-background-deep p-3 font-mono text-[11px] text-accent-success">{`curl --request GET \\
   --url https://betigolo-predictions.p.rapidapi.com/sample \\
   --header 'x-rapidapi-host: betigolo-predictions.p.rapidapi.com' \\
   --header 'x-rapidapi-key: YOUR_RAPIDAPI_KEY'`}</pre>
@@ -617,24 +755,34 @@ export function SlideResults() {
             )}
           </CardContent>
 
-          {/* Normalized results preview */}
           {results.length > 0 && (
-            <div className="border-t border-slate-700 p-5">
-              <h3 className="text-sm font-bold text-white mb-3 flex items-center gap-2">
-                <Target className="w-4 h-4 text-blue-500" />
-                Parsed Results ({results.length})
+            <div className="border-t border-border p-5">
+              <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-foreground">
+                <Target className="h-4 w-4 text-accent" />
+                Parsed results ({results.length})
               </h3>
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-                {results.slice(0, 12).map(r => (
-                  <div key={r.id} className={`text-[11px] p-2.5 rounded-lg border ${
-                    r.outcome === 'win'
-                      ? 'bg-green-900/10 border-green-800'
-                      : 'bg-red-900/10 border-red-800'
-                  }`}>
-                    <div className="font-semibold text-slate-200 truncate">{`${r.homeTeam} vs ${r.awayTeam}`}</div>
-                    <div className="text-slate-500 mt-0.5">{`${r.homeScore}—${r.awayScore} · ${r.prediction}`}</div>
-                    <div className={`text-xs font-bold mt-0.5 ${r.outcome === 'win' ? 'text-green-600' : 'text-red-600'}`}>
-                      {`${r.outcome === 'win' ? '✓ WIN' : '✕ LOSS'} ${r.profit}`}
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+                {results.slice(0, 12).map((r) => (
+                  <div
+                    key={r.id}
+                    className={`rounded-lg border p-2.5 text-[11px] ${
+                      r.outcome === 'win'
+                        ? 'border-accent-success/30 bg-accent-success/5'
+                        : 'border-destructive/30 bg-destructive/5'
+                    }`}
+                  >
+                    <div className="truncate font-semibold text-foreground">
+                      {r.homeTeam} vs {r.awayTeam}
+                    </div>
+                    <div className="mt-0.5 tabular-nums text-muted-foreground">
+                      {r.homeScore}–{r.awayScore} · {r.prediction}
+                    </div>
+                    <div
+                      className={`mt-0.5 text-xs font-bold ${
+                        r.outcome === 'win' ? 'text-accent-success' : 'text-destructive'
+                      }`}
+                    >
+                      {r.outcome === 'win' ? '✓ WIN' : '✕ LOSS'} {r.profit}
                     </div>
                   </div>
                 ))}
@@ -645,14 +793,19 @@ export function SlideResults() {
       )}
 
       {user?.plan !== 'premium' && activeSection !== 'raw_api' && (
-        <Card className="bg-gradient-to-r from-blue-600 to-indigo-700 border-none text-white" style={{  }}>
-          <CardContent className="p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <Card className="border-premium/30 bg-surface">
+          <CardContent className="flex flex-col items-center justify-between gap-4 p-6 sm:flex-row">
             <div>
-              <h3 className="font-bold text-lg mb-1">Unlock Premium Features</h3>
-              <p className="text-blue-100 text-sm">{`Get full access to ${results[0]?.source === 'betigolo-api' ? 'BetiGolo API' : 'prediction'} data, live predictions, and advanced analytics.`}</p>
+              <h3 className="mb-1 font-display text-lg font-semibold uppercase tracking-wide">
+                Unlock premium
+              </h3>
+              <p className="text-sm text-text-secondary">
+                Full access to {sourceLabel === 'BetiGolo API' ? 'BetiGolo' : 'prediction'} history, live
+                picks, and advanced analytics.
+              </p>
             </div>
-            <Button variant="secondary" onClick={() => navigate('/premium')} className="shrink-0">
-              {`Upgrade for KSh ${100}`}
+            <Button variant="premium" onClick={() => navigate('/premium')} className="shrink-0">
+              Upgrade for KSh 100
             </Button>
           </CardContent>
         </Card>

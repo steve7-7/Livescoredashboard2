@@ -2,6 +2,7 @@
 // Routed through CORS proxy for browser compatibility
 
 import { fetchSupabaseApi } from './supabaseApi';
+import { formatOdds } from '../utils/formatOdds';
 
 
 export interface ApiPrediction {
@@ -138,7 +139,7 @@ export function normalizeApiPrediction(p: ApiPrediction, index: number) {
   const homeTeam = p.home_name || p.home_team || 'Home';
   const awayTeam = p.away_name || p.away_team || 'Away';
   const pick = p.prediction || p.pick || 'Match Result';
-  const odds = String(p.avg_odds ?? p.odds ?? '1.85');
+  const odds = formatOdds(p.avg_odds ?? p.odds ?? p.odd ?? p.price, pick);
 
   let confidence = Math.round(65 + (index % 7) * 4);
   if (typeof p.probability === 'number') {

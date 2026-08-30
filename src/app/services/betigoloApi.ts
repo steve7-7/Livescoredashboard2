@@ -2,6 +2,7 @@
 // Routed through CORS proxy for browser compatibility
 
 import { fetchSupabaseApi } from './supabaseApi';
+import { formatOdds, parseOddsNumber } from '../utils/formatOdds';
 
 
 export interface BetigoloResult {
@@ -164,7 +165,7 @@ export function normalizeBetigoloResult(r: BetigoloResult, index: number) {
   const awayScore = Number(r.away_score ?? r.score_away ?? scoreMatch?.[2] ?? 0);
 
   const prediction = r.prediction || r.pick || r.tip || 'Match Result';
-  const odds = String(r.odds ?? r.tip_odd ?? '1.80');
+  const odds = formatOdds(r.odds ?? r.tip_odd ?? r.fair_odd, prediction);
   const confidence = typeof r.confidence === 'number'
     ? r.confidence
     : Math.round(70 + (index % 5) * 3);
@@ -186,8 +187,9 @@ export function normalizeBetigoloResult(r: BetigoloResult, index: number) {
     outcome = homeScore >= awayScore ? 'win' : 'loss';
   }
 
+  const oddsNum = parseOddsNumber(odds) || 1.8;
   const profit = outcome === 'win'
-    ? `+${(parseFloat(odds) - 1).toFixed(2)}`
+    ? `+${(oddsNum - 1).toFixed(2)}`
     : '-1.00';
 
   const country = r.country || r.country_name || r.nation || 'International';
@@ -202,7 +204,7 @@ export function normalizeBetigoloResult(r: BetigoloResult, index: number) {
   else if (awayScore > homeScore) resultType = 'A';
 
   const profitNum = outcome === 'win'
-    ? parseFloat((parseFloat(odds) - 1).toFixed(2))
+    ? parseFloat((oddsNum - 1).toFixed(2))
     : -1.00;
 
   return {

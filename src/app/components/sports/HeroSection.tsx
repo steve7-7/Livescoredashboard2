@@ -7,9 +7,46 @@ interface HeroProps {
   onMatchClick: (match: LiveMatch) => void;
 }
 
+function Crest({
+  logo,
+  abbr,
+  name,
+  color,
+}: {
+  logo?: string;
+  abbr: string;
+  name: string;
+  color: string;
+}) {
+  return logo ? (
+    <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center overflow-hidden rounded-xl border border-border bg-background">
+      <img
+        src={logo}
+        alt={name}
+        className="h-14 w-14 object-contain"
+        onError={(e) => {
+          e.currentTarget.style.display = 'none';
+          const parent = e.currentTarget.parentElement;
+          if (parent) {
+            parent.style.backgroundColor = color;
+            parent.innerHTML = `<span class="text-sm font-black text-white">${abbr}</span>`;
+          }
+        }}
+      />
+    </div>
+  ) : (
+    <div
+      className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-xl text-xl font-black text-white"
+      style={{ backgroundColor: color }}
+    >
+      {abbr}
+    </div>
+  );
+}
+
 const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => {
   const [currentSlide, setCurrentSlide] = useState(0);
-  const liveMatches = featuredMatches.filter(m => m.status === 'live');
+  const liveMatches = featuredMatches.filter((m) => m.status === 'live');
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -18,77 +55,86 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
     return () => clearInterval(timer);
   }, [liveMatches.length]);
 
-
   const currentMatch = liveMatches[currentSlide] || featuredMatches[0];
 
   return (
-    <section className="relative overflow-hidden -mt-20 pt-20">
-      {/* Background */}
+    <section className="relative -mt-20 overflow-hidden pt-20">
       <div className="absolute inset-0 top-0">
         <img
           src="https://d64gsuwffb70l.cloudfront.net/69a9d92741a5bbac0cda4aca_1772738952946_74c79b62.png"
-          alt="Sports action"
-          className="w-full h-full object-cover"
+          alt=""
+          className="h-full w-full object-cover"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-background via-background/90 to-background/60" />
-        <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent" />
+        <div className="absolute inset-0 bg-background/85" />
+        <div className="absolute inset-0 bg-gradient-to-r from-background via-background/80 to-background/50" />
+        <div className="absolute inset-0 bg-gradient-to-t from-background via-background/40 to-transparent" />
       </div>
 
-      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 py-8 lg:py-12 ">
-        <div className="grid lg:grid-cols-2 gap-8 lg:gap-12 items-center">
-          {/* Left content */}
+      <div className="relative mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:py-14">
+        <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-14">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-red-500/20 border border-red-500/30 rounded-full mb-6">
-              <span className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
-              <span className="text-red-400 text-xs font-semibold tracking-wider uppercase">Live Now</span>
-              <span className="text-gray-400 text-xs">{liveMatches.length} matches</span>
+            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-accent-success/40 bg-accent-success/15 px-3 py-1.5">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-accent-success" />
+              <span className="text-xs font-bold uppercase tracking-wider text-accent-success">
+                Live now
+              </span>
+              <span className="text-xs font-medium text-foreground">
+                {liveMatches.length} {liveMatches.length === 1 ? 'match' : 'matches'}
+              </span>
             </div>
 
-            <h2 className="font-display text-4xl sm:text-5xl lg:text-6xl font-semibold uppercase leading-tight text-foreground mb-4">
-              Every Score.{' '}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-accent to-accent-success">
-                Every Moment.
-              </span>
+            <h2 className="font-display mb-4 text-4xl font-semibold uppercase leading-[1.1] text-foreground sm:text-5xl lg:text-6xl">
+              Every score.{' '}
+              <span className="text-accent">Every moment.</span>
             </h2>
-            <p className="text-white text-lg mb-8 max-w-lg ">
+            <p className="mb-8 max-w-lg text-base leading-relaxed text-foreground/90 sm:text-lg">
               Real-time scores, stats, and highlights from every major league. Never miss a play.
             </p>
 
             <div className="flex flex-wrap gap-3">
               <button
+                type="button"
                 onClick={() => {
                   document.getElementById('live-scores')?.scrollIntoView({ behavior: 'smooth' });
                 }}
-                className="px-6 py-3 bg-gradient-to-r from-accent to-accent-deep text-white font-semibold rounded-xl hover:shadow-lg hover:shadow-accent/25 transition-all flex items-center gap-2"
+                className="inline-flex items-center gap-2 rounded-lg bg-accent px-6 py-3 font-semibold text-background transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
-                <Zap className="w-4 h-4" />
-                Live Scores
+                <Zap className="h-4 w-4" />
+                Live scores
               </button>
               <button
+                type="button"
                 onClick={() => {
                   document.getElementById('upcoming')?.scrollIntoView({ behavior: 'smooth' });
                 }}
-                className="px-6 py-3 bg-white/10 border border-white/10 text-white font-semibold rounded-xl hover:bg-white/20 transition-all flex items-center gap-2"
+                className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-6 py-3 font-semibold text-foreground transition-colors hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
-                <Play className="w-4 h-4" />
+                <Play className="h-4 w-4" />
                 Upcoming
               </button>
             </div>
           </div>
 
-          {/* Right - Featured match card */}
           {currentMatch && (
             <div
-              className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-6 cursor-pointer hover:border-accent/30 transition-all group opacity-100 "
+              className="cursor-pointer rounded-xl border border-border bg-card p-6 transition-colors hover:border-accent/40"
               onClick={() => onMatchClick(currentMatch)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onMatchClick(currentMatch);
+                }
+              }}
             >
-              <div className="flex items-center justify-between mb-6">
-                <div className="flex items-center gap-2">
+              <div className="mb-6 flex items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-2">
                   {currentMatch.leagueLogo && (
                     <img
                       src={currentMatch.leagueLogo}
-                      alt={currentMatch.league}
-                      className="w-5 h-5 object-contain"
+                      alt=""
+                      className="h-5 w-5 object-contain"
                       onError={(e) => {
                         e.currentTarget.style.display = 'none';
                       }}
@@ -97,133 +143,112 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
                   {currentMatch.countryLogo && (
                     <img
                       src={currentMatch.countryLogo}
-                      alt="Country"
-                      className="w-5 h-5 object-contain"
+                      alt=""
+                      className="h-5 w-5 object-contain"
                       onError={(e) => {
                         e.currentTarget.style.display = 'none';
                       }}
                     />
                   )}
-                  <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">{currentMatch.league}</span>
+                  <span className="truncate text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    {currentMatch.league}
+                  </span>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex shrink-0 items-center gap-2">
                   {currentMatch.status === 'live' && (
-                    <span className="flex items-center gap-1.5 px-2.5 py-1 bg-red-500/20 rounded-full">
-                      <span className="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse" />
-                      <span className="text-red-400 text-xs font-bold">LIVE</span>
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-accent-success/40 bg-accent-success/15 px-2.5 py-1">
+                      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent-success" />
+                      <span className="text-xs font-bold text-accent-success">LIVE</span>
                     </span>
                   )}
-                  <span className="text-accent text-sm font-mono font-bold">{currentMatch.time}</span>
+                  <span className="font-mono text-sm font-bold tabular-nums text-accent">
+                    {currentMatch.time}
+                  </span>
                 </div>
               </div>
 
               <div className="flex items-center justify-between gap-4">
-                {/* Home team */}
                 <div className="flex-1 text-center">
-                  {currentMatch.homeLogo ? (
-                    <div className="w-16 h-16 mx-auto rounded-2xl flex items-center justify-center bg-white/5 border border-white/10 mb-3 shadow-lg overflow-hidden">
-                      <img
-                        src={currentMatch.homeLogo}
-                        alt={currentMatch.homeTeam}
-                        className="w-14 h-14 object-contain"
-                        onError={(e) => {
-                          e.currentTarget.style.display = 'none';
-                          const parent = e.currentTarget.parentElement;
-                          if (parent) {
-                            parent.style.backgroundColor = currentMatch.homeColor;
-                            parent.innerHTML = `<span class="text-white font-black text-xl">${currentMatch.homeAbbr}</span>`;
-                          }
-                        }}
-                      />
-                    </div>
-                  ) : (
-                    <div
-                      className="w-16 h-16 mx-auto rounded-2xl flex items-center justify-center text-white font-black text-xl mb-3 shadow-lg"
-                      style={{ backgroundColor: currentMatch.homeColor }}
-                    >
-                      {currentMatch.homeAbbr}
-                    </div>
-                  )}
-                  <p className="text-white font-semibold text-sm">{currentMatch.homeTeam}</p>
+                  <Crest
+                    logo={currentMatch.homeLogo}
+                    abbr={currentMatch.homeAbbr}
+                    name={currentMatch.homeTeam}
+                    color={currentMatch.homeColor}
+                  />
+                  <p className="text-sm font-semibold leading-tight text-foreground">
+                    {currentMatch.homeTeam}
+                  </p>
                 </div>
 
-                {/* Score */}
-                <div className="text-center px-4">
+                <div className="px-2 text-center sm:px-4">
                   <div className="flex items-center gap-3">
-                    <span className="text-4xl sm:text-5xl font-black text-white tabular-nums">{currentMatch.homeScore}</span>
-                    <span className="text-2xl text-gray-600 font-light">-</span>
-                    <span className="text-4xl sm:text-5xl font-black text-white tabular-nums">{currentMatch.awayScore}</span>
+                    <span className="font-display text-4xl font-bold tabular-nums text-foreground sm:text-5xl">
+                      {currentMatch.homeScore}
+                    </span>
+                    <span className="text-2xl font-light text-muted-foreground">–</span>
+                    <span className="font-display text-4xl font-bold tabular-nums text-foreground sm:text-5xl">
+                      {currentMatch.awayScore}
+                    </span>
                   </div>
-                  <p className="text-gray-500 text-xs mt-2 uppercase tracking-wider">{currentMatch.sport}</p>
+                  <p className="mt-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    {currentMatch.sport}
+                  </p>
                 </div>
 
-                {/* Away team */}
                 <div className="flex-1 text-center">
-                  {currentMatch.awayLogo ? (
-                    <div className="w-16 h-16 mx-auto rounded-2xl flex items-center justify-center bg-white/5 border border-white/10 mb-3 shadow-lg overflow-hidden">
-                      <img
-                        src={currentMatch.awayLogo}
-                        alt={currentMatch.awayTeam}
-                        className="w-14 h-14 object-contain"
-                        onError={(e) => {
-                          e.currentTarget.style.display = 'none';
-                          const parent = e.currentTarget.parentElement;
-                          if (parent) {
-                            parent.style.backgroundColor = currentMatch.awayColor;
-                            parent.innerHTML = `<span class="text-white font-black text-xl">${currentMatch.awayAbbr}</span>`;
-                          }
-                        }}
-                      />
-                    </div>
-                  ) : (
-                    <div
-                      className="w-16 h-16 mx-auto rounded-2xl flex items-center justify-center text-white font-black text-xl mb-3 shadow-lg"
-                      style={{ backgroundColor: currentMatch.awayColor }}
-                    >
-                      {currentMatch.awayAbbr}
-                    </div>
-                  )}
-                  <p className="text-white font-semibold text-sm">{currentMatch.awayTeam}</p>
+                  <Crest
+                    logo={currentMatch.awayLogo}
+                    abbr={currentMatch.awayAbbr}
+                    name={currentMatch.awayTeam}
+                    color={currentMatch.awayColor}
+                  />
+                  <p className="text-sm font-semibold leading-tight text-foreground">
+                    {currentMatch.awayTeam}
+                  </p>
                 </div>
               </div>
 
-              {/* Slide indicators */}
-              <div className="flex items-center justify-center gap-2 mt-6">
+              <div className="mt-6 flex items-center justify-center gap-2">
                 <button
+                  type="button"
+                  aria-label="Previous featured match"
                   onClick={(e) => {
                     e.stopPropagation();
                     setCurrentSlide((prev) => (prev - 1 + liveMatches.length) % liveMatches.length);
                   }}
-                  className="p-1 text-gray-500 hover:text-white transition-colors"
+                  className="p-1 text-muted-foreground transition-colors hover:text-foreground"
                 >
-                  <ChevronLeft className="w-4 h-4" />
+                  <ChevronLeft className="h-4 w-4" />
                 </button>
                 {liveMatches.slice(0, 5).map((_, i) => (
                   <button
                     key={i}
+                    type="button"
+                    aria-label={`Show featured match ${i + 1}`}
                     onClick={(e) => {
                       e.stopPropagation();
                       setCurrentSlide(i);
                     }}
                     className={`h-1.5 rounded-full transition-all ${
-                      i === currentSlide ? 'w-6 bg-accent' : 'w-1.5 bg-gray-600 hover:bg-gray-400'
+                      i === currentSlide ? 'w-6 bg-accent' : 'w-1.5 bg-muted-foreground/50 hover:bg-muted-foreground'
                     }`}
                   />
                 ))}
                 <button
+                  type="button"
+                  aria-label="Next featured match"
                   onClick={(e) => {
                     e.stopPropagation();
                     setCurrentSlide((prev) => (prev + 1) % liveMatches.length);
                   }}
-                  className="p-1 text-gray-500 hover:text-white transition-colors"
+                  className="p-1 text-muted-foreground transition-colors hover:text-foreground"
                 >
-                  <ChevronRight className="w-4 h-4" />
+                  <ChevronRight className="h-4 w-4" />
                 </button>
               </div>
             </div>
           )}
         </div>
-
       </div>
     </section>
   );
@@ -267,21 +292,24 @@ export const LiveMatchTicker: React.FC<LiveMatchTickerProps> = ({ matches, onMat
 
   return (
     <div className="mt-10 overflow-hidden">
-      <div ref={tickerRef} className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
+      <div ref={tickerRef} className="scrollbar-hide flex gap-3 overflow-x-auto pb-2">
         {tickerMatches.map((match) => (
           <button
             key={match.id}
+            type="button"
             onClick={() => onMatchClick(match)}
-            className={`flex-shrink-0 flex items-center gap-3 px-4 py-2.5 rounded-xl border transition-all ${
+            className={`flex flex-shrink-0 items-center gap-3 rounded-lg border px-4 py-2.5 transition-all ${
               match.id === tickerMatches[tickerIndex]?.id
-                ? 'bg-accent/10 border-accent/30'
-                : 'bg-white/5 border-white/5 hover:border-white/20'
+                ? 'border-accent/50 bg-accent/15'
+                : 'border-border bg-card hover:border-accent/30'
             }`}
           >
-            <span className="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse flex-shrink-0" />
-            <span className="text-xs text-gray-400 font-medium">{match.homeAbbr}</span>
-            <span className="text-sm font-bold text-white tabular-nums">{match.homeScore} - {match.awayScore}</span>
-            <span className="text-xs text-gray-400 font-medium">{match.awayAbbr}</span>
+            <span className="h-1.5 w-1.5 flex-shrink-0 animate-pulse rounded-full bg-accent-success" />
+            <span className="text-xs font-semibold text-foreground">{match.homeAbbr}</span>
+            <span className="text-sm font-bold tabular-nums text-foreground">
+              {match.homeScore} – {match.awayScore}
+            </span>
+            <span className="text-xs font-semibold text-foreground">{match.awayAbbr}</span>
           </button>
         ))}
       </div>
