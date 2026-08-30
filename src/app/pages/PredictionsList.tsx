@@ -1,21 +1,43 @@
 import { useEffect, useMemo, useState } from 'react';
-import { MOCK_PREDICTIONS } from '../data/mockData';
 import { PredictionCard } from '../components/predictions/PredictionCard';
 import { PredictionFilters, PredictionFilterOptions } from '../components/PredictionFilters';
-import { Button, Card, CardContent, Badge } from '../components/ui';
+import { Button, Card, CardContent } from '../components/ui';
 import { getPredictions, getFederations, getMarkets, normalizeApiPrediction } from '../services/footballApi';
-import { RefreshCw, WifiOff, Wifi, Calendar, Globe2, Filter, Target, Code, Copy, Check, TrendingUp } from 'lucide-react';
+import { RefreshCw, WifiOff, Wifi, Calendar, Globe2, Filter, Target, Code, Copy, Check } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router';
 import { useSavedPredictions } from '../hooks/useSavedPredictions';
+import { parseOddsNumber } from '../utils/formatOdds';
+import type { Prediction } from '../data/mockData';
 
-type PredictionT = typeof MOCK_PREDICTIONS[number] & { source?: 'mock' | 'live-api'; federation?: string; market?: string; status?: string };
+type PredictionT = Prediction & {
+  source?: 'mock' | 'live-api';
+  federation?: string;
+  market?: string;
+};
+
+function startOfDay(d: Date) {
+  const x = new Date(d);
+  x.setHours(0, 0, 0, 0);
+  return x.getTime();
+}
+
+export function isFinishedPrediction(pred: PredictionT) {
+  if (pred.result) return true;
+  const status = (pred.status || '').toLowerCase();
+  if (['won', 'lost', 'win', 'loss', 'expired', 'finished'].includes(status)) return true;
+  return false;
+}
+
+export function isPendingPrediction(pred: PredictionT) {
+  return !isFinishedPrediction(pred);
+}
 
 export function PredictionsList() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const { savedPredictions } = useSavedPredictions();
-  const [filter, setFilter] = useState<'all' | 'free' | 'premium' | 'live'>('all');
+  const [filter, setFilter] = useState<'all' | 'finished' | 'pending'>('all');
   const [selectedFederation, setSelectedFederation] = useState<string>('');
   const [selectedMarket, setSelectedMarket] = useState<string>('classic');
   const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split('T')[0]);
@@ -33,21 +55,25 @@ export function PredictionsList() {
   const [loading, setLoading] = useState(false);
   const [apiFailed, setApiFailed] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
-  const [liveCount, setLiveCount] = useState(0);
 
   const [showApiResponse, setShowApiResponse] = useState(false);
   const [lastRawResponse, setLastRawResponse] = useState<any>(null);
-  const [lastApiMeta, setLastApiMeta] = useState<{endpoint: string, status?: number, proxy?: string} | null>(null);
+  const [lastApiMeta, setLastApiMeta] = useState<{ endpoint: string; status?: number; proxy?: string } | null>(null);
   const [copied, setCopied] = useState(false);
 
+  const isPremium = user?.plan === 'premium';
+
   const fetchLive = async () => {
-    if (user?.plan !== 'premium') return;
     setLoading(true);
     setApiFailed(false);
     setApiError(null);
     try {
       const [predsRes, fedsRes, mrktsRes] = await Promise.all([
-        getPredictions({ market: selectedMarket, iso_date: selectedDate, federation: selectedFederation || undefined }),
+        getPredictions({
+          market: selectedMarket,
+          iso_date: selectedDate,
+          federation: selectedFederation || undefined,
+        }),
         getFederations(),
         getMarkets(),
       ]);
@@ -55,19 +81,17 @@ export function PredictionsList() {
       if (predsRes.data && predsRes.data.length > 0) {
         const normalized = predsRes.data.map((p: any, i: number) => normalizeApiPrediction(p, i));
         setLivePredictions(normalized);
-        setLiveCount(normalized.length);
       } else {
         setApiFailed(true);
         if (predsRes.error) setApiError(predsRes.error);
         setLivePredictions([]);
-        setLiveCount(0);
       }
 
       if ((predsRes as any).rawResponse) {
         setLastRawResponse((predsRes as any).rawResponse);
         setLastApiMeta({
           endpoint: `predictions?market=${selectedMarket}&iso_date=${selectedDate}${selectedFederation ? `&federation=${selectedFederation}` : ''}`,
-          proxy: 'cors-proxy'
+          proxy: 'cors-proxy',
         });
       }
 
@@ -102,41 +126,20 @@ export function PredictionsList() {
   useEffect(() => {
     fetchLive();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.plan]);
-
-  const mockPredictions: PredictionT[] = useMemo(
-    () => MOCK_PREDICTIONS.map(p => ({ ...p, source: 'mock' as const })),
-    []
-  );
+  }, []);
 
   const allPredictions = useMemo<PredictionT[]>(() => {
-    let combined: PredictionT[] = [];
+    let combined = [...livePredictions];
 
-    if (filter === 'live') {
-      combined = livePredictions;
-    } else if (filter === 'premium') {
-      combined = [
-        ...livePredictions,
-        ...mockPredictions.filter(p => p.isPremium),
-      ];
-    } else if (filter === 'free') {
-      combined = mockPredictions.filter(p => !p.isPremium);
-    } else {
-      combined = [
-        ...livePredictions,
-        ...mockPredictions,
-      ];
-    }
+    if (filter === 'finished') combined = combined.filter(isFinishedPrediction);
+    if (filter === 'pending') combined = combined.filter(isPendingPrediction);
 
-    // Apply additional filters
-    combined = combined.filter(pred => {
-      // Sport filter
+    combined = combined.filter((pred) => {
       if (filterOptions.sport && filterOptions.sport !== 'all') {
         const predSport = (pred as any).sport || 'football';
         if (predSport !== filterOptions.sport) return false;
       }
 
-      // Confidence filter
       if (filterOptions.confidence && filterOptions.confidence !== 'all') {
         const confidence = pred.confidence || 0;
         if (filterOptions.confidence === 'high' && confidence < 70) return false;
@@ -144,31 +147,50 @@ export function PredictionsList() {
         if (filterOptions.confidence === 'low' && confidence >= 50) return false;
       }
 
-      // Saved only filter
       if (filterOptions.savedOnly && !savedPredictions.includes(pred.id)) {
         return false;
+      }
+
+      if (filterOptions.timeRange) {
+        const t = startOfDay(new Date(pred.date));
+        const today = startOfDay(new Date());
+        const day = 86400000;
+        if (filterOptions.timeRange === 'today' && t !== today) return false;
+        if (filterOptions.timeRange === 'tomorrow' && t !== today + day) return false;
+        if (filterOptions.timeRange === 'week' && (t < today || t > today + 7 * day)) return false;
       }
 
       return true;
     });
 
-    // Apply sorting
     if (filterOptions.sortBy === 'confidence') {
       combined.sort((a, b) => (b.confidence || 0) - (a.confidence || 0));
     } else if (filterOptions.sortBy === 'recent') {
       combined.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
     } else if (filterOptions.sortBy === 'odds') {
       combined.sort((a, b) => {
-        const oddsA = parseFloat(String(a.odds)) || 0;
-        const oddsB = parseFloat(String(b.odds)) || 0;
+        const oddsA = parseOddsNumber(a.odds, a.pickCode || a.prediction);
+        const oddsB = parseOddsNumber(b.odds, b.pickCode || b.prediction);
         return oddsA - oddsB;
       });
     }
 
     return combined;
-  }, [filter, livePredictions, mockPredictions, filterOptions, savedPredictions]);
+  }, [filter, livePredictions, filterOptions, savedPredictions]);
 
-  const canSeeLive = user?.plan === 'premium';
+  const finishedCount = livePredictions.filter(isFinishedPrediction).length;
+  const pendingCount = livePredictions.filter(isPendingPrediction).length;
+  const avgConfidence =
+    allPredictions.length > 0
+      ? Math.round(allPredictions.reduce((s, p) => s + (p.confidence || 0), 0) / allPredictions.length)
+      : 0;
+  const avgOdds =
+    allPredictions.length > 0
+      ? (
+          allPredictions.reduce((s, p) => s + parseOddsNumber(p.odds, p.pickCode || p.prediction), 0) /
+          allPredictions.length
+        ).toFixed(2)
+      : '—';
 
   const copyResponse = () => {
     if (!lastRawResponse) return;
@@ -178,231 +200,261 @@ export function PredictionsList() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4" >
+    <div className="space-y-8">
+      <header className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="section-title text-3xl text-foreground sm:text-4xl">All Predictions</h1>
-          <p className="mt-2 text-foreground">
-            {canSeeLive
-              ? `Browse our latest picks. ${liveCount} live API predictions loaded.`
-              : 'Review completed results for free. Upgrade to Premium to reveal upcoming picks and live API predictions.'}
+          <p className="section-title text-xs text-accent">Picks</p>
+          <h1 className="font-display mt-1 text-3xl font-semibold uppercase tracking-wide text-foreground sm:text-4xl">
+            Predictions
+          </h1>
+          <p className="mt-2 max-w-xl text-sm text-text-secondary">
+            Finished matches are open to everyone. Pending picks stay locked until you upgrade — odds and confidence stay visible.
           </p>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex flex-wrap items-center gap-2">
           <button
+            type="button"
             onClick={fetchLive}
-            disabled={loading || !canSeeLive}
-            className="flex items-center gap-2 rounded-lg border border-accent-success/30 bg-accent-success/10 px-4 py-2 text-sm font-medium text-accent-success transition-all disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={loading}
+            className="inline-flex items-center gap-2 rounded-lg border border-accent-success/40 bg-accent-success/15 px-4 py-2 text-sm font-semibold text-accent-success disabled:opacity-50"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            {loading ? 'Loading...' : 'Refresh'}
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            {loading ? 'Fetching…' : 'Fetch matches'}
           </button>
-          {lastRawResponse && canSeeLive && (
+          {lastRawResponse && import.meta.env.DEV && (
             <button
-              onClick={() => setShowApiResponse(s => !s)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${showApiResponse ? 'bg-accent text-background' : 'bg-white/5 border border-white/10 hover:bg-white/10 text-gray-400'}`}
+              type="button"
+              onClick={() => setShowApiResponse((s) => !s)}
+              className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold ${
+                showApiResponse
+                  ? 'bg-accent text-background'
+                  : 'border border-border bg-card text-foreground hover:bg-surface-raised'
+              }`}
             >
-              <Code className="w-4 h-4" />
+              <Code className="h-4 w-4" />
               {showApiResponse ? 'Hide JSON' : 'Show API JSON'}
             </button>
           )}
         </div>
+      </header>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[
+          { label: 'Showing', value: String(allPredictions.length) },
+          { label: 'Finished', value: String(finishedCount) },
+          { label: 'Avg odds', value: String(avgOdds) },
+          { label: 'Avg confidence', value: `${avgConfidence}%` },
+        ].map((stat) => (
+          <div key={stat.label} className="rounded-lg border border-border bg-card px-4 py-3">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{stat.label}</p>
+            <p className="font-display mt-1 text-xl font-semibold tabular-nums text-foreground">{stat.value}</p>
+          </div>
+        ))}
       </div>
 
-      {showApiResponse && lastRawResponse && (
-        <div className="border border-accent/20 bg-surface rounded-2xl p-4 space-y-3">
-          <div className="flex items-center justify-between flex-wrap gap-3">
+      {showApiResponse && lastRawResponse && import.meta.env.DEV && (
+        <div className="space-y-3 rounded-lg border border-border bg-card p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="font-semibold text-white text-sm flex items-center gap-2">
-                <Code className="w-4 h-4 text-accent" />
-                Live Raw JSON – football-prediction-api.p.rapidapi.com
+              <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <Code className="h-4 w-4 text-accent" />
+                Live raw JSON
               </h3>
-              <p className="text-xs text-gray-500 mt-1 font-mono">
+              <p className="mt-1 font-mono text-xs text-muted-foreground">
                 GET /api/v2/predictions?market={selectedMarket}&iso_date={selectedDate}
                 {selectedFederation && `&federation=${selectedFederation}`}
               </p>
-              <div className="flex gap-2 mt-1.5">
-                <span className="text-[11px] bg-accent/20 text-accent px-2 py-1 rounded">Live API</span>
-                <span className="text-[11px] text-gray-500">{lastApiMeta?.proxy || 'cors-proxy'}</span>
+              <div className="mt-1.5 flex gap-2">
+                <span className="rounded bg-accent/20 px-2 py-1 text-[11px] text-accent">Live API</span>
+                <span className="text-[11px] text-muted-foreground">{lastApiMeta?.proxy || 'cors-proxy'}</span>
               </div>
             </div>
-            <button onClick={copyResponse} className="h-8 text-xs px-3 py-1 rounded bg-white/5 border border-white/10 hover:bg-white/10 text-gray-400 transition-all">
-              {copied ? <><Check className="w-3.5 h-3.5 mr-1 text-emerald-500 inline" /> Copied</> : <><Copy className="w-3.5 h-3.5 mr-1 inline" /> Copy JSON</>}
+            <button
+              type="button"
+              onClick={copyResponse}
+              className="h-8 rounded-lg border border-border bg-surface px-3 py-1 text-xs text-foreground hover:bg-surface-raised"
+            >
+              {copied ? (
+                <>
+                  <Check className="mr-1 inline h-3.5 w-3.5 text-accent-success" /> Copied
+                </>
+              ) : (
+                <>
+                  <Copy className="mr-1 inline h-3.5 w-3.5" /> Copy JSON
+                </>
+              )}
             </button>
           </div>
-          <div className="bg-slate-950 rounded-lg p-4 max-h-[420px] overflow-auto font-mono text-[11px] leading-relaxed text-emerald-400 shadow-inner">
+          <div className="max-h-[420px] overflow-auto rounded-lg bg-background-deep p-4 font-mono text-[11px] leading-relaxed text-accent-success">
             <pre className="whitespace-pre-wrap break-all">{JSON.stringify(lastRawResponse, null, 2)}</pre>
           </div>
-          <p className="text-[11px] text-gray-500">
-            Full unparsed RapidAPI response • {Array.isArray(lastRawResponse) ? lastRawResponse.length : Array.isArray(lastRawResponse?.data) ? lastRawResponse.data.length : 'object'} records
-          </p>
         </div>
       )}
 
-      {/* Advanced Filters */}
-      <PredictionFilters
-        options={filterOptions}
-        onChange={setFilterOptions}
-        showAdvanced={true}
-      />
+      <PredictionFilters options={filterOptions} onChange={setFilterOptions} showAdvanced={true} />
 
-      {/* Filter pills */}
-      <div className="flex flex-wrap gap-2 items-center">
-        <Filter className="w-4 h-4 text-gray-500" />
+      <div className="flex flex-wrap items-center gap-2">
+        <Filter className="h-4 w-4 text-muted-foreground" />
         {[
-          { id: 'all', label: 'All Picks', count: allPredictions.length },
-          { id: 'free', label: 'Free', count: mockPredictions.filter(p => !p.isPremium).length },
-          { id: 'premium', label: 'Premium', count: mockPredictions.filter(p => p.isPremium).length + liveCount },
-          { id: 'live', label: 'Live API', count: liveCount, premiumOnly: true },
-        ].map(f => {
-          const isLocked = (f as any).premiumOnly && !canSeeLive;
-          return (
-            <button
-              key={f.id}
-              onClick={() => !isLocked && setFilter(f.id as any)}
-              disabled={isLocked}
-              className={`px-4 py-1.5 text-sm font-medium rounded-full transition-colors inline-flex items-center gap-1.5 ${
-                filter === f.id
-                  ? 'bg-accent text-background shadow-lg shadow-accent/20'
-                  : isLocked
-                  ? 'bg-white/5 text-gray-500 cursor-not-allowed border border-white/5'
-                  : 'bg-white/5 border border-white/10 hover:bg-white/10 hover:text-gray-300'
-              }`}
-
-            >
-              {f.label}
-              {!isLocked && <span className={filter === f.id ? 'text-background/80' : ''}>({f.count})</span>}
-              {isLocked && <span className="ml-1 text-amber-500">🔒</span>}
-            </button>
-          );
-        })}
+          { id: 'all' as const, label: 'All matches', count: livePredictions.length },
+          { id: 'finished' as const, label: 'Finished', count: finishedCount },
+          { id: 'pending' as const, label: 'Pending', count: pendingCount },
+        ].map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            onClick={() => setFilter(f.id)}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors ${
+              filter === f.id
+                ? 'bg-accent text-background'
+                : 'border border-border bg-card text-foreground hover:bg-surface-raised'
+            }`}
+          >
+            {f.label}
+            <span>({f.count})</span>
+          </button>
+        ))}
       </div>
 
-      {/* Advanced filters for live */}
-      {(filter === 'live' || filter === 'all' || filter === 'premium') && canSeeLive && (
-        <div className="border border-white/10 bg-white/5 rounded-2xl p-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">
-                <Calendar className="w-3.5 h-3.5" /> Date
-              </label>
-              <input
-                type="date"
-                value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
-                className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white focus:ring-2 focus:ring-accent/50 focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">
-                <Globe2 className="w-3.5 h-3.5" /> Federation
-              </label>
-              <select
-                value={selectedFederation}
-                onChange={(e) => setSelectedFederation(e.target.value)}
-                className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white focus:ring-2 focus:ring-accent/50 focus:outline-none"
-              >
-                <option value="">All Federations</option>
-                {federations.map(f => (
-                  <option key={f.key} value={f.key}>{f.name || f.key}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">
-                <Target className="w-3.5 h-3.5" /> Market
-              </label>
-              <select
-                value={selectedMarket}
-                onChange={(e) => setSelectedMarket(e.target.value)}
-                className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white focus:ring-2 focus:ring-accent/50 focus:outline-none"
-              >
-                {markets.length > 0 ? (
-                  markets.map(m => (
-                    <option key={m.key} value={m.key}>{m.name || m.key}</option>
-                  ))
-                ) : (
-                  <>
-                    <option value="classic">Classic</option>
-                    <option value="over_25">Over 2.5 Goals</option>
-                    <option value="over_35">Over 3.5 Goals</option>
-                    <option value="btts">BTTS</option>
-                    <option value="home_win">Home Win</option>
-                    <option value="away_win">Away Win</option>
-                  </>
-                )}
-              </select>
-            </div>
+      <div className="rounded-lg border border-border bg-card p-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div>
+            <label className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <Calendar className="h-3.5 w-3.5" /> Date
+            </label>
+            <input
+              type="date"
+              value={selectedDate}
+              onChange={(e) => setSelectedDate(e.target.value)}
+              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent/50"
+            />
           </div>
-          <div className="flex justify-end mt-3">
-            <button onClick={fetchLive} disabled={loading} className="px-4 py-2 rounded-lg bg-accent text-background text-sm font-semibold hover:bg-accent/90 transition-all disabled:opacity-50">
-              {loading ? 'Loading...' : 'Apply Filters'}
-            </button>
+          <div>
+            <label className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <Globe2 className="h-3.5 w-3.5" /> Federation
+            </label>
+            <select
+              value={selectedFederation}
+              onChange={(e) => setSelectedFederation(e.target.value)}
+              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent/50"
+            >
+              <option value="">All federations</option>
+              {federations.map((f) => (
+                <option key={f.key} value={f.key}>
+                  {f.name || f.key}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <Target className="h-3.5 w-3.5" /> Market
+            </label>
+            <select
+              value={selectedMarket}
+              onChange={(e) => setSelectedMarket(e.target.value)}
+              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent/50"
+            >
+              {markets.length > 0 ? (
+                markets.map((m) => (
+                  <option key={m.key} value={m.key}>
+                    {m.name || m.key}
+                  </option>
+                ))
+              ) : (
+                <>
+                  <option value="classic">Classic</option>
+                  <option value="over_25">Over 2.5 Goals</option>
+                  <option value="over_35">Over 3.5 Goals</option>
+                  <option value="btts">BTTS</option>
+                  <option value="home_win">Home Win</option>
+                  <option value="away_win">Away Win</option>
+                </>
+              )}
+            </select>
           </div>
         </div>
-      )}
-
-      {/* API status banner */}
-      {canSeeLive && (
-        <div className={`flex items-center gap-2 px-4 py-3 rounded-lg text-sm ${apiFailed ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' : 'bg-green-500/10 text-green-400 border border-green-500/20'}`}>
-          {apiFailed
-            ? <><WifiOff className="w-4 h-4 shrink-0" /> Could not reach live API{apiError ? `: ${apiError}` : ''}. Showing cached/mock premium predictions below.</>
-            : <><Wifi className="w-4 h-4 shrink-0" /> Connected to Football Prediction API · {liveCount} live predictions loaded for {selectedDate}.</>
-          }
+        <div className="mt-3 flex justify-end">
+          <button
+            type="button"
+            onClick={fetchLive}
+            disabled={loading}
+            className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-background disabled:opacity-50"
+          >
+            {loading ? 'Fetching…' : 'Fetch matches'}
+          </button>
         </div>
-      )}
+      </div>
 
-      {/* Live locked banner for free users */}
-      {!canSeeLive && filter === 'all' && (
-        <div className="bg-gradient-to-r from-amber-500/10 to-orange-500/10 border border-amber-500/20 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-gradient-to-br from-amber-400 to-orange-500 rounded-xl flex items-center justify-center text-white shrink-0">
-              <Wifi className="w-5 h-5" />
-            </div>
-            <div >
-              <p className="font-semibold text-amber-200" >Live API Predictions Locked</p>
-              <p className="text-sm text-amber-400" >Upgrade to Premium to unlock real-time predictions from our RapidAPI feed, plus federation and market filters.</p>
-            </div>
+      <div
+        className={`flex items-center gap-2 rounded-lg border px-4 py-3 text-sm ${
+          apiFailed
+            ? 'border-premium/30 bg-premium/10 text-premium'
+            : 'border-accent-success/30 bg-accent-success/10 text-accent-success'
+        }`}
+      >
+        {apiFailed ? (
+          <>
+            <WifiOff className="h-4 w-4 shrink-0" /> Could not reach live API
+            {apiError ? `: ${apiError}` : ''}. Use Fetch matches to try again.
+          </>
+        ) : (
+          <>
+            <Wifi className="h-4 w-4 shrink-0" /> {livePredictions.length} matches loaded for {selectedDate}.
+          </>
+        )}
+      </div>
+
+      {!isPremium && pendingCount > 0 && (
+        <div className="flex flex-col items-center justify-between gap-3 rounded-lg border border-premium/30 bg-card p-4 sm:flex-row">
+          <div>
+            <p className="font-semibold text-foreground">Pending picks are locked</p>
+            <p className="text-sm text-muted-foreground">
+              Teams, odds, and confidence stay visible. Upgrade to reveal the selection before kick-off.
+            </p>
           </div>
-          <button onClick={() => navigate('/premium')} className="px-4 py-2 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 text-white font-semibold hover:shadow-lg hover:shadow-orange-500/30 transition-all whitespace-nowrap" >
+          <button
+            type="button"
+            onClick={() => navigate('/premium')}
+            className="whitespace-nowrap rounded-lg bg-premium px-4 py-2 font-semibold text-background hover:opacity-90"
+          >
             Unlock Premium
           </button>
         </div>
       )}
 
-      {/* Predictions Grid */}
-      {allPredictions.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      {loading && allPredictions.length === 0 ? (
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="h-64 rounded-lg border border-border bg-card" />
+          ))}
+        </div>
+      ) : allPredictions.length > 0 ? (
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           {allPredictions.map((pred, idx) => (
-            <div key={`${pred.id}-${idx}`} className="relative">
-              {pred.source === 'live-api' && (
-                <div className="absolute -top-2 -right-2 z-10">
-                  <Badge variant="premium" className="shadow-lg">⚡ LIVE API</Badge>
-                </div>
-              )}
-              <PredictionCard
-                prediction={pred}
-                forceLocked={!canSeeLive && new Date(pred.date).getTime() > Date.now()}
-                onUpgrade={() => navigate('/premium')}
-              />
-            </div>
+            <PredictionCard
+              key={`${pred.id}-${idx}`}
+              prediction={pred}
+              forceLocked={!isPremium && isPendingPrediction(pred)}
+              onUpgrade={() => navigate('/premium')}
+            />
           ))}
         </div>
       ) : (
         <Card>
           <CardContent className="p-12 text-center">
-            <div className="w-16 h-16 bg-slate-800 rounded-full flex items-center justify-center mx-auto mb-4">
-              <Filter className="w-8 h-8 text-slate-400" />
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full border border-border bg-surface">
+              <Filter className="h-8 w-8 text-muted-foreground" />
             </div>
-            <h3 className="font-semibold text-white mb-1">No predictions found</h3>
-            <p className="text-sm text-slate-400 mb-4">
-              {filter === 'live' && canSeeLive
-                ? apiFailed
-                  ? 'The live API is currently unreachable from this browser. Please try refreshing, or check your filters.'
-                  : 'No live predictions match your selected filters. Try a different date or federation.'
-                : 'Try adjusting your filters.'}
+            <h3 className="mb-1 font-semibold text-foreground">No matches found</h3>
+            <p className="mb-4 text-sm text-muted-foreground">
+              {apiFailed
+                ? 'The live API is currently unreachable. Click Fetch matches to retry.'
+                : 'Try another date, federation, or market, then fetch again.'}
             </p>
-            <Button size="sm" onClick={() => { setFilter('all'); setSelectedFederation(''); }}>Reset Filters</Button>
+            <Button size="sm" onClick={fetchLive} disabled={loading}>
+              Fetch matches
+            </Button>
           </CardContent>
         </Card>
       )}

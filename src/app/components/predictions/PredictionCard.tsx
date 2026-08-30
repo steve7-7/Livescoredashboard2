@@ -3,6 +3,7 @@ import { format } from 'date-fns';
 import { Lock, LockOpen, Info, Bookmark } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSavedPredictions } from '../../hooks/useSavedPredictions';
+import { formatOdds } from '../../utils/formatOdds';
 
 interface PredictionCardProps {
   prediction: Prediction;
@@ -11,10 +12,14 @@ interface PredictionCardProps {
   onSaveToggle?: (predictionId: string, isSaved: boolean) => void;
 }
 
+function teamInitial(name: string) {
+  return (name || '?').trim().charAt(0).toUpperCase();
+}
+
 export function PredictionCard({ prediction, onUpgrade, forceLocked = false, onSaveToggle }: PredictionCardProps) {
   const { user } = useAuth();
   const { isSaved, toggleSaved } = useSavedPredictions();
-  const isLocked = forceLocked || (prediction.isPremium && user?.plan !== 'premium');
+  const pickLocked = forceLocked;
   const saved = isSaved(prediction.id);
 
   const handleBookmarkClick = async () => {
@@ -27,98 +32,151 @@ export function PredictionCard({ prediction, onUpgrade, forceLocked = false, onS
   };
 
   return (
-    <div className="bg-surface border border-white/5 rounded-2xl overflow-hidden transition-all duration-200 hover:border-accent/20 hover:shadow-lg hover:shadow-accent/10">
-      <div className="p-5 flex flex-col h-full">
-        {/* Header: League & Date */}
-        <div className="flex justify-between items-start mb-4">
-          <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">
+    <article className="flex h-full flex-col overflow-hidden rounded-lg border border-border bg-card transition-colors hover:border-accent/40">
+      <div className="flex h-full flex-col p-5">
+        <div className="mb-4 flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               {prediction.league}
             </span>
-            <div className="text-sm text-gray-400 mt-0.5">
+            <div className="mt-0.5 text-sm text-foreground/80">
               {format(new Date(prediction.date), 'MMM d, HH:mm')}
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {user && (
               <button
+                type="button"
                 onClick={handleBookmarkClick}
-                className="p-1.5 rounded-lg hover:bg-white/10 transition-colors"
+                aria-label={saved ? 'Remove bookmark' : 'Save prediction'}
+                className="rounded-md p-1.5 text-muted-foreground hover:bg-surface-raised hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
-                <Bookmark
-                  className={`w-4 h-4 ${
-                    saved
-                      ? 'fill-amber-500 text-amber-500'
-                      : 'text-gray-600 hover:text-gray-400'
-                  }`}
-                />
+                <Bookmark className={`h-4 w-4 ${saved ? 'fill-premium text-premium' : ''}`} />
               </button>
             )}
-            {isLocked || prediction.isPremium ? (
-              <span className="flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-500/20 text-amber-400 text-xs font-semibold">
-                <Lock className="w-3 h-3" /> Premium
+            {pickLocked ? (
+              <span className="inline-flex items-center gap-1 rounded-md border border-premium/40 bg-premium/15 px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-premium">
+                <Lock className="h-3 w-3" /> Pending
+              </span>
+            ) : prediction.result || prediction.status ? (
+              <span className="inline-flex items-center gap-1 rounded-md border border-accent-success/40 bg-accent-success/15 px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-accent-success">
+                <LockOpen className="h-3 w-3" /> Finished
               </span>
             ) : (
-              <span className="flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-500/20 text-emerald-400 text-xs font-semibold">
-                <LockOpen className="w-3 h-3" /> Free
+              <span className="inline-flex items-center gap-1 rounded-md border border-accent/40 bg-accent/15 px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-accent">
+                Open
               </span>
             )}
           </div>
         </div>
 
-        {/* Teams */}
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex flex-col items-center flex-1">
-            <img src={prediction.homeLogo} alt={prediction.homeTeam} className="w-12 h-12 object-contain mb-2" onError={(e) => { e.currentTarget.src = 'https://via.placeholder.com/48?text=' + prediction.homeTeam[0]; }} />
-            <span className="text-sm font-semibold text-center leading-tight text-white">{prediction.homeTeam}</span>
+        <div className="mb-6 flex items-center justify-between gap-3">
+          <div className="flex flex-1 flex-col items-center">
+            {prediction.homeLogo ? (
+              <img
+                src={prediction.homeLogo}
+                alt=""
+                className="mb-2 h-12 w-12 object-contain"
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none';
+                }}
+              />
+            ) : (
+              <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-full border border-border bg-surface-raised font-display text-lg font-semibold">
+                {teamInitial(prediction.homeTeam)}
+              </div>
+            )}
+            <span className="text-center text-sm font-semibold leading-tight text-foreground">
+              {prediction.homeTeam}
+            </span>
           </div>
-          <div className="px-4 text-gray-600 font-medium text-sm">VS</div>
-          <div className="flex flex-col items-center flex-1">
-            <img src={prediction.awayLogo} alt={prediction.awayTeam} className="w-12 h-12 object-contain mb-2" onError={(e) => { e.currentTarget.src = 'https://via.placeholder.com/48?text=' + prediction.awayTeam[0]; }} />
-            <span className="text-sm font-semibold text-center leading-tight text-white">{prediction.awayTeam}</span>
+          <div className="font-display text-sm font-semibold text-muted-foreground">VS</div>
+          <div className="flex flex-1 flex-col items-center">
+            {prediction.awayLogo ? (
+              <img
+                src={prediction.awayLogo}
+                alt=""
+                className="mb-2 h-12 w-12 object-contain"
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none';
+                }}
+              />
+            ) : (
+              <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-full border border-border bg-surface-raised font-display text-lg font-semibold">
+                {teamInitial(prediction.awayTeam)}
+              </div>
+            )}
+            <span className="text-center text-sm font-semibold leading-tight text-foreground">
+              {prediction.awayTeam}
+            </span>
           </div>
         </div>
 
-        {/* Prediction Data */}
-        <div className="mt-auto pt-4 border-t border-white/5">
-          {isLocked ? (
-            <div className="bg-white/5 rounded-lg p-4 text-center border border-dashed border-white/10">
-              <Lock className="w-6 h-6 mx-auto text-amber-500 mb-2" />
-              <p className="text-sm text-gray-400 mb-3">
-                {forceLocked ? 'Upcoming picks are available to Premium members' : 'Unlock this high-confidence prediction'}
+        <div className="mt-auto space-y-3 border-t border-border pt-4">
+          {pickLocked ? (
+            <div className="rounded-lg border border-dashed border-border bg-surface px-3 py-3 text-center">
+              <p className="mb-2 text-sm font-medium text-muted-foreground">
+                Selection locked until kick-off
               </p>
-              <button onClick={onUpgrade} className="w-full px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-semibold transition-colors">
-                Upgrade to Premium
+              <button
+                type="button"
+                onClick={onUpgrade}
+                className="rounded-lg bg-premium px-4 py-2 text-sm font-semibold text-background hover:opacity-90"
+              >
+                Unlock pick
               </button>
             </div>
           ) : (
-            <div className="space-y-3">
-              <div className="flex justify-between items-center bg-accent/10 px-3 py-2 rounded-md border border-accent/20">
-                <span className="text-sm font-medium text-gray-400">Pick:</span>
-                <span className="text-sm font-bold text-accent">{prediction.prediction}</span>
+            <div className="flex items-center justify-between rounded-md border border-accent/30 bg-accent/10 px-3 py-2">
+              <span className="text-sm font-medium text-muted-foreground">Pick</span>
+              <span className="text-right text-sm font-bold text-accent">
+                {prediction.prediction}
+                {prediction.pickCode ? (
+                  <span className="ml-1.5 text-[11px] font-semibold text-muted-foreground">
+                    ({prediction.pickCode})
+                  </span>
+                ) : null}
+              </span>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between px-1">
+            <div>
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Odds
+              </span>
+              <p className="font-display text-base font-semibold tabular-nums text-foreground">
+                {formatOdds(prediction.odds, prediction.pickCode || prediction.prediction)}
+              </p>
+            </div>
+            {prediction.result ? (
+              <div className="text-center">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  FT
+                </span>
+                <p className="font-display text-base font-semibold tabular-nums text-foreground">
+                  {prediction.result}
+                </p>
               </div>
-              <div className="flex justify-between items-center px-1">
-                <div className="flex flex-col">
-                  <span className="text-xs text-gray-500">Odds</span>
-                  <span className="text-sm font-semibold text-white">{prediction.odds}</span>
-                </div>
-                <div className="flex flex-col items-end">
-                  <span className="text-xs text-gray-500">Confidence</span>
-                  <div className="flex items-center gap-1">
-                    <span className="text-sm font-semibold text-emerald-400">{prediction.confidence}%</span>
-                  </div>
-                </div>
-              </div>
-              {prediction.rationale && (
-                <div className="text-xs text-gray-400 bg-white/5 border border-white/5 p-2 rounded flex items-start gap-2">
-                  <Info className="w-3.5 h-3.5 mt-0.5 shrink-0 text-accent" />
-                  <p>{prediction.rationale}</p>
-                </div>
-              )}
+            ) : null}
+            <div className="text-right">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Confidence
+              </span>
+              <p className="text-sm font-semibold tabular-nums text-accent-success">
+                {prediction.confidence}%
+              </p>
+            </div>
+          </div>
+
+          {!pickLocked && prediction.rationale && (
+            <div className="flex items-start gap-2 rounded-md border border-border bg-surface p-2 text-xs text-muted-foreground">
+              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
+              <p>{prediction.rationale}</p>
             </div>
           )}
         </div>
       </div>
-    </div>
+    </article>
   );
 }

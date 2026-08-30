@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { getPredictions } from '../services/footballApi';
+import { parseOddsNumber } from '../utils/formatOdds';
 import { Prediction } from '../data/mockData';
 
 interface PredictionMap {
@@ -75,7 +76,20 @@ export function usePredictions() {
         }
       }
 
-      const odds = parseFloat(String(pred.avg_odds ?? pred.odds ?? '1.85'));
+      const oddsRaw = pred.avg_odds ?? pred.odds ?? '1.85';
+      const odds =
+        typeof oddsRaw === 'number'
+          ? oddsRaw
+          : typeof oddsRaw === 'string'
+            ? parseFloat(oddsRaw)
+            : parseFloat(
+                String(
+                  (oddsRaw as any)?.['1'] ??
+                    (oddsRaw as any)?.home ??
+                    (oddsRaw as any)?.avg ??
+                    1.85
+                )
+              );
 
       map[predId] = {
         homeWinOdds: odds * 0.95,
