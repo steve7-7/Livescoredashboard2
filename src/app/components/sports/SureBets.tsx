@@ -10,18 +10,31 @@ const CACHE_DURATION = {
   PREDICTIONS: 8,
 };
 
+/**
+ * Cache-key version. Bumped when the caching rules change so a page cached
+ * under the old (buggier) rules — e.g. an empty page cached for 8 hours —
+ * is ignored instead of being replayed.
+ */
+const CACHE_VERSION = "v2";
+
 const cacheManager = {
   get<T>(key: string): T | null {
     const cached = localStorage.getItem(key);
     if (!cached) return null;
 
-    const parsed = JSON.parse(cached) as { data: T; timestamp: number; duration: number };
-    if (Date.now() - parsed.timestamp > parsed.duration * 60 * 60 * 1000) {
+    try {
+      const parsed = JSON.parse(cached) as { data: T; timestamp: number; duration: number };
+      if (Date.now() - parsed.timestamp > parsed.duration * 60 * 60 * 1000) {
+        localStorage.removeItem(key);
+        return null;
+      }
+
+      return parsed.data;
+    } catch {
+      // Corrupted entry (partial write, quota error, schema change) — drop it.
       localStorage.removeItem(key);
       return null;
     }
-
-    return parsed.data;
   },
   getLastUpdated(key: string): Date | null {
     const cached = localStorage.getItem(key);
@@ -149,6 +162,53 @@ const formatDate = (dateString: string) => {
   });
 };
 
+/**
+ * Turns a thrown fetch error into something a human can act on. The Supabase
+ * edge function forwards the upstream reason verbatim (missing secret, 429 from
+ * RapidAPI, 502 …), so we keep it and only add the "what do I do about it" part.
+ */
+const describeError = (error: unknown) => {
+  const message = error instanceof Error ? error.message : String(error);
+
+  if (/is not configured/i.test(message)) {
+    return `${message}. Add that secret under Supabase → Edge Functions → rapidapi → Secrets, then redeploy the function.`;
+  }
+  if (/429|quota|rate limit|exceeded/i.test(message)) {
+    return `${message}. The RapidAPI quota for this endpoint is used up — it resets on the next billing cycle unless you upgrade the plan.`;
+  }
+  if (/502|Upstream/i.test(message)) {
+    return `${message}. The edge function could not reach RapidAPI (network/timeout), not a code problem.`;
+  }
+  return message;
+};
+
+/**
+ * The upstream provider returns `{ pagination, matches }`, but we also tolerate
+ * `{ data: { pagination, matches } }` and a bare array so a shape change degrades
+ * to "fewer matches" instead of a blank page.
+ */
+const normalizePredictions = (result: unknown): ApiResponse | null => {
+  if (!result) return null;
+
+  const payload = (() => {
+    if (Array.isArray(result)) return { matches: result };
+    const candidate = result as Partial<ApiResponse> & { data?: unknown };
+    if (!candidate.matches && candidate.data) return candidate.data as Partial<ApiResponse>;
+    return candidate;
+  })();
+
+  const matches = Array.isArray(payload?.matches) ? payload.matches : [];
+  const pagination =
+    payload?.pagination ??
+    ({
+      no_of_docs_total: matches.length,
+      no_of_docs_in_page: matches.length,
+      page: 1,
+    } as Pagination);
+
+  return { pagination, matches };
+};
+
 export function SureBets() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -163,14 +223,14 @@ export function SureBets() {
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [cacheInfo, setCacheInfo] = useState<string>("");
-  const providerUnavailableRef = useRef(false);
   const leaguesRequestInFlightRef = useRef(false);
+  const leaguesFailedRef = useRef(false);
   const predictionsRequestInFlightRef = useRef(false);
 
   const fetchLeagues = async () => {
     const cacheKey = "leagues";
 
-    if (providerUnavailableRef.current || leaguesRequestInFlightRef.current) {
+    if (leaguesRequestInFlightRef.current || leaguesFailedRef.current) {
       return;
     }
 
@@ -198,29 +258,27 @@ export function SureBets() {
         setCacheInfo("Leagues loaded (cached for 24 hours)");
       }
     } catch (error) {
-      providerUnavailableRef.current = true;
-      setError("Live predictions are temporarily unavailable. Showing cached data when available.");
+      // Non-fatal: the league lookup only translates league IDs into names.
+      // It must never take the predictions list down with it — the cards fall
+      // back to "League <id>" instead.
+      leaguesFailedRef.current = true;
+      setCacheInfo(`League names unavailable — ${describeError(error)}`);
     } finally {
       leaguesRequestInFlightRef.current = false;
     }
   };
 
   const fetchPredictions = async (page: number, forceRefresh: boolean = false) => {
-    const cacheKey = `predictions_page_${page}`;
+    const cacheKey = `predictions_page_${CACHE_VERSION}_${page}`;
 
     if (predictionsRequestInFlightRef.current) {
       return;
     }
 
-    if (providerUnavailableRef.current) {
-      setLoading(false);
-      setError("Live predictions are temporarily unavailable. Showing cached data when available.");
-      return;
-    }
-
     if (!forceRefresh) {
       const cachedData = cacheManager.get<ApiResponse>(cacheKey);
-      if (cachedData) {
+      // An empty cached page is worse than no cache at all — refetch instead.
+      if (cachedData && cachedData.matches.length > 0) {
         setData(cachedData);
         const lastUpdated = cacheManager.getLastUpdated(cacheKey);
         if (lastUpdated) {
@@ -237,14 +295,21 @@ export function SureBets() {
     try {
       predictionsRequestInFlightRef.current = true;
       const result = await fetchSupabaseApi<ApiResponse>('sureBetsPredictions', { page: String(page) });
-      setData(result);
+      const normalized = normalizePredictions(result);
+
+      setData(normalized);
       setLastUpdated(new Date());
 
-      cacheManager.set(cacheKey, result, CACHE_DURATION.PREDICTIONS);
-      setCacheInfo(`Data cached for ${CACHE_DURATION.PREDICTIONS} hours`);
+      if (normalized && normalized.matches.length > 0) {
+        // Never cache an empty page: a transient empty response would otherwise
+        // be replayed from localStorage for the next 8 hours.
+        cacheManager.set(cacheKey, normalized, CACHE_DURATION.PREDICTIONS);
+        setCacheInfo(`Data cached for ${CACHE_DURATION.PREDICTIONS} hours`);
+      } else {
+        setCacheInfo("The API returned 0 matches for this page — nothing was cached.");
+      }
     } catch (error) {
-      providerUnavailableRef.current = true;
-      setError("Live predictions are temporarily unavailable. Showing cached data when available.");
+      setError(describeError(error));
     } finally {
       predictionsRequestInFlightRef.current = false;
       setLoading(false);
@@ -283,11 +348,14 @@ export function SureBets() {
 
     return data.matches.filter((match) => {
       const searchLower = searchTerm.toLowerCase();
+      const homeTeam = String(match.home_team ?? "");
+      const awayTeam = String(match.away_team ?? "");
+      const leagueName = leagues[String(match.league)] ?? "";
       const matchesSearch =
         !searchTerm ||
-        match.home_team.toLowerCase().includes(searchLower) ||
-        match.away_team.toLowerCase().includes(searchLower) ||
-        (leagues[match.league]?.toLowerCase().includes(searchLower) ?? false);
+        homeTeam.toLowerCase().includes(searchLower) ||
+        awayTeam.toLowerCase().includes(searchLower) ||
+        leagueName.toLowerCase().includes(searchLower);
 
       const matchesPrediction = !filterPrediction || match.prediction === filterPrediction;
 
@@ -301,6 +369,8 @@ export function SureBets() {
   }, [data, searchTerm, filterPrediction, filterStatus, leagues]);
 
   const displayMatches = Array.isArray(filteredMatches) ? filteredMatches : [];
+  const hasMatches = displayMatches.length > 0;
+  const hasActiveFilters = Boolean(searchTerm || filterPrediction || filterStatus);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950">
@@ -487,13 +557,32 @@ export function SureBets() {
           </motion.button>
         </motion.div>
 
-        {error ? (
+        {error && hasMatches ? (
+          <div className="mb-6 rounded-lg border border-amber-400/30 bg-amber-400/10 p-4">
+            <p className="text-sm font-semibold text-amber-200">Showing previously loaded picks</p>
+            <p className="mt-1 text-xs text-amber-100/80">{error}</p>
+          </div>
+        ) : null}
+
+        {loading ? (
+          <div className="flex justify-center items-center py-20">
+            <div className="text-center">
+              <div className="inline-block">
+                <svg className="animate-spin h-12 w-12 text-cyan-500" viewBox="0 0 50 50">
+                  <circle className="opacity-30" cx="25" cy="25" r="20" stroke="currentColor" strokeWidth="5" fill="none" />
+                  <circle className="text-cyan-500" cx="25" cy="25" r="20" stroke="currentColor" strokeWidth="5" fill="none" strokeDasharray="100" strokeDashoffset="75" />
+                </svg>
+              </div>
+              <p className="mt-4 text-slate-400">Loading predictions...</p>
+            </div>
+          </div>
+        ) : error && !hasMatches ? (
           <div className="flex justify-center items-center py-20">
             <div className="text-center max-w-md">
               <div className="mb-4 p-4 bg-red-500/10 border border-red-500/30 rounded-lg">
                 <p className="text-red-400 font-semibold mb-2">Error Loading Predictions</p>
                 <p className="text-red-300 text-sm mb-4">{error}</p>
-                {error.includes("exceeded") || error.includes("quota") ? (
+                {/exceeded|quota|429|rate limit/i.test(error) ? (
                   <div className="text-sm text-slate-400 space-y-2">
                     <p>Your API quota has been exceeded. Please:</p>
                     <ul className="list-disc list-inside text-left text-slate-400">
@@ -506,7 +595,7 @@ export function SureBets() {
               <button
                 onClick={() => {
                   setError(null);
-                  fetchPredictions(currentPage);
+                  fetchPredictions(currentPage, true);
                 }}
                 className="px-4 py-2 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg transition-colors"
               >
@@ -514,23 +603,15 @@ export function SureBets() {
               </button>
             </div>
           </div>
-        ) : loading ? (
-          <div className="flex justify-center items-center py-20">
-            <div className="text-center">
-              <div className="inline-block">
-                <svg className="animate-spin h-12 w-12 text-cyan-500" viewBox="0 0 50 50">
-                  <circle className="opacity-30" cx="25" cy="25" r="20" stroke="currentColor" strokeWidth="5" fill="none" />
-                  <circle className="text-cyan-500" cx="25" cy="25" r="20" stroke="currentColor" strokeWidth="5" fill="none" strokeDasharray="100" strokeDashoffset="75" />
-                </svg>
-              </div>
-              <p className="mt-4 text-slate-400">Loading predictions...</p>
-            </div>
-          </div>
-        ) : displayMatches.length === 0 ? (
+        ) : !hasMatches ? (
           <div className="flex justify-center items-center py-20">
             <div className="text-center">
               <p className="text-slate-400 text-lg">No matches found</p>
-              <p className="text-slate-500 text-sm mt-2">Try adjusting your search or filters</p>
+              <p className="text-slate-500 text-sm mt-2">
+                {hasActiveFilters
+                  ? "Try adjusting your search or filters."
+                  : "The predictions API returned 0 matches for this page. It may be between match cycles — try another page, or hit Refresh."}
+              </p>
             </div>
           </div>
         ) : (
