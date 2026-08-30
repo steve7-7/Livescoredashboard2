@@ -262,6 +262,9 @@ export interface Prediction {
   confidence: number;
   isPremium: boolean;
   rationale?: string;
+  result?: string;
+  status?: string;
+  pickCode?: string;
 }
 
 export const MOCK_PREDICTIONS: Prediction[] = [

@@ -2,7 +2,7 @@
 // Routed through CORS proxy for browser compatibility
 
 import { fetchSupabaseApi } from './supabaseApi';
-import { formatOdds } from '../utils/formatOdds';
+import { formatOdds, labelMarketPick, parseOddsNumber } from '../utils/formatOdds';
 
 
 export interface ApiPrediction {
@@ -138,8 +138,9 @@ export async function getFederations(): Promise<{ data: Federation[] | null; err
 export function normalizeApiPrediction(p: ApiPrediction, index: number) {
   const homeTeam = p.home_name || p.home_team || 'Home';
   const awayTeam = p.away_name || p.away_team || 'Away';
-  const pick = p.prediction || p.pick || 'Match Result';
-  const odds = formatOdds(p.avg_odds ?? p.odds ?? p.odd ?? p.price, pick);
+  const pickCode = String(p.prediction || p.pick || '');
+  const pick = labelMarketPick(pickCode, homeTeam, awayTeam);
+  const odds = formatOdds(p.avg_odds ?? p.odds ?? p.odd ?? p.price, pickCode);
 
   let confidence = Math.round(65 + (index % 7) * 4);
   if (typeof p.probability === 'number') {
@@ -149,13 +150,19 @@ export function normalizeApiPrediction(p: ApiPrediction, index: number) {
     if (!isNaN(parsed)) {
       confidence = parsed <= 1 ? Math.round(parsed * 100) : Math.round(parsed);
     }
+  } else {
+    const implied = parseOddsNumber(odds);
+    if (implied > 1) confidence = Math.round((1 / implied) * 100);
   }
   confidence = Math.max(50, Math.min(98, confidence));
 
-  const league = p.competition_name || p.league || 'Unknown League';
+  const cluster = p.competition_cluster ? ` · ${p.competition_cluster}` : '';
+  const league = `${p.competition_name || p.league || 'Unknown League'}${cluster}`;
   const date = p.start_date || p.date || new Date().toISOString();
   const market = p.market || 'classic';
   const federation = p.federation || 'Worldwide';
+  const result = typeof p.result === 'string' ? p.result : undefined;
+  const status = p.status || (p.is_expired ? 'expired' : undefined);
 
   return {
     id: `api-${p.id || index}`,
@@ -166,13 +173,15 @@ export function normalizeApiPrediction(p: ApiPrediction, index: number) {
     league,
     date,
     prediction: pick,
+    pickCode,
     confidence,
     odds,
     isPremium: true,
-    rationale: `Market: ${market} · Federation: ${federation}. Odds fetched live from bookmaker data.`,
+    rationale: `Market: ${market} · Federation: ${federation}${result ? ` · FT ${result}` : ''}.`,
     source: 'live-api' as const,
     federation,
     market,
-    status: p.status,
+    status,
+    result,
   };
 }
