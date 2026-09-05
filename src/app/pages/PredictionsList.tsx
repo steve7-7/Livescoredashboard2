@@ -5,9 +5,10 @@ import { Button, Card, CardContent } from '../components/ui';
 import { getPredictions, getFederations, getMarkets, normalizeApiPrediction } from '../services/footballApi';
 import { RefreshCw, WifiOff, Wifi, Calendar, Globe2, Filter, Target, Code, Copy, Check } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useSavedPredictions } from '../hooks/useSavedPredictions';
 import { parseOddsNumber } from '../utils/formatOdds';
+import { toIsoDate } from '../utils/predictionShare';
 import type { Prediction } from '../data/mockData';
 
 type PredictionT = Prediction & {
@@ -36,11 +37,17 @@ export function isPendingPrediction(pred: PredictionT) {
 export function PredictionsList() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { savedPredictions } = useSavedPredictions();
+  // Shared prediction links (/predictions?date=…&match=…) open the same day and
+  // market the sender was looking at, and highlight the card they shared.
+  const sharedMatchId = searchParams.get('match') || '';
   const [filter, setFilter] = useState<'all' | 'finished' | 'pending'>('all');
   const [selectedFederation, setSelectedFederation] = useState<string>('');
-  const [selectedMarket, setSelectedMarket] = useState<string>('classic');
-  const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [selectedMarket, setSelectedMarket] = useState<string>(searchParams.get('market') || 'classic');
+  const [selectedDate, setSelectedDate] = useState<string>(
+    toIsoDate(searchParams.get('date') ?? undefined) || new Date().toISOString().split('T')[0]
+  );
   const [filterOptions, setFilterOptions] = useState<PredictionFilterOptions>({
     sport: 'all',
     confidence: 'all',
@@ -437,6 +444,7 @@ export function PredictionsList() {
               prediction={pred}
               forceLocked={!isPremium && isPendingPrediction(pred)}
               onUpgrade={() => navigate('/premium')}
+              highlighted={!!sharedMatchId && pred.id === sharedMatchId}
             />
           ))}
         </div>

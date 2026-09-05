@@ -1,26 +1,38 @@
+import { useEffect, useRef } from 'react';
 import { Prediction } from '../../data/mockData';
 import { format } from 'date-fns';
 import { Lock, LockOpen, Info, Bookmark } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSavedPredictions } from '../../hooks/useSavedPredictions';
 import { formatOdds } from '../../utils/formatOdds';
+import { SharePredictionButton } from './SharePredictionButton';
 
 interface PredictionCardProps {
   prediction: Prediction;
   onUpgrade: () => void;
   forceLocked?: boolean;
   onSaveToggle?: (predictionId: string, isSaved: boolean) => void;
+  /** Set when the card was opened from a shared `?match=` link. */
+  highlighted?: boolean;
 }
 
 function teamInitial(name: string) {
   return (name || '?').trim().charAt(0).toUpperCase();
 }
 
-export function PredictionCard({ prediction, onUpgrade, forceLocked = false, onSaveToggle }: PredictionCardProps) {
+export function PredictionCard({
+  prediction,
+  onUpgrade,
+  forceLocked = false,
+  onSaveToggle,
+  highlighted = false,
+}: PredictionCardProps) {
   const { user } = useAuth();
   const { isSaved, toggleSaved } = useSavedPredictions();
+  const cardRef = useRef<HTMLElement | null>(null);
   const pickLocked = forceLocked;
   const saved = isSaved(prediction.id);
+  const oddsLabel = formatOdds(prediction.odds, prediction.pickCode || prediction.prediction);
 
   const handleBookmarkClick = async () => {
     if (!user) {
@@ -31,8 +43,21 @@ export function PredictionCard({ prediction, onUpgrade, forceLocked = false, onS
     onSaveToggle?.(prediction.id, !saved);
   };
 
+  // A shared link lands the visitor on the day's feed — bring their card
+  // into view so they don't have to hunt for it.
+  useEffect(() => {
+    if (!highlighted) return;
+    cardRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+  }, [highlighted]);
+
   return (
-    <article className="flex h-full flex-col overflow-hidden rounded-lg border border-border bg-card transition-colors hover:border-accent/40">
+    <article
+      ref={cardRef}
+      data-prediction-id={prediction.id}
+      className={`flex h-full flex-col overflow-hidden rounded-lg border bg-card transition-colors hover:border-accent/40 ${
+        highlighted ? 'border-accent ring-1 ring-accent' : 'border-border'
+      }`}
+    >
       <div className="flex h-full flex-col p-5">
         <div className="mb-4 flex items-start justify-between gap-2">
           <div className="min-w-0">
@@ -44,6 +69,7 @@ export function PredictionCard({ prediction, onUpgrade, forceLocked = false, onS
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
+            <SharePredictionButton prediction={prediction} locked={pickLocked} odds={oddsLabel} />
             {user && (
               <button
                 type="button"
@@ -146,7 +172,7 @@ export function PredictionCard({ prediction, onUpgrade, forceLocked = false, onS
                 Odds
               </span>
               <p className="font-display text-base font-semibold tabular-nums text-foreground">
-                {formatOdds(prediction.odds, prediction.pickCode || prediction.prediction)}
+                {oddsLabel}
               </p>
             </div>
             {prediction.result ? (
