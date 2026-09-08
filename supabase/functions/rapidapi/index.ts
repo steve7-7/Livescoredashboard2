@@ -39,7 +39,17 @@ const providers: Record<string, Provider> = {
 };
 
 const routes: Record<string, { provider: string; path: (url: URL) => string; ttlSeconds?: number }> = {
-  predictions: { provider: "footballPredictions", path: (url) => `/predictions?${url.searchParams.toString()}`, ttlSeconds: 300 },
+  predictions: {
+    provider: "footballPredictions",
+    // `service` is this proxy's own routing key. Forwarding url.searchParams
+    // verbatim leaked it to the provider as ?service=predictions.
+    path: (url) => {
+      const params = new URLSearchParams(url.searchParams);
+      params.delete("service");
+      return `/predictions?${params.toString()}`;
+    },
+    ttlSeconds: 300,
+  },
   markets: { provider: "footballPredictions", path: () => "/list-markets", ttlSeconds: 3600 },
   federations: { provider: "footballPredictions", path: () => "/list-federations", ttlSeconds: 3600 },
   betigoloSample: { provider: "betigoloSample", path: () => "/sample", ttlSeconds: 300 },

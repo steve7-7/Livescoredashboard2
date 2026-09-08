@@ -69,6 +69,18 @@ export async function getBetigoloHistory(): Promise<{
 }> {
   try {
     const response = await fetchSupabaseApi<any>('betigoloHistory');
+
+    // An empty upstream body resolves to null; without this guard the
+    // `res.data.data` probe below throws and the catch reports
+    // "Cannot read properties of null" as if it were an API error.
+    if (!response) {
+      return {
+        data: demoHistory,
+        error: 'History feed returned an empty response; showing demo history.',
+        rawResponse: null,
+      };
+    }
+
     const res = { data: response, error: null as string | null };
 
     let historyData: BetigoloResult[] = [];
