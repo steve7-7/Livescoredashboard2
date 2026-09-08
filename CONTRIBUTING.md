@@ -40,9 +40,59 @@ npm ci                  # install (root app; lockfile committed)
 npm run dev             # dev server (default http://localhost:5173)
 npm run build           # production build -> dist/
 npm test                # unit tests (vitest)
+npm run typecheck       # type-check src/ + utils/ and vite.config.ts
 ```
 
 The build **must not depend on `.env`** — CI builds with no environment variables.
+
+## Type checking
+
+`npm run typecheck` runs `tsc --noEmit` over two projects:
+
+| Config | Covers | Notes |
+|---|---|---|
+| `tsconfig.json` | `src/`, `utils/` | app tree, DOM libs, `@/*` → `./src/*` |
+| `tsconfig.node.json` | `vite.config.ts` | Node libs — kept separate so `path`/`fs`/`__dirname` resolve |
+
+`supabase/` (Deno edge functions), `archive/` and `scripts/` are excluded on purpose — they
+run under different runtimes and would need their own configs.
+
+**Run it before pushing.** `vite build` uses esbuild, which strips types without checking
+them, so type errors otherwise ship silently. That is how two interfaces both named
+`Prediction` in `data/mockData.ts` went unnoticed: TypeScript merged them, and every use of
+the name became an error nobody ever saw.
+
+Strictness is deliberately **off** (`"strict": false`). The repo had no typecheck at all, so
+enabling it in one step buries the useful errors in implicit-any noise. Tighten it one flag
+at a time — `noImplicitAny` is the natural next step — and fix what surfaces in the same PR.
+
+## Continuous integration
+
+> **Status: pending.** The workflow below is written and verified locally but is **not yet
+> committed** — the GitHub App used for automation lacks the `workflows` permission, so
+> pushing `.github/workflows/ci.yml` is refused. Grant that permission (repo → Settings →
+> GitHub Apps, or the app's installation settings) and the file can be added as-is. Until
+> then, run the same four commands yourself before pushing.
+
+`.github/workflows/ci.yml` runs on every push to `main` and on every pull request. It is the
+same four commands you run locally, in the same order:
+
+```
+npm ci  →  npm run typecheck  →  npm test  →  rm -f .env && npm run build
+```
+
+Notes on two of those steps:
+
+- **`npm ci`, not `npm install`.** The lockfile is committed; CI must not resolve a different
+  dependency tree than local dev.
+- **The build step deletes `.env` first.** `.env` is currently tracked in git, so a plain
+  checkout *does* contain real credentials — deleting it is what actually verifies the
+  documented "build requires no environment variables" contract, instead of passing because
+  keys happened to be present. If you untrack `.env` (`git rm --cached .env`), that `rm`
+  becomes a no-op and the guarantee still holds.
+
+A push to the same branch cancels any in-flight run of it. `dist/` is uploaded as a
+7-day artifact. There is no lint step — no linter is configured yet.
 Never introduce a build-time dependency on local secrets.
 
 ## Conventions

@@ -1,0 +1,51 @@
+{
+  "compilerOptions": {
+    /* Language & runtime — mirrors what Vite/esbuild actually emits. */
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "useDefineForClassFields": true,
+
+    /* Type-only checking: Vite does the emit. `allowImportingTsExtensions`
+       requires one of noEmit / emitDeclarationOnly. */
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": false,
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+
+    /* Strictness is OFF for now: this repo had no typecheck at all, so turning
+       it on in one step buries the useful errors in ~200 implicit-any reports.
+       Tighten incrementally (see CONTRIBUTING.md) rather than all at once. */
+    "strict": false,
+    "noImplicitAny": false,
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "noFallthroughCasesInSwitch": true,
+
+    /* Import aliases — must stay in sync with vite.config.ts and
+       vitest.config.ts, which both alias '@' to ./src. */
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"],
+      "/utils/*": ["./utils/*"]
+    },
+
+    /* `import.meta.env`, asset imports. */
+    "types": ["vite/client"]
+  },
+
+  /* Only the live app tree. Deliberately excluded:
+       - archive/   superseded code, not built
+       - supabase/  Deno edge functions: different runtime, libs and globals
+       - scripts/   plain .mjs build tooling
+       - server/    retired Express backend */
+  "include": ["src", "utils"],
+  "exclude": ["node_modules", "dist", "archive", "supabase", "server", "vite.config.ts"]
+}

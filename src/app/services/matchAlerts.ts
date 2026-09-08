@@ -20,11 +20,21 @@ export function normalizeTeamName(name: string): string {
   return name.trim().toLowerCase();
 }
 
-export function teamsInMatch(match: LiveMatch): string[] {
+/**
+ * The minimum these team-name helpers need. Both {@link LiveMatch} and
+ * `UpcomingMatch` satisfy it, so the same follow/favourite logic works for
+ * live and upcoming cards without a cast at the call site.
+ */
+export interface MatchTeams {
+  homeTeam: string;
+  awayTeam: string;
+}
+
+export function teamsInMatch(match: MatchTeams): string[] {
   return [match.homeTeam, match.awayTeam];
 }
 
-export function matchInvolvesFavorite(match: LiveMatch, favorites: string[]): boolean {
+export function matchInvolvesFavorite(match: MatchTeams, favorites: string[]): boolean {
   if (favorites.length === 0) return false;
   const favs = new Set(favorites.map(normalizeTeamName));
   return teamsInMatch(match).some((team) => favs.has(normalizeTeamName(team)));
@@ -34,7 +44,7 @@ export function matchInvolvesFavorite(match: LiveMatch, favorites: string[]): bo
  * Compute the next favorites list after following/unfollowing a whole match.
  * Starring a match follows both teams; unstarring removes both.
  */
-export function nextFavoritesForMatch(favorites: string[], match: LiveMatch): string[] {
+export function nextFavoritesForMatch(favorites: string[], match: MatchTeams): string[] {
   const teamKeys = new Set(teamsInMatch(match).map(normalizeTeamName));
   if (matchInvolvesFavorite(match, favorites)) {
     return favorites.filter((t) => !teamKeys.has(normalizeTeamName(t)));

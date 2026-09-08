@@ -21,6 +21,7 @@ npm ci          # install dependencies (lockfile committed)
 npm run dev     # start dev server → http://localhost:5173
 npm run build   # production build → dist/
 npm test        # unit tests (vitest)
+npm run typecheck  # type-check src/ + utils/ (vite build does NOT do this)
 ```
 
 The build requires **no environment variables** (CI verifies this). Runtime config:

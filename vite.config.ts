@@ -46,6 +46,9 @@ export default defineConfig({
   },
 
   server: {
+    // Bind all interfaces so the sandbox dev server is reachable through the
+    // Arena live-preview proxy (Vite defaults to localhost, which is not).
+    host: '0.0.0.0',
     // Allow the Arena live-preview host (and any other remote dev host)
     allowedHosts: true,
   },

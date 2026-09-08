@@ -28,7 +28,9 @@ export interface UpcomingMatch {
   awayTeam: string;
   date: string;
   time: string;
-  scheduledTime: string;
+  /** Composed "Mar 8 at 1:00 PM" label. Produced by UpcomingMatchesHook;
+      the static seed data below only carries `date` + `time`. */
+  scheduledTime?: string;
   venue?: string;
   homeAbbr: string;
   awayAbbr: string;
