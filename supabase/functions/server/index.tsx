@@ -39,11 +39,19 @@ app.get("/make-server-ed1dd9fb/matches/upcoming", async (c) => {
     const apiKey = Deno.env.get("RAPIDAPI_FOOTBALL_HIGHLIGHTS_KEY");
 
     if (!apiKey) {
-      console.log("⚠️ RAPIDAPI_KEY not configured - returning empty");
-      return c.json([], 200);
+      console.log(
+        "Upcoming matches endpoint is not configured: RAPIDAPI_FOOTBALL_HIGHLIGHTS_KEY is not set"
+      );
+      return c.json(
+        {
+          error: "Upcoming matches endpoint is not configured",
+          missing: "RAPIDAPI_FOOTBALL_HIGHLIGHTS_KEY",
+        },
+        503
+      );
     }
 
-    console.log("📡 Fetching upcoming matches...");
+    console.log("Fetching upcoming matches...");
 
     const today = new Date();
     const dateStr = today.toISOString().split('T')[0];
@@ -75,7 +83,17 @@ app.get("/make-server-ed1dd9fb/matches/upcoming", async (c) => {
       }).catch(() => ({ ok: false, status: 0 })),
     ]);
 
-    console.log(`📊 Today: ${todayResponse.status}, Tomorrow: ${tomorrowResponse.status}`);
+    console.log(`Upcoming matches upstream status - today: ${todayResponse.status}, tomorrow: ${tomorrowResponse.status}`);
+
+    // A 429 is a quota problem, not an empty schedule. It previously fell
+    // through to `[]` with HTTP 200, indistinguishable from a quiet day.
+    if (todayResponse.status === 429 && tomorrowResponse.status === 429) {
+      console.warn("Upcoming matches API returned 429 - RapidAPI daily quota exceeded");
+      return c.json(
+        { error: "429 Too Many Requests: RapidAPI daily quota exceeded", upstreamStatus: 429 },
+        429
+      );
+    }
 
     let allMatches: any[] = [];
 
@@ -103,11 +121,11 @@ app.get("/make-server-ed1dd9fb/matches/upcoming", async (c) => {
       }
     }
 
-    console.log(`✅ Got ${allMatches.length} upcoming matches`);
+    console.log(`Got ${allMatches.length} upcoming matches`);
     return c.json(allMatches);
   } catch (error) {
-    console.error(`❌ Exception: ${error}`);
-    return c.json([], 200);
+    console.error(`Upcoming matches exception: ${error}`);
+    return c.json({ error: "Failed to fetch upcoming matches", details: String(error) }, 500);
   }
 });
 
@@ -117,11 +135,19 @@ app.get("/make-server-ed1dd9fb/matches/live", async (c) => {
     const apiKey = Deno.env.get("RAPIDAPI_FOOTBALL_HIGHLIGHTS_KEY");
 
     if (!apiKey) {
-      console.log("⚠️ RAPIDAPI_KEY not configured - returning demo data");
-      return c.json([], 200);
+      console.log(
+        "Live matches endpoint is not configured: RAPIDAPI_FOOTBALL_HIGHLIGHTS_KEY is not set"
+      );
+      return c.json(
+        {
+          error: "Live matches endpoint is not configured",
+          missing: "RAPIDAPI_FOOTBALL_HIGHLIGHTS_KEY",
+        },
+        503
+      );
     }
 
-    console.log("📡 Fetching live matches from API...");
+    console.log("Fetching live matches from API...");
 
     const today = new Date();
     const dateStr = today.toISOString().split('T')[0];
@@ -138,38 +164,47 @@ app.get("/make-server-ed1dd9fb/matches/live", async (c) => {
 
     console.log(`📊 API Response: ${response.status}`);
 
-    // Handle rate limit and quota errors gracefully
-    if (response.status === 429) {
-      console.warn("⚠️ API Rate Limit (429) - Daily quota exceeded. Upgrade at https://rapidapi.com/");
-      return c.json([], 200); // Return empty, frontend uses demo data
-    }
-
-    if (response.status === 503) {
-      console.warn("⚠️ API Service Unavailable (503)");
-      return c.json([], 200);
-    }
-
+    // Report upstream failures with their real status codes. These used to be
+    // flattened to `[]` with HTTP 200, which made a missing key, an exhausted
+    // quota and a genuinely quiet day indistinguishable — and made the
+    // client's 429 handling unreachable, because no 429 ever reached it.
     if (!response.ok) {
-      const errorText = await response.text();
-      console.error(`❌ API Error ${response.status}: ${errorText}`);
-      return c.json([], 200); // Always return 200 with empty data for graceful fallback
+      const errorText = await response.text().catch(() => "");
+      console.error(`Live matches API error ${response.status}: ${errorText}`);
+
+      return c.json(
+        {
+          error:
+            response.status === 429
+              ? "429 Too Many Requests: RapidAPI daily quota exceeded"
+              : `Live matches API request failed with status ${response.status}`,
+          details: errorText,
+          upstreamStatus: response.status,
+        },
+        response.status
+      );
     }
 
     const responseText = await response.text();
-    let data = [];
 
     try {
       const parsed = JSON.parse(responseText);
-      data = Array.isArray(parsed) ? parsed : (parsed.data || []);
-      console.log(`✅ Got ${data.length} matches from API`);
+      const data = Array.isArray(parsed) ? parsed : parsed.data || [];
+      console.log(`Got ${data.length} matches from API`);
+      return c.json(data);
     } catch (e) {
-      console.error(`❌ Parse error: ${e}`);
+      console.error(`Live matches parse error: ${e}`);
+      return c.json(
+        {
+          error: "Live matches upstream returned a non-JSON response",
+          details: String(e),
+        },
+        502
+      );
     }
-
-    return c.json(data);
   } catch (error) {
-    console.error(`❌ Exception: ${error}`);
-    return c.json([], 200); // Graceful fallback
+    console.error(`Live matches exception: ${error}`);
+    return c.json({ error: "Failed to fetch live matches", details: String(error) }, 500);
   }
 });
 

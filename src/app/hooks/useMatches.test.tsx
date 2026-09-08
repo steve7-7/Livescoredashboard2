@@ -151,3 +151,60 @@ describe('live matches response.ok handling', () => {
     expect(screen.getAllByTestId('error')[0].textContent).toMatch(/non-JSON/i);
   });
 });
+
+/**
+ * The edge function used to flatten a missing key, an exhausted quota and a
+ * genuinely quiet day into the same `[]` + HTTP 200. These pin the three
+ * outcomes apart.
+ */
+describe('distinguishing not-configured from quota from a quiet day', () => {
+  it('reports a real HTTP 429 as quota, not a generic failure', async () => {
+    // Body deliberately omits the literal "429" so this exercises the status
+    // branch, not the legacy body-string sniffing.
+    stubFetch('{"error":"Too Many Requests","upstreamStatus":429}', 429);
+
+    render(<HookProbe />);
+
+    await waitFor(() => expect(screen.getAllByTestId('quota')[0].textContent).toBe('true'));
+    expect(screen.getAllByTestId('mock')[0].textContent).toBe('true');
+    expect(screen.getAllByTestId('error')[0].textContent).toMatch(/quota exceeded/i);
+  });
+
+  it('names the missing secret when the endpoint is not configured', async () => {
+    stubFetch(
+      '{"error":"Live matches endpoint is not configured","missing":"RAPIDAPI_FOOTBALL_HIGHLIGHTS_KEY"}',
+      503
+    );
+
+    render(<HookProbe />);
+
+    await waitFor(() => expect(screen.getAllByTestId('loading')[0].textContent).toBe('false'));
+    expect(screen.getAllByTestId('error')[0].textContent).toContain(
+      'RAPIDAPI_FOOTBALL_HIGHLIGHTS_KEY'
+    );
+    // A misconfiguration is not a quota problem — it must not look like one.
+    expect(screen.getAllByTestId('quota')[0].textContent).toBe('false');
+    expect(screen.getAllByTestId('mock')[0].textContent).toBe('true');
+  });
+
+  it('treats an empty 200 as a quiet day, not an error', async () => {
+    stubFetch('[]', 200);
+
+    render(<HookProbe />);
+
+    await waitFor(() => expect(screen.getAllByTestId('loading')[0].textContent).toBe('false'));
+    expect(screen.getAllByTestId('error')[0].textContent).toBe('');
+    expect(screen.getAllByTestId('quota')[0].textContent).toBe('false');
+  });
+
+  it('keeps the upstream status visible when the body carries an error', async () => {
+    stubFetch('{"error":"Unable to fetch matches"}', 500);
+
+    render(<HookProbe />);
+
+    await waitFor(() => expect(screen.getAllByTestId('loading')[0].textContent).toBe('false'));
+    expect(screen.getAllByTestId('error')[0].textContent).toBe(
+      'Unable to fetch matches (status 500)'
+    );
+  });
+});

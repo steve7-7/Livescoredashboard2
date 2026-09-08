@@ -81,3 +81,30 @@ The list route accepts both spellings because the code and
 > (`match-highlights`, `highlights-list`, `live-matches`, `standings`, …). None of that
 > exists yet, and its own instruction is *"Deploy functions before switching client
 > callers."* If you do split them, update the ten call sites above in the same change.
+
+## Error contract for `/matches/live` and `/matches/upcoming`
+
+These two routes used to return `[]` with **HTTP 200** for every failure mode, so a
+missing key, an exhausted quota, an upstream outage and a genuinely quiet day were
+indistinguishable to the client. Worse, an upstream `429` never reached the browser,
+which made the quota branch in `useMatches` unreachable dead code.
+
+They now report real status codes:
+
+| Cause | Status | Body |
+| --- | --- | --- |
+| Secret not set | `503` | `{ error, missing: "<SECRET_NAME>" }` |
+| Upstream quota | `429` | `{ error, details, upstreamStatus: 429 }` |
+| Any other upstream failure | upstream status | `{ error, details, upstreamStatus }` |
+| Upstream returned non-JSON | `502` | `{ error, details }` |
+| Threw in the handler | `500` | `{ error, details }` |
+| Quiet day | `200` | `[]` |
+
+`useMatches` maps these to three distinguishable UI states — quota (demo data plus a
+quota notice), not-configured (demo data plus the secret name in the error), and quiet
+day (empty list, no error). Covered by `src/app/hooks/useMatches.test.tsx`.
+
+> **This is a deploy-order change.** Until `server` is redeployed, the live function
+> still returns `[]` + 200 for everything, and the client will keep showing demo data
+> with no error. The client tolerates both shapes, so deploying either side first is
+> safe.

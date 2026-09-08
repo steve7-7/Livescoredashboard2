@@ -78,9 +78,16 @@ export function useMatches() {
 
       const data = result.data as any;
 
-      // Check for rate limit errors (429). Checked before the status code so a
-      // quota signal in the body is still handled as quota, not a generic error.
-      if (data?.error && (data.error.includes("429") || data.details?.includes("exceeded the DAILY quota"))) {
+      // Quota. The edge function now propagates the upstream 429 as a real
+      // 429, but a deployment that predates that change only carries the
+      // signal in the body, so both are checked. This runs before the generic
+      // status handling below so a quota signal is never reported as a plain
+      // failure.
+      const bodySaysQuota =
+        typeof data?.error === "string" &&
+        (data.error.includes("429") || data.details?.includes("exceeded the DAILY quota"));
+
+      if (result.status === 429 || bodySaysQuota) {
         console.warn("API quota exceeded, using mock data");
         setQuotaExceeded(true);
         setUseMockData(true);
@@ -90,10 +97,20 @@ export function useMatches() {
         return;
       }
 
+      // Not configured. Distinguished from a quiet day: the endpoint says so
+      // explicitly and names the secret that needs adding.
+      if (result.status === 503 && data?.missing) {
+        throw new Error(`Live matches API is not configured: set ${data.missing} in Supabase`);
+      }
+
       // A 404 (function deployed under the wrong name) or a 500 used to fall
       // through here as if it had succeeded.
       if (!result.ok) {
-        throw new Error(`Live matches request failed with status ${result.status}`);
+        throw new Error(
+          data?.error
+            ? `${data.error} (status ${result.status})`
+            : `Live matches request failed with status ${result.status}`
+        );
       }
 
       if (data?.error) {
