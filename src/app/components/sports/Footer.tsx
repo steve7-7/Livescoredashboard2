@@ -174,7 +174,7 @@ const Footer: React.FC = () => {
               <li>
                 <button
                   type="button"
-                  onClick={() => onNavigate?.('/matches')}
+                  onClick={() => navigate('/matches')}
                   className="text-gray-500 text-sm hover:text-[#00d4ff] transition-colors"
                 >
                   Match Center
@@ -183,7 +183,7 @@ const Footer: React.FC = () => {
               <li>
                 <button
                   type="button"
-                  onClick={() => onNavigate?.('/streams')}
+                  onClick={() => navigate('/streams')}
                   className="text-gray-500 text-sm hover:text-[#00d4ff] transition-colors"
                 >
                   Live Streams
