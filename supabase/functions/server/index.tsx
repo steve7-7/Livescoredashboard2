@@ -371,7 +371,6 @@ app.get("/make-server-ed1dd9fb/highlights/:matchId", async (c) => {
     console.log(`Fetching highlights for match ID: ${matchId}`);
     
     const url = `https://live-football-streaming-api.p.rapidapi.com/api/v1/match/streamlinks/${matchId}`;
-    console.log(`Highlights API URL: ${url}`);
     
     const response = await fetch(url, {
       method: "GET",
@@ -398,17 +397,14 @@ app.get("/make-server-ed1dd9fb/highlights/:matchId", async (c) => {
 
     // Try to parse as JSON, but handle non-JSON responses
     const contentType = response.headers.get("content-type");
-    console.log(`Response content-type: ${contentType}`);
 
     let data;
     try {
       const responseText = await response.text();
-      console.log(`Raw response (first 300 chars): ${responseText.substring(0, 300)}`);
 
       // Check if response looks like JSON
       if (contentType?.includes("application/json") || responseText.trim().startsWith("{") || responseText.trim().startsWith("[")) {
         data = JSON.parse(responseText);
-        console.log(`Successfully parsed highlights JSON:`, JSON.stringify(data).substring(0, 200));
       } else {
         // Non-JSON response (HTML, plain text, etc.)
         console.log(`Non-JSON response received. Content type: ${contentType}`);
@@ -446,10 +442,19 @@ app.get("/make-server-ed1dd9fb/highlights/:matchId", async (c) => {
 // Fetch all available highlights from Free API Live Football Data
 app.get("/make-server-ed1dd9fb/highlights", async (c) => {
   try {
-    const apiKey = Deno.env.get("RAPIDAPI_FREE_FOOTBALL_HIGHLIGHTS_KEY");
+    // Two spellings are in circulation for this provider: the code shipped with
+    // RAPIDAPI_FREE_FOOTBALL_HIGHLIGHTS_KEY while FUNCTION_SECRET_CHECKLIST.md
+    // documents RAPIDAPI_FREE_FOOTBALL_API_DATA_HIGHLIGHTS_KEY. Whichever one is
+    // actually set should win, rather than 500ing on the other.
+    const apiKey =
+      Deno.env.get("RAPIDAPI_FREE_FOOTBALL_HIGHLIGHTS_KEY") ||
+      Deno.env.get("RAPIDAPI_FREE_FOOTBALL_API_DATA_HIGHLIGHTS_KEY");
 
     if (!apiKey) {
-      console.log("Error fetching highlights list: RAPIDAPI_KEY environment variable not set");
+      console.log(
+        "Error fetching highlights list: set RAPIDAPI_FREE_FOOTBALL_HIGHLIGHTS_KEY " +
+        "(or RAPIDAPI_FREE_FOOTBALL_API_DATA_HIGHLIGHTS_KEY)"
+      );
       return c.json({ error: "API key not configured" }, 500);
     }
 
@@ -477,16 +482,13 @@ app.get("/make-server-ed1dd9fb/highlights", async (c) => {
     }
 
     const contentType = response.headers.get("content-type");
-    console.log(`Highlights response content-type: ${contentType}`);
 
     let data;
     try {
       const responseText = await response.text();
-      console.log(`Highlights raw response (first 300 chars): ${responseText.substring(0, 300)}`);
 
       if (contentType?.includes("application/json") || responseText.trim().startsWith("{") || responseText.trim().startsWith("[")) {
         data = JSON.parse(responseText);
-        console.log(`Successfully parsed highlights JSON:`, JSON.stringify(data).substring(0, 200));
       } else {
         console.log(`Non-JSON response received. Content type: ${contentType}`);
         return c.json({
