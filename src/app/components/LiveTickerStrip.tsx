@@ -184,6 +184,14 @@ export function LiveTickerStrip() {
           border-bottom: 1px solid rgba(74, 74, 74, 0.3);
           text-shadow: 1px 1px 3px rgba(0, 0, 0, 1);
           overflow: hidden;
+          /*
+           * The hero below this strip is position:relative with an
+           * absolutely-positioned background image, so as an unpositioned
+           * sibling the strip was painted *under* it. Positioning the strip
+           * keeps it on top even if a negative margin is reintroduced.
+           */
+          position: relative;
+          z-index: 10;
         }
 
         .ticker-strip-wrapper {
