@@ -39,6 +39,16 @@ export interface BetigoloResult {
   [key: string]: any;
 }
 
+/**
+ * One row of Betigolo "history"/tips data.
+ *
+ * Shaped like {@link BetigoloResult}, but the live endpoint is not consistent:
+ * it may return camelCase (`homeTeam`) as well as snake_case (`home_team`).
+ * Exported so consumers (e.g. LiveTickerStrip) can type the rows they map over
+ * instead of importing a name that does not exist.
+ */
+export type BetigoloHistory = BetigoloResult;
+
 const demoHistory: BetigoloResult[] = [
   { id: 'demo-1', home_team: 'Manchester City', away_team: 'Liverpool', home_score: 2, away_score: 1, prediction: 'Home Win', result: 'home', league: 'Premier League', country: 'England', odds: '1.72', date: '2026-03-18' },
   { id: 'demo-2', home_team: 'Arsenal', away_team: 'Chelsea', home_score: 2, away_score: 0, prediction: 'Home Win', result: 'home', league: 'Premier League', country: 'England', odds: '1.65', date: '2026-03-17' },
@@ -59,6 +69,18 @@ export async function getBetigoloHistory(): Promise<{
 }> {
   try {
     const response = await fetchSupabaseApi<any>('betigoloHistory');
+
+    // An empty upstream body resolves to null; without this guard the
+    // `res.data.data` probe below throws and the catch reports
+    // "Cannot read properties of null" as if it were an API error.
+    if (!response) {
+      return {
+        data: demoHistory,
+        error: 'History feed returned an empty response; showing demo history.',
+        rawResponse: null,
+      };
+    }
+
     const res = { data: response, error: null as string | null };
 
     let historyData: BetigoloResult[] = [];

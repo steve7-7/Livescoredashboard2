@@ -70,19 +70,37 @@ const Footer: React.FC = () => {
     ],
   };
 
-  const socialLinks = {
-    twitter: 'https://twitter.com',
-    youtube: 'https://youtube.com',
-    instagram: 'https://instagram.com',
-    facebook: 'https://facebook.com',
-  };
+  // Only render social icons that are actually configured. The previous
+  // defaults pointed at the bare platform homepages (https://twitter.com and
+  // friends) — they looked like profile links but led nowhere useful.
+  const socialLinks = [
+    { Icon: Twitter, label: 'Twitter / X', url: import.meta.env.VITE_SOCIAL_TWITTER_URL },
+    { Icon: Youtube, label: 'YouTube', url: import.meta.env.VITE_SOCIAL_YOUTUBE_URL },
+    { Icon: Instagram, label: 'Instagram', url: import.meta.env.VITE_SOCIAL_INSTAGRAM_URL },
+    { Icon: Facebook, label: 'Facebook', url: import.meta.env.VITE_SOCIAL_FACEBOOK_URL },
+  ].filter((s) => typeof s.url === 'string' && s.url.trim().length > 0);
 
-  const scrollToSection = (id: string) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
-  };
-
-  const handleNavigation = (href: string) => {
-    window.location.href = href;
+  /**
+   * Jump to a section that lives on another page.
+   *
+   * The old helper called getElementById on the current document, but
+   * #live-scores and #standings only exist on /matches (LiveScores.tsx and
+   * Standings.tsx). From any other page, all sixteen Sports and Leagues links
+   * were silent no-ops. Navigate first, then scroll once the target has
+   * actually rendered — /matches is lazy-loaded, so retry briefly.
+   */
+  const goToSection = (path: string, sectionId: string) => {
+    navigate(path);
+    let attempts = 0;
+    const attempt = () => {
+      const el = document.getElementById(sectionId);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else if (attempts++ < 40) {
+        setTimeout(attempt, 50);
+      }
+    };
+    setTimeout(attempt, 0);
   };
 
   return (
@@ -146,25 +164,22 @@ const Footer: React.FC = () => {
             <p className="text-gray-500 text-sm leading-relaxed mb-4">
               Your ultimate destination for live sports scores, stats, and breaking news.
             </p>
-            <div className="flex gap-2">
-              {[
-                { Icon: Twitter, url: socialLinks.twitter },
-                { Icon: Youtube, url: socialLinks.youtube },
-                { Icon: Instagram, url: socialLinks.instagram },
-                { Icon: Facebook, url: socialLinks.facebook },
-              ].map(({ Icon, url }, i) => (
-                <a
-                  key={i}
-                  href={url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-9 h-9 rounded-lg bg-white/5 flex items-center justify-center text-gray-500 hover:text-white hover:bg-white/10 transition-all"
-                  aria-label={Icon.displayName || 'Social'}
-                >
-                  <Icon className="w-4 h-4" />
-                </a>
-              ))}
-            </div>
+            {socialLinks.length > 0 && (
+              <div className="flex gap-2">
+                {socialLinks.map(({ Icon, label, url }) => (
+                  <a
+                    key={label}
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-9 h-9 rounded-lg bg-white/5 flex items-center justify-center text-gray-500 hover:text-white hover:bg-white/10 transition-all"
+                    aria-label={label}
+                  >
+                    <Icon className="w-4 h-4" />
+                  </a>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Sports */}
@@ -174,7 +189,7 @@ const Footer: React.FC = () => {
               <li>
                 <button
                   type="button"
-                  onClick={() => onNavigate?.('/matches')}
+                  onClick={() => navigate('/matches')}
                   className="text-gray-500 text-sm hover:text-[#00d4ff] transition-colors"
                 >
                   Match Center
@@ -183,7 +198,7 @@ const Footer: React.FC = () => {
               <li>
                 <button
                   type="button"
-                  onClick={() => onNavigate?.('/streams')}
+                  onClick={() => navigate('/streams')}
                   className="text-gray-500 text-sm hover:text-[#00d4ff] transition-colors"
                 >
                   Live Streams
@@ -192,7 +207,8 @@ const Footer: React.FC = () => {
               {links.sports.map((link) => (
                 <li key={link}>
                   <button
-                    onClick={() => scrollToSection('live-scores')}
+                    type="button"
+                    onClick={() => goToSection('/matches', 'live-scores')}
                     className="text-gray-500 text-sm hover:text-accent transition-colors"
                   >
                     {link}
@@ -209,7 +225,8 @@ const Footer: React.FC = () => {
               {links.leagues.map((link) => (
                 <li key={link}>
                   <button
-                    onClick={() => scrollToSection('standings')}
+                    type="button"
+                    onClick={() => goToSection('/matches', 'standings')}
                     className="text-gray-500 text-sm hover:text-accent transition-colors"
                   >
                     {link}

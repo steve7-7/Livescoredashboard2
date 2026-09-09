@@ -29,8 +29,12 @@ export function HighlightViewer({ match, onClose }: HighlightViewerProps) {
     setError(null);
 
     try {
+      // Per-match route. The previous URL was the general `/highlights` list,
+      // which ignores the match entirely — every card rendered the same
+      // unrelated feed under its own header, and because both routes return
+      // { success, highlights } the shape check passed, so it failed silently.
       const response = await fetch(
-        `https://${projectId}.supabase.co/functions/v1/make-server-ed1dd9fb/highlights`,
+        `https://${projectId}.supabase.co/functions/v1/make-server-ed1dd9fb/highlights/${encodeURIComponent(match.id)}`,
         {
           headers: {
             Authorization: `Bearer ${publicAnonKey}`,
@@ -38,18 +42,15 @@ export function HighlightViewer({ match, onClose }: HighlightViewerProps) {
         }
       );
 
-      // First, get the response as text to check if it's valid JSON
+      // Read as text first so a non-JSON body produces a clear error instead of
+      // a bare SyntaxError. Never log the body — it is upstream provider data.
       const responseText = await response.text();
-      console.log("Raw highlights response (first 200 chars):", responseText.substring(0, 200));
 
       let data;
       try {
-        // Try to parse as JSON
         data = JSON.parse(responseText);
-        console.log("Parsed highlights response:", data);
       } catch (parseError) {
         console.error("Failed to parse highlights response as JSON:", parseError);
-        console.error("Response text:", responseText);
         throw new Error("The server returned an invalid response. The highlights API may be experiencing issues.");
       }
 

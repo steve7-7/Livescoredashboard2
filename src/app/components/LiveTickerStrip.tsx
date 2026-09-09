@@ -35,17 +35,26 @@ export function LiveTickerStrip() {
   };
 
   const formatBetigoloMatch = (history: BetigoloHistory, index: number): TickerMatch => {
-    const homeTeam = history.homeTeam || history.home || 'HOME';
-    const awayTeam = history.awayTeam || history.away || 'AWAY';
+    // The feed is inconsistent: snake_case is the documented shape, camelCase
+    // shows up from some endpoints. Fall back through both before defaulting,
+    // otherwise every row renders as "HOM / AWA".
+    const homeTeam = history.home_team || history.home_team_name || history.homeTeam || history.home || 'HOME';
+    const awayTeam = history.away_team || history.away_team_name || history.awayTeam || history.away || 'AWAY';
+
+    // History rows are finished matches — prefer the real score over a
+    // simulated one, and show the result date rather than a fake clock.
+    const homeScore = history.home_score ?? history.score_home;
+    const awayScore = history.away_score ?? history.score_away;
+    const hasScore = typeof homeScore === 'number' && typeof awayScore === 'number';
 
     return {
       id: `betigolo-${history.id || index}`,
-      leagueId: (history.league || 'TIPS').substring(0, 3).toUpperCase(),
+      leagueId: (history.league || history.competition || 'TIPS').substring(0, 3).toUpperCase(),
       homeCode: homeTeam.substring(0, 3).toUpperCase(),
       awayCode: awayTeam.substring(0, 3).toUpperCase(),
-      homeScore: Math.floor(Math.random() * 3),
-      awayScore: Math.floor(Math.random() * 3),
-      time: `${45 + Math.floor(Math.random() * 50)}'`,
+      homeScore: hasScore ? (homeScore as number) : Math.floor(Math.random() * 3),
+      awayScore: hasScore ? (awayScore as number) : Math.floor(Math.random() * 3),
+      time: hasScore ? 'FT' : `${45 + Math.floor(Math.random() * 50)}'`,
       homeColor: generateDeterministicColor(homeTeam),
       awayColor: generateDeterministicColor(awayTeam),
       source: 'betigolo',
@@ -175,6 +184,14 @@ export function LiveTickerStrip() {
           border-bottom: 1px solid rgba(74, 74, 74, 0.3);
           text-shadow: 1px 1px 3px rgba(0, 0, 0, 1);
           overflow: hidden;
+          /*
+           * The hero below this strip is position:relative with an
+           * absolutely-positioned background image, so as an unpositioned
+           * sibling the strip was painted *under* it. Positioning the strip
+           * keeps it on top even if a negative margin is reintroduced.
+           */
+          position: relative;
+          z-index: 10;
         }
 
         .ticker-strip-wrapper {

@@ -194,7 +194,9 @@ const describeError = (error: unknown) => {
 const normalizePredictions = (result: unknown): ApiResponse | null => {
   if (!result) return null;
 
-  const payload = (() => {
+  // Annotate the union away: the bare-array branch has no `pagination`, and
+  // `Partial<ApiResponse>` is what every branch actually guarantees.
+  const payload: Partial<ApiResponse> = (() => {
     if (Array.isArray(result)) return { matches: result };
     const candidate = result as Partial<ApiResponse> & { data?: unknown };
     if (!candidate.matches && candidate.data) return candidate.data as Partial<ApiResponse>;

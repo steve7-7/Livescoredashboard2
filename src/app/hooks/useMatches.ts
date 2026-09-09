@@ -2,6 +2,53 @@ import { useState, useEffect } from "react";
 import { Match, mockMatches } from "../data/mockData";
 import { projectId, publicAnonKey } from "/utils/supabase/info";
 
+const LIVE_MATCHES_URL = `https://${projectId}.supabase.co/functions/v1/make-server-ed1dd9fb/matches/live`;
+
+interface LiveMatchesResponse {
+  ok: boolean;
+  status: number;
+  /** Parsed body, or null when it was empty / not JSON. */
+  data: unknown;
+  nonJson: boolean;
+}
+
+/**
+ * Concurrent mounts share a single in-flight request.
+ *
+ * `/matches` renders MatchCenter *and* LiveScores, and both call useMatches, so
+ * the page used to issue two identical calls to this endpoint on every load —
+ * halving the effective daily quota of a BASIC-plan RapidAPI product that has
+ * already hit `429 exceeded the DAILY quota` in production. There is no TTL
+ * cache here on purpose: only overlapping requests are coalesced, so freshness
+ * and `refetch` behave exactly as before.
+ */
+let inFlight: Promise<LiveMatchesResponse> | null = null;
+
+function fetchLiveMatchesOnce(): Promise<LiveMatchesResponse> {
+  if (!inFlight) {
+    inFlight = fetch(LIVE_MATCHES_URL, {
+      headers: {
+        Authorization: `Bearer ${publicAnonKey}`,
+      },
+    })
+      .then(async (response) => {
+        const text = await response.text();
+        let data: unknown = null;
+        let nonJson = false;
+        try {
+          data = text ? JSON.parse(text) : null;
+        } catch {
+          nonJson = true;
+        }
+        return { ok: response.ok, status: response.status, data, nonJson };
+      })
+      .finally(() => {
+        inFlight = null;
+      });
+  }
+  return inFlight;
+}
+
 export function useMatches() {
   const [matches, setMatches] = useState<Match[]>([]);
   const [loading, setLoading] = useState(true);
@@ -19,19 +66,28 @@ export function useMatches() {
     setQuotaExceeded(false);
 
     try {
-      const response = await fetch(
-        `https://${projectId}.supabase.co/functions/v1/make-server-ed1dd9fb/matches/live`,
-        {
-          headers: {
-            Authorization: `Bearer ${publicAnonKey}`,
-          },
-        }
-      );
+      const result = await fetchLiveMatchesOnce();
 
-      const data = await response.json();
-      
-      // Check for rate limit errors (429)
-      if (data.error && (data.error.includes("429") || data.details?.includes("exceeded the DAILY quota"))) {
+      if (result.nonJson) {
+        throw new Error(
+          result.ok
+            ? "Live matches endpoint returned a non-JSON response"
+            : `Live matches request failed with status ${result.status}`
+        );
+      }
+
+      const data = result.data as any;
+
+      // Quota. The edge function now propagates the upstream 429 as a real
+      // 429, but a deployment that predates that change only carries the
+      // signal in the body, so both are checked. This runs before the generic
+      // status handling below so a quota signal is never reported as a plain
+      // failure.
+      const bodySaysQuota =
+        typeof data?.error === "string" &&
+        (data.error.includes("429") || data.details?.includes("exceeded the DAILY quota"));
+
+      if (result.status === 429 || bodySaysQuota) {
         console.warn("API quota exceeded, using mock data");
         setQuotaExceeded(true);
         setUseMockData(true);
@@ -41,7 +97,23 @@ export function useMatches() {
         return;
       }
 
-      if (data.error) {
+      // Not configured. Distinguished from a quiet day: the endpoint says so
+      // explicitly and names the secret that needs adding.
+      if (result.status === 503 && data?.missing) {
+        throw new Error(`Live matches API is not configured: set ${data.missing} in Supabase`);
+      }
+
+      // A 404 (function deployed under the wrong name) or a 500 used to fall
+      // through here as if it had succeeded.
+      if (!result.ok) {
+        throw new Error(
+          data?.error
+            ? `${data.error} (status ${result.status})`
+            : `Live matches request failed with status ${result.status}`
+        );
+      }
+
+      if (data?.error) {
         throw new Error(`API error: ${data.error}`);
       }
 

@@ -86,8 +86,9 @@ describe('prediction share helpers', () => {
     // the scratch textarea must not survive the copy
     expect(document.querySelectorAll('textarea')).toHaveLength(0);
 
-    // @ts-expect-error – restoring the platform default
-    delete document.execCommand;
+    // Restore the platform default. Reflect.deleteProperty is typed to accept
+    // any key, so this needs no suppression comment that could go stale.
+    Reflect.deleteProperty(document, 'execCommand');
   });
 
   it('reports failure instead of failing silently', async () => {

@@ -1,4 +1,13 @@
-export interface Prediction {
+/**
+ * Bookmaker odds attached to a {@link Match}.
+ *
+ * Deliberately NOT called `Prediction`: this file also declares a full
+ * prediction *record* (`Prediction`, near `MOCK_PREDICTIONS`) with team names,
+ * logos, a pick and a result. Two interfaces sharing a name in one module are
+ * merged by TypeScript, which silently made `Prediction` mean both at once and
+ * every use of it a type error. Keep the odds shape under its own name.
+ */
+export interface PredictionOdds {
   homeWinOdds: number;
   drawOdds: number;
   awayWinOdds: number;
@@ -16,7 +25,7 @@ export interface Match {
   time: string;
   league: string;
   minute?: string;
-  prediction?: Prediction;
+  prediction?: PredictionOdds;
 }
 
 export interface Standing {

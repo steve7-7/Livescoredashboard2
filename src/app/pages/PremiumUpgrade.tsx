@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router';
 import { Button, Card, CardContent } from '../components/ui';
-import { Check, Crown, Zap, ShieldCheck, CreditCard, ExternalLink, RefreshCw, Lock, Clock, Loader2, Star, Sparkles, TrendingUp, Gift, ArrowRight } from 'lucide-react';
+import { Check, Crown, ShieldCheck, CreditCard, ExternalLink, RefreshCw, Lock, Clock, Loader2, Star, Sparkles, TrendingUp, Gift, ArrowRight } from 'lucide-react';
 
 declare global {
   interface Window {
@@ -188,8 +188,8 @@ export function PremiumUpgrade() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto py-8 space-y-12">
-      <div className="text-center space-y-6">
+    <div className="max-w-5xl mx-auto py-6 space-y-8">
+      <div className="text-center space-y-4">
         <div className="inline-flex items-center gap-2 bg-gradient-to-r from-emerald-500/10 to-teal-500/10 border border-emerald-500/20 text-emerald-400 px-4 py-1.5 rounded-full text-sm font-semibold">
           <ShieldCheck className="w-4 h-4" /> Official Paystack Gateway — Kenya
         </div>
@@ -221,19 +221,19 @@ export function PremiumUpgrade() {
         </div>
       </div>
 
-      <div className="grid md:grid-cols-2 gap-8 max-w-4xl mx-auto">
+      <div className="grid md:grid-cols-2 gap-5 max-w-4xl mx-auto">
         {/* Free Plan */}
         <Card className="flex flex-col opacity-80 hover:opacity-100 transition-opacity">
-          <div className="p-6 border-b border-border">
+          <div className="p-5 border-b border-border">
             <h3 className="text-lg font-bold text-slate-200">Free Tier</h3>
             <div className="mt-4">
               <span className="text-4xl font-extrabold text-white">KSh 0</span>
             </div>
             <p className="mt-2 text-sm text-text-secondary">Limited daily picks.</p>
           </div>
-          <CardContent className="flex-1 flex flex-col justify-between pt-6">
-            <ul className="space-y-4 mb-8" >
-              {['2 Basic Predictions daily', 'Standard Leagues only', 'Basic odds display', 'Community forum access', 'Historical results view'].map((feature, i) => (
+          <CardContent className="flex-1 flex flex-col justify-between pt-5">
+            <ul className="space-y-2.5 mb-6">
+              {['2 Basic Predictions daily', 'Standard Leagues only', 'Basic odds display'].map((feature, i) => (
                 <li key={i} className="flex items-start text-sm">
                   <Check className="w-4 h-4 text-slate-400 shrink-0 mr-3 mt-0.5" />
                   <span className="text-slate-300">{feature}</span>
@@ -251,7 +251,7 @@ export function PremiumUpgrade() {
           <div className="absolute top-0 right-0 bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-xs font-black px-4 py-1 rounded-bl-lg uppercase tracking-wider shadow">
             🔥 Best Value
           </div>
-          <div className="p-6 bg-gradient-to-br from-emerald-900/10 to-teal-900/10 border-b border-emerald-500/20">
+          <div className="p-5 bg-gradient-to-br from-emerald-900/10 to-teal-900/10 border-b border-emerald-500/20">
             <div className="flex items-center gap-2 text-emerald-500 mb-1">
               <Crown className="w-5 h-5" />
               <h3 className="text-lg font-bold text-emerald-400">Premium Daily Pass</h3>
@@ -262,41 +262,26 @@ export function PremiumUpgrade() {
                 <Clock className="w-3.5 h-3.5" /> / 24 hours
               </span>
             </div>
-            <p className="text-xs text-slate-400 mt-1">One-time payment. No subscription. Expires after 24 hours.</p>
+            <p className="text-xs text-slate-400 mt-1">One-time payment · expires in 24 hours</p>
           </div>
 
-          <CardContent className="flex-1 flex flex-col pt-6 space-y-6">
-            <div className="space-y-4 flex-1">
-              <div className="grid grid-cols-1 gap-3">
-                {[
-                  { icon: '⚡', text: 'Unlimited Live RapidAPI Feed Picks' },
-                  { icon: '🌐', text: 'All Global Leagues & Federations' },
-                  { icon: '📊', text: 'Advanced Market Filtering (BTTS, Over/Under)' },
-                  { icon: '🧠', text: 'Detailed Expert Rationale per Pick' },
-                  { icon: '📲', text: 'Live Alerts & Priority SMS Updates' },
-                  { icon: '🏆', text: 'Access to Exclusive Leaderboard Rankings' },
-                ].map((feature, i) => (
-                  <div key={i} className="flex items-start gap-3 p-3 rounded-lg bg-emerald-900/10 border border-emerald-800/30 hover:border-emerald-700 transition-colors" >
-                    <Zap className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                    <span className="text-sm font-medium">{feature.text}</span>
-                  </div>
-                ))}
-              </div>
-
-              {/* Value Highlight */}
-              <div className="bg-gradient-to-r from-emerald-500/5 to-teal-500/5 border border-emerald-800/50 rounded-lg p-4 text-center space-y-1">
-                <div className="flex items-center justify-center gap-2 text-emerald-400 font-bold text-sm">
-                  <Sparkles className="w-4 h-4" />
-                  <span>Valid for 24 Hours • No Auto-Renewal</span>
-                </div>
-                <p className="text-xs">
-                  Unlimited access during your subscription period. Cancel anytime.
-                </p>
-              </div>
-            </div>
+          <CardContent className="flex-1 flex flex-col pt-5 space-y-4">
+            <ul className="flex-1 space-y-2">
+              {[
+                'Unlimited live feed picks',
+                'All global leagues',
+                'Advanced market filters (BTTS, Over/Under)',
+                'Expert rationale on every pick',
+              ].map((feature) => (
+                <li key={feature} className="flex items-start gap-2.5 text-sm">
+                  <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                  <span className="text-slate-200">{feature}</span>
+                </li>
+              ))}
+            </ul>
 
             {/* Checkout Settings */}
-            <div className="space-y-4 bg-slate-900/50 p-4 rounded-xl border border-slate-800 text-xs">
+            <div className="space-y-3 bg-slate-900/50 p-3.5 rounded-xl border border-slate-800 text-xs">
               <div className="flex items-center justify-between font-semibold text-slate-300 border-b border-slate-800 pb-2">
                 <span className="flex items-center gap-1.5">
                   <CreditCard className="w-4 h-4 text-emerald-500" /> Paystack Checkout
@@ -306,16 +291,7 @@ export function PremiumUpgrade() {
                 </span>
               </div>
 
-              <div className="space-y-3 pt-1">
-                <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider mb-1">Account Email</label>
-                  <input
-                    type="text"
-                    disabled
-                    value={user?.email || 'customer@scorehub.app'}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-slate-400 text-xs cursor-not-allowed"
-                  />
-                </div>
+              <div className="space-y-2.5 pt-0.5">
                 <div>
                   <label className="block text-[11px] font-semibold uppercase tracking-wider mb-1">Mobile Phone (For Alerts)</label>
                   <input
@@ -328,13 +304,12 @@ export function PremiumUpgrade() {
                 </div>
               </div>
 
-              <div className="pt-2 flex flex-wrap items-center justify-between gap-1 text-[11px] font-medium">
-                <span>Accepted:</span>
-                <span className="font-semibold text-slate-300">💳 Card · 🏦 Transfer · 📱 M-Pesa · ⚡ Mobile Money</span>
-              </div>
+              <p className="pt-1 text-[11px] text-slate-400">
+                M-Pesa · Card · Bank transfer · Mobile money
+              </p>
             </div>
 
-            <div className="space-y-3 pt-2">
+            <div className="space-y-2.5 pt-1">
               {scriptError && (
                 <div className="p-3 bg-amber-900/20 border border-amber-800 rounded-lg">
                   <p className="text-xs text-amber-200">
@@ -347,7 +322,7 @@ export function PremiumUpgrade() {
               )}
               <Button
                 variant="premium"
-                className="w-full text-base h-13 flex items-center justify-center gap-2 shadow-lg hover:shadow-xl hover:shadow-emerald-500/20 transition-all font-bold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full text-base h-12 flex items-center justify-center gap-2 shadow-lg hover:shadow-xl hover:shadow-emerald-500/20 transition-all font-bold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 disabled:opacity-50 disabled:cursor-not-allowed"
                 onClick={handlePaystackCheckout}
                 disabled={loadingPaystack}
               >
@@ -360,26 +335,13 @@ export function PremiumUpgrade() {
                 )}
               </Button>
 
-              <div className="relative py-3">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-slate-700" />
-                </div>
-                <div className="relative flex justify-center text-[11px]">
-                  <span className="px-2 bg-white bg-slate-800 text-slate-400 font-medium">Testing Only</span>
-                </div>
-              </div>
-
-              <Button
-                variant="outline"
-                className="w-full text-xs h-10 text-emerald-400 border-emerald-500/50 hover:bg-emerald-950/30 font-medium"
+              <button
+                type="button"
                 onClick={simulateSuccess}
+                className="w-full text-center text-[11px] text-slate-500 underline-offset-2 hover:text-emerald-400 hover:underline"
               >
-                <Sparkles className="w-4 h-4 mr-1.5 text-amber-500" /> Simulate Success for Testing
-              </Button>
-
-              <p className="text-[11px] text-center font-medium">
-                💳 Secure payment via Paystack • Your data is encrypted
-              </p>
+                Simulate a successful payment (testing)
+              </button>
             </div>
           </CardContent>
         </Card>
@@ -387,7 +349,7 @@ export function PremiumUpgrade() {
 
       {/* Paystack Info Banner */}
       <Card className="bg-slate-900 text-slate-300 border-none overflow-hidden max-w-4xl mx-auto">
-        <CardContent className="p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6">
+        <CardContent className="p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-5">
           <div className="space-y-2 text-center sm:text-left">
             <div className="flex items-center justify-center sm:justify-start gap-2 text-white font-bold text-lg">
               <ShieldCheck className="w-6 h-6 text-emerald-400" />
@@ -410,7 +372,7 @@ export function PremiumUpgrade() {
 
       {/* FAQ / Benefits */}
       <div className="max-w-4xl mx-auto">
-        <div className="text-center mb-8">
+        <div className="text-center mb-6">
           <h2 className="text-2xl font-bold text-white mb-2">Common Questions</h2>
           <p className="text-slate-400">Everything you need to know about Premium access</p>
         </div>
@@ -442,7 +404,7 @@ export function PremiumUpgrade() {
             },
           ].map((faq, i) => (
             <Card key={i} className="bg-slate-800 border-slate-700">
-              <CardContent className="p-4">
+              <CardContent className="p-3.5">
                 <h3 className="font-semibold text-white text-sm mb-2">{faq.q}</h3>
                 <p className="text-xs text-slate-400 leading-relaxed">{faq.a}</p>
               </CardContent>
@@ -452,7 +414,7 @@ export function PremiumUpgrade() {
       </div>
 
       {/* Refer & earn promo */}
-      <div className="mt-8 rounded-2xl border border-emerald-500/25 bg-gradient-to-r from-emerald-500/10 via-slate-800/60 to-[#00d4ff]/10 p-5 sm:p-6">
+      <div className="mt-2 rounded-2xl border border-emerald-500/25 bg-gradient-to-r from-emerald-500/10 via-slate-800/60 to-[#00d4ff]/10 p-4 sm:p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">

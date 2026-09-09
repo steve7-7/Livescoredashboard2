@@ -42,10 +42,11 @@ function renderCard(props: Partial<React.ComponentProps<typeof PredictionCard>> 
 describe('PredictionCard share button', () => {
   afterEach(() => {
     cleanup();
-    // @ts-expect-error – tests attach these only for the duration of a case
-    delete navigator.share;
-    // @ts-expect-error
-    delete navigator.clipboard;
+    // Tests attach these only for the duration of a case. Reflect.deleteProperty
+    // is typed to accept any key, so this needs no suppression comment that
+    // could go stale.
+    Reflect.deleteProperty(navigator, 'share');
+    Reflect.deleteProperty(navigator, 'clipboard');
     vi.restoreAllMocks();
   });
 

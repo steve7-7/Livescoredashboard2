@@ -7,7 +7,6 @@ import TabNavigation from './TabNavigation';
 import FeaturedMatch from './FeaturedMatch';
 import Footer from './Footer';
 import BackToTop from './BackToTop';
-import PremiumBanner from './PremiumBanner';
 import { setPageMeta } from '@/utils/seoMeta';
 
 /** Pathname → seoMetaData key (keys match the route table in routes.tsx). */
@@ -83,7 +82,6 @@ const AppLayout: React.FC = () => {
       <TabNavigation />
 
       <main id="main-content">
-        <PremiumBanner />
         <Outlet context={matchModalContext} />
       </main>
 
