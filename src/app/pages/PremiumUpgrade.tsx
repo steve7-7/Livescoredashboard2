@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router';
 import { Button, Card, CardContent } from '../components/ui';
-import { Check, Crown, Zap, ShieldCheck, CreditCard, ExternalLink, RefreshCw, Lock, Clock, Loader2, Star, Sparkles, TrendingUp, Gift, ArrowRight } from 'lucide-react';
+import { Check, Crown, ShieldCheck, CreditCard, ExternalLink, RefreshCw, Lock, Clock, Loader2, Star, Sparkles, TrendingUp, Gift, ArrowRight } from 'lucide-react';
 
 declare global {
   interface Window {
@@ -233,7 +233,7 @@ export function PremiumUpgrade() {
           </div>
           <CardContent className="flex-1 flex flex-col justify-between pt-5">
             <ul className="space-y-2.5 mb-6">
-              {['2 Basic Predictions daily', 'Standard Leagues only', 'Basic odds display', 'Community forum access', 'Historical results view'].map((feature, i) => (
+              {['2 Basic Predictions daily', 'Standard Leagues only', 'Basic odds display'].map((feature, i) => (
                 <li key={i} className="flex items-start text-sm">
                   <Check className="w-4 h-4 text-slate-400 shrink-0 mr-3 mt-0.5" />
                   <span className="text-slate-300">{feature}</span>
@@ -262,38 +262,23 @@ export function PremiumUpgrade() {
                 <Clock className="w-3.5 h-3.5" /> / 24 hours
               </span>
             </div>
-            <p className="text-xs text-slate-400 mt-1">One-time payment. No subscription. Expires after 24 hours.</p>
+            <p className="text-xs text-slate-400 mt-1">One-time payment · expires in 24 hours</p>
           </div>
 
           <CardContent className="flex-1 flex flex-col pt-5 space-y-4">
-            <div className="space-y-3 flex-1">
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {[
-                  { icon: '⚡', text: 'Unlimited Live RapidAPI Feed Picks' },
-                  { icon: '🌐', text: 'All Global Leagues & Federations' },
-                  { icon: '📊', text: 'Advanced Market Filtering (BTTS, Over/Under)' },
-                  { icon: '🧠', text: 'Detailed Expert Rationale per Pick' },
-                  { icon: '📲', text: 'Live Alerts & Priority SMS Updates' },
-                  { icon: '🏆', text: 'Access to Exclusive Leaderboard Rankings' },
-                ].map((feature, i) => (
-                  <div key={i} className="flex items-center gap-2.5 p-2.5 rounded-lg bg-emerald-900/10 border border-emerald-800/30 hover:border-emerald-700 transition-colors" >
-                    <Zap className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                    <span className="text-sm font-medium">{feature.text}</span>
-                  </div>
-                ))}
-              </div>
-
-              {/* Value Highlight */}
-              <div className="bg-gradient-to-r from-emerald-500/5 to-teal-500/5 border border-emerald-800/50 rounded-lg p-3 text-center space-y-0.5">
-                <div className="flex items-center justify-center gap-2 text-emerald-400 font-bold text-sm">
-                  <Sparkles className="w-4 h-4" />
-                  <span>Valid for 24 Hours • No Auto-Renewal</span>
-                </div>
-                <p className="text-xs">
-                  Unlimited access during your subscription period. Cancel anytime.
-                </p>
-              </div>
-            </div>
+            <ul className="flex-1 space-y-2">
+              {[
+                'Unlimited live feed picks',
+                'All global leagues',
+                'Advanced market filters (BTTS, Over/Under)',
+                'Expert rationale on every pick',
+              ].map((feature) => (
+                <li key={feature} className="flex items-start gap-2.5 text-sm">
+                  <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                  <span className="text-slate-200">{feature}</span>
+                </li>
+              ))}
+            </ul>
 
             {/* Checkout Settings */}
             <div className="space-y-3 bg-slate-900/50 p-3.5 rounded-xl border border-slate-800 text-xs">
@@ -308,15 +293,6 @@ export function PremiumUpgrade() {
 
               <div className="space-y-2.5 pt-0.5">
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider mb-1">Account Email</label>
-                  <input
-                    type="text"
-                    disabled
-                    value={user?.email || 'customer@scorehub.app'}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-slate-400 text-xs cursor-not-allowed"
-                  />
-                </div>
-                <div>
                   <label className="block text-[11px] font-semibold uppercase tracking-wider mb-1">Mobile Phone (For Alerts)</label>
                   <input
                     type="text"
@@ -328,10 +304,9 @@ export function PremiumUpgrade() {
                 </div>
               </div>
 
-              <div className="pt-2 flex flex-wrap items-center justify-between gap-1 text-[11px] font-medium">
-                <span>Accepted:</span>
-                <span className="font-semibold text-slate-300">💳 Card · 🏦 Transfer · 📱 M-Pesa · ⚡ Mobile Money</span>
-              </div>
+              <p className="pt-1 text-[11px] text-slate-400">
+                M-Pesa · Card · Bank transfer · Mobile money
+              </p>
             </div>
 
             <div className="space-y-2.5 pt-1">
@@ -360,26 +335,13 @@ export function PremiumUpgrade() {
                 )}
               </Button>
 
-              <div className="relative py-2">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-slate-700" />
-                </div>
-                <div className="relative flex justify-center text-[11px]">
-                  <span className="px-2 bg-white bg-slate-800 text-slate-400 font-medium">Testing Only</span>
-                </div>
-              </div>
-
-              <Button
-                variant="outline"
-                className="w-full text-xs h-10 text-emerald-400 border-emerald-500/50 hover:bg-emerald-950/30 font-medium"
+              <button
+                type="button"
                 onClick={simulateSuccess}
+                className="w-full text-center text-[11px] text-slate-500 underline-offset-2 hover:text-emerald-400 hover:underline"
               >
-                <Sparkles className="w-4 h-4 mr-1.5 text-amber-500" /> Simulate Success for Testing
-              </Button>
-
-              <p className="text-[11px] text-center font-medium">
-                💳 Secure payment via Paystack • Your data is encrypted
-              </p>
+                Simulate a successful payment (testing)
+              </button>
             </div>
           </CardContent>
         </Card>
