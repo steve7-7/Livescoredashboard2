@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest';
+
+import { absoluteUrl, SITE_URL } from './siteUrl';
+import { generateSitemap } from './sitemapGenerator';
+import { seoMetaData } from './seoMeta';
+// `?raw` pulls routes.tsx in as source text rather than executing it, so this
+// test needs no Node APIs — tsconfig.json types this tree as `vite/client`
+// only, which has no node:fs / process declarations.
+import routesSource from '../app/routes.tsx?raw';
+
+/**
+ * The canonical domain used to be hardcoded in six files that drifted apart
+ * (seoMeta, sitemapGenerator, predictionShare, index.html, robots.txt,
+ * sitemap.xml). These pin the single source of truth and the things derived
+ * from it.
+ */
+describe('site URL', () => {
+  it('is the deployed Vercel origin with no trailing slash', () => {
+    expect(SITE_URL).toBe('https://livescoredashboard2.vercel.app');
+    expect(SITE_URL.endsWith('/')).toBe(false);
+  });
+
+  it('builds absolute URLs without doubling the slash', () => {
+    expect(absoluteUrl('/predictions')).toBe(`${SITE_URL}/predictions`);
+    expect(absoluteUrl('predictions')).toBe(`${SITE_URL}/predictions`);
+    expect(absoluteUrl()).toBe(`${SITE_URL}/`);
+  });
+});
+
+describe('sitemap', () => {
+  const xml = generateSitemap();
+  const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+
+  it('emits an entry for every route it claims', () => {
+    expect(locs.length).toBeGreaterThan(10);
+  });
+
+  it('uses the canonical origin for every <loc>', () => {
+    for (const loc of locs) {
+      expect(loc.startsWith(`${SITE_URL}/`)).toBe(true);
+      expect(loc).not.toMatch(/netlify\.app/);
+    }
+  });
+
+  it('honours an explicit base URL (vite.config.ts passes VITE_SITE_URL)', () => {
+    const custom = generateSitemap('https://example.com/');
+    const customLocs = [...custom.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+    expect(customLocs.length).toBe(locs.length);
+    // Trailing slash on the override must not leak into the URLs.
+    expect(customLocs.every((loc) => loc.startsWith('https://example.com/'))).toBe(true);
+    expect(custom).not.toMatch('example.com//');
+  });
+
+  it('only advertises paths that exist in routes.tsx', () => {
+    // A sitemap pointing at routes that do not exist is worse than no sitemap:
+    // crawlers burn budget on 404s and Search Console reports them as errors.
+    const routePaths = new Set(
+      [...routesSource.matchAll(/path:\s*"([^"]+)"/g)].map((m) =>
+        m[1] === '/' ? '/' : `/${m[1]}`,
+      ),
+    );
+    expect(routePaths.size).toBeGreaterThan(10);
+
+    for (const loc of locs) {
+      const locPath = loc.slice(SITE_URL.length) || '/';
+      expect(routePaths.has(locPath), `sitemap lists a route that does not exist: ${locPath}`).toBe(
+        true,
+      );
+    }
+  });
+});
+
+describe('per-page SEO metadata', () => {
+  it('points every canonical URL at the canonical origin', () => {
+    for (const [key, meta] of Object.entries(seoMetaData)) {
+      expect(meta.canonicalUrl, `${key} is missing a canonicalUrl`).toBeTruthy();
+      expect(
+        meta.canonicalUrl!.startsWith(SITE_URL),
+        `${key} canonical is off-domain: ${meta.canonicalUrl}`,
+      ).toBe(true);
+    }
+  });
+
+  it('gives every page a unique title and description', () => {
+    const titles = Object.values(seoMetaData).map((m) => m.title);
+    const descriptions = Object.values(seoMetaData).map((m) => m.description);
+    expect(new Set(titles).size).toBe(titles.length);
+    expect(new Set(descriptions).size).toBe(descriptions.length);
+  });
+});

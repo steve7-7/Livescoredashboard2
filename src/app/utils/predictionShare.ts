@@ -1,5 +1,6 @@
 import { format } from 'date-fns';
 import type { Prediction } from '../data/mockData';
+import { SITE_URL } from '../../utils/siteUrl';
 
 /**
  * Share plumbing for prediction cards: the deep link, the message body and a
@@ -24,13 +25,13 @@ export function toIsoDate(value: string | Date | undefined): string | null {
  * Link a recipient can open: the predictions page pinned to the same day and
  * the same card (`?match=` scrolls it into view and highlights it).
  * Uses the current origin so the link works on previews and localhost too;
- * the Netlify domain is only a fallback for non-browser contexts.
+ * the canonical site origin is only a fallback for non-browser contexts.
  */
 export function buildPredictionShareUrl(prediction: ShareablePrediction): string {
   const origin =
     typeof window !== 'undefined' && window.location?.origin
       ? window.location.origin
-      : 'https://livescoresgames.netlify.app';
+      : SITE_URL;
 
   const params = new URLSearchParams();
   const isoDate = toIsoDate(prediction.date);
