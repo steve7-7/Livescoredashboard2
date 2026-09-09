@@ -465,7 +465,14 @@ export function SureBets() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950">
-      <header className="border-b border-slate-800 sticky top-0 z-50 bg-slate-950/80 backdrop-blur-sm">
+      {/*
+       * Not sticky: AppLayout already pins the global nav at `top-0 z-50`
+       * (Header.tsx), and a second pinned bar at the same offset painted over
+       * it on scroll. This header is a title + badge, so it scrolls away with
+       * the page. `backdrop-blur` went with it — there is nothing scrolling
+       * underneath to blur any more.
+       */}
+      <header className="border-b border-slate-800 bg-slate-950/80">
         <motion.div
           className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6"
           initial="hidden"
@@ -490,11 +497,6 @@ export function SureBets() {
                 <p className="text-sm text-slate-400">High-confidence match analysis, refreshed throughout the day.</p>
               </div>
             </div>
-            {!isPremium && (
-              <button onClick={() => navigate('/premium')} className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-orange-500/20 transition-transform hover:scale-[1.02] active:scale-[0.98]">
-                <Crown className="h-4 w-4" /> Unlock today’s picks
-              </button>
-            )}
           </div>
         </motion.div>
       </header>
