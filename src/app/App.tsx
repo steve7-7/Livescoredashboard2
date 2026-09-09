@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
-import { AuthProvider } from './context/AuthContext';
-import { AlertsProvider } from './context/AlertsContext';
+import { AppProviders } from './AppProviders';
 import { RouterProvider } from 'react-router';
 import { router } from './routes';
 import { captureReferralFromUrl } from './services/referrals';
@@ -13,10 +12,8 @@ export default function App() {
   }, []);
 
   return (
-    <AuthProvider>
-      <AlertsProvider>
-        <RouterProvider router={router} />
-      </AlertsProvider>
-    </AuthProvider>
+    <AppProviders>
+      <RouterProvider router={router} />
+    </AppProviders>
   );
 }
