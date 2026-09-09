@@ -7,12 +7,54 @@ interface TickerMatch {
   leagueId: string;
   homeCode: string;
   awayCode: string;
-  homeScore: number;
-  awayScore: number;
+  /**
+   * `null` when the feed carries no score for this fixture (upcoming
+   * predictions, or a history row that omits it). Never a simulated value —
+   * the card renders `vs` instead of inventing a scoreline.
+   */
+  homeScore: number | null;
+  awayScore: number | null;
   time: string;
   homeColor: string;
   awayColor: string;
   source?: 'predictions' | 'betigolo';
+}
+
+/**
+ * Score coercion for the inconsistent history feed: some endpoints send
+ * numbers, some send numeric strings. Returns null when the row has no
+ * usable score, so the card renders `vs` instead of a fabricated scoreline.
+ */
+function toScore(value: unknown): number | null {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+/**
+ * Kickoff clock for an upcoming fixture, e.g. `14:30`.
+ * Returns null when the row has no parseable date, so the caller can fall
+ * back to a dash rather than a fabricated match minute.
+ */
+function formatKickoffTime(raw?: string): string | null {
+  if (!raw) return null;
+  const kickoff = new Date(raw);
+  if (Number.isNaN(kickoff.getTime())) return null;
+  return kickoff.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
+}
+
+/**
+ * Short date for a finished fixture with no score, e.g. `Mar 18`.
+ * Mirrors the history-row convention in `UpcomingMatches.tsx`.
+ */
+function formatHistoryDate(raw?: string): string | null {
+  if (!raw) return null;
+  const matchDate = new Date(raw);
+  if (Number.isNaN(matchDate.getTime())) return null;
+  return matchDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
 export function LiveTickerStrip() {
@@ -41,20 +83,23 @@ export function LiveTickerStrip() {
     const homeTeam = history.home_team || history.home_team_name || history.homeTeam || history.home || 'HOME';
     const awayTeam = history.away_team || history.away_team_name || history.awayTeam || history.away || 'AWAY';
 
-    // History rows are finished matches — prefer the real score over a
-    // simulated one, and show the result date rather than a fake clock.
-    const homeScore = history.home_score ?? history.score_home;
-    const awayScore = history.away_score ?? history.score_away;
-    const hasScore = typeof homeScore === 'number' && typeof awayScore === 'number';
+    // History rows are finished matches — prefer the real score, and show the
+    // result date rather than a fake clock. When the row carries no score at
+    // all, render `vs` plus the date; never simulate a scoreline.
+    const homeScore = toScore(history.home_score ?? history.score_home);
+    const awayScore = toScore(history.away_score ?? history.score_away);
+    const hasScore = homeScore !== null && awayScore !== null;
 
     return {
       id: `betigolo-${history.id || index}`,
       leagueId: (history.league || history.competition || 'TIPS').substring(0, 3).toUpperCase(),
       homeCode: homeTeam.substring(0, 3).toUpperCase(),
       awayCode: awayTeam.substring(0, 3).toUpperCase(),
-      homeScore: hasScore ? (homeScore as number) : Math.floor(Math.random() * 3),
-      awayScore: hasScore ? (awayScore as number) : Math.floor(Math.random() * 3),
-      time: hasScore ? 'FT' : `${45 + Math.floor(Math.random() * 50)}'`,
+      homeScore,
+      awayScore,
+      time: hasScore
+        ? 'FT'
+        : formatHistoryDate(history.date || history.match_date || history.match_dat) || '—',
       homeColor: generateDeterministicColor(homeTeam),
       awayColor: generateDeterministicColor(awayTeam),
       source: 'betigolo',
@@ -65,14 +110,27 @@ export function LiveTickerStrip() {
     const homeTeam = match.home_name || match.home_team || 'HOME';
     const awayTeam = match.away_name || match.away_team || 'AWAY';
 
+    // This feed is a *tips* feed: it carries predictions and odds, not live
+    // scores. A settled row sometimes includes a `result` like "2-1", which is
+    // real data worth showing. Anything else has no scoreline at all, so the
+    // card renders `vs` with the kickoff time rather than a random score and
+    // a random match minute (which reshuffled on every 30s refresh).
+    const resultScores = typeof match.result === 'string'
+      ? match.result.match(/^(\d+)\s*-\s*(\d+)/)
+      : null;
+    const homeScore = resultScores ? Number(resultScores[1]) : null;
+    const awayScore = resultScores ? Number(resultScores[2]) : null;
+
     return {
       id: `ticker-${match.id || index}`,
       leagueId: (match.league || match.competition_name || 'LIVE').substring(0, 3).toUpperCase(),
       homeCode: homeTeam.substring(0, 3).toUpperCase(),
       awayCode: awayTeam.substring(0, 3).toUpperCase(),
-      homeScore: Math.floor(Math.random() * 3),
-      awayScore: Math.floor(Math.random() * 3),
-      time: `${45 + Math.floor(Math.random() * 50)}'`,
+      homeScore,
+      awayScore,
+      time: homeScore !== null && awayScore !== null
+        ? 'FT'
+        : formatKickoffTime(match.start_date || match.date) || '—',
       homeColor: generateDeterministicColor(homeTeam),
       awayColor: generateDeterministicColor(awayTeam),
       source: 'predictions',
@@ -156,23 +214,26 @@ export function LiveTickerStrip() {
     <section className="ticker-strip-container">
       <div className="ticker-strip-wrapper">
         <div className="ticker-content" ref={tickerSliderRef}>
-          {matches.map((match) => (
-            <div
-              key={match.id}
-              className="ticker-card"
-              data-match-id={match.id}
-            >
-              <span className="ticker-league">{match.leagueId}</span>
-              <div className="ticker-match">
-                <span className="ticker-team">{match.homeCode}</span>
-                <span className="ticker-score">
-                  {match.homeScore} - {match.awayScore}
-                </span>
-                <span className="ticker-team">{match.awayCode}</span>
+          {matches.map((match) => {
+            const hasScore = match.homeScore !== null && match.awayScore !== null;
+            return (
+              <div
+                key={match.id}
+                className="ticker-card"
+                data-match-id={match.id}
+              >
+                <span className="ticker-league">{match.leagueId}</span>
+                <div className="ticker-match">
+                  <span className="ticker-team">{match.homeCode}</span>
+                  <span className={hasScore ? 'ticker-score' : 'ticker-score ticker-vs'}>
+                    {hasScore ? `${match.homeScore} - ${match.awayScore}` : 'vs'}
+                  </span>
+                  <span className="ticker-team">{match.awayCode}</span>
+                </div>
+                <span className="ticker-time">{match.time}</span>
               </div>
-              <span className="ticker-time">{match.time}</span>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
@@ -258,6 +319,19 @@ export function LiveTickerStrip() {
           padding: 0 6px;
           min-width: 35px;
           text-align: center;
+          /* Scoreboards jitter without tabular figures (see guidelines/Guidelines.md). */
+          font-variant-numeric: tabular-nums;
+        }
+
+        /*
+         * A fixture with no score yet. Deliberately quieter than a scoreline so
+         * "vs" is never mistaken for a result.
+         */
+        .ticker-vs {
+          font-weight: 500;
+          font-size: 11px;
+          color: #b9c2cc;
+          text-transform: lowercase;
         }
 
         .ticker-time {

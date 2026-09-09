@@ -2,12 +2,13 @@ import React from 'react';
 import { describe, expect, it } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { AuthProvider } from './context/AuthContext';
-import { AlertsProvider } from './context/AlertsContext';
+import { AppProviders } from './AppProviders';
 
 /**
  * Smoke tests for the route table — every real URL must render without
- * crashing (rendering through the same provider tree the app uses).
+ * crashing. Wraps in <AppProviders> so this genuinely renders the same
+ * provider tree the app uses; hand-rolling the stack here previously drifted
+ * out of sync with App.tsx.
  * Heavy pages are code-split; here we render the route tree directly.
  */
 async function renderAt(path: string) {
@@ -16,11 +17,9 @@ async function renderAt(path: string) {
   // createMemoryRouter with the same route definitions, starting at `path`
   const memoryRouter = createMemoryRouter(router.routes, { initialEntries: [path] });
   render(
-    <AuthProvider>
-      <AlertsProvider>
-        <RouterProvider router={memoryRouter} />
-      </AlertsProvider>
-    </AuthProvider>
+    <AppProviders>
+      <RouterProvider router={memoryRouter} />
+    </AppProviders>
   );
   return memoryRouter;
 }

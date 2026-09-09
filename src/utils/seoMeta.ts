@@ -8,9 +8,11 @@ interface SEOMeta {
   twitterCard?: string;
 }
 
-const DEFAULT_OG_IMAGE = 'https://livescoresgames.netlify.app/og-image.png';
+import { SITE_URL } from './siteUrl';
+
+const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.png`;
 const SITE_NAME = 'ScoreHub';
-const DOMAIN = 'https://livescoresgames.netlify.app';
+const DOMAIN = SITE_URL;
 
 export const seoMetaData: Record<string, SEOMeta> = {
   home: {
@@ -239,6 +241,7 @@ export function setPageMeta(pageKey: keyof typeof seoMetaData) {
   updateProperty('og:title', meta.title);
   updateProperty('og:description', meta.description);
   updateProperty('og:image', meta.ogImage || DEFAULT_OG_IMAGE);
+  updateProperty('og:site_name', SITE_NAME);
   if (meta.ogType) updateProperty('og:type', meta.ogType);
   if (meta.canonicalUrl) updateProperty('og:url', meta.canonicalUrl);
 
@@ -247,6 +250,7 @@ export function setPageMeta(pageKey: keyof typeof seoMetaData) {
   updateMeta('twitter:title', meta.title);
   updateMeta('twitter:description', meta.description);
   updateMeta('twitter:image', meta.ogImage || DEFAULT_OG_IMAGE);
+  if (meta.canonicalUrl) updateMeta('twitter:url', meta.canonicalUrl);
 
   // Canonical URL
   if (meta.canonicalUrl) {

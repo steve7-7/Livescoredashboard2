@@ -3,5 +3,7 @@ Allow: /
 Disallow: /admin
 Disallow: /api/
 Disallow: /private/
+# Dev-only tooling — never indexed.
+Disallow: /webhook
 
-Sitemap: https://livescoresgames.netlify.app/sitemap.xml
+Sitemap: https://livescoredashboard2.vercel.app/sitemap.xml

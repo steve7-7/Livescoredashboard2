@@ -1,5 +1,6 @@
 // Sitemap configuration — matches the real route table in src/app/routes.tsx
-const SITE_URL = 'https://livescoresgames.netlify.app';
+import { SITE_URL } from './siteUrl';
+
 const LAST_MOD = new Date().toISOString().split('T')[0];
 
 interface SitemapEntry {
@@ -36,11 +37,19 @@ const routes: SitemapEntry[] = [
   { url: '/accessibility', lastmod: LAST_MOD, changefreq: 'yearly', priority: 0.2 },
 ];
 
-export function generateSitemap(): string {
+/**
+ * Build the sitemap XML.
+ *
+ * `baseUrl` defaults to {@link SITE_URL}; vite.config.ts passes an explicit
+ * value resolved with `loadEnv` so `VITE_SITE_URL` also applies at build time
+ * (`import.meta.env` does not exist in the Node context this runs in).
+ */
+export function generateSitemap(baseUrl: string = SITE_URL): string {
+  const origin = baseUrl.replace(/\/+$/, '');
   const entries = routes
     .map(
       (entry) => `  <url>
-    <loc>${SITE_URL}${entry.url}</loc>
+    <loc>${origin}${entry.url}</loc>
     ${entry.lastmod ? `<lastmod>${entry.lastmod}</lastmod>` : ''}
     ${entry.changefreq ? `<changefreq>${entry.changefreq}</changefreq>` : ''}
     ${entry.priority ? `<priority>${entry.priority}</priority>` : ''}
