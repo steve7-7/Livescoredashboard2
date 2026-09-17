@@ -260,13 +260,22 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
 interface LiveMatchTickerProps {
   matches: LiveMatch[];
   onMatchClick: (match: LiveMatch) => void;
+  /** Keep the live tab honest instead of falling back to finished fixtures. */
+  liveOnly?: boolean;
+  /** Allows the ticker to sit inside the shared Score updates panel. */
+  className?: string;
 }
 
-export const LiveMatchTicker: React.FC<LiveMatchTickerProps> = ({ matches, onMatchClick }) => {
+export const LiveMatchTicker: React.FC<LiveMatchTickerProps> = ({
+  matches,
+  onMatchClick,
+  liveOnly = false,
+  className = 'mt-10 overflow-hidden',
+}) => {
   const [tickerIndex, setTickerIndex] = useState(0);
   const tickerRef = React.useRef<HTMLDivElement>(null);
   const liveMatches = matches.filter((match) => match.status === 'live' || match.status === 'halftime');
-  const tickerMatches = liveMatches.length > 0 ? liveMatches : matches;
+  const tickerMatches = liveOnly ? liveMatches : liveMatches.length > 0 ? liveMatches : matches;
 
   useEffect(() => {
     if (tickerMatches.length === 0) return;
@@ -294,7 +303,7 @@ export const LiveMatchTicker: React.FC<LiveMatchTickerProps> = ({ matches, onMat
   if (tickerMatches.length === 0) return null;
 
   return (
-    <div className="mt-10 overflow-hidden">
+    <div className={className}>
       <div ref={tickerRef} className="scrollbar-hide flex gap-3 overflow-x-auto pb-2">
         {tickerMatches.map((match) => (
           <button

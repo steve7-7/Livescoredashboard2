@@ -4,7 +4,7 @@ import { Database, Loader2, Radio, Wifi, WifiOff } from 'lucide-react';
 import { standings } from '@/app/data/sportsData';
 import { useScoreSimulator } from '@/app/components/sports/ScoreSimulator';
 import { useSportFilter } from '@/app/hooks/useSportFilter';
-import HeroSection, { LiveMatchTicker } from '@/app/components/sports/HeroSection';
+import HeroSection from '@/app/components/sports/HeroSection';
 import StatsBar from '@/app/components/sports/StatsBar';
 import QuickLinks from '@/app/components/sports/QuickLinks';
 import LiveScores from '@/app/components/sports/LiveScores';
@@ -13,8 +13,7 @@ const TopScorers = lazy(() => import('@/app/components/sports/TopScorers'));
 const Standings = lazy(() => import('@/app/components/sports/Standings'));
 const NewsFeed = lazy(() => import('@/app/components/sports/NewsFeed'));
 const TransfersFeed = lazy(() => import('@/app/components/sports/TransfersFeed'));
-import { RecentResultsSlider } from '@/app/components/RecentResultsSlider';
-import { LiveTickerStrip } from '@/app/components/LiveTickerStrip';
+import { ScoreUpdates } from '@/app/components/ScoreUpdates';
 import MyMatches from '@/app/components/sports/MyMatches';
 import { useAlerts } from '@/app/context/AlertsContext';
 import { useMatchModal } from '@/app/components/sports/AppLayout';
@@ -78,11 +77,8 @@ export function Dashboard() {
       </div>
       )}
 
-      <RecentResultsSlider />
-      <LiveMatchTicker matches={matches} onMatchClick={onMatchClick} />
-      <LiveTickerStrip />
-
       <HeroSection featuredMatches={matches} onMatchClick={onMatchClick} />
+      <ScoreUpdates matches={matches} onMatchClick={onMatchClick} />
       <MyMatches matches={matches} onMatchClick={onMatchClick} />
       <StatsBar />
       <QuickLinks onSportChange={setSport} />
