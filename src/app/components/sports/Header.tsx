@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { Search, Menu, X, User, TrendingUp, LogOut, ChevronDown, Crown, Settings, CreditCard } from 'lucide-react';
 import { Sport } from '@/app/data/sportsData';
 import { useAuth } from '@/app/context/AuthContext';
@@ -7,16 +7,17 @@ import { useSportFilter } from '@/app/hooks/useSportFilter';
 import AuthModal from './AuthModal';
 import NotificationsPanel from './NotificationsPanel';
 
-const sports: { key: Sport; label: string }[] = [
-  { key: 'all', label: 'All Sports' },
-  { key: 'football', label: 'Football' },
-  { key: 'basketball', label: 'Basketball' },
-  { key: 'soccer', label: 'Soccer' },
-  { key: 'baseball', label: 'Baseball' },
-  { key: 'tennis', label: 'Tennis' },
+const sports: { key: Sport; label: string; href: string }[] = [
+  { key: 'all', label: 'All Sports', href: '/' },
+  { key: 'football', label: 'Football', href: '/football-live-scores' },
+  { key: 'basketball', label: 'Basketball', href: '/nba-scores' },
+  { key: 'soccer', label: 'Soccer', href: '/premier-league-live-scores' },
+  { key: 'baseball', label: 'Baseball', href: '/mlb-scores' },
+  { key: 'tennis', label: 'Tennis', href: '/tennis-scores' },
 ];
 
 const Header: React.FC = () => {
+  const location = useLocation();
   const { user, signOut } = useAuth();
   const { sport: activeSport, searchQuery, setSport: onSportChange, setSearchQuery: onSearchChange } = useSportFilter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -190,22 +191,28 @@ const Header: React.FC = () => {
         {/* Sport tabs */}
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className={`${mobileMenuOpen ? 'flex flex-col gap-1 py-2' : 'hidden lg:flex'} items-start lg:items-center lg:flex-row gap-0 lg:gap-1`}>
-            {sports.map((sport) => (
-              <button
-                key={sport.key}
-                onClick={() => {
-                  onSportChange(sport.key);
-                  setMobileMenuOpen(false);
-                }}
-                className={`px-4 py-2.5 text-sm font-medium rounded-lg transition-all whitespace-nowrap w-full lg:w-auto text-left ${
-                  activeSport === sport.key
-                    ? 'text-accent bg-accent/10'
-                    : 'text-gray-400 hover:text-white hover:bg-white/5'
-                }`}
-              >
-                {sport.label}
-              </button>
-            ))}
+            {sports.map((sport) => {
+              const isActive = location.pathname === sport.href || (location.pathname === '/' && activeSport === sport.key);
+
+              return (
+                <Link
+                  key={sport.key}
+                  to={sport.href}
+                  onClick={() => {
+                    if (sport.key === 'all') onSportChange('all');
+                    setMobileMenuOpen(false);
+                  }}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`px-4 py-2.5 text-sm font-medium rounded-lg transition-all whitespace-nowrap w-full lg:w-auto text-left ${
+                    isActive
+                      ? 'text-accent bg-accent/10'
+                      : 'text-gray-400 hover:text-white hover:bg-white/5'
+                  }`}
+                >
+                  {sport.label}
+                </Link>
+              );
+            })}
           </div>
         </div>
       </header>

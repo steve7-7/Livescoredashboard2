@@ -16,6 +16,9 @@ function renderFooter() {
         <Route path="/" element={<Footer />} />
         <Route path="/matches" element={<div>matches-page</div>} />
         <Route path="/streams" element={<div>streams-page</div>} />
+        <Route path="/football-live-scores" element={<div>football-page</div>} />
+        <Route path="/premier-league-live-scores" element={<div>premier-league-page</div>} />
+        <Route path="/tennis-scores" element={<div>tennis-page</div>} />
       </Routes>
     </MemoryRouter>
   );
@@ -34,22 +37,22 @@ describe('Footer sports links', () => {
     expect(screen.queryByText('streams-page')).toBeTruthy();
   });
 
-  /**
-   * The Sports and Leagues columns used to call
-   * `document.getElementById('live-scores' | 'standings')?.scrollIntoView()`.
-   * Those ids only exist on /matches, so from any other page all sixteen links
-   * were silent no-ops. They now navigate to /matches first.
-   */
-  it('navigates to /matches when a sport is clicked from another page', () => {
+  it('opens the dedicated football scores page from the Sports column', () => {
     renderFooter();
     fireEvent.click(screen.getByRole('button', { name: 'Football' }));
-    expect(screen.queryByText('matches-page')).toBeTruthy();
+    expect(screen.queryByText('football-page')).toBeTruthy();
   });
 
-  it('navigates to /matches when a league is clicked from another page', () => {
+  it('opens the dedicated tennis scores page instead of Match Center', () => {
+    renderFooter();
+    fireEvent.click(screen.getByRole('button', { name: 'Tennis' }));
+    expect(screen.queryByText('tennis-page')).toBeTruthy();
+  });
+
+  it('opens the relevant landing page for a league', () => {
     renderFooter();
     fireEvent.click(screen.getByRole('button', { name: 'Premier League' }));
-    expect(screen.queryByText('matches-page')).toBeTruthy();
+    expect(screen.queryByText('premier-league-page')).toBeTruthy();
   });
 });
 
