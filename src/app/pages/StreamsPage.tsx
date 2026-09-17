@@ -1,14 +1,15 @@
 import { Loader2 } from 'lucide-react';
-import { useMatches } from '../hooks/useMatches';
+import { useLiveStreams } from '../hooks/useLiveStreams';
 import { LiveStreams } from '../components/LiveStreams';
 
 /**
  * Watch page — live stream grid + in-app stream viewer for ongoing matches.
- * Data comes from useMatches, which falls back to demo matches when the live
- * API is unavailable, so the page always renders something sensible.
+ * Data comes from the dedicated `/streams/live` endpoint. If that listing
+ * endpoint is unavailable, the page keeps the card/player interaction usable
+ * with clearly labelled demo matches.
  */
 export function StreamsPage() {
-  const { matches, loading } = useMatches();
+  const { matches, loading, error, usingDemoData, refetch } = useLiveStreams();
 
   const pageHeader = (
     <header className="mb-8 max-w-3xl">
@@ -37,7 +38,12 @@ export function StreamsPage() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
       {pageHeader}
-      <LiveStreams matches={matches} />
+      <LiveStreams
+        matches={matches}
+        error={error}
+        usingDemoData={usingDemoData}
+        onRetry={refetch}
+      />
     </div>
   );
 }

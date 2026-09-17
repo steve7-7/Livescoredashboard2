@@ -1,17 +1,20 @@
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import { Card } from "./ui/card";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
-import { Play, Radio, TrendingUp, Users } from "lucide-react";
+import { AlertTriangle, Play, Radio, RefreshCw, TrendingUp } from "lucide-react";
 import { LiveStreamViewer } from "./LiveStreamViewer";
 import { Match } from "../data/mockData";
 import { motion } from "motion/react";
 
 interface LiveStreamsProps {
   matches: Match[];
+  error?: string | null;
+  usingDemoData?: boolean;
+  onRetry?: () => void;
 }
 
-export function LiveStreams({ matches }: LiveStreamsProps) {
+export function LiveStreams({ matches, error, usingDemoData = false, onRetry }: LiveStreamsProps) {
   const [selectedMatch, setSelectedMatch] = useState<Match | null>(null);
 
   const liveFootballMatches = matches.filter(
@@ -43,6 +46,26 @@ export function LiveStreams({ matches }: LiveStreamsProps) {
         <p className="text-slate-400">
           Watch live football matches from around the world in real-time
         </p>
+        {usingDemoData && (
+          <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200" role="status">
+            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{error || 'The live stream listing is unavailable. Showing demo cards.'}</span>
+            {onRetry && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onRetry}
+                className="border-amber-400/40 text-amber-100 hover:bg-amber-500/20"
+              >
+                <RefreshCw className="mr-2 h-4 w-4" />
+                Retry listing
+              </Button>
+            )}
+          </div>
+        )}
+        {!usingDemoData && error && (
+          <p className="mt-3 text-sm text-amber-300" role="status">{error}</p>
+        )}
       </div>
 
       {liveFootballMatches.length === 0 ? (
@@ -83,12 +106,6 @@ interface StreamCardProps {
 }
 
 function StreamCard({ match, onWatch }: StreamCardProps) {
-  // Stable demo viewer count per match (memoized so re-renders don't flicker)
-  const viewers = useMemo(
-    () => Math.floor(Math.random() * 50000) + 5000,
-    [match.id]
-  );
-
   return (
     <Card className="bg-slate-800/50 border-slate-700 overflow-hidden hover:border-emerald-500/50 transition-all group">
       {/* Thumbnail */}
@@ -104,10 +121,10 @@ function StreamCard({ match, onWatch }: StreamCardProps) {
             LIVE
           </Badge>
 
-          {/* Viewer Count */}
+          {/* Coverage status — viewer numbers are not supplied by the stream API. */}
           <Badge className="absolute top-3 right-3 bg-slate-900/80 text-white backdrop-blur-sm">
-            <Users className="w-3 h-3 mr-1" />
-            {(viewers / 1000).toFixed(1)}K
+            <Radio className="w-3 h-3 mr-1" />
+            STREAM
           </Badge>
 
           {/* Teams */}
@@ -157,9 +174,9 @@ function StreamCard({ match, onWatch }: StreamCardProps) {
         <div className="flex items-center justify-between text-sm">
           <div className="flex items-center gap-2 text-slate-400">
             <TrendingUp className="w-4 h-4" />
-            <span>Trending</span>
+            <span>Live coverage</span>
           </div>
-          <div className="text-emerald-400 font-semibold">HD Quality</div>
+          <div className="text-emerald-400 font-semibold">Check availability</div>
         </div>
       </div>
     </Card>

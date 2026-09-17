@@ -3,37 +3,20 @@ import { Card } from "./ui/card";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Play, Loader2, X, Radio, AlertTriangle } from "lucide-react";
-import { projectId, publicAnonKey } from "/utils/supabase/info";
 import { Match } from "../data/mockData";
 import { DemoStreamPlayer } from "./DemoStreamPlayer";
+import { extractEmbeddableUrl, getStreamForMatch } from "../services/streamApi";
 
 interface LiveStreamViewerProps {
   match: Match;
   onClose?: () => void;
 }
 
-/** An API response is embeddable when it is (or contains) a plain https URL. */
-function extractEmbeddableUrl(raw: string): string | null {
-  const text = raw.trim();
-  const direct = text.match(/^https:\/\/\S+$/i);
-  if (direct) return direct[0];
-  const embedded = text.match(/https:\/\/[^\s"'<>]+/i);
-  return embedded ? embedded[0] : null;
-}
-
 export function LiveStreamViewer({ match, onClose }: LiveStreamViewerProps) {
   const [loading, setLoading] = useState(true);
-  const [streamData, setStreamData] = useState<string | null>(null);
+  const [streamData, setStreamData] = useState<unknown>(null);
   const [error, setError] = useState<string | null>(null);
   const [useDemoMode, setUseDemoMode] = useState(false);
-
-  const generateMatchSlug = useCallback((m: Match) => {
-    // Format: team1-vs-team2-league-id (spaces stripped, lowercased)
-    const team1 = m.homeTeam.toLowerCase().replace(/\s+/g, '');
-    const team2 = m.awayTeam.toLowerCase().replace(/\s+/g, '');
-    const league = m.league.toLowerCase().replace(/\s+/g, '');
-    return `${team1}-vs-${team2}-${league}-${m.id}`;
-  }, []);
 
   const fetchStreamLink = useCallback(async () => {
     setLoading(true);
@@ -41,43 +24,17 @@ export function LiveStreamViewer({ match, onClose }: LiveStreamViewerProps) {
     setStreamData(null);
 
     try {
-      const matchSlug = generateMatchSlug(match);
-
-      const response = await fetch(
-        `https://${projectId}.supabase.co/functions/v1/make-server-ed1dd9fb/stream/${matchSlug}`,
-        {
-          headers: {
-            Authorization: `Bearer ${publicAnonKey}`,
-          },
-        }
-      );
-
-      const responseText = await response.text();
-
-      let data: { error?: string; message?: string; success?: boolean; streamData?: string };
-      try {
-        data = JSON.parse(responseText);
-      } catch {
-        throw new Error("The server returned an invalid response. The stream API may be experiencing issues.");
-      }
-
-      // Not all matches have stream coverage — that is expected behavior.
-      if (data.error) {
-        setError(data.message || data.error);
-        return;
-      }
-
-      if (data.success && data.streamData) {
-        setStreamData(typeof data.streamData === 'string' ? data.streamData : JSON.stringify(data.streamData));
-      } else {
-        setError(data.message || "No stream data available for this match");
-      }
+      // The service builds the provider slug and URL-encodes it at the route
+      // boundary. This keeps punctuation in team/league names from changing
+      // which match the edge function receives.
+      const data = await getStreamForMatch(match);
+      setStreamData(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load stream");
     } finally {
       setLoading(false);
     }
-  }, [match, generateMatchSlug]);
+  }, [match]);
 
   // Auto-load the stream as soon as a match is opened (extra click not needed),
   // and re-load whenever the selected match changes.
@@ -142,7 +99,7 @@ export function LiveStreamViewer({ match, onClose }: LiveStreamViewerProps) {
                 Stream Not Available
               </h3>
               <p className="text-slate-400 mb-4">
-                Live stream coverage is not available for this match at the moment.
+                {error || "Live stream coverage is not available for this match at the moment."}
               </p>
               <div className="bg-blue-900/20 border border-blue-700/30 rounded-lg p-3 mb-4">
                 <p className="text-sm text-blue-300 flex items-start gap-2 text-left">
@@ -186,13 +143,9 @@ export function LiveStreamViewer({ match, onClose }: LiveStreamViewerProps) {
 
         {!loading && !error && streamData && !embeddableUrl && (
           <div className="flex flex-col items-center justify-center p-12 gap-4">
-            <p className="text-white">The provider returned stream data, but not an embeddable video link.</p>
-            <div className="bg-slate-800 rounded-lg p-4 max-w-2xl overflow-auto max-h-96 w-full">
-              <p className="text-xs text-slate-400 mb-2">Stream Data (Raw API Response):</p>
-              <pre className="text-xs text-left text-[#00d4ff]">
-                {streamData.substring(0, 500)}
-              </pre>
-            </div>
+            <p className="max-w-md text-center text-white">
+              The provider returned stream data, but not an embeddable HTTPS video link.
+            </p>
             <Button
               onClick={() => setUseDemoMode(true)}
               className="bg-[#00d4ff] hover:bg-[#00b8e6] text-white"
