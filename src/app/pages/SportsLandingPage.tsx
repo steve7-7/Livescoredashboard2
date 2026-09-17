@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { Link, useLocation } from 'react-router';
 import { ArrowRight, BarChart3, CalendarDays, Radio, ShieldCheck } from 'lucide-react';
 import { PageContainer } from '../components/ui/PageContainer';
+import { useMatchModal } from '../components/sports/AppLayout';
 import { liveMatches } from '../data/sportsData';
 import { premierLeagueStandings } from '../data/mockData';
 import { getSeoPageDefinition, type SeoPageDefinition } from '@/utils/seoPages';
@@ -29,7 +30,13 @@ function formatStatus(status: string) {
   return 'Live';
 }
 
-function DataSnapshot({ page }: { page: SeoPageDefinition }) {
+function DataSnapshot({
+  page,
+  onMatchClick,
+}: {
+  page: SeoPageDefinition;
+  onMatchClick: (match: (typeof liveMatches)[number]) => void;
+}) {
   const matches = useMemo(() => matchFilterForPage(page), [page]);
 
   if (page.key === 'premierLeagueTable') {
@@ -96,10 +103,13 @@ function DataSnapshot({ page }: { page: SeoPageDefinition }) {
       </div>
       <div className="grid gap-3 md:grid-cols-2">
         {matches.slice(0, 6).map((match) => (
-          <Link
+          <button
             key={match.id}
-            to="/matches"
-            className="group rounded-xl border border-border bg-card p-4 transition-colors hover:border-accent/50 hover:bg-surface-raised"
+            type="button"
+            onClick={() => onMatchClick(match)}
+            aria-haspopup="dialog"
+            aria-label={`View details for ${match.homeTeam} versus ${match.awayTeam}`}
+            className="group w-full rounded-xl border border-border bg-card p-4 text-left transition-colors hover:border-accent/50 hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             <div className="mb-3 flex items-center justify-between gap-3 text-xs text-muted-foreground">
               <span className="truncate">{match.league}</span>
@@ -120,7 +130,7 @@ function DataSnapshot({ page }: { page: SeoPageDefinition }) {
                 Match details <ArrowRight className="h-3.5 w-3.5" />
               </span>
             </div>
-          </Link>
+          </button>
         ))}
       </div>
     </section>
@@ -130,6 +140,8 @@ function DataSnapshot({ page }: { page: SeoPageDefinition }) {
 export function SportsLandingPage() {
   const location = useLocation();
   const page = getSeoPageDefinition(location.pathname) || getSeoPageDefinition('/');
+  const matchModal = useMatchModal();
+  const onMatchClick = matchModal?.onMatchClick ?? (() => undefined);
 
   useEffect(() => {
     if (page) setPageMeta(page.key as Parameters<typeof setPageMeta>[0]);
@@ -156,7 +168,7 @@ export function SportsLandingPage() {
           </div>
         </header>
 
-        <DataSnapshot page={page} />
+        <DataSnapshot page={page} onMatchClick={onMatchClick} />
 
         <section aria-labelledby="landing-links-heading" className="space-y-4">
           <div>
