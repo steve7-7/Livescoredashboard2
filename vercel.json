@@ -2,6 +2,118 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
+      "source": "/matches",
+      "destination": "/matches/index.html"
+    },
+    {
+      "source": "/streams",
+      "destination": "/streams/index.html"
+    },
+    {
+      "source": "/predictions",
+      "destination": "/predictions/index.html"
+    },
+    {
+      "source": "/results",
+      "destination": "/results/index.html"
+    },
+    {
+      "source": "/sure-bets",
+      "destination": "/sure-bets/index.html"
+    },
+    {
+      "source": "/leaderboard",
+      "destination": "/leaderboard/index.html"
+    },
+    {
+      "source": "/premium",
+      "destination": "/premium/index.html"
+    },
+    {
+      "source": "/football-live-scores",
+      "destination": "/football-live-scores/index.html"
+    },
+    {
+      "source": "/premier-league-live-scores",
+      "destination": "/premier-league-live-scores/index.html"
+    },
+    {
+      "source": "/premier-league-table",
+      "destination": "/premier-league-table/index.html"
+    },
+    {
+      "source": "/nba-scores",
+      "destination": "/nba-scores/index.html"
+    },
+    {
+      "source": "/mlb-scores",
+      "destination": "/mlb-scores/index.html"
+    },
+    {
+      "source": "/tennis-scores",
+      "destination": "/tennis-scores/index.html"
+    },
+    {
+      "source": "/sports-news",
+      "destination": "/sports-news/index.html"
+    },
+    {
+      "source": "/about",
+      "destination": "/about/index.html"
+    },
+    {
+      "source": "/help",
+      "destination": "/help/index.html"
+    },
+    {
+      "source": "/contact",
+      "destination": "/contact/index.html"
+    },
+    {
+      "source": "/careers",
+      "destination": "/careers/index.html"
+    },
+    {
+      "source": "/press",
+      "destination": "/press/index.html"
+    },
+    {
+      "source": "/advertise",
+      "destination": "/advertise/index.html"
+    },
+    {
+      "source": "/partners",
+      "destination": "/partners/index.html"
+    },
+    {
+      "source": "/terms",
+      "destination": "/terms/index.html"
+    },
+    {
+      "source": "/privacy",
+      "destination": "/privacy/index.html"
+    },
+    {
+      "source": "/cookies",
+      "destination": "/cookies/index.html"
+    },
+    {
+      "source": "/accessibility",
+      "destination": "/accessibility/index.html"
+    },
+    {
+      "source": "/settings",
+      "destination": "/settings/index.html"
+    },
+    {
+      "source": "/subscription",
+      "destination": "/subscription/index.html"
+    },
+    {
+      "source": "/webhook",
+      "destination": "/webhook/index.html"
+    },
+    {
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }

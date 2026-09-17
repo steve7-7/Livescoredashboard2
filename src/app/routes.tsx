@@ -18,6 +18,8 @@ import Press from "./pages/Press";
 import Contact from "./pages/Contact";
 import Advertise from "./pages/Advertise";
 import Partners from "./pages/Partners";
+import SportsLandingPage from "./pages/SportsLandingPage";
+import SportsNewsPage from "./pages/SportsNewsPage";
 
 /**
  * Single source of truth for routes. Every tab is a real URL:
@@ -163,6 +165,15 @@ export const router = createBrowserRouter([
           </LazyPage>
         ),
       },
+      // Search-intent landing pages have stable URLs, useful copy, internal
+      // links and a small data snapshot before the live feed loads.
+      { path: "football-live-scores", Component: SportsLandingPage },
+      { path: "premier-league-live-scores", Component: SportsLandingPage },
+      { path: "premier-league-table", Component: SportsLandingPage },
+      { path: "nba-scores", Component: SportsLandingPage },
+      { path: "mlb-scores", Component: SportsLandingPage },
+      { path: "tennis-scores", Component: SportsLandingPage },
+      { path: "sports-news", Component: SportsNewsPage },
       // Legacy aliases render the dashboard directly; useSportFilter picks
       // up the sport from these paths as well as from ?sport=.
       { path: "live-scores", Component: Dashboard },

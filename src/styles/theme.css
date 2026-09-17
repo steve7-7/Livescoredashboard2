@@ -220,3 +220,96 @@
     line-height: 1.5;
   }
 }
+
+/* The build-time SEO shell is replaced by React after the bundle loads. It
+   remains readable and useful when JavaScript is delayed or disabled. */
+.seo-prerender {
+  min-height: 60vh;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.seo-prerender__content {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 3rem 1rem 5rem;
+}
+
+.seo-prerender__eyebrow {
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.seo-prerender h1 {
+  margin: 0.5rem 0 1rem;
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  line-height: 1.1;
+}
+
+.seo-prerender__intro,
+.seo-prerender__updated {
+  max-width: 52rem;
+  color: var(--text-secondary);
+  line-height: 1.75;
+}
+
+.seo-prerender__section {
+  margin-top: 2rem;
+  padding: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--card);
+}
+
+.seo-prerender__section h2 {
+  margin-top: 0;
+}
+
+.seo-prerender__section ul {
+  display: grid;
+  gap: 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.seo-prerender__link a {
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.seo-prerender__link p,
+.seo-prerender details p {
+  margin: 0.35rem 0 0;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.seo-prerender details + details {
+  margin-top: 1rem;
+}
+
+.seo-prerender summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.seo-prerender__updated {
+  margin-top: 1.5rem;
+  font-size: 0.875rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

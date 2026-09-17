@@ -7,6 +7,7 @@ import TabNavigation from './TabNavigation';
 import FeaturedMatch from './FeaturedMatch';
 import Footer from './Footer';
 import BackToTop from './BackToTop';
+import { LiveTickerStrip, type LiveTickerMode } from '@/app/components/LiveTickerStrip';
 import { setPageMeta } from '@/utils/seoMeta';
 
 /** Pathname → seoMetaData key (keys match the route table in routes.tsx). */
@@ -17,10 +18,20 @@ const PATH_META = {
   '/sure-bets': 'sureBets',
   '/leaderboard': 'leaderboard',
   '/premium': 'premium',
+  '/matches': 'matches',
+  '/streams': 'streams',
+  '/live-scores': 'liveScores',
+  '/football-live-scores': 'footballScores',
+  '/premier-league-live-scores': 'premierLeagueScores',
+  '/premier-league-table': 'premierLeagueTable',
+  '/nba-scores': 'nbaScores',
+  '/mlb-scores': 'mlbScores',
+  '/tennis-scores': 'tennisScores',
+  '/sports-news': 'news',
   '/settings': 'settings',
   '/subscription': 'subscription',
   '/webhook': 'webhook',
-  '/match': 'liveScores',
+  '/match': 'match',
   '/about': 'about',
   '/careers': 'careers',
   '/press': 'press',
@@ -33,6 +44,33 @@ const PATH_META = {
   '/cookies': 'cookies',
   '/accessibility': 'accessibility',
 } as const;
+
+/**
+ * Routes where a compact cross-page score rail is useful. The dashboard has
+ * its full tabbed ScoreUpdates panel, while private, legal and editorial pages
+ * stay focused on their primary content. Page-specific modes avoid fetching
+ * both prediction and history feeds when a route only needs one.
+ */
+const PAGE_TICKER_MODES: Record<string, LiveTickerMode> = {
+  '/matches': 'all',
+  '/streams': 'all',
+  '/predictions': 'upcoming',
+  '/results': 'results',
+  '/football-live-scores': 'all',
+  '/premier-league-live-scores': 'all',
+  '/premier-league-table': 'all',
+  '/nba-scores': 'all',
+  '/mlb-scores': 'all',
+  '/tennis-scores': 'all',
+};
+
+export function getPageTickerMode(pathname: string) {
+  return PAGE_TICKER_MODES[pathname] ?? null;
+}
+
+export function shouldShowPageTicker(pathname: string) {
+  return getPageTickerMode(pathname) !== null;
+}
 
 export interface MatchModalContextValue {
   /** Open the layout-level match detail modal. */
@@ -55,7 +93,7 @@ const AppLayout: React.FC = () => {
   // Per-route document meta (title, description, OG tags)
   useEffect(() => {
     const key = location.pathname.startsWith('/match/')
-      ? 'liveScores'
+      ? 'match'
       : (PATH_META[location.pathname] ?? 'home');
     setPageMeta(key);
   }, [location.pathname]);
@@ -66,6 +104,7 @@ const AppLayout: React.FC = () => {
   }, [location.pathname]);
 
   const matchModalContext: MatchModalContextValue = { onMatchClick: setSelectedMatch };
+  const pageTickerMode = getPageTickerMode(location.pathname);
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -80,6 +119,12 @@ const AppLayout: React.FC = () => {
       <Header />
       <Breadcrumb />
       <TabNavigation />
+
+      {pageTickerMode && (
+        <div role="region" aria-label="Latest score and fixture ticker">
+          <LiveTickerStrip mode={pageTickerMode} />
+        </div>
+      )}
 
       <main id="main-content">
         <Outlet context={matchModalContext} />

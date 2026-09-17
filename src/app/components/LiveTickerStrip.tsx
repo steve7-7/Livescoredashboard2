@@ -57,7 +57,16 @@ function formatHistoryDate(raw?: string): string | null {
   return matchDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
-export function LiveTickerStrip() {
+export type LiveTickerMode = 'all' | 'upcoming' | 'results';
+
+interface LiveTickerStripProps {
+  /** `all` preserves the original mixed feed for existing consumers. */
+  mode?: LiveTickerMode;
+  /** Render as a content row inside the shared Score updates panel. */
+  embedded?: boolean;
+}
+
+export function LiveTickerStrip({ mode = 'all', embedded = false }: LiveTickerStripProps = {}) {
   const [matches, setMatches] = useState<TickerMatch[]>([]);
   const [loading, setLoading] = useState(true);
   const tickerSliderRef = useRef<HTMLDivElement>(null);
@@ -138,54 +147,65 @@ export function LiveTickerStrip() {
   };
 
   useEffect(() => {
+    let cancelled = false;
+
     const fetchTickerData = async () => {
       try {
+        // The shared panel mounts only the active tab, so do not request the
+        // other feed until the user asks for it. This also keeps the upcoming
+        // tab from mixing finished history rows into its ticker.
         const [predictionsRes, historyRes] = await Promise.all([
-          getPredictions({ market: 'classic' }),
-          getBetigoloHistory(),
+          mode === 'results' ? Promise.resolve(null) : getPredictions({ market: 'classic' }),
+          mode === 'upcoming' ? Promise.resolve(null) : getBetigoloHistory(),
         ]);
 
         const tickerMatches: TickerMatch[] = [];
 
-        if (historyRes && historyRes.data && historyRes.data.length > 0) {
+        if (historyRes?.data && historyRes.data.length > 0) {
           const betigoloMatches = historyRes.data.slice(0, 5).map(formatBetigoloMatch);
           tickerMatches.push(...betigoloMatches);
         }
 
-        // Add predictions
-        if (predictionsRes.data && predictionsRes.data.length > 0) {
+        if (predictionsRes?.data && predictionsRes.data.length > 0) {
           const predictionMatches = predictionsRes.data.slice(0, 10).map(formatPredictionMatch);
           tickerMatches.push(...predictionMatches);
         }
 
-        // If we have data from either source, set it
-        if (tickerMatches.length > 0) {
+        if (!cancelled) {
           setMatches(tickerMatches);
         }
       } catch (e) {
-        console.error('Failed to load ticker data:', e);
+        if (!cancelled) {
+          console.error('Failed to load ticker data:', e);
+          setMatches([]);
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
 
+    setLoading(true);
+    setMatches([]);
     fetchTickerData();
     const interval = setInterval(fetchTickerData, 30000);
-    return () => clearInterval(interval);
-  }, []);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [mode]);
+
+  const displayedMatches = mode === 'upcoming'
+    ? matches.filter((match) => match.source === 'predictions')
+    : mode === 'results'
+      ? matches.filter((match) => match.source === 'betigolo')
+      : matches;
 
   useEffect(() => {
     const slider = tickerSliderRef.current;
-    if (!slider || matches.length === 0) return;
+    if (!slider || displayedMatches.length === 0) return;
 
-    // Clone cards for infinite scroll effect
-    const cards = slider.querySelectorAll('.ticker-card');
-    cards.forEach((card) => {
-      const clone = card.cloneNode(true);
-      slider.appendChild(clone);
-    });
-
-    // Start animation
     let scrollPos = 0;
     const speed = 1;
     let animationId: number;
@@ -204,21 +224,48 @@ export function LiveTickerStrip() {
     animationId = requestAnimationFrame(animate);
 
     return () => cancelAnimationFrame(animationId);
-  }, [matches]);
+  }, [matches, mode]);
 
-  if (loading || matches.length === 0) {
-    return null;
+  // Render the second pass in React rather than cloning DOM nodes inside an
+  // effect. This keeps refreshes deterministic and avoids duplicate cards when
+  // a feed resolves during a tab switch or a test render.
+  const marqueeMatches = [...displayedMatches, ...displayedMatches];
+
+  const emptyMessage = mode === 'upcoming'
+    ? 'No upcoming fixtures are available right now.'
+    : mode === 'results'
+      ? 'No settled fixtures are available right now.'
+      : '';
+
+  if (loading) {
+    if (!embedded) return null;
+    return (
+      <div className="rounded-lg border border-dashed border-border bg-surface/50 px-4 py-8 text-center text-sm text-muted-foreground">
+        Loading fixtures…
+      </div>
+    );
   }
 
+  if (displayedMatches.length === 0) {
+    if (!embedded) return null;
+    return (
+      <div className="rounded-lg border border-dashed border-border bg-surface/50 px-4 py-8 text-center text-sm text-muted-foreground">
+        {emptyMessage}
+      </div>
+    );
+  }
+
+  const Container = embedded ? 'div' : 'section';
+
   return (
-    <section className="ticker-strip-container">
+    <Container className={`ticker-strip-container${embedded ? ' ticker-strip-container--embedded' : ''}`}>
       <div className="ticker-strip-wrapper">
         <div className="ticker-content" ref={tickerSliderRef}>
-          {matches.map((match) => {
+          {marqueeMatches.map((match, index) => {
             const hasScore = match.homeScore !== null && match.awayScore !== null;
             return (
               <div
-                key={match.id}
+                key={`${match.id}-${index}`}
                 className="ticker-card"
                 data-match-id={match.id}
               >
@@ -255,6 +302,16 @@ export function LiveTickerStrip() {
           z-index: 10;
         }
 
+        .ticker-strip-container--embedded {
+          padding: 0;
+          background: transparent;
+          border: 0;
+          text-shadow: none;
+          overflow: visible;
+          position: static;
+          z-index: auto;
+        }
+
         .ticker-strip-wrapper {
           width: 100%;
           overflow: hidden;
@@ -265,6 +322,10 @@ export function LiveTickerStrip() {
           gap: 16px;
           padding: 0 16px;
           will-change: transform;
+        }
+
+        .ticker-strip-container--embedded .ticker-content {
+          padding: 0;
         }
 
         .ticker-card {
@@ -369,6 +430,6 @@ export function LiveTickerStrip() {
           }
         }
       `}</style>
-    </section>
-  );
-}
+      </Container>
+    );
+  }

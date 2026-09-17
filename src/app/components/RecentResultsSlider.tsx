@@ -44,7 +44,12 @@ function OutcomeIcon({ outcome }: { outcome: ResultCard['outcome'] }) {
   );
 }
 
-export function RecentResultsSlider() {
+interface RecentResultsSliderProps {
+  /** Render the cards without a second full-width section inside Score updates. */
+  embedded?: boolean;
+}
+
+export function RecentResultsSlider({ embedded = false }: RecentResultsSliderProps = {}) {
   const trackRef = useRef<HTMLDivElement>(null);
   const [results, setResults] = useState<ResultCard[]>([]);
   const [loading, setLoading] = useState(true);
@@ -127,67 +132,91 @@ export function RecentResultsSlider() {
     [results]
   );
 
+  const Container = embedded ? 'div' : 'section';
+  const containerClassName = embedded
+    ? 'group relative w-full overflow-hidden'
+    : 'group relative z-10 w-full overflow-hidden border-y border-border bg-surface/60 py-5';
+
+  const scrollControls = (
+    <>
+      <button
+        type="button"
+        onClick={() => scroll('left')}
+        className="rounded-md border border-border bg-card p-1.5 text-foreground hover:bg-surface-raised"
+        aria-label="Scroll left"
+      >
+        <ChevronLeft className="h-3.5 w-3.5" />
+      </button>
+      <button
+        type="button"
+        onClick={() => scroll('right')}
+        className="rounded-md border border-border bg-card p-1.5 text-foreground hover:bg-surface-raised"
+        aria-label="Scroll right"
+      >
+        <ChevronRight className="h-3.5 w-3.5" />
+      </button>
+    </>
+  );
+
   if (loading) {
     return (
-      <section className="relative z-10 w-full px-4 py-5 sm:px-6">
-        <div className="mx-auto max-w-7xl">
-          <div className="mb-3 h-4 w-48 rounded bg-surface-raised" />
+      <div className={embedded ? 'w-full' : 'relative z-10 w-full px-4 py-5 sm:px-6'}>
+        <div className={embedded ? 'w-full' : 'mx-auto max-w-7xl'}>
+          {!embedded && <div className="mb-3 h-4 w-48 rounded bg-surface-raised" />}
           <div className="flex gap-3 overflow-hidden">
             {Array.from({ length: 5 }).map((_, i) => (
               <div key={i} className="h-[7.5rem] w-56 shrink-0 rounded-lg border border-border bg-card" />
             ))}
           </div>
         </div>
-      </section>
+      </div>
     );
   }
 
-  if (results.length === 0) return null;
+  if (results.length === 0) {
+    if (!embedded) return null;
+    return (
+      <div className="rounded-lg border border-dashed border-border bg-surface/50 px-4 py-8 text-center text-sm text-muted-foreground">
+        No settled results are available right now.
+      </div>
+    );
+  }
 
   return (
-    <section
-      className="group relative z-10 w-full overflow-hidden border-y border-border bg-surface/60 py-5"
+    <Container
+      className={containerClassName}
       onMouseEnter={pause}
       onMouseLeave={resume}
       onFocusCapture={pause}
       onBlurCapture={resume}
     >
-      <div className="mx-auto mb-4 flex max-w-7xl items-end justify-between gap-3 px-4 sm:px-6">
-        <div>
-          <h2 className="section-title text-xs text-foreground">Recent results & picks</h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {results.length} settled · {wins}W · {winRate}% hit rate
-          </p>
+      {embedded ? (
+        <div className="mb-3 flex justify-end gap-2">
+          {scrollControls}
         </div>
-        <div className="flex items-center gap-2">
-          <Link
-            to="/results"
-            className="text-xs font-semibold text-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          >
-            View all
-          </Link>
-          <button
-            type="button"
-            onClick={() => scroll('left')}
-            className="rounded-md border border-border bg-card p-1.5 text-foreground hover:bg-surface-raised"
-            aria-label="Scroll left"
-          >
-            <ChevronLeft className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => scroll('right')}
-            className="rounded-md border border-border bg-card p-1.5 text-foreground hover:bg-surface-raised"
-            aria-label="Scroll right"
-          >
-            <ChevronRight className="h-3.5 w-3.5" />
-          </button>
+      ) : (
+        <div className="mx-auto mb-4 flex max-w-7xl items-end justify-between gap-3 px-4 sm:px-6">
+          <div>
+            <h2 className="section-title text-xs text-foreground">Recent results & picks</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {results.length} settled · {wins}W · {winRate}% hit rate
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Link
+              to="/results"
+              className="text-xs font-semibold text-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              View all
+            </Link>
+            {scrollControls}
+          </div>
         </div>
-      </div>
+      )}
 
       <div
         ref={trackRef}
-        className="scrollbar-hide mx-auto flex max-w-7xl gap-3 overflow-x-auto scroll-smooth px-4 snap-x snap-mandatory sm:px-6"
+        className={`scrollbar-hide mx-auto flex max-w-7xl gap-3 overflow-x-auto scroll-smooth snap-x snap-mandatory ${embedded ? 'px-0' : 'px-4 sm:px-6'}`}
       >
         {looped.map((result, index) => (
           <Link
@@ -247,6 +276,6 @@ export function RecentResultsSlider() {
         .scrollbar-hide::-webkit-scrollbar { display: none; }
         .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
       `}</style>
-    </section>
+    </Container>
   );
 }

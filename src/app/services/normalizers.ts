@@ -102,11 +102,16 @@ function readScores(match: ApiMatch): { homeScore: number; awayScore: number } {
       awayScore: away ? parseInt(String(away.score), 10) || 0 : 0,
     };
   }
-  // flat fields
+  // AllSports-style nested score objects (`homeScore.current`) and flat
+  // provider fields are both common.
   const score = asRecord(match.score);
+  const homeScoreObject = asRecord(match.homeScore);
+  const awayScoreObject = asRecord(match.awayScore);
+  const homeValue = homeScoreObject?.current ?? homeScoreObject?.display ?? match.home_score ?? match.homeScore ?? match.localteam_score ?? score?.home ?? '0';
+  const awayValue = awayScoreObject?.current ?? awayScoreObject?.display ?? match.away_score ?? match.awayScore ?? match.visitorteam_score ?? score?.away ?? '0';
   return {
-    homeScore: parseInt(String(match.home_score ?? match.homeScore ?? match.localteam_score ?? score?.home ?? '0'), 10) || 0,
-    awayScore: parseInt(String(match.away_score ?? match.awayScore ?? match.visitorteam_score ?? score?.away ?? '0'), 10) || 0,
+    homeScore: parseInt(String(homeValue), 10) || 0,
+    awayScore: parseInt(String(awayValue), 10) || 0,
   };
 }
 
@@ -117,14 +122,15 @@ function readStatus(match: ApiMatch): LiveMatch['status'] {
     raw = state.description.toLowerCase();
   } else if (match.status && typeof match.status === 'object') {
     const status = match.status as Record<string, unknown>;
-    if (status.finished) raw = 'finished';
-    else if (status.ongoing || status.started) raw = 'live';
-    else raw = 'live';
+    const type = String(status.type ?? status.description ?? status.status ?? '').toLowerCase();
+    if (status.finished || type.includes('finished') || type.includes('final') || type === 'ended') raw = 'finished';
+    else if (status.ongoing || status.started || type.includes('inprogress') || type.includes('live') || type.includes('halftime')) raw = 'live';
+    else raw = type;
   } else {
     raw = String(match.status ?? match.match_status ?? 'live').toLowerCase();
   }
 
-  if (raw.includes('finished') || raw.includes('final') || raw.includes('ft')) return 'final';
+  if (raw.includes('finished') || raw.includes('final') || raw.includes('ft') || raw.includes('ended')) return 'final';
   if (raw.includes('half time') || raw.includes('halftime') || raw.includes('ht')) return 'halftime';
   return 'live';
 }
@@ -138,6 +144,11 @@ function readTime(match: ApiMatch, status: LiveMatch['status']): string {
   const liveTime = asRecord(statusObj?.liveTime);
   if (typeof liveTime?.short === 'string') return liveTime.short;
   if (typeof liveTime?.long === 'string') return `${String(liveTime.long).split(':')[0]}'`;
+
+  const timeObject = asRecord(match.time);
+  if (timeObject?.minute !== undefined) return `${String(timeObject.minute)}'`;
+  if (typeof timeObject?.short === 'string') return timeObject.short;
+
   return String(match.time ?? match.match_time ?? match.minute ?? match.elapsed ?? 'LIVE');
 }
 

@@ -56,26 +56,39 @@ Verified against `index.tsx`; line numbers are the `Deno.env.get` calls.
 
 | Route | Env var | Line |
 |---|---|---|
-| `/health` | — (no key) | 23 |
-| `/test-api` | `RAPIDAPI_FOOTBALL_HIGHLIGHTS_KEY` | 29 |
-| `/matches/upcoming` | `RAPIDAPI_FOOTBALL_HIGHLIGHTS_KEY` | 39 |
-| `/matches/live` | `RAPIDAPI_FOOTBALL_HIGHLIGHTS_KEY` | 117 |
-| `/match/:matchId` | `RAPIDAPI_FOOTBALL_HIGHLIGHTS_KEY` | 179 |
-| `/stream/:matchSlug` | `RAPIDAPI_FOOTBALL_LIVE_STREAM_KEY` | 262 |
-| `/streams/live` | `RAPIDAPI_ALLSPORTS_KEY` | 323 |
-| `/highlights/:matchId` | `RAPIDAPI_LIVE_FOOTBALL_STREAMING_KEY` | 363 |
-| `/highlights` (list) | `RAPIDAPI_FREE_FOOTBALL_HIGHLIGHTS_KEY`, falling back to `RAPIDAPI_FREE_FOOTBALL_API_DATA_HIGHLIGHTS_KEY` | 450 |
-| `/standings/:leagueId` | `RAPIDAPI_FREE_FOOTBALL_STANDINGS_KEY` | 521 |
-| `/event/:eventId` | `RAPIDAPI_FREE_FOOTBALL_EVENT_KEY` | 607 |
+| `/health` | — (no key) | 44 |
+| `/test-api` | `RAPIDAPI_FOOTBALL_HIGHLIGHTS_KEY` | 49 |
+| `/matches/upcoming` | `RAPIDAPI_FOOTBALL_HIGHLIGHTS_KEY` | 58 |
+| `/matches/live` | `RAPIDAPI_FOOTBALL_HIGHLIGHTS_KEY` | 154 |
+| `/match/:matchId` | `RAPIDAPI_FOOTBALL_HIGHLIGHTS_KEY` | 233 |
+| `/stream/:matchSlug` | `RAPIDAPI_FOOTBALL_LIVE_STREAM_KEY` | 318 |
+| `/streams/live` | `RAPIDAPI_ALLSPORTS_KEY` | 401 |
+| `/highlights/:matchId` | `RAPIDAPI_LIVE_FOOTBALL_STREAMING_KEY` | 468 |
+| `/highlights` (list) | `RAPIDAPI_FREE_FOOTBALL_HIGHLIGHTS_KEY`, falling back to `RAPIDAPI_FREE_FOOTBALL_API_DATA_HIGHLIGHTS_KEY` | 550 |
+| `/standings/:leagueId` | `RAPIDAPI_FREE_FOOTBALL_STANDINGS_KEY` | 626 |
+| `/event/:eventId` | `RAPIDAPI_FREE_FOOTBALL_EVENT_KEY` | 712 |
 
 The list route accepts both spellings because the code and
 `FUNCTION_SECRET_CHECKLIST.md` (line 71) disagree; either name will work.
 
 > **Two near-identical names, different providers.** `/stream/:matchSlug` wants
 > `RAPIDAPI_FOOTBALL_LIVE_STREAM_KEY` while `/highlights/:matchId` wants
-> `RAPIDAPI_LIVE_FOOTBALL_STREAMING_KEY`. They are easy to swap and each 500s with the same
-> generic `"API key not configured"`, so a mix-up is invisible without reading the logs.
+> `RAPIDAPI_LIVE_FOOTBALL_STREAMING_KEY`. They are easy to swap.
 
+## Stream endpoint contract
+
+`/streams/live` is the card-listing endpoint. It calls AllSports, unwraps the provider's
+`events`/`response`/`data` envelope and always returns:
+
+```json
+{ "success": true, "matches": [], "count": 0 }
+```
+
+A card then calls `/stream/:matchSlug` for its selected match. That endpoint returns
+`{ success: true, streamData, matchSlug }` when coverage exists. `streamData` may be a
+plain URL or provider JSON containing an embed URL. Missing coverage, missing secrets,
+upstream errors and malformed responses use non-200 statuses so the client can show the
+right state instead of mistaking an error for an empty live feed.
 
 > `FUNCTION_SECRET_CHECKLIST.md` proposes splitting these routes into dedicated functions
 > (`match-highlights`, `highlights-list`, `live-matches`, `standings`, …). None of that

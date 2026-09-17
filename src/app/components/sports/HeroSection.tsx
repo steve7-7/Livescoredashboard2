@@ -63,6 +63,9 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
         <img
           src="https://d64gsuwffb70l.cloudfront.net/69a9d92741a5bbac0cda4aca_1772738952946_74c79b62.png"
           alt=""
+          width="1600"
+          height="720"
+          decoding="async"
           className="h-full w-full object-cover"
         />
         <div className="absolute inset-0 bg-background/85" />
@@ -83,10 +86,10 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
               </span>
             </div>
 
-            <h2 className="font-display mb-4 text-4xl font-semibold uppercase leading-[1.1] text-foreground sm:text-5xl lg:text-6xl">
-              Every score.{' '}
+            <h1 className="font-display mb-4 text-4xl font-semibold uppercase leading-[1.1] text-foreground sm:text-5xl lg:text-6xl">
+              Live Sports Scores.{' '}
               <span className="text-accent">Every moment.</span>
-            </h2>
+            </h1>
             <p className="mb-8 max-w-lg text-base leading-relaxed text-foreground/90 sm:text-lg">
               Real-time scores, stats, and highlights from every major league. Never miss a play.
             </p>
@@ -257,13 +260,22 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
 interface LiveMatchTickerProps {
   matches: LiveMatch[];
   onMatchClick: (match: LiveMatch) => void;
+  /** Keep the live tab honest instead of falling back to finished fixtures. */
+  liveOnly?: boolean;
+  /** Allows the ticker to sit inside the shared Score updates panel. */
+  className?: string;
 }
 
-export const LiveMatchTicker: React.FC<LiveMatchTickerProps> = ({ matches, onMatchClick }) => {
+export const LiveMatchTicker: React.FC<LiveMatchTickerProps> = ({
+  matches,
+  onMatchClick,
+  liveOnly = false,
+  className = 'mt-10 overflow-hidden',
+}) => {
   const [tickerIndex, setTickerIndex] = useState(0);
   const tickerRef = React.useRef<HTMLDivElement>(null);
   const liveMatches = matches.filter((match) => match.status === 'live' || match.status === 'halftime');
-  const tickerMatches = liveMatches.length > 0 ? liveMatches : matches;
+  const tickerMatches = liveOnly ? liveMatches : liveMatches.length > 0 ? liveMatches : matches;
 
   useEffect(() => {
     if (tickerMatches.length === 0) return;
@@ -291,7 +303,7 @@ export const LiveMatchTicker: React.FC<LiveMatchTickerProps> = ({ matches, onMat
   if (tickerMatches.length === 0) return null;
 
   return (
-    <div className="mt-10 overflow-hidden">
+    <div className={className}>
       <div ref={tickerRef} className="scrollbar-hide flex gap-3 overflow-x-auto pb-2">
         {tickerMatches.map((match) => (
           <button

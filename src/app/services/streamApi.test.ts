@@ -1,0 +1,102 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  buildMatchSlug,
+  extractEmbeddableUrl,
+  extractLiveStreamMatches,
+  getLiveStreamMatches,
+  getStreamForMatch,
+} from './streamApi';
+import type { Match } from '@/app/data/mockData';
+
+const MATCH: Match = {
+  id: 'match/42',
+  sport: 'football',
+  homeTeam: 'A/B United',
+  awayTeam: 'Chelsea',
+  homeScore: 1,
+  awayScore: 0,
+  status: 'live',
+  time: "72'",
+  league: 'Premier League',
+};
+
+const requested: { url: string; init?: RequestInit }[] = [];
+
+function stubFetch(payload: unknown, status = 200) {
+  requested.length = 0;
+  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+    requested.push({ url: String(input), init });
+    return Promise.resolve(
+      new Response(JSON.stringify(payload), {
+        status,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+  });
+}
+
+beforeEach(() => {
+  requested.length = 0;
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('stream endpoint request contracts', () => {
+  it('builds the provider slug and URL-encodes it in the per-match route', async () => {
+    stubFetch({ success: true, streamData: 'https://video.example.test/embed/42' });
+
+    expect(buildMatchSlug(MATCH)).toBe('a/bunited-vs-chelsea-premierleague-match/42');
+    await getStreamForMatch(MATCH);
+
+    expect(requested[0].url).toContain(
+      '/stream/a%2Fbunited-vs-chelsea-premierleague-match%2F42',
+    );
+    expect((requested[0].init?.headers as Record<string, string>).Authorization).toMatch(/^Bearer ey/);
+  });
+
+  it('uses the live-stream listing endpoint rather than the generic matches feed', async () => {
+    stubFetch({ success: true, matches: [] });
+
+    await getLiveStreamMatches();
+
+    expect(requested).toHaveLength(1);
+    expect(requested[0].url).toMatch(/\/streams\/live$/);
+    expect(requested[0].url).not.toContain('/matches/live');
+  });
+
+  it('surfaces a provider error status to the card viewer', async () => {
+    stubFetch(
+      { error: 'Stream may not be available for this match', upstreamStatus: 404 },
+      404,
+    );
+
+    await expect(getStreamForMatch(MATCH)).rejects.toThrow(/Stream may not be available/);
+  });
+});
+
+describe('stream response parsing', () => {
+  it('finds URLs in direct, iframe, and nested JSON provider responses', () => {
+    expect(extractEmbeddableUrl('https://video.example.test/embed/1')).toBe(
+      'https://video.example.test/embed/1',
+    );
+    expect(extractEmbeddableUrl('<iframe src="https://video.example.test/embed/2"></iframe>')).toBe(
+      'https://video.example.test/embed/2',
+    );
+    expect(
+      extractEmbeddableUrl(JSON.stringify({ data: { embed_url: 'https://video.example.test/embed/3' } })),
+    ).toBe('https://video.example.test/embed/3');
+  });
+
+  it('does not embed insecure or malformed URLs', () => {
+    expect(extractEmbeddableUrl('http://video.example.test/embed/1')).toBeNull();
+    expect(extractEmbeddableUrl({ streamData: 'not a URL' })).toBeNull();
+  });
+
+  it('unwraps nested live-event envelopes returned by the listing endpoint', () => {
+    const event = { id: 10 };
+    expect(extractLiveStreamMatches({ matches: { events: [event] } })).toEqual([event]);
+    expect(extractLiveStreamMatches({ response: { live: [event] } })).toEqual([event]);
+  });
+});

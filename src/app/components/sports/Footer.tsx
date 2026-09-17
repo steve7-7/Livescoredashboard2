@@ -70,6 +70,25 @@ const Footer: React.FC = () => {
     ],
   };
 
+  const sportRoutes: Record<string, string> = {
+    Football: '/football-live-scores',
+    Basketball: '/nba-scores',
+    Soccer: '/premier-league-live-scores',
+    Baseball: '/mlb-scores',
+    Tennis: '/tennis-scores',
+  };
+
+  const leagueRoutes: Record<string, string> = {
+    NFL: '/matches',
+    NBA: '/nba-scores',
+    'Premier League': '/premier-league-live-scores',
+    MLB: '/mlb-scores',
+    'La Liga': '/football-live-scores',
+    'Serie A': '/football-live-scores',
+    Bundesliga: '/football-live-scores',
+    'ATP Tour': '/tennis-scores',
+  };
+
   // Only render social icons that are actually configured. The previous
   // defaults pointed at the bare platform homepages (https://twitter.com and
   // friends) — they looked like profile links but led nowhere useful.
@@ -79,29 +98,6 @@ const Footer: React.FC = () => {
     { Icon: Instagram, label: 'Instagram', url: import.meta.env.VITE_SOCIAL_INSTAGRAM_URL },
     { Icon: Facebook, label: 'Facebook', url: import.meta.env.VITE_SOCIAL_FACEBOOK_URL },
   ].filter((s) => typeof s.url === 'string' && s.url.trim().length > 0);
-
-  /**
-   * Jump to a section that lives on another page.
-   *
-   * The old helper called getElementById on the current document, but
-   * #live-scores and #standings only exist on /matches (LiveScores.tsx and
-   * Standings.tsx). From any other page, all sixteen Sports and Leagues links
-   * were silent no-ops. Navigate first, then scroll once the target has
-   * actually rendered — /matches is lazy-loaded, so retry briefly.
-   */
-  const goToSection = (path: string, sectionId: string) => {
-    navigate(path);
-    let attempts = 0;
-    const attempt = () => {
-      const el = document.getElementById(sectionId);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      } else if (attempts++ < 40) {
-        setTimeout(attempt, 50);
-      }
-    };
-    setTimeout(attempt, 0);
-  };
 
   return (
     <footer className="bg-background-deep border-t border-white/5">
@@ -208,7 +204,7 @@ const Footer: React.FC = () => {
                 <li key={link}>
                   <button
                     type="button"
-                    onClick={() => goToSection('/matches', 'live-scores')}
+                    onClick={() => navigate(sportRoutes[link] || '/matches')}
                     className="text-gray-500 text-sm hover:text-accent transition-colors"
                   >
                     {link}
@@ -226,7 +222,7 @@ const Footer: React.FC = () => {
                 <li key={link}>
                   <button
                     type="button"
-                    onClick={() => goToSection('/matches', 'standings')}
+                    onClick={() => navigate(leagueRoutes[link] || '/matches')}
                     className="text-gray-500 text-sm hover:text-accent transition-colors"
                   >
                     {link}

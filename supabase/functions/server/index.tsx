@@ -4,6 +4,27 @@ import { logger } from "npm:hono/logger";
 import * as kv from "./kv_store.tsx";
 const app = new Hono();
 
+/** Extract the provider's live-event array from the response envelopes used by
+ * AllSports and the other match feeds. The browser-facing streams endpoint
+ * always returns this as `matches`, so stream cards do not need to know which
+ * upstream envelope was used. */
+function extractLiveMatchArray(value: unknown): unknown[] {
+  if (Array.isArray(value)) return value;
+  if (!value || typeof value !== "object") return [];
+
+  const record = value as Record<string, unknown>;
+  for (const key of ["events", "matches", "response", "data", "result", "live"]) {
+    const nested = record[key];
+    if (Array.isArray(nested)) return nested;
+    if (nested && typeof nested === "object") {
+      const found = extractLiveMatchArray(nested);
+      if (found.length > 0) return found;
+    }
+  }
+
+  return [];
+}
+
 // Enable logger
 app.use('*', logger(console.log));
 
@@ -291,22 +312,32 @@ app.get("/make-server-ed1dd9fb/match/:matchId", async (c) => {
   }
 });
 
-// Fetch live stream link for a specific football match
+// Fetch a stream link for one live football match.
+// The listing endpoint below only supplies live match candidates; this route
+// remains the source of truth for whether a particular match has coverage.
 app.get("/make-server-ed1dd9fb/stream/:matchSlug", async (c) => {
+  const matchSlug = c.req.param("matchSlug");
+
+  if (!matchSlug) {
+    return c.json({ error: "A match slug is required" }, 400);
+  }
+
   try {
     const apiKey = Deno.env.get("RAPIDAPI_FOOTBALL_LIVE_STREAM_KEY");
-    
+
     if (!apiKey) {
-      console.log("Error fetching stream link: RAPIDAPI_KEY environment variable not set");
-      return c.json({ error: "API key not configured" }, 500);
+      console.log("Stream endpoint is not configured: RAPIDAPI_FOOTBALL_LIVE_STREAM_KEY is not set");
+      return c.json(
+        {
+          error: "Stream endpoint is not configured",
+          missing: "RAPIDAPI_FOOTBALL_LIVE_STREAM_KEY",
+          matchSlug,
+        },
+        503,
+      );
     }
 
-    const matchSlug = c.req.param("matchSlug");
-    console.log(`Fetching stream link for match: ${matchSlug}`);
-    
-    const url = `https://football-live-stream-api.p.rapidapi.com/link/${matchSlug}`;
-    console.log(`Stream API URL: ${url}`);
-    
+    const url = `https://football-live-stream-api.p.rapidapi.com/link/${encodeURIComponent(matchSlug)}`;
     const response = await fetch(url, {
       method: "GET",
       headers: {
@@ -318,53 +349,70 @@ app.get("/make-server-ed1dd9fb/stream/:matchSlug", async (c) => {
 
     console.log(`Football Live Stream API response status: ${response.status}`);
 
+    const responseText = await response.text();
     if (!response.ok) {
-      const errorText = await response.text();
-      console.log(`Error fetching stream link from API: ${response.status} - ${errorText}`);
-
-      // Return a more detailed error response
-      return c.json({
-        error: `Stream API request failed with status ${response.status}`,
-        details: errorText,
-        matchSlug: matchSlug,
-        message: "Stream may not be available for this match. The Football Live Stream API might not have coverage for this specific game."
-      }, 200); // Return 200 so frontend can handle gracefully
+      return c.json(
+        {
+          error: `Stream API request failed with status ${response.status}`,
+          details: responseText,
+          matchSlug,
+          upstreamStatus: response.status,
+          message: "Stream may not be available for this match. The provider might not have coverage for this specific game.",
+        },
+        response.status,
+      );
     }
 
-    // Read response as text first, then check format
-    const responseText = await response.text();
-    const contentType = response.headers.get("content-type");
-    console.log(`Stream response content-type: ${contentType}`);
-    console.log(`Stream response (first 300 chars):`, responseText.substring(0, 300));
+    if (!responseText.trim()) {
+      return c.json(
+        {
+          error: "No stream data available for this match",
+          matchSlug,
+          message: "The stream provider returned an empty response for this match.",
+        },
+        404,
+      );
+    }
 
+    // Keep the provider payload intact. Some provider plans return a URL as
+    // plain text while others return JSON containing an embed URL; the client
+    // handles both forms without exposing the RapidAPI key.
     return c.json({
       success: true,
       streamData: responseText,
-      matchSlug: matchSlug
+      matchSlug,
     });
   } catch (error) {
-    console.log(`Exception while fetching stream link: ${error}`);
-    return c.json({ 
-      error: "Failed to fetch stream link", 
-      details: String(error),
-      message: "An error occurred while trying to fetch the stream. Please try again later."
-    }, 200); // Return 200 so frontend can handle gracefully
+    console.error(`Exception while fetching stream link: ${error}`);
+    return c.json(
+      {
+        error: "Failed to fetch stream link",
+        details: String(error),
+        matchSlug,
+        message: "An error occurred while trying to fetch the stream. Please try again later.",
+      },
+      502,
+    );
   }
 });
 
-// Fetch all available live football streams
+// Fetch live match candidates for the stream cards. A card calls
+// `/stream/:matchSlug` only after the user chooses Watch Live.
 app.get("/make-server-ed1dd9fb/streams/live", async (c) => {
   try {
     const apiKey = Deno.env.get("RAPIDAPI_ALLSPORTS_KEY");
-    
+
     if (!apiKey) {
-      console.log("Error fetching live streams: RAPIDAPI_KEY environment variable not set");
-      return c.json({ error: "API key not configured" }, 500);
+      console.log("Streams listing is not configured: RAPIDAPI_ALLSPORTS_KEY is not set");
+      return c.json(
+        {
+          error: "Streams listing is not configured",
+          missing: "RAPIDAPI_ALLSPORTS_KEY",
+        },
+        503,
+      );
     }
 
-    console.log("Fetching live football streams...");
-    
-    // First get live matches from AllSportsAPI
     const matchesResponse = await fetch("https://allsportsapi2.p.rapidapi.com/api/matches/live", {
       method: "GET",
       headers: {
@@ -374,21 +422,45 @@ app.get("/make-server-ed1dd9fb/streams/live", async (c) => {
       },
     });
 
+    const responseText = await matchesResponse.text();
     if (!matchesResponse.ok) {
       console.log(`Error fetching matches for streams: ${matchesResponse.status}`);
-      return c.json({ error: "Failed to fetch live matches" }, matchesResponse.status);
+      return c.json(
+        {
+          error: "Failed to fetch live stream matches",
+          details: responseText,
+          upstreamStatus: matchesResponse.status,
+        },
+        matchesResponse.status,
+      );
     }
 
-    const matchesData = await matchesResponse.json();
-    console.log(`Found live matches data:`, JSON.stringify(matchesData).substring(0, 200));
-    
-    return c.json({ 
-      matches: matchesData,
-      note: "Use /stream/:matchSlug endpoint to get specific stream links"
+    let matchesData: unknown;
+    try {
+      matchesData = responseText ? JSON.parse(responseText) : null;
+    } catch (error) {
+      console.error(`Live streams parse error: ${error}`);
+      return c.json(
+        {
+          error: "Live streams upstream returned a non-JSON response",
+          details: String(error),
+        },
+        502,
+      );
+    }
+
+    const matches = extractLiveMatchArray(matchesData);
+    console.log(`Found ${matches.length} live match candidates for streams`);
+
+    return c.json({
+      success: true,
+      matches,
+      count: matches.length,
+      note: "Use /stream/:matchSlug to get the stream link for a selected match",
     });
   } catch (error) {
-    console.log(`Exception while fetching live streams: ${error}`);
-    return c.json({ error: "Failed to fetch live streams", details: String(error) }, 500);
+    console.error(`Exception while fetching live streams: ${error}`);
+    return c.json({ error: "Failed to fetch live streams", details: String(error) }, 502);
   }
 });
 
