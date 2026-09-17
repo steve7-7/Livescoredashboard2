@@ -56,9 +56,9 @@ const Header: React.FC = () => {
                 <div className="absolute -top-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-background bg-accent-success animate-pulse" />
               </div>
               <div>
-                <h1 className="font-display text-xl font-semibold uppercase tracking-wide text-foreground">
+                <span className="font-display text-xl font-semibold uppercase tracking-wide text-foreground">
                   Score<span className="text-accent">Hub</span>
-                </h1>
+                </span>
                 <p className="-mt-0.5 text-[10px] uppercase tracking-widest text-text-tertiary">Live Sports</p>
               </div>
             </Link>

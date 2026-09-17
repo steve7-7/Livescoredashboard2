@@ -10,6 +10,7 @@ import { useSavedPredictions } from '../hooks/useSavedPredictions';
 import { parseOddsNumber } from '../utils/formatOdds';
 import { toIsoDate } from '../utils/predictionShare';
 import type { Prediction } from '../data/mockData';
+import PredictionTrustPanel from '../components/PredictionTrustPanel';
 
 type PredictionT = Prediction & {
   source?: 'mock' | 'live-api';
@@ -244,6 +245,8 @@ export function PredictionsList() {
           )}
         </div>
       </header>
+
+      <PredictionTrustPanel />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[

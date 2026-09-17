@@ -1,0 +1,799 @@
+/**
+ * Public SEO page definitions.
+ *
+ * These definitions are shared by the React landing pages and the Vite
+ * prerender step. Keeping the copy, headings and internal links in one place
+ * prevents the HTML Google receives before JavaScript runs from drifting away
+ * from the page users see.
+ */
+export interface SeoLink {
+  href: string;
+  label: string;
+  description: string;
+}
+
+export interface SeoFaq {
+  question: string;
+  answer: string;
+}
+
+export interface SeoPageDefinition {
+  key: string;
+  path: string;
+  title: string;
+  description: string;
+  heading: string;
+  eyebrow: string;
+  intro: string;
+  keywords: string;
+  links: SeoLink[];
+  faqs?: SeoFaq[];
+  /** Account/developer pages are rendered with noindex and omitted from the sitemap. */
+  indexable?: boolean;
+}
+
+const commonLinks: SeoLink[] = [
+  {
+    href: '/matches',
+    label: 'Match center',
+    description: 'Browse live, upcoming and completed matches in one place.',
+  },
+  {
+    href: '/results',
+    label: 'Recent results',
+    description: 'Review completed scores and recent match outcomes.',
+  },
+  {
+    href: '/predictions',
+    label: 'Predictions and analysis',
+    description: 'Read match picks with confidence, odds and methodology notes.',
+  },
+];
+
+export const SEO_PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
+  '/': {
+    key: 'home',
+    path: '/',
+    title: 'Live Sports Scores, Fixtures & Results | ScoreHub',
+    description:
+      'Follow live football, basketball, baseball and tennis scores, fixtures, results, standings and match updates on ScoreHub.',
+    heading: 'Live Sports Scores',
+    eyebrow: 'Real-time sports coverage',
+    intro:
+      'ScoreHub brings live scores, fixtures, results, standings and match context together so you can follow every important moment without refreshing several sites.',
+    keywords: 'live sports scores, live football scores, basketball scores, sports fixtures, match results',
+    links: [
+      {
+        href: '/football-live-scores',
+        label: 'Football live scores',
+        description: 'Follow football scores, fixtures and match events as they happen.',
+      },
+      {
+        href: '/nba-scores',
+        label: 'NBA scores',
+        description: 'Check NBA scores, game times and recent results.',
+      },
+      {
+        href: '/premier-league-live-scores',
+        label: 'Premier League scores',
+        description: 'Track Premier League live scores, fixtures and table context.',
+      },
+      {
+        href: '/sports-news',
+        label: 'Sports news and analysis',
+        description: 'Read match context, previews and competition updates.',
+      },
+      ...commonLinks,
+    ],
+    faqs: [
+      {
+        question: 'How often are ScoreHub scores updated?',
+        answer:
+          'Live match data is refreshed by the connected sports feeds and the dashboard checks for updates automatically. Availability can vary by competition and provider.',
+      },
+      {
+        question: 'Which sports does ScoreHub cover?',
+        answer:
+          'ScoreHub currently presents football, basketball, baseball and tennis coverage, with additional competitions depending on the live data feed.',
+      },
+    ],
+  },
+  '/matches': {
+    key: 'matches',
+    path: '/matches',
+    title: 'Match Center: Live Scores, Fixtures & Results | ScoreHub',
+    description:
+      'Use the ScoreHub match center to browse live scores, upcoming fixtures, finished matches, statistics and league standings.',
+    heading: 'Sports Match Center',
+    eyebrow: 'Scores, fixtures and tables',
+    intro:
+      'Find the match you are looking for with live score updates, upcoming fixtures, finished results and league-table context in one searchable match center.',
+    keywords: 'sports match center, live match scores, fixtures, sports results, league standings',
+    links: [
+      {
+        href: '/football-live-scores',
+        label: 'Football scores',
+        description: 'See football matches and competitions covered by ScoreHub.',
+      },
+      {
+        href: '/premier-league-table',
+        label: 'Premier League table',
+        description: 'Open the current Premier League standings and team records.',
+      },
+      ...commonLinks,
+    ],
+  },
+  '/streams': {
+    key: 'streams',
+    path: '/streams',
+    title: 'Live Sports Streams & Match Updates | ScoreHub',
+    description:
+      'Explore available live sports stream listings alongside real-time scores, match status and event updates on ScoreHub.',
+    heading: 'Live Sports Streams',
+    eyebrow: 'Watch and follow the action',
+    intro:
+      'See which ongoing matches have stream listings and keep the score, match status and key updates close while you watch.',
+    keywords: 'live sports streams, live football streams, watch matches, sports match updates',
+    links: [
+      {
+        href: '/matches',
+        label: 'Live match center',
+        description: 'Follow scores and match events even when a stream is unavailable.',
+      },
+      {
+        href: '/football-live-scores',
+        label: 'Football live scores',
+        description: 'Open a focused football scores page with competition links.',
+      },
+      ...commonLinks,
+    ],
+  },
+  '/predictions': {
+    key: 'predictions',
+    path: '/predictions',
+    title: 'Sports Predictions & Match Analysis | ScoreHub',
+    description:
+      'Review ScoreHub sports predictions with confidence, odds, match context, published results and a transparent analysis approach.',
+    heading: 'Sports Predictions & Analysis',
+    eyebrow: 'Evidence-led match insights',
+    intro:
+      'Compare upcoming and completed picks with the match details, confidence and outcome information needed to make your own informed decision.',
+    keywords: 'sports predictions, football predictions, match analysis, football picks, prediction results',
+    links: [
+      {
+        href: '/sure-bets',
+        label: 'Picks and analysis',
+        description: 'Explore higher-confidence analysis with responsible-use guidance.',
+      },
+      {
+        href: '/results',
+        label: 'Prediction results',
+        description: 'Review completed matches and published prediction outcomes.',
+      },
+      {
+        href: '/predictions#prediction-methodology',
+        label: 'Our methodology',
+        description: 'Learn how ScoreHub presents prediction information and limitations.',
+      },
+    ],
+    faqs: [
+      {
+        question: 'Are ScoreHub predictions guaranteed?',
+        answer:
+          'No. Predictions are estimates based on available data and can be wrong. They are provided for information and entertainment, not as a guarantee of profit or a substitute for independent research.',
+      },
+      {
+        question: 'What information is shown with a prediction?',
+        answer:
+          'Where available, ScoreHub shows the fixture, competition, market, odds, confidence, rationale and eventual outcome so visitors can assess the pick in context.',
+      },
+    ],
+  },
+  '/results': {
+    key: 'results',
+    path: '/results',
+    title: 'Sports Results, Recent Scores & Match Outcomes | ScoreHub',
+    description:
+      'Check recent football, basketball, baseball and tennis results with completed scores, prediction outcomes and match history on ScoreHub.',
+    heading: 'Recent Sports Results',
+    eyebrow: 'Completed matches and outcomes',
+    intro:
+      'Look back at recent scores and completed fixtures, then compare the result with the published match context and prediction record where available.',
+    keywords: 'sports results, football results, recent match scores, completed fixtures, prediction results',
+    links: [
+      {
+        href: '/matches',
+        label: 'All matches',
+        description: 'Switch back to live and upcoming fixtures.',
+      },
+      {
+        href: '/predictions',
+        label: 'Prediction feed',
+        description: 'See upcoming picks and the filters available to visitors.',
+      },
+      {
+        href: '/leaderboard',
+        label: 'Prediction leaderboard',
+        description: 'Compare predictor performance and published accuracy records.',
+      },
+    ],
+  },
+  '/sure-bets': {
+    key: 'sureBets',
+    path: '/sure-bets',
+    title: 'Sports Picks & Betting Analysis | ScoreHub',
+    description:
+      'Explore ScoreHub sports picks with odds, probability context, completed results and clear responsible betting information. No result is guaranteed.',
+    heading: 'Sports Picks & Betting Analysis',
+    eyebrow: 'Research, not guarantees',
+    intro:
+      'Review high-confidence match analysis alongside published outcomes and the limitations of sports forecasting. Every pick remains uncertain.',
+    keywords: 'sports picks, betting analysis, football tips, match odds, responsible betting',
+    links: [
+      {
+        href: '/predictions',
+        label: 'All predictions',
+        description: 'Browse the main prediction feed and its filters.',
+      },
+      {
+        href: '/results',
+        label: 'Published results',
+        description: 'Check completed match outcomes instead of relying on future claims.',
+      },
+      {
+        href: '/predictions#responsible-use',
+        label: 'Responsible use guidance',
+        description: 'Read the limits and responsible-use notice before using picks.',
+      },
+    ],
+    faqs: [
+      {
+        question: 'Does ScoreHub promise a winning bet?',
+        answer:
+          'No. ScoreHub does not promise a winning bet, guaranteed return or risk-free result. Sports outcomes are uncertain and users should never stake money they cannot afford to lose.',
+      },
+    ],
+  },
+  '/leaderboard': {
+    key: 'leaderboard',
+    path: '/leaderboard',
+    title: 'Prediction Leaderboard & Accuracy Rankings | ScoreHub',
+    description:
+      'View ScoreHub prediction leaderboard rankings, published accuracy figures and performance context for sports predictors.',
+    heading: 'Prediction Leaderboard',
+    eyebrow: 'Performance with context',
+    intro:
+      'Compare predictor records using published results and accuracy context rather than unsupported claims or guaranteed-win language.',
+    keywords: 'prediction leaderboard, sports predictor rankings, prediction accuracy, betting records',
+    links: [
+      {
+        href: '/predictions',
+        label: 'Browse predictions',
+        description: 'Open the picks behind the published records.',
+      },
+      {
+        href: '/results',
+        label: 'Review results',
+        description: 'Inspect completed match outcomes and prediction results.',
+      },
+      {
+        href: '/predictions#prediction-methodology',
+        label: 'Methodology',
+        description: 'Understand how ScoreHub presents prediction information.',
+      },
+    ],
+  },
+  '/premium': {
+    key: 'premium',
+    path: '/premium',
+    title: 'ScoreHub Premium Sports Predictions & Alerts',
+    description:
+      'Learn what ScoreHub Premium includes: expanded sports predictions, match analysis and alerts, with clear pricing and no guaranteed-outcome claims.',
+    heading: 'ScoreHub Premium',
+    eyebrow: 'More context for serious fans',
+    intro:
+      'Premium adds tools and information for users who want more detailed match coverage. It does not remove uncertainty or guarantee a prediction outcome.',
+    keywords: 'ScoreHub premium, sports predictions subscription, match alerts, sports analysis',
+    links: [
+      {
+        href: '/predictions',
+        label: 'Free predictions',
+        description: 'See the public prediction experience before upgrading.',
+      },
+      {
+        href: '/help',
+        label: 'Premium help',
+        description: 'Find answers about access, billing and account features.',
+      },
+      {
+        href: '/contact',
+        label: 'Contact ScoreHub',
+        description: 'Ask the team about plans or partnership opportunities.',
+      },
+    ],
+  },
+  '/football-live-scores': {
+    key: 'footballScores',
+    path: '/football-live-scores',
+    title: 'Football Live Scores, Fixtures & Results | ScoreHub',
+    description:
+      'Follow football live scores, fixtures, results, standings and match updates from leagues around the world on ScoreHub.',
+    heading: 'Football Live Scores',
+    eyebrow: 'Football coverage',
+    intro:
+      'Track football matches as they happen, find upcoming fixtures and review completed results with competition and standings context.',
+    keywords: 'football live scores, soccer live scores, football fixtures, football results, soccer scores',
+    links: [
+      {
+        href: '/premier-league-live-scores',
+        label: 'Premier League live scores',
+        description: 'Follow one of the most searched football competitions.',
+      },
+      {
+        href: '/premier-league-table',
+        label: 'Premier League table',
+        description: 'Review positions, points and goal difference.',
+      },
+      {
+        href: '/matches',
+        label: 'Full match center',
+        description: 'Browse football plus other sports in the full match center.',
+      },
+    ],
+    faqs: [
+      {
+        question: 'Where can I find today’s football scores?',
+        answer:
+          'Open the Football Live Scores page or the full Match Center to see available live, upcoming and completed football fixtures from the connected data feeds.',
+      },
+    ],
+  },
+  '/premier-league-live-scores': {
+    key: 'premierLeagueScores',
+    path: '/premier-league-live-scores',
+    title: 'Premier League Live Scores, Fixtures & Results | ScoreHub',
+    description:
+      'Check Premier League live scores, upcoming fixtures, recent results and table context with ScoreHub football coverage.',
+    heading: 'Premier League Live Scores',
+    eyebrow: 'English top-flight football',
+    intro:
+      'Follow Premier League fixtures with live score updates, match status, recent results and links to the competition table.',
+    keywords: 'Premier League live scores, Premier League fixtures, Premier League results, EPL scores',
+    links: [
+      {
+        href: '/premier-league-table',
+        label: 'Premier League table',
+        description: 'See points, form and goal difference in the competition table.',
+      },
+      {
+        href: '/football-live-scores',
+        label: 'All football scores',
+        description: 'Compare Premier League matches with other football competitions.',
+      },
+      {
+        href: '/predictions',
+        label: 'Premier League predictions',
+        description: 'Check available match analysis with responsible-use guidance.',
+      },
+    ],
+  },
+  '/premier-league-table': {
+    key: 'premierLeagueTable',
+    path: '/premier-league-table',
+    title: 'Premier League Table, Standings & Team Records | ScoreHub',
+    description:
+      'View the Premier League table with team positions, points, wins, draws, losses, goals and recent form on ScoreHub.',
+    heading: 'Premier League Table',
+    eyebrow: 'Standings and team records',
+    intro:
+      'Use the table to compare Premier League positions, points, goal difference and published form. Standings depend on the current data feed.',
+    keywords: 'Premier League table, EPL standings, Premier League points, football league table',
+    links: [
+      {
+        href: '/premier-league-live-scores',
+        label: 'Premier League live scores',
+        description: 'Follow the matches that change the table.',
+      },
+      {
+        href: '/football-live-scores',
+        label: 'Football scores',
+        description: 'Browse scores from other football competitions.',
+      },
+      {
+        href: '/results',
+        label: 'Recent results',
+        description: 'Review completed scores and match outcomes.',
+      },
+    ],
+  },
+  '/nba-scores': {
+    key: 'nbaScores',
+    path: '/nba-scores',
+    title: 'NBA Scores, Fixtures & Results | ScoreHub',
+    description:
+      'Follow NBA scores, game times, live updates and recent results with ScoreHub basketball coverage.',
+    heading: 'NBA Scores',
+    eyebrow: 'Basketball coverage',
+    intro:
+      'Find NBA games, check live score status and review recent results alongside the broader ScoreHub basketball and sports match center.',
+    keywords: 'NBA scores, basketball scores, NBA results, NBA fixtures, live NBA scores',
+    links: [
+      {
+        href: '/matches',
+        label: 'Basketball match center',
+        description: 'Filter live, upcoming and completed basketball matches.',
+      },
+      {
+        href: '/results',
+        label: 'NBA results',
+        description: 'Review completed games and recent scorelines.',
+      },
+      {
+        href: '/football-live-scores',
+        label: 'Football scores',
+        description: 'Switch to ScoreHub football coverage.',
+      },
+    ],
+  },
+  '/mlb-scores': {
+    key: 'mlbScores',
+    path: '/mlb-scores',
+    title: 'MLB Scores, Fixtures & Results | ScoreHub',
+    description:
+      'Check MLB scores, game status, fixtures and recent baseball results with ScoreHub live sports coverage.',
+    heading: 'MLB Scores',
+    eyebrow: 'Baseball coverage',
+    intro:
+      'Follow available MLB games and baseball results with live status, scheduled matchups and links to the full sports center.',
+    keywords: 'MLB scores, baseball scores, MLB results, live baseball scores, MLB fixtures',
+    links: [
+      {
+        href: '/matches',
+        label: 'Baseball match center',
+        description: 'Browse available baseball matches and status updates.',
+      },
+      {
+        href: '/results',
+        label: 'Recent baseball results',
+        description: 'Review completed games and published scores.',
+      },
+      {
+        href: '/nba-scores',
+        label: 'NBA scores',
+        description: 'Switch to basketball coverage.',
+      },
+    ],
+  },
+  '/tennis-scores': {
+    key: 'tennisScores',
+    path: '/tennis-scores',
+    title: 'Tennis Scores, Fixtures & Results | ScoreHub',
+    description:
+      'Follow tennis scores, match status, scheduled fixtures and recent results with ScoreHub tennis coverage.',
+    heading: 'Tennis Scores',
+    eyebrow: 'Tennis coverage',
+    intro:
+      'Keep up with available tennis matches, set scores and completed results, then explore the full ScoreHub match center for more sports.',
+    keywords: 'tennis scores, live tennis scores, tennis results, tennis fixtures, ATP scores',
+    links: [
+      {
+        href: '/matches',
+        label: 'Tennis match center',
+        description: 'Browse available tennis matches and live status.',
+      },
+      {
+        href: '/results',
+        label: 'Tennis results',
+        description: 'Review completed tennis scores and match outcomes.',
+      },
+      {
+        href: '/football-live-scores',
+        label: 'Football scores',
+        description: 'Switch to ScoreHub football coverage.',
+      },
+    ],
+  },
+  '/sports-news': {
+    key: 'news',
+    path: '/sports-news',
+    title: 'Sports News, Match Previews & Analysis | ScoreHub',
+    description:
+      'Read ScoreHub sports news, match previews, rivalry storylines and competition updates, then check the live score in the match center.',
+    heading: 'Sports News & Match Analysis',
+    eyebrow: 'Sports desk',
+    intro:
+      'Catch up on match context, rivalry storylines, player performances and competition updates, then use the ScoreHub match center to check the score behind the story.',
+    keywords: 'sports news, match previews, sports analysis, football news, basketball news, match reports',
+    links: [
+      {
+        href: '/matches',
+        label: 'Match center',
+        description: 'Check live scores, fixtures, results and standings behind the news.',
+      },
+      {
+        href: '/football-live-scores',
+        label: 'Football coverage',
+        description: 'Follow football scores and competition updates.',
+      },
+      {
+        href: '/nba-scores',
+        label: 'NBA coverage',
+        description: 'Open basketball scores, game times and results.',
+      },
+    ],
+    faqs: [
+      {
+        question: 'Where can I check the score for a news story?',
+        answer:
+          'Use the related match center link on a story or open the full Match Center to search available live, upcoming and completed fixtures.',
+      },
+    ],
+  },
+  '/about': {
+    key: 'about',
+    path: '/about',
+    title: 'About ScoreHub: Live Sports Scores & Match Insights',
+    description:
+      'Learn how ScoreHub brings together live sports scores, fixtures, results, standings and transparent match insights.',
+    heading: 'About ScoreHub',
+    eyebrow: 'Built for better sports context',
+    intro:
+      'ScoreHub helps fans follow live sport with a clear view of scores, fixtures, results, standings and match analysis from connected data providers.',
+    keywords: 'about ScoreHub, live sports platform, sports scores, match insights, sports data',
+    links: [
+      {
+        href: '/matches',
+        label: 'Explore the match center',
+        description: 'See the product experience with live and scheduled matches.',
+      },
+      {
+        href: '/predictions',
+        label: 'Read prediction methodology',
+        description: 'Review picks together with their limitations and published outcomes.',
+      },
+      {
+        href: '/contact',
+        label: 'Contact the team',
+        description: 'Send support, partnership or data questions to ScoreHub.',
+      },
+    ],
+  },
+  '/help': {
+    key: 'help',
+    path: '/help',
+    title: 'ScoreHub Help Center: Scores, Predictions & Accounts',
+    description:
+      'Find answers about ScoreHub live scores, match updates, predictions, alerts, premium access and responsible use.',
+    heading: 'ScoreHub Help Center',
+    eyebrow: 'Answers for sports fans',
+    intro:
+      'Find practical help for using the match center, understanding prediction information, managing alerts and accessing your account.',
+    keywords: 'ScoreHub help, live scores help, sports predictions help, account support, responsible betting',
+    links: [
+      {
+        href: '/matches',
+        label: 'Open the match center',
+        description: 'Return to live scores, fixtures and standings.',
+      },
+      {
+        href: '/contact',
+        label: 'Contact support',
+        description: 'Ask the team about an issue that is not answered here.',
+      },
+      {
+        href: '/predictions#prediction-methodology',
+        label: 'Prediction methodology',
+        description: 'Learn how to interpret picks, confidence and outcomes.',
+      },
+    ],
+    faqs: [
+      {
+        question: 'Why is a score or stream unavailable?',
+        answer:
+          'Coverage depends on the connected sports data provider and competition. A match can be unavailable, delayed or temporarily missing while the feed recovers.',
+      },
+      {
+        question: 'How should I use predictions?',
+        answer:
+          'Treat predictions as informational analysis, not certainty. Check the published context, understand the risks and never stake money you cannot afford to lose.',
+      },
+    ],
+  },
+  '/contact': {
+    key: 'contact',
+    path: '/contact',
+    title: 'Contact ScoreHub: Support, Partnerships & Data Questions',
+    description:
+      'Contact ScoreHub for product support, partnerships, advertising, press enquiries and questions about sports data coverage.',
+    heading: 'Contact ScoreHub',
+    eyebrow: 'We are here to help',
+    intro:
+      'Reach the ScoreHub team for support, partnership enquiries, press requests and feedback about live scores or match coverage.',
+    keywords: 'contact ScoreHub, sports support, sports data partnership, live score support',
+    links: [
+      {
+        href: '/help',
+        label: 'Visit the Help Center',
+        description: 'Find answers to common product and account questions.',
+      },
+      {
+        href: '/about',
+        label: 'About ScoreHub',
+        description: 'Learn more about the platform and its data experience.',
+      },
+      {
+        href: '/advertise',
+        label: 'Advertising opportunities',
+        description: 'Explore ways to reach sports fans on ScoreHub.',
+      },
+    ],
+  },
+  '/careers': {
+    key: 'careers',
+    path: '/careers',
+    title: 'Careers at ScoreHub: Sports Technology Jobs',
+    description: 'Explore careers at ScoreHub and join the team building better live sports score and match insight experiences.',
+    heading: 'Careers at ScoreHub',
+    eyebrow: 'Build the future of sports coverage',
+    intro: 'Learn about opportunities to work on live sports data, product design, reliability and helpful fan experiences.',
+    keywords: 'ScoreHub careers, sports technology jobs, sports data careers, live scores jobs',
+    links: [
+      { href: '/about', label: 'About ScoreHub', description: 'Learn about the product and our mission.' },
+      { href: '/contact', label: 'Contact the team', description: 'Ask about roles, internships or partnerships.' },
+      { href: '/sports-news', label: 'Our sports desk', description: 'See the kind of sports context we publish.' },
+    ],
+  },
+  '/press': {
+    key: 'press',
+    path: '/press',
+    title: 'ScoreHub Press & Media Resources',
+    description: 'Find ScoreHub press resources, company information and media contacts for live sports coverage stories.',
+    heading: 'ScoreHub Press & Media',
+    eyebrow: 'Newsroom resources',
+    intro: 'Find company information and contact options for journalists, publishers and media partners covering sports technology.',
+    keywords: 'ScoreHub press, sports technology news, sports media contact, live scores company',
+    links: [
+      { href: '/about', label: 'About ScoreHub', description: 'Get the short version of what ScoreHub does.' },
+      { href: '/contact', label: 'Media contact', description: 'Reach the team with a press request.' },
+      { href: '/sports-news', label: 'Sports news', description: 'Review the public sports coverage experience.' },
+    ],
+  },
+  '/advertise': {
+    key: 'advertise',
+    path: '/advertise',
+    title: 'Advertise with ScoreHub: Reach Sports Fans',
+    description: 'Explore advertising opportunities on ScoreHub for brands that want to reach an engaged sports audience.',
+    heading: 'Advertise with ScoreHub',
+    eyebrow: 'Reach sports fans',
+    intro: 'Learn how brands and sports services can discuss relevant advertising opportunities across the ScoreHub experience.',
+    keywords: 'advertise on ScoreHub, sports advertising, sports audience, football advertising',
+    links: [
+      { href: '/contact', label: 'Advertising enquiries', description: 'Contact the team to discuss an opportunity.' },
+      { href: '/about', label: 'About the audience', description: 'Understand the product and sports coverage.' },
+      { href: '/sports-news', label: 'Sports news hub', description: 'See the editorial context around the product.' },
+    ],
+  },
+  '/partners': {
+    key: 'partners',
+    path: '/partners',
+    title: 'ScoreHub Partners: Sports, Media & Data',
+    description: 'Discover partnership opportunities with ScoreHub for sports, media, technology and data organisations.',
+    heading: 'ScoreHub Partners',
+    eyebrow: 'Build better sports experiences',
+    intro: 'We are open to conversations with sports organisations, media companies, data providers and technology partners.',
+    keywords: 'ScoreHub partners, sports data partnerships, sports technology partners, media partnerships',
+    links: [
+      { href: '/contact', label: 'Start a conversation', description: 'Send a partnership enquiry to the team.' },
+      { href: '/about', label: 'About ScoreHub', description: 'Learn about the platform and its mission.' },
+      { href: '/advertise', label: 'Advertising', description: 'Explore audience and campaign conversations.' },
+    ],
+  },
+  '/terms': {
+    key: 'terms',
+    path: '/terms',
+    title: 'Terms of Service | ScoreHub',
+    description: 'Read the terms governing access to the ScoreHub live sports scores, match analysis and account services.',
+    heading: 'Terms of Service',
+    eyebrow: 'Platform terms',
+    intro: 'Review the rules and conditions that apply when using ScoreHub services and information.',
+    keywords: 'ScoreHub terms of service, platform terms, sports data terms',
+    links: [
+      { href: '/privacy', label: 'Privacy policy', description: 'Read how account and usage information is handled.' },
+      { href: '/contact', label: 'Contact support', description: 'Ask a question about these terms.' },
+      { href: '/help', label: 'Help Center', description: 'Find practical product guidance.' },
+    ],
+  },
+  '/privacy': {
+    key: 'privacy',
+    path: '/privacy',
+    title: 'Privacy Policy | ScoreHub',
+    description: 'Read how ScoreHub collects, uses and protects information when you use the sports platform.',
+    heading: 'Privacy Policy',
+    eyebrow: 'Your information',
+    intro: 'Learn what information ScoreHub handles, why it is used and what choices may be available to you.',
+    keywords: 'ScoreHub privacy policy, sports platform privacy, data protection',
+    links: [
+      { href: '/cookies', label: 'Cookie policy', description: 'Learn about cookies and similar technologies.' },
+      { href: '/terms', label: 'Terms of service', description: 'Read the conditions for using the platform.' },
+      { href: '/contact', label: 'Privacy questions', description: 'Contact the team with a data request.' },
+    ],
+  },
+  '/cookies': {
+    key: 'cookies',
+    path: '/cookies',
+    title: 'Cookie Policy | ScoreHub',
+    description: 'Learn how ScoreHub uses cookies and similar technologies across the live sports platform.',
+    heading: 'Cookie Policy',
+    eyebrow: 'Cookies and technology',
+    intro: 'Understand the cookies and similar technologies that may support preferences, security and product measurement.',
+    keywords: 'ScoreHub cookie policy, website cookies, tracking technologies',
+    links: [
+      { href: '/privacy', label: 'Privacy policy', description: 'Read the broader information-handling policy.' },
+      { href: '/accessibility', label: 'Accessibility', description: 'Learn about accessible product experiences.' },
+      { href: '/contact', label: 'Contact us', description: 'Ask a question about cookies.' },
+    ],
+  },
+  '/accessibility': {
+    key: 'accessibility',
+    path: '/accessibility',
+    title: 'Accessibility Statement | ScoreHub',
+    description: 'Learn about ScoreHub accessibility work and how to request assistance using the sports platform.',
+    heading: 'Accessibility Statement',
+    eyebrow: 'Designed for more fans',
+    intro: 'Read about ScoreHub accessibility efforts, supported interaction patterns and how to report a barrier.',
+    keywords: 'ScoreHub accessibility, accessible sports platform, accessible live scores',
+    links: [
+      { href: '/contact', label: 'Report a barrier', description: 'Contact the team if a page is difficult to use.' },
+      { href: '/help', label: 'Help Center', description: 'Find product guidance and support.' },
+      { href: '/about', label: 'About ScoreHub', description: 'Learn about the platform.' },
+    ],
+  },
+  // These routes remain directly reachable for users but should not compete in
+  // search results with public product pages.
+  '/settings': {
+    key: 'settings',
+    path: '/settings',
+    title: 'Account Settings | ScoreHub',
+    description: 'Manage your private ScoreHub account settings.',
+    heading: 'Account Settings',
+    eyebrow: 'Private account area',
+    intro: 'Manage notification preferences and account settings after signing in.',
+    keywords: 'ScoreHub account settings',
+    links: commonLinks,
+    indexable: false,
+  },
+  '/subscription': {
+    key: 'subscription',
+    path: '/subscription',
+    title: 'Subscription Management | ScoreHub',
+    description: 'Manage your private ScoreHub subscription and billing settings.',
+    heading: 'Subscription Management',
+    eyebrow: 'Private account area',
+    intro: 'Review your plan and billing details after signing in to ScoreHub.',
+    keywords: 'ScoreHub subscription management',
+    links: [{ href: '/help', label: 'Premium help', description: 'Find answers about plans and access.' }],
+    indexable: false,
+  },
+  '/webhook': {
+    key: 'webhook',
+    path: '/webhook',
+    title: 'Webhook Simulator | ScoreHub',
+    description: 'Developer testing tool for ScoreHub integrations.',
+    heading: 'Webhook Simulator',
+    eyebrow: 'Developer tool',
+    intro: 'This testing utility is not a public search page.',
+    keywords: 'ScoreHub webhook simulator',
+    links: [{ href: '/help', label: 'Help Center', description: 'Find public product support.' }],
+    indexable: false,
+  },
+};
+
+export function getSeoPageDefinition(pathname: string): SeoPageDefinition | undefined {
+  return SEO_PAGE_DEFINITIONS[pathname];
+}
+
+export function getIndexableSeoPages(): SeoPageDefinition[] {
+  return Object.values(SEO_PAGE_DEFINITIONS).filter((page) => page.indexable !== false);
+}
+
+export default SEO_PAGE_DEFINITIONS;

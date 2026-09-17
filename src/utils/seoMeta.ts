@@ -1,4 +1,4 @@
-interface SEOMeta {
+export interface SEOMeta {
   title: string;
   description: string;
   keywords?: string;
@@ -6,9 +6,12 @@ interface SEOMeta {
   ogType?: string;
   canonicalUrl?: string;
   twitterCard?: string;
+  robots?: string;
+  structuredData?: Record<string, unknown>;
 }
 
 import { SITE_URL } from './siteUrl';
+import { getSeoPageDefinition } from './seoPages';
 
 const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.png`;
 const SITE_NAME = 'ScoreHub';
@@ -16,190 +19,267 @@ const DOMAIN = SITE_URL;
 
 export const seoMetaData: Record<string, SEOMeta> = {
   home: {
-    title: 'ScoreHub - Live Sports Scores, Highlights & Standings | NFL, NBA, Soccer, MLB',
+    title: 'Live Sports Scores, Fixtures & Results | ScoreHub',
     description:
-      'Get instant live scores, match highlights, league standings, and real-time updates for all major sports leagues worldwide.',
-    keywords: 'live scores, sports scores, NFL, NBA, soccer, baseball, tennis, Premier League, La Liga, Bundesliga',
+      'Follow live football, basketball, baseball and tennis scores, fixtures, results, standings and match updates on ScoreHub.',
+    keywords: 'live sports scores, live football scores, basketball scores, sports fixtures, match results',
     ogType: 'website',
     canonicalUrl: DOMAIN,
     twitterCard: 'summary_large_image',
   },
   liveScores: {
-    title: 'Live Scores - Real-time Sports Updates | ScoreHub',
+    title: 'Live Sports Scores & Match Updates | ScoreHub',
     description:
-      'Follow live match scores across NFL, NBA, Premier League, MLB, and tennis. Get instant updates and detailed statistics.',
-    keywords: 'live scores, match updates, sports scores, real-time, leagues',
+      'Follow live football, basketball, baseball and tennis scores with match status, fixtures and detailed updates on ScoreHub.',
+    keywords: 'live sports scores, live match updates, football scores, basketball scores, real-time scores',
     ogType: 'website',
     canonicalUrl: `${DOMAIN}/live-scores`,
     twitterCard: 'summary_large_image',
   },
   predictions: {
-    title: 'Sports Predictions & Analysis - Expert Picks | ScoreHub',
+    title: 'Sports Predictions & Match Analysis | ScoreHub',
     description:
-      'Get accurate sports predictions, expert picks, and detailed analysis for upcoming matches across all major leagues.',
-    keywords: 'predictions, sports predictions, expert picks, match analysis, odds',
+      'Review ScoreHub sports predictions with confidence, odds, match context, published results and a transparent analysis approach.',
+    keywords: 'sports predictions, football predictions, match analysis, football picks, prediction results',
     ogType: 'website',
     canonicalUrl: `${DOMAIN}/predictions`,
     twitterCard: 'summary_large_image',
   },
   leaderboard: {
-    title: 'Prediction Leaderboard - Top Predictors | ScoreHub',
-    description: 'View the global leaderboard of top sports predictors. Track accuracy stats and performance rankings.',
+    title: 'Prediction Leaderboard & Accuracy Rankings | ScoreHub',
+    description:
+      'View ScoreHub prediction leaderboard rankings, published accuracy figures and performance context for sports predictors.',
     keywords: 'leaderboard, rankings, predictions accuracy, top predictors',
     ogType: 'website',
     canonicalUrl: `${DOMAIN}/leaderboard`,
     twitterCard: 'summary_large_image',
   },
   premium: {
-    title: 'Premium Daily Pass - ScoreHub',
+    title: 'ScoreHub Premium Sports Predictions & Alerts',
     description:
-      'Unlock unlimited predictions for KSh 100 per day: live API-powered picks, advanced market filters, expert rationale, and priority alerts.',
+      'Learn what ScoreHub Premium includes: expanded sports predictions, match analysis and alerts, with clear pricing and no guaranteed-outcome claims.',
     keywords: 'premium, daily pass, expert picks, predictions, KSh 100, betting alerts',
     ogType: 'website',
     canonicalUrl: `${DOMAIN}/premium`,
     twitterCard: 'summary_large_image',
   },
   results: {
-    title: 'Recent Sports Results - Match Results & Picks | ScoreHub',
-    description: 'Review recent sports results, completed matches, and prediction picks across major leagues.',
+    title: 'Sports Results, Recent Scores & Match Outcomes | ScoreHub',
+    description:
+      'Check recent football, basketball, baseball and tennis results with completed scores, prediction outcomes and match history on ScoreHub.',
     keywords: 'sports results, match results, completed matches, sports picks',
     ogType: 'website',
     canonicalUrl: `${DOMAIN}/results`,
     twitterCard: 'summary_large_image',
   },
   sureBets: {
-    title: 'Sure Bets & Sports Picks - ScoreHub',
-    description: 'Explore curated sports picks and high-confidence match insights from ScoreHub.',
-    keywords: 'sure bets, sports picks, match insights, betting tips',
+    title: 'Sports Picks & Betting Analysis | ScoreHub',
+    description:
+      'Explore ScoreHub sports picks with odds, probability context, completed results and clear responsible betting information. No result is guaranteed.',
+    keywords: 'sports picks, betting analysis, football tips, match odds, responsible betting',
     ogType: 'website',
     canonicalUrl: `${DOMAIN}/sure-bets`,
     twitterCard: 'summary_large_image',
   },
   streams: {
-    title: 'Live Streams - Watch Matches Live | ScoreHub',
+    title: 'Live Sports Streams & Match Updates | ScoreHub',
     description:
-      'Watch live football streams in real time. Follow ongoing matches with in-app stream viewing and live stats.',
-    keywords: 'live streams, watch sports live, live football streams, match streams',
+      'Explore available live sports stream listings alongside real-time scores, match status and event updates on ScoreHub.',
+    keywords: 'live sports streams, live football streams, watch matches, sports match updates',
     ogType: 'website',
     canonicalUrl: `${DOMAIN}/streams`,
     twitterCard: 'summary_large_image',
   },
   matches: {
-    title: 'Match Center - Live Scores, Streams, Standings & Highlights | ScoreHub',
+    title: 'Match Center: Live Scores, Fixtures & Results | ScoreHub',
     description:
-      'The complete match center: live, upcoming and finished matches with streams, highlights, predictions and league standings.',
-    keywords: 'match center, live scores, standings, highlights, match streams',
+      'Use the ScoreHub match center to browse live scores, upcoming fixtures, finished matches, statistics and league standings.',
+    keywords: 'sports match center, live match scores, fixtures, sports results, league standings',
     ogType: 'website',
     canonicalUrl: `${DOMAIN}/matches`,
     twitterCard: 'summary_large_image',
   },
+  footballScores: {
+    title: 'Football Live Scores, Fixtures & Results | ScoreHub',
+    description:
+      'Follow football live scores, fixtures, results, standings and match updates from leagues around the world on ScoreHub.',
+    keywords: 'football live scores, soccer live scores, football fixtures, football results, soccer scores',
+    ogType: 'website',
+    canonicalUrl: `${DOMAIN}/football-live-scores`,
+    twitterCard: 'summary_large_image',
+  },
+  premierLeagueScores: {
+    title: 'Premier League Live Scores, Fixtures & Results | ScoreHub',
+    description:
+      'Check Premier League live scores, upcoming fixtures, recent results and table context with ScoreHub football coverage.',
+    keywords: 'Premier League live scores, Premier League fixtures, Premier League results, EPL scores',
+    ogType: 'website',
+    canonicalUrl: `${DOMAIN}/premier-league-live-scores`,
+    twitterCard: 'summary_large_image',
+  },
+  premierLeagueTable: {
+    title: 'Premier League Table, Standings & Team Records | ScoreHub',
+    description:
+      'View the Premier League table with team positions, points, wins, draws, losses, goals and recent form on ScoreHub.',
+    keywords: 'Premier League table, EPL standings, Premier League points, football league table',
+    ogType: 'website',
+    canonicalUrl: `${DOMAIN}/premier-league-table`,
+    twitterCard: 'summary_large_image',
+  },
+  nbaScores: {
+    title: 'NBA Scores, Fixtures & Results | ScoreHub',
+    description: 'Follow NBA scores, game times, live updates and recent results with ScoreHub basketball coverage.',
+    keywords: 'NBA scores, basketball scores, NBA results, NBA fixtures, live NBA scores',
+    ogType: 'website',
+    canonicalUrl: `${DOMAIN}/nba-scores`,
+    twitterCard: 'summary_large_image',
+  },
+  mlbScores: {
+    title: 'MLB Scores, Fixtures & Results | ScoreHub',
+    description: 'Check MLB scores, game status, fixtures and recent baseball results with ScoreHub live sports coverage.',
+    keywords: 'MLB scores, baseball scores, MLB results, live baseball scores, MLB fixtures',
+    ogType: 'website',
+    canonicalUrl: `${DOMAIN}/mlb-scores`,
+    twitterCard: 'summary_large_image',
+  },
+  tennisScores: {
+    title: 'Tennis Scores, Fixtures & Results | ScoreHub',
+    description: 'Follow tennis scores, match status, scheduled fixtures and recent results with ScoreHub tennis coverage.',
+    keywords: 'tennis scores, live tennis scores, tennis results, tennis fixtures, ATP scores',
+    ogType: 'website',
+    canonicalUrl: `${DOMAIN}/tennis-scores`,
+    twitterCard: 'summary_large_image',
+  },
+  match: {
+    title: 'Match Details, Live Score & Statistics | ScoreHub',
+    description: 'Follow match details, live score, status and statistics on ScoreHub.',
+    keywords: 'match details, live score, match statistics, sports score',
+    ogType: 'article',
+    canonicalUrl: `${DOMAIN}/matches`,
+    twitterCard: 'summary_large_image',
+  },
   settings: {
-    title: 'Account Settings - ScoreHub',
-    description: 'Manage your ScoreHub account preferences and notification settings.',
-    keywords: 'account settings, profile, notifications, ScoreHub',
+    title: 'Account Settings | ScoreHub',
+    description: 'Manage your private ScoreHub account settings.',
+    keywords: 'ScoreHub account settings',
     ogType: 'website',
     canonicalUrl: `${DOMAIN}/settings`,
     twitterCard: 'summary_large_image',
+    robots: 'noindex, nofollow',
   },
   subscription: {
-    title: 'Subscription Management - ScoreHub',
-    description: 'Manage your ScoreHub subscription and premium sports features.',
-    keywords: 'subscription management, ScoreHub premium, account billing',
+    title: 'Subscription Management | ScoreHub',
+    description: 'Manage your private ScoreHub subscription and billing settings.',
+    keywords: 'ScoreHub subscription management',
     ogType: 'website',
     canonicalUrl: `${DOMAIN}/subscription`,
     twitterCard: 'summary_large_image',
+    robots: 'noindex, nofollow',
   },
   webhook: {
-    title: 'Webhook Simulator - ScoreHub',
-    description: 'Test sports data webhook events and review live integration updates in ScoreHub.',
-    keywords: 'webhook simulator, sports data integration, API testing',
+    title: 'Webhook Simulator | ScoreHub',
+    description: 'Developer testing tool for ScoreHub integrations.',
+    keywords: 'ScoreHub webhook simulator',
     ogType: 'website',
     canonicalUrl: `${DOMAIN}/webhook`,
     twitterCard: 'summary_large_image',
+    robots: 'noindex, nofollow',
+  },
+  news: {
+    title: 'Sports News, Match Previews & Analysis | ScoreHub',
+    description:
+      'Read ScoreHub sports news, match previews, rivalry storylines and competition updates, then check the live score in the match center.',
+    keywords: 'sports news, match previews, sports analysis, football news, basketball news, match reports',
+    ogType: 'website',
+    canonicalUrl: `${DOMAIN}/sports-news`,
+    twitterCard: 'summary_large_image',
   },
   about: {
-    title: 'About ScoreHub - Live Sports Scores & Insights',
-    description: 'Learn more about ScoreHub and our mission to make live sports information easier to follow.',
+    title: 'About ScoreHub: Live Sports Scores & Match Insights',
+    description:
+      'Learn how ScoreHub brings together live sports scores, fixtures, results, standings and transparent match insights.',
     keywords: 'about ScoreHub, live sports platform, sports scores',
     ogType: 'website',
     canonicalUrl: `${DOMAIN}/about`,
     twitterCard: 'summary_large_image',
   },
   careers: {
-    title: 'Careers at ScoreHub',
-    description: 'Explore career opportunities and join the team building better live sports experiences.',
+    title: 'Careers at ScoreHub: Sports Technology Jobs',
+    description: 'Explore careers at ScoreHub and join the team building better live sports score and match insight experiences.',
     keywords: 'ScoreHub careers, sports technology jobs, open roles',
     ogType: 'website',
     canonicalUrl: `${DOMAIN}/careers`,
     twitterCard: 'summary_large_image',
   },
   press: {
-    title: 'ScoreHub Press & Media',
-    description: 'Find ScoreHub press resources, company news, and media information.',
+    title: 'ScoreHub Press & Media Resources',
+    description: 'Find ScoreHub press resources, company information and media contacts for live sports coverage stories.',
     keywords: 'ScoreHub press, sports media, company news',
     ogType: 'website',
     canonicalUrl: `${DOMAIN}/press`,
     twitterCard: 'summary_large_image',
   },
   contact: {
-    title: 'Contact ScoreHub',
-    description: 'Get in touch with the ScoreHub team for support, partnerships, and general enquiries.',
+    title: 'Contact ScoreHub: Support, Partnerships & Data Questions',
+    description:
+      'Contact ScoreHub for product support, partnerships, advertising, press enquiries and questions about sports data coverage.',
     keywords: 'contact ScoreHub, sports support, partnerships',
     ogType: 'website',
     canonicalUrl: `${DOMAIN}/contact`,
     twitterCard: 'summary_large_image',
   },
   advertise: {
-    title: 'Advertise with ScoreHub',
-    description: 'Reach sports fans with advertising opportunities across the ScoreHub platform.',
+    title: 'Advertise with ScoreHub: Reach Sports Fans',
+    description: 'Explore advertising opportunities on ScoreHub for brands that want to reach an engaged sports audience.',
     keywords: 'advertise on ScoreHub, sports advertising, digital sports audience',
     ogType: 'website',
     canonicalUrl: `${DOMAIN}/advertise`,
     twitterCard: 'summary_large_image',
   },
   partners: {
-    title: 'ScoreHub Partners',
-    description: 'Discover partnership opportunities with ScoreHub for sports, media, and technology brands.',
+    title: 'ScoreHub Partners: Sports, Media & Data',
+    description: 'Discover partnership opportunities with ScoreHub for sports, media, technology and data organisations.',
     keywords: 'ScoreHub partners, sports partnerships, technology partners',
     ogType: 'website',
     canonicalUrl: `${DOMAIN}/partners`,
     twitterCard: 'summary_large_image',
   },
   help: {
-    title: 'Help Center - ScoreHub',
-    description: 'Find answers and support for using ScoreHub live scores, predictions, and account features.',
+    title: 'ScoreHub Help Center: Scores, Predictions & Accounts',
+    description:
+      'Find answers about ScoreHub live scores, match updates, predictions, alerts, premium access and responsible use.',
     keywords: 'ScoreHub help, sports scores support, account help',
     ogType: 'website',
     canonicalUrl: `${DOMAIN}/help`,
     twitterCard: 'summary_large_image',
   },
   terms: {
-    title: 'Terms of Service - ScoreHub',
-    description: 'Read the terms and conditions governing use of the ScoreHub platform.',
+    title: 'Terms of Service | ScoreHub',
+    description: 'Read the terms governing access to the ScoreHub live sports scores, match analysis and account services.',
     keywords: 'ScoreHub terms of service, platform terms',
     ogType: 'website',
     canonicalUrl: `${DOMAIN}/terms`,
     twitterCard: 'summary_large_image',
   },
   privacy: {
-    title: 'Privacy Policy - ScoreHub',
-    description: 'Read how ScoreHub collects, uses, and protects information on the platform.',
+    title: 'Privacy Policy | ScoreHub',
+    description: 'Read how ScoreHub collects, uses and protects information when you use the sports platform.',
     keywords: 'ScoreHub privacy policy, data protection, privacy',
     ogType: 'website',
     canonicalUrl: `${DOMAIN}/privacy`,
     twitterCard: 'summary_large_image',
   },
   cookies: {
-    title: 'Cookie Policy - ScoreHub',
-    description: 'Learn how ScoreHub uses cookies and similar technologies across the platform.',
+    title: 'Cookie Policy | ScoreHub',
+    description: 'Learn how ScoreHub uses cookies and similar technologies across the live sports platform.',
     keywords: 'ScoreHub cookie policy, cookies, tracking technologies',
     ogType: 'website',
     canonicalUrl: `${DOMAIN}/cookies`,
     twitterCard: 'summary_large_image',
   },
   accessibility: {
-    title: 'Accessibility Statement - ScoreHub',
-    description: 'Learn about ScoreHub accessibility efforts and how to request assistance.',
+    title: 'Accessibility Statement | ScoreHub',
+    description: 'Learn about ScoreHub accessibility work and how to request assistance using the sports platform.',
     keywords: 'ScoreHub accessibility, accessible sports platform',
     ogType: 'website',
     canonicalUrl: `${DOMAIN}/accessibility`,
@@ -207,13 +287,21 @@ export const seoMetaData: Record<string, SEOMeta> = {
   },
 };
 
-export function setPageMeta(pageKey: keyof typeof seoMetaData) {
-  const meta = seoMetaData[pageKey] || seoMetaData.home;
+export type PageMetaOverrides = Partial<SEOMeta>;
 
-  // Set title
+/**
+ * Update the browser head after client-side navigation.
+ *
+ * Public routes are also prerendered during `vite build`, but this keeps title,
+ * canonical, social cards and JSON-LD correct when a visitor navigates without
+ * a full page load.
+ */
+export function setPageMeta(pageKey: keyof typeof seoMetaData, overrides: PageMetaOverrides = {}) {
+  if (typeof document === 'undefined') return;
+
+  const meta = { ...(seoMetaData[pageKey] || seoMetaData.home), ...overrides };
   document.title = meta.title;
 
-  // Set or update meta tags
   const updateMeta = (name: string, content: string) => {
     let element = document.querySelector(`meta[name="${name}"]`) as HTMLMetaElement;
     if (!element) {
@@ -236,8 +324,8 @@ export function setPageMeta(pageKey: keyof typeof seoMetaData) {
 
   updateMeta('description', meta.description);
   if (meta.keywords) updateMeta('keywords', meta.keywords);
+  updateMeta('robots', meta.robots || 'index, follow');
 
-  // Open Graph
   updateProperty('og:title', meta.title);
   updateProperty('og:description', meta.description);
   updateProperty('og:image', meta.ogImage || DEFAULT_OG_IMAGE);
@@ -245,14 +333,12 @@ export function setPageMeta(pageKey: keyof typeof seoMetaData) {
   if (meta.ogType) updateProperty('og:type', meta.ogType);
   if (meta.canonicalUrl) updateProperty('og:url', meta.canonicalUrl);
 
-  // Twitter
   if (meta.twitterCard) updateMeta('twitter:card', meta.twitterCard);
   updateMeta('twitter:title', meta.title);
   updateMeta('twitter:description', meta.description);
   updateMeta('twitter:image', meta.ogImage || DEFAULT_OG_IMAGE);
   if (meta.canonicalUrl) updateMeta('twitter:url', meta.canonicalUrl);
 
-  // Canonical URL
   if (meta.canonicalUrl) {
     let canonical = document.querySelector('link[rel="canonical"]') as HTMLLinkElement;
     if (!canonical) {
@@ -262,6 +348,78 @@ export function setPageMeta(pageKey: keyof typeof seoMetaData) {
     }
     canonical.href = meta.canonicalUrl;
   }
+
+  const existingSchema = document.getElementById('scorehub-seo-jsonld');
+  existingSchema?.remove();
+
+  const canonical = meta.canonicalUrl || `${DOMAIN}/`;
+  const breadcrumbParts = new URL(canonical).pathname.split('/').filter(Boolean);
+  const breadcrumbItems = [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${DOMAIN}/` },
+    ...breadcrumbParts.map((part, index) => ({
+      '@type': 'ListItem',
+      position: index + 2,
+      name: part.replace(/-/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()),
+      item: `${DOMAIN}/${breadcrumbParts.slice(0, index + 1).join('/')}`,
+    })),
+  ];
+
+  const graph: Record<string, unknown>[] = [
+    {
+      '@type': 'Organization',
+      '@id': `${DOMAIN}/#organization`,
+      name: SITE_NAME,
+      url: DOMAIN,
+      logo: DEFAULT_OG_IMAGE,
+    },
+    {
+      '@type': 'WebSite',
+      '@id': `${DOMAIN}/#website`,
+      name: SITE_NAME,
+      url: DOMAIN,
+      publisher: { '@id': `${DOMAIN}/#organization` },
+      potentialAction: {
+        '@type': 'SearchAction',
+        target: `${DOMAIN}/?q={search_term_string}`,
+        'query-input': 'required name=search_term_string',
+      },
+    },
+    {
+      '@type': meta.ogType === 'article' ? 'Article' : 'CollectionPage',
+      '@id': `${canonical}#webpage`,
+      url: canonical,
+      name: meta.title,
+      description: meta.description,
+      isPartOf: { '@id': `${DOMAIN}/#website` },
+      breadcrumb: { '@id': `${canonical}#breadcrumb` },
+    },
+    {
+      '@type': 'BreadcrumbList',
+      '@id': `${canonical}#breadcrumb`,
+      itemListElement: breadcrumbItems,
+    },
+  ];
+
+  const pageDefinition = getSeoPageDefinition(new URL(canonical).pathname);
+  if (pageDefinition?.faqs?.length) {
+    graph.push({
+      '@type': 'FAQPage',
+      '@id': `${canonical}#faq`,
+      mainEntity: pageDefinition.faqs.map((faq) => ({
+        '@type': 'Question',
+        name: faq.question,
+        acceptedAnswer: { '@type': 'Answer', text: faq.answer },
+      })),
+    });
+  }
+
+  if (meta.structuredData) graph.push(meta.structuredData);
+
+  const script = document.createElement('script');
+  script.id = 'scorehub-seo-jsonld';
+  script.type = 'application/ld+json';
+  script.textContent = JSON.stringify({ '@context': 'https://schema.org', '@graph': graph });
+  document.head.appendChild(script);
 }
 
 export default seoMetaData;

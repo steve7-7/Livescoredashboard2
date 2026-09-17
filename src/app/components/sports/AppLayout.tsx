@@ -17,10 +17,20 @@ const PATH_META = {
   '/sure-bets': 'sureBets',
   '/leaderboard': 'leaderboard',
   '/premium': 'premium',
+  '/matches': 'matches',
+  '/streams': 'streams',
+  '/live-scores': 'liveScores',
+  '/football-live-scores': 'footballScores',
+  '/premier-league-live-scores': 'premierLeagueScores',
+  '/premier-league-table': 'premierLeagueTable',
+  '/nba-scores': 'nbaScores',
+  '/mlb-scores': 'mlbScores',
+  '/tennis-scores': 'tennisScores',
+  '/sports-news': 'news',
   '/settings': 'settings',
   '/subscription': 'subscription',
   '/webhook': 'webhook',
-  '/match': 'liveScores',
+  '/match': 'match',
   '/about': 'about',
   '/careers': 'careers',
   '/press': 'press',
@@ -55,7 +65,7 @@ const AppLayout: React.FC = () => {
   // Per-route document meta (title, description, OG tags)
   useEffect(() => {
     const key = location.pathname.startsWith('/match/')
-      ? 'liveScores'
+      ? 'match'
       : (PATH_META[location.pathname] ?? 'home');
     setPageMeta(key);
   }, [location.pathname]);

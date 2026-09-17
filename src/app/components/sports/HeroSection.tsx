@@ -63,6 +63,9 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
         <img
           src="https://d64gsuwffb70l.cloudfront.net/69a9d92741a5bbac0cda4aca_1772738952946_74c79b62.png"
           alt=""
+          width="1600"
+          height="720"
+          decoding="async"
           className="h-full w-full object-cover"
         />
         <div className="absolute inset-0 bg-background/85" />
@@ -83,10 +86,10 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
               </span>
             </div>
 
-            <h2 className="font-display mb-4 text-4xl font-semibold uppercase leading-[1.1] text-foreground sm:text-5xl lg:text-6xl">
-              Every score.{' '}
+            <h1 className="font-display mb-4 text-4xl font-semibold uppercase leading-[1.1] text-foreground sm:text-5xl lg:text-6xl">
+              Live Sports Scores.{' '}
               <span className="text-accent">Every moment.</span>
-            </h2>
+            </h1>
             <p className="mb-8 max-w-lg text-base leading-relaxed text-foreground/90 sm:text-lg">
               Real-time scores, stats, and highlights from every major league. Never miss a play.
             </p>

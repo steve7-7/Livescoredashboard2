@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router';
 import { Newspaper, ArrowRight, Loader2, Wifi, Radio } from 'lucide-react';
 import { useNews } from './useNewsHook';
 
@@ -50,7 +51,11 @@ const NewsFeed: React.FC = () => {
                   <img
                     src={article.image}
                     alt={article.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                    loading="lazy"
+                    decoding="async"
+                    width="800"
+                    height="480"
+                    className="h-full w-full object-cover group-hover:scale-105 transition-transform"
                     onError={(e) => {
                       e.currentTarget.src = 'https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=800';
                     }}
@@ -83,10 +88,13 @@ const NewsFeed: React.FC = () => {
                     <span className="text-gray-700">•</span>
                     <span className="text-gray-600">{article.readTime}</span>
                   </div>
-                  <button className="flex items-center gap-1 text-accent hover:text-accent text-xs font-semibold transition-colors">
+                  <Link
+                    to={`/sports-news#article-${article.id}`}
+                    className="flex items-center gap-1 text-xs font-semibold text-accent transition-colors hover:underline"
+                  >
                     Read More
                     <ArrowRight className="w-3 h-3" />
-                  </button>
+                  </Link>
                 </div>
               </div>
             </article>

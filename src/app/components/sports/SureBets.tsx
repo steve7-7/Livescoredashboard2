@@ -5,6 +5,7 @@ import { useAuth } from "@/app/context/AuthContext";
 import { motion } from "motion/react";
 import { fetchSupabaseApi } from '@/app/services/supabaseApi';
 import { getPredictions, type ApiPrediction } from '@/app/services/footballApi';
+import PredictionTrustPanel from '@/app/components/PredictionTrustPanel';
 
 const CACHE_DURATION = {
   LEAGUES: 24,
@@ -502,6 +503,9 @@ export function SureBets() {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <div className="mb-8">
+          <PredictionTrustPanel compact />
+        </div>
         {!isPremium && (
           <section className="relative mb-8 overflow-hidden rounded-2xl border border-cyan-400/20 bg-gradient-to-r from-cyan-500/10 via-slate-900 to-amber-500/10 p-5 shadow-lg shadow-cyan-500/5 sm:p-6">
             <div className="absolute -right-10 -top-12 h-36 w-36 rounded-full bg-cyan-400/10 blur-3xl" />

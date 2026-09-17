@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react'
 import fs from 'fs'
 import { generateSitemap } from './src/utils/sitemapGenerator'
 import { SITE_URL } from './src/utils/siteUrl'
+import { SEO_PAGE_DEFINITIONS, type SeoPageDefinition } from './src/utils/seoPages'
 
 
 function figmaAssetResolver() {
@@ -23,9 +24,182 @@ function sitemapGenerator(siteUrl: string) {
   return {
     name: 'sitemap-generator',
     writeBundle() {
+      const dist = path.resolve(__dirname, 'dist')
       const sitemap = generateSitemap(siteUrl)
-      fs.mkdirSync(path.resolve(__dirname, 'dist'), { recursive: true })
-      fs.writeFileSync(path.resolve(__dirname, 'dist', 'sitemap.xml'), sitemap)
+      fs.mkdirSync(dist, { recursive: true })
+      fs.writeFileSync(path.join(dist, 'sitemap.xml'), sitemap)
+
+      // Keep robots.txt aligned with the same canonical origin when a custom
+      // domain is supplied through VITE_SITE_URL.
+      const robotsSource = fs.readFileSync(path.resolve(__dirname, 'public', 'robots.txt'), 'utf8')
+      const robots = robotsSource.replace(/^Sitemap:\s*\S+/im, `Sitemap: ${siteUrl}/sitemap.xml`)
+      fs.writeFileSync(path.join(dist, 'robots.txt'), robots)
+    },
+  }
+}
+
+const escapeHtml = (value: string) =>
+  value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;')
+
+const escapeJsonForHtml = (value: unknown) =>
+  JSON.stringify(value).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026')
+
+function createSeoJsonLd(page: SeoPageDefinition, siteUrl: string) {
+  const canonical = `${siteUrl}${page.path}`
+  const parts = page.path.split('/').filter(Boolean)
+  const breadcrumbItems = [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${siteUrl}/` },
+    ...parts.map((part, index) => ({
+      '@type': 'ListItem',
+      position: index + 2,
+      name: part.replace(/-/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()),
+      item: `${siteUrl}/${parts.slice(0, index + 1).join('/')}`,
+    })),
+  ]
+
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Organization',
+        '@id': `${siteUrl}/#organization`,
+        name: 'ScoreHub',
+        url: siteUrl,
+        logo: `${siteUrl}/og-image.png`,
+      },
+      {
+        '@type': 'WebSite',
+        '@id': `${siteUrl}/#website`,
+        name: 'ScoreHub',
+        url: siteUrl,
+        publisher: { '@id': `${siteUrl}/#organization` },
+        potentialAction: {
+          '@type': 'SearchAction',
+          target: `${siteUrl}/?q={search_term_string}`,
+          'query-input': 'required name=search_term_string',
+        },
+      },
+      {
+        '@type': 'CollectionPage',
+        '@id': `${canonical}#webpage`,
+        url: canonical,
+        name: page.title,
+        description: page.description,
+        isPartOf: { '@id': `${siteUrl}/#website` },
+        breadcrumb: { '@id': `${canonical}#breadcrumb` },
+      },
+      {
+        '@type': 'BreadcrumbList',
+        '@id': `${canonical}#breadcrumb`,
+        itemListElement: breadcrumbItems,
+      },
+      ...(page.faqs?.length
+        ? [
+            {
+              '@type': 'FAQPage',
+              '@id': `${canonical}#faq`,
+              mainEntity: page.faqs.map((faq) => ({
+                '@type': 'Question',
+                name: faq.question,
+                acceptedAnswer: { '@type': 'Answer', text: faq.answer },
+              })),
+            },
+          ]
+        : []),
+    ],
+  }
+}
+
+function renderSeoFallback(page: SeoPageDefinition, siteUrl: string) {
+  const links = page.links
+    .map(
+      (link) => `<li class="seo-prerender__link">
+        <a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a>
+        <p>${escapeHtml(link.description)}</p>
+      </li>`,
+    )
+    .join('')
+
+  const faqs = page.faqs?.length
+    ? `<section aria-labelledby="seo-faq-heading" class="seo-prerender__section">
+        <h2 id="seo-faq-heading">Frequently asked questions</h2>
+        ${page.faqs
+          .map(
+            (faq) => `<details><summary>${escapeHtml(faq.question)}</summary><p>${escapeHtml(faq.answer)}</p></details>`,
+          )
+          .join('')}
+      </section>`
+    : ''
+
+  return `<div class="seo-prerender" data-seo-route="${escapeHtml(page.path)}">
+    <main class="seo-prerender__content">
+      <p class="seo-prerender__eyebrow">${escapeHtml(page.eyebrow)}</p>
+      <h1>${escapeHtml(page.heading)}</h1>
+      <p class="seo-prerender__intro">${escapeHtml(page.intro)}</p>
+      <section aria-labelledby="seo-explore-heading" class="seo-prerender__section">
+        <h2 id="seo-explore-heading">Explore ScoreHub</h2>
+        <ul>${links}</ul>
+      </section>
+      ${faqs}
+      <p class="seo-prerender__updated">Live data changes as competitions and connected providers update.</p>
+    </main>
+  </div>`
+}
+
+function renderPrerenderedDocument(template: string, page: SeoPageDefinition, siteUrl: string) {
+  const robots = page.indexable === false ? 'noindex, nofollow' : 'index, follow'
+  const canonical = `${siteUrl}${page.path}`
+  const headTags = `
+    <title>${escapeHtml(page.title)}</title>
+    <meta name="description" content="${escapeHtml(page.description)}" />
+    <meta name="keywords" content="${escapeHtml(page.keywords)}" />
+    <meta name="robots" content="${robots}" />
+    <link rel="canonical" href="${escapeHtml(canonical)}" />
+    <meta property="og:title" content="${escapeHtml(page.title)}" />
+    <meta property="og:description" content="${escapeHtml(page.description)}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="${escapeHtml(canonical)}" />
+    <meta property="og:site_name" content="ScoreHub" />
+    <meta property="og:image" content="${escapeHtml(`${siteUrl}/og-image.png`)}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="${escapeHtml(page.title)}" />
+    <meta name="twitter:description" content="${escapeHtml(page.description)}" />
+    <meta name="twitter:image" content="${escapeHtml(`${siteUrl}/og-image.png`)}" />
+    <script id="scorehub-seo-jsonld" type="application/ld+json">${escapeJsonForHtml(createSeoJsonLd(page, siteUrl))}</script>`
+
+  const cleanTemplate = template
+    .replace(/<title>[\s\S]*?<\/title>/i, '')
+    .replace(/<meta\b[^>]*(?:name|property)=["'](?:description|robots|keywords|og:[^"']+|twitter:[^"']+)["'][^>]*\/?>(?:\s*)/gi, '')
+    .replace(/<link\b[^>]*rel=["']canonical["'][^>]*\/?>(?:\s*)/gi, '')
+    .replace(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>(?:\s*)/gi, '')
+    .replace(/<div id="root"><\/div>/, `<div id="root">${renderSeoFallback(page, siteUrl)}</div>`)
+
+  const routeTemplate = page.path === '/'
+    ? cleanTemplate
+    : cleanTemplate.replace(/<link\s+rel=["']preload["'][^>]*>/i, '')
+
+  return routeTemplate.replace('</head>', `${headTags}\n  </head>`)
+}
+
+function seoPrerenderer(siteUrl: string) {
+  return {
+    name: 'seo-prerenderer',
+    apply: 'build',
+    writeBundle() {
+      const dist = path.resolve(__dirname, 'dist')
+      const template = fs.readFileSync(path.join(dist, 'index.html'), 'utf8')
+
+      Object.values(SEO_PAGE_DEFINITIONS).forEach((page) => {
+        const document = renderPrerenderedDocument(template, page, siteUrl)
+        const output = page.path === '/' ? path.join(dist, 'index.html') : path.join(dist, page.path.slice(1), 'index.html')
+        fs.mkdirSync(path.dirname(output), { recursive: true })
+        fs.writeFileSync(output, document)
+      })
     },
   }
 }
@@ -36,12 +210,13 @@ export default defineConfig(({ mode }) => {
   // links. This plugin runs in Node, where import.meta.env is undefined, so
   // loadEnv is the only way to see the .env values at build time.
   const env = loadEnv(mode, process.cwd(), 'VITE_')
-  const siteUrl = env.VITE_SITE_URL || SITE_URL
+  const siteUrl = (env.VITE_SITE_URL || SITE_URL).replace(/\/+$/, '')
 
   return {
     plugins: [
       figmaAssetResolver(),
       sitemapGenerator(siteUrl),
+      seoPrerenderer(siteUrl),
       // The React and Tailwind plugins are both required for Make, even if
       // Tailwind is not being actively used – do not remove them
       react(),

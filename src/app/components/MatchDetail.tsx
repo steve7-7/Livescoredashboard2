@@ -1,14 +1,42 @@
+import { useEffect } from "react";
 import { useParams, Link } from "react-router";
 import { Card } from "./ui/card";
 import { Badge } from "./ui/badge";
 import { ArrowLeft, Clock, MapPin, Users, Calendar } from "lucide-react";
 import { useMatches } from "../hooks/useMatches";
+import { absoluteUrl } from "@/utils/siteUrl";
+import { setPageMeta } from "@/utils/seoMeta";
 
 export function MatchDetail() {
   const { id } = useParams();
   const { matches, loading } = useMatches();
 
   const match = matches.find((m) => m.id === id);
+
+  useEffect(() => {
+    if (!match) return;
+
+    const status = match.status === 'live'
+      ? 'EventInProgress'
+      : match.status === 'finished'
+        ? 'EventCompleted'
+        : 'EventScheduled';
+
+    setPageMeta('match', {
+      title: `${match.homeTeam} vs ${match.awayTeam} Live Score & Stats | ScoreHub`,
+      description: `${match.homeTeam} vs ${match.awayTeam} in ${match.league}: live score, match status and available statistics on ScoreHub.`,
+      canonicalUrl: absoluteUrl(`/match/${match.id}`),
+      structuredData: {
+        '@type': 'SportsEvent',
+        name: `${match.homeTeam} vs ${match.awayTeam}`,
+        sport: match.sport,
+        eventStatus: `https://schema.org/${status}`,
+        homeTeam: { '@type': 'SportsTeam', name: match.homeTeam },
+        awayTeam: { '@type': 'SportsTeam', name: match.awayTeam },
+        superEvent: { '@type': 'SportsEvent', name: match.league },
+      },
+    });
+  }, [match]);
 
   if (loading) {
     return (

@@ -1,4 +1,5 @@
-import React, { useEffect } from 'react';
+import React, { lazy, Suspense, useEffect } from 'react';
+import { Link } from 'react-router';
 import { Database, Loader2, Radio, Wifi, WifiOff } from 'lucide-react';
 import { standings } from '@/app/data/sportsData';
 import { useScoreSimulator } from '@/app/components/sports/ScoreSimulator';
@@ -7,11 +8,11 @@ import HeroSection, { LiveMatchTicker } from '@/app/components/sports/HeroSectio
 import StatsBar from '@/app/components/sports/StatsBar';
 import QuickLinks from '@/app/components/sports/QuickLinks';
 import LiveScores from '@/app/components/sports/LiveScores';
-import UpcomingMatches from '@/app/components/sports/UpcomingMatches';
-import TopScorers from '@/app/components/sports/TopScorers';
-import Standings from '@/app/components/sports/Standings';
-import NewsFeed from '@/app/components/sports/NewsFeed';
-import TransfersFeed from '@/app/components/sports/TransfersFeed';
+const UpcomingMatches = lazy(() => import('@/app/components/sports/UpcomingMatches'));
+const TopScorers = lazy(() => import('@/app/components/sports/TopScorers'));
+const Standings = lazy(() => import('@/app/components/sports/Standings'));
+const NewsFeed = lazy(() => import('@/app/components/sports/NewsFeed'));
+const TransfersFeed = lazy(() => import('@/app/components/sports/TransfersFeed'));
 import { RecentResultsSlider } from '@/app/components/RecentResultsSlider';
 import { LiveTickerStrip } from '@/app/components/LiveTickerStrip';
 import MyMatches from '@/app/components/sports/MyMatches';
@@ -85,12 +86,35 @@ export function Dashboard() {
       <MyMatches matches={matches} onMatchClick={onMatchClick} />
       <StatsBar />
       <QuickLinks onSportChange={setSport} />
+      <section aria-labelledby="popular-score-pages" className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+        <div className="rounded-xl border border-border bg-card p-5 sm:p-6">
+          <p className="section-title text-xs text-accent">Popular pages</p>
+          <h2 id="popular-score-pages" className="mt-1 text-xl font-semibold text-foreground">Find a competition faster</h2>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Link to="/football-live-scores" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent">Football scores</Link>
+            <Link to="/premier-league-live-scores" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent">Premier League scores</Link>
+            <Link to="/premier-league-table" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent">Premier League table</Link>
+            <Link to="/nba-scores" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent">NBA scores</Link>
+            <Link to="/sports-news" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent">Sports news</Link>
+          </div>
+        </div>
+      </section>
       <LiveScores matches={matches} activeSport={sport} searchQuery={searchQuery} onMatchClick={onMatchClick} />
-      <UpcomingMatches />
-      <TopScorers />
-      <Standings standings={standings} />
-      <TransfersFeed />
-      <NewsFeed />
+      <Suspense
+        fallback={
+          <div className="mx-auto max-w-7xl space-y-4 px-4 py-12 sm:px-6" aria-label="Loading more sports coverage">
+            <div className="h-8 w-48 animate-pulse rounded bg-surface" />
+            <div className="h-32 animate-pulse rounded-xl border border-border bg-card" />
+            <div className="h-32 animate-pulse rounded-xl border border-border bg-card" />
+          </div>
+        }
+      >
+        <UpcomingMatches />
+        <TopScorers />
+        <Standings standings={standings} />
+        <TransfersFeed />
+        <NewsFeed />
+      </Suspense>
     </>
   );
 }
