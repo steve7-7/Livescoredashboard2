@@ -1,6 +1,28 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
+/**
+ * paystack-webhook — grants premium after a verified Paystack charge.success.
+ *
+ * Security notes (see supabase/WEBHOOK_SETUP.md):
+ *   * Every payload must carry a valid HMAC-SHA512 signature computed with
+ *     PAYSTACK_SECRET_KEY. There is NO hardcoded bypass.
+ *   * A test bypass exists for local development only. It requires BOTH
+ *     `PAYSTACK_ALLOW_TEST_SIGNATURE=true` and a `PAYSTACK_TEST_SIGNATURE_SECRET`
+ *     of at least 16 chars. Both are unset by default, so production fails
+ *     closed. Never set these in production.
+ *   * The charged amount and currency are checked against the plan price — a
+ *     1-unit charge must not buy a full pass.
+ *   * Activation goes through grant_premium_for_reference(), which claims the
+ *     reference atomically so the webhook and verify-payment can race safely
+ *     without granting the same payment twice.
+ */
+
+// Product price. Keep in sync with PLAN in src/app/pages/PremiumUpgrade.tsx.
+const EXPECTED_AMOUNT_KOBO = 10000; // KSh 100
+const EXPECTED_CURRENCY = "KES";
+const PASS_HOURS = 24;
+
 interface PaystackChargeData {
   reference: string;
   amount: number;
@@ -16,24 +38,14 @@ interface PaystackEvent {
   data: PaystackChargeData;
 }
 
-interface PaymentLog {
-  user_id: string;
-  provider: string;
-  reference: string;
-  plan: string;
-  amount: number;
-  currency: string;
-  status: string;
-  expires_at: string;
-  updated_at: string;
-}
-
-interface UserPlan {
-  plan: string;
-  plan_name: string;
-  plan_expires_at: string;
-  is_active: boolean;
-  updated_at: string;
+/** Constant-time string comparison — avoids leaking the secret via timing. */
+function timingSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
 }
 
 async function verifyPaystackSignature(
@@ -49,34 +61,55 @@ async function verifyPaystackSignature(
 
   try {
     const encoder = new TextEncoder();
-    const data = encoder.encode(payload);
-    const key = encoder.encode(secret);
-
     const computedSignature = await crypto.subtle.sign(
       "HMAC",
       await crypto.subtle.importKey(
         "raw",
-        key,
+        encoder.encode(secret),
         { name: "HMAC", hash: "SHA-512" },
         false,
         ["sign"]
       ),
-      data
+      encoder.encode(payload)
     );
 
     const computedHex = Array.from(new Uint8Array(computedSignature))
       .map((b) => b.toString(16).padStart(2, "0"))
       .join("");
 
-    return computedHex === signature;
+    return timingSafeEqual(computedHex, signature);
   } catch (err) {
     console.error("Signature verification failed:", err);
     return false;
   }
 }
 
+/**
+ * Local-development bypass. Disabled unless explicitly switched on, so this is
+ * a no-op in production. Returns false if any precondition is missing.
+ */
+function isAllowedTestSignature(signature: string): boolean {
+  if (Deno.env.get("PAYSTACK_ALLOW_TEST_SIGNATURE") !== "true") return false;
+
+  const secret = Deno.env.get("PAYSTACK_TEST_SIGNATURE_SECRET");
+  if (!secret || secret.length < 16) {
+    console.error(
+      "PAYSTACK_ALLOW_TEST_SIGNATURE is set but PAYSTACK_TEST_SIGNATURE_SECRET is missing or too short"
+    );
+    return false;
+  }
+
+  return timingSafeEqual(signature, secret);
+}
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
 serve(async (req: Request): Promise<Response> => {
-  // Handle CORS
   if (req.method === "OPTIONS") {
     return new Response("ok", {
       headers: {
@@ -87,214 +120,98 @@ serve(async (req: Request): Promise<Response> => {
     });
   }
 
-  if (req.method !== "POST") {
-    return new Response(JSON.stringify({ error: "Method not allowed" }), {
-      status: 405,
-      headers: { "Content-Type": "application/json" },
-    });
-  }
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   try {
-    console.log("Received Paystack webhook");
-
-    // Get raw body for signature verification
     const rawBody = await req.text();
     const signature = req.headers.get("x-paystack-signature");
 
     if (!signature) {
       console.error("Missing Paystack signature header");
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401,
-        headers: { "Content-Type": "application/json" },
-      });
+      return json({ error: "Unauthorized" }, 401);
     }
 
-    // Verify webhook signature (skip for test-signature in dev)
-    const isTestMode = signature === "test-signature";
-    const isValid = isTestMode || await verifyPaystackSignature(rawBody, signature);
+    // Signature is mandatory. `isAllowedTestSignature` is off unless the
+    // environment explicitly opts in, so production never takes this path.
+    const isValid =
+      (await verifyPaystackSignature(rawBody, signature)) ||
+      isAllowedTestSignature(signature);
 
     if (!isValid) {
       console.error("Invalid Paystack signature");
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401,
-        headers: { "Content-Type": "application/json" },
-      });
+      return json({ error: "Unauthorized" }, 401);
     }
 
-    if (isTestMode) {
-      console.warn("⚠️ Using test signature - development mode only");
-    }
-
-    // Parse the webhook payload
     const event: PaystackEvent = JSON.parse(rawBody);
     console.log(`Processing Paystack event: ${event.event}`);
 
-    // Only handle charge.success events
     if (event.event !== "charge.success") {
-      console.log(`Ignoring event: ${event.event}`);
-      return new Response(JSON.stringify({ status: "ok" }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      });
+      // Acknowledge so Paystack stops retrying events we don't handle.
+      return json({ status: "ok", ignored: event.event });
     }
 
     const data: PaystackChargeData = event.data;
-    const reference: string = data.reference;
-    const userId: string | undefined = data.metadata?.user_id;
-    const planName: string | undefined = data.metadata?.plan_name;
-    const amount: number = data.amount;
-    const currency: string = data.currency || "KES";
+    const reference: string | undefined = data?.reference;
+    const userId: string | undefined = data?.metadata?.user_id;
+    const planName: string | undefined = data?.metadata?.plan_name;
+    const amount: number = data?.amount;
+    const currency: string = data?.currency || "KES";
 
     if (!reference || !userId) {
+      // Not retryable — a malformed payload will stay malformed.
       console.error("Missing reference or user_id in webhook metadata");
-      return new Response(JSON.stringify({ error: "Invalid webhook data" }), {
-        status: 400,
-        headers: { "Content-Type": "application/json" },
-      });
+      return json({ error: "Invalid webhook data" }, 400);
     }
 
-    if (!amount || amount <= 0) {
-      console.error("Invalid amount in webhook data");
-      return new Response(JSON.stringify({ error: "Invalid payment amount" }), {
-        status: 400,
-        headers: { "Content-Type": "application/json" },
-      });
+    // Price check: without this a 1-unit charge buys a full pass.
+    if (Number(amount) !== EXPECTED_AMOUNT_KOBO || currency !== EXPECTED_CURRENCY) {
+      console.error(
+        `Amount/currency mismatch for reference ${reference} ` +
+          `(expected ${EXPECTED_AMOUNT_KOBO} ${EXPECTED_CURRENCY})`
+      );
+      return json({ error: "Payment amount does not match the plan price" }, 400);
     }
 
     console.log(`Processing payment - Reference: ${reference}, User: ${userId}`);
 
-    // Initialize Supabase client
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 
     if (!supabaseUrl || !supabaseServiceKey) {
       console.error("Supabase configuration missing");
-      return new Response(
-        JSON.stringify({ error: "Configuration error" }),
-        {
-          status: 500,
-          headers: { "Content-Type": "application/json" },
-        }
-      );
+      return json({ error: "Configuration error" }, 500);
     }
 
-    const supabase = createClient(supabaseUrl, supabaseServiceKey);
+    const admin = createClient(supabaseUrl, supabaseServiceKey);
 
-    // Check for idempotency: if payment already processed, skip
-    console.log(`Checking if payment already processed for reference: ${reference}`);
-    const { data: existingPayment } = await supabase
-      .from("payment_logs")
-      .select("status")
-      .eq("reference", reference)
-      .maybeSingle();
-
-    if (existingPayment && existingPayment.status === "success") {
-      console.log(`Payment already processed for reference: ${reference}`);
-      return new Response(
-        JSON.stringify({
-          status: "ok",
-          message: "Payment already processed",
-        }),
-        {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        }
-      );
-    }
-
-    // Calculate expiry date for premium plan
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + 1); // 24 hours
-
-    // Upsert payment_logs - create if doesn't exist, update if it does
-    console.log(`Processing payment_logs for reference: ${reference}`);
-
-    const paymentLogData: PaymentLog = {
-      user_id: userId,
-      provider: "paystack",
-      reference,
-      plan: planName || "premium",
-      amount,
-      currency,
-      status: "success",
-      expires_at: expiresAt.toISOString(),
-      updated_at: new Date().toISOString(),
-    };
-
-    const { error: paymentError } = await supabase
-      .from("payment_logs")
-      .upsert(paymentLogData, { onConflict: "reference" });
-
-    if (paymentError) {
-      console.error(`Failed to process payment_logs: ${paymentError.message}`);
-      return new Response(
-        JSON.stringify({
-          status: "error",
-          message: `Failed to process payment logs: ${paymentError.message}`
-        }),
-        {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        }
-      );
-    }
-
-    console.log(`Processed payment_logs status to success`);
-
-    // Update user_plans to premium
-    console.log(`Updating user_plans for user: ${userId}`);
-
-    const userPlanData: UserPlan = {
-      plan: "premium",
-      plan_name: planName || "Premium Plan",
-      plan_expires_at: expiresAt.toISOString(),
-      is_active: true,
-      updated_at: new Date().toISOString(),
-    };
-
-    const { error: planError } = await supabase
-      .from("user_plans")
-      .update(userPlanData)
-      .eq("user_id", userId);
-
-    if (planError) {
-      console.error(`Failed to update user_plans: ${planError.message}`);
-      return new Response(
-        JSON.stringify({
-          status: "error",
-          message: `Failed to update user plan: ${planError.message}`
-        }),
-        {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        }
-      );
-    }
-
-    console.log(`Updated user_plans to premium for user: ${userId}`);
-    console.log(
-      `Successfully processed payment - User: ${userId}, Reference: ${reference}`
-    );
-
-    return new Response(
-      JSON.stringify({
-        status: "ok",
-        message: "Payment processed successfully",
-      }),
+    // Atomic claim + grant. Replays (Paystack retries, or the client having
+    // already called verify-payment for this reference) return granted:false
+    // and change nothing.
+    const { data: grant, error: grantError } = await admin.rpc(
+      "grant_premium_for_reference",
       {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
+        p_user_id: userId,
+        p_reference: reference,
+        p_amount: Number(amount),
+        p_currency: currency,
+        p_hours: PASS_HOURS,
+        p_plan_name: planName || "Premium Daily Pass",
       }
     );
+
+    if (grantError) {
+      console.error(`Failed to grant premium: ${grantError.message}`);
+      // 500 so Paystack retries — the customer has paid and must get access.
+      return json({ status: "error", message: "Failed to activate plan" }, 500);
+    }
+
+    console.log(
+      `Payment processed - User: ${userId}, Reference: ${reference}, granted: ${grant?.granted}`
+    );
+
+    return json({ status: "ok", granted: Boolean(grant?.granted) });
   } catch (error) {
     console.error(`Webhook processing error: ${error}`);
-    // Return 200 to prevent Paystack from retrying indefinitely
-    return new Response(
-      JSON.stringify({ status: "error", message: String(error) }),
-      {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      }
-    );
+    return json({ status: "error", message: "Processing error" }, 500);
   }
 });

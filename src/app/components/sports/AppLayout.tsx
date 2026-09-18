@@ -8,6 +8,7 @@ import FeaturedMatch from './FeaturedMatch';
 import Footer from './Footer';
 import BackToTop from './BackToTop';
 import { LiveTickerStrip, type LiveTickerMode } from '@/app/components/LiveTickerStrip';
+import { RouteErrorBoundary } from '@/app/components/ErrorBoundary';
 import { setPageMeta } from '@/utils/seoMeta';
 
 /** Pathname → seoMetaData key (keys match the route table in routes.tsx). */
@@ -127,7 +128,11 @@ const AppLayout: React.FC = () => {
       )}
 
       <main id="main-content">
-        <Outlet context={matchModalContext} />
+        {/* A crash inside one page must not take the header, navigation and
+            footer with it — and navigating away resets this automatically. */}
+        <RouteErrorBoundary label="this page">
+          <Outlet context={matchModalContext} />
+        </RouteErrorBoundary>
       </main>
 
       <Footer />

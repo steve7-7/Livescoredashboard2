@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { User, Session, AuthError } from '@supabase/supabase-js';
-import { supabase } from '@/lib/supabase';
+import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from '@/lib/supabase';
 import { claimPendingReferral, getStoredReferralCode } from '../services/referrals';
 
 export type Plan = 'free' | 'premium';
@@ -56,13 +56,11 @@ async function fetchUserPlan(userId: string): Promise<UserPlan> {
 
   if (error || !data) return { plan: 'free', plan_expires_at: null };
 
-  // Auto-expire premium if past expiry
+  // An expired pass reads as free. This is derived, never written: `user_plans`
+  // is server-authoritative, so the client has no write access to it (see the
+  // harden_premium_rls migration). A scheduled job clears stale rows.
   if (data.plan === 'premium' && data.plan_expires_at) {
     if (new Date(data.plan_expires_at) < new Date()) {
-      await supabase
-        .from('user_plans')
-        .update({ plan: 'free', plan_expires_at: null })
-        .eq('user_id', userId);
       return { plan: 'free', plan_expires_at: null };
     }
   }
@@ -70,14 +68,61 @@ async function fetchUserPlan(userId: string): Promise<UserPlan> {
   return { plan: data.plan ?? 'free', plan_expires_at: data.plan_expires_at ?? null };
 }
 
-async function upsertUserPlan(userId: string, plan: Plan, expiresAt: string | null) {
-  const { error } = await supabase
-    .from('user_plans')
-    .upsert(
-      { user_id: userId, plan, plan_expires_at: expiresAt, updated_at: new Date().toISOString() },
-      { onConflict: 'user_id' }
+interface PlanActivationResponse {
+  plan: Plan;
+  plan_expires_at: string | null;
+  reference: string;
+  granted?: boolean;
+}
+
+/**
+ * Activate premium for a Paystack reference.
+ *
+ * The browser cannot grant entitlement: `user_plans` is read-only for clients
+ * (see the harden_premium_rls migration). The `verify-payment` edge function
+ * re-checks the reference against Paystack's API — amount, currency and
+ * ownership — and writes the plan with the service role.
+ *
+ * Any failure here means no premium was granted, so the caller must surface it
+ * rather than pretending the purchase succeeded.
+ */
+async function requestPlanActivation(reference: string): Promise<PlanActivationResponse> {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session?.access_token) {
+    throw new Error('Please sign in to activate your pass.');
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`${SUPABASE_URL}/functions/v1/verify-payment`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${session.access_token}`,
+        apikey: SUPABASE_ANON_KEY,
+      },
+      body: JSON.stringify({ reference }),
+    });
+  } catch {
+    throw new Error(
+      'We could not reach our payment service. If you were charged, contact support with your reference — your pass is not lost.'
     );
-  if (error) throw error;
+  }
+
+  const body = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const message = body && typeof body === 'object' && 'error' in body
+      ? String((body as { error: unknown }).error)
+      : 'Payment verification failed.';
+    throw new Error(message);
+  }
+
+  if (!body || typeof body !== 'object' || !('plan' in body)) {
+    throw new Error('Unexpected response from the payment service.');
+  }
+
+  return body as PlanActivationResponse;
 }
 
 async function fetchUserPreferences(userId: string): Promise<UserPreferences | null> {
@@ -199,25 +244,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  /**
+   * Activate premium for a completed Paystack payment.
+   *
+   * Throws when the server does not confirm the payment — the caller must not
+   * report success in that case. Premium state is taken from the verified
+   * server response, never assumed locally.
+   */
   const upgrade = async (paystackRef: string) => {
     if (!user) throw new Error('Not authenticated');
-    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    if (!paystackRef) throw new Error('Missing payment reference');
 
-    await upsertUserPlan(user.id, 'premium', expiresAt);
+    const result = await requestPlanActivation(paystackRef);
 
-    // Log the payment reference
-    await supabase.from('payment_logs').insert({
-      user_id: user.id,
-      provider: 'paystack',
-      reference: paystackRef,
-      amount: 100,
-      currency: 'KES',
-      plan: 'premium',
-      expires_at: expiresAt,
-      created_at: new Date().toISOString(),
-    }).then(() => {}); // Non-blocking — ignore errors
-
-    setUser((u) => u ? { ...u, plan: 'premium', plan_expires_at: expiresAt } : null);
+    setUser((u) => u ? {
+      ...u,
+      plan: result.plan,
+      plan_expires_at: result.plan_expires_at,
+    } : null);
   };
 
   const refreshPlan = async () => {

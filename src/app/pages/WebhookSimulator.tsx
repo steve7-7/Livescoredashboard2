@@ -1,7 +1,19 @@
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { ApiStatus } from '../components/ApiStatus';
+import { SUPABASE_URL } from '@/lib/supabase';
 import { CreditCard, Send, CheckCircle, AlertCircle, Code } from 'lucide-react';
+
+/**
+ * Dev-only test signature.
+ *
+ * The webhook verifies a real HMAC-SHA512 signature by default and has no
+ * hardcoded bypass. To exercise the webhook locally, set both
+ * `PAYSTACK_ALLOW_TEST_SIGNATURE=true` and a `PAYSTACK_TEST_SIGNATURE_SECRET`
+ * (≥16 chars) in the edge-function environment, and expose the same secret here
+ * as VITE_PAYSTACK_TEST_SIGNATURE. Never set any of these in production.
+ */
+const TEST_SIGNATURE = import.meta.env.VITE_PAYSTACK_TEST_SIGNATURE || 'test-signature';
 
 export function WebhookSimulator() {
   const { user, refreshPlan } = useAuth();
@@ -43,16 +55,13 @@ export function WebhookSimulator() {
 
       const payloadStr = JSON.stringify(webhookPayload);
 
-      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-      if (!supabaseUrl) throw new Error('Supabase URL not configured');
-
       const response = await fetch(
-        `${supabaseUrl}/functions/v1/paystack-webhook`,
+        `${SUPABASE_URL}/functions/v1/paystack-webhook`,
         {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'x-paystack-signature': 'test-signature',
+            'x-paystack-signature': TEST_SIGNATURE,
           },
           body: payloadStr,
         }
@@ -63,6 +72,14 @@ export function WebhookSimulator() {
       if (response.ok) {
         setResult({ success: true, message: 'Webhook processed successfully! Plan updated to premium for 24 hours.' });
         setTimeout(() => refreshPlan(), 1500);
+      } else if (response.status === 401) {
+        setResult({
+          success: false,
+          message:
+            'Rejected: the webhook now requires a valid Paystack signature. Set PAYSTACK_ALLOW_TEST_SIGNATURE=true ' +
+            'and PAYSTACK_TEST_SIGNATURE_SECRET in the edge-function environment, and VITE_PAYSTACK_TEST_SIGNATURE here, ' +
+            'to simulate locally. This is expected in production.',
+        });
       } else {
         setResult({ success: false, message: `Webhook failed: ${responseData.error || response.statusText}` });
       }
@@ -217,10 +234,16 @@ export function WebhookSimulator() {
             <ol className="space-y-2 text-sm text-slate-300">
               <li>1. Enter payment details above</li>
               <li>2. Click "Send Webhook" to simulate a Paystack webhook</li>
-              <li>3. The webhook verifies the signature and processes payment</li>
-              <li>4. Your plan is upgraded to premium for 24 hours</li>
-              <li>5. Payment is logged in the database</li>
+              <li>3. The webhook verifies the HMAC signature — unsigned requests are rejected with 401</li>
+              <li>4. The amount and currency are checked against the plan price</li>
+              <li>5. The reference is claimed atomically, so a payment can only ever grant once</li>
+              <li>6. Your plan is upgraded to premium for 24 hours and the payment is logged</li>
             </ol>
+            <p className="mt-3 text-xs text-slate-400">
+              Premium is granted only by the server. The browser has no write access to
+              <code className="mx-1 text-slate-300">user_plans</code>, so a pass cannot be
+              created without a verified payment.
+            </p>
           </div>
         </div>
       </div>
