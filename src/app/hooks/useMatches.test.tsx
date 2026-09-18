@@ -3,13 +3,30 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { useMatches } from './useMatches';
 
+// The /matches page is rendered below, and it reads the layout's match-modal
+// context and the alerts store. Stubbed so this file stays focused on request
+// behaviour instead of pulling in the whole AppLayout tree.
+vi.mock('@/app/components/sports/AppLayout', () => ({
+  useMatchModal: () => ({ onMatchClick: vi.fn() }),
+}));
+
+vi.mock('@/app/context/AlertsContext', () => ({
+  useAlerts: () => ({ setFeed: vi.fn() }),
+}));
+
+vi.mock('@/app/hooks/useFavoriteTeams', () => ({
+  useFavoriteTeams: () => ({ favorites: [], replaceFavorites: vi.fn() }),
+}));
+
 /**
  * Live-matches request behaviour.
  *
  * Two regressions are pinned here:
- *  1. `/matches` renders MatchCenter AND LiveScores, both of which call
- *     useMatches — the page used to fire two identical requests at a
- *     quota-limited endpoint on every load.
+ *  1. `/matches` used to fire two identical requests at a quota-limited
+ *     endpoint on every load: MatchCenter and the LiveScores it rendered both
+ *     called useMatches. MatchCenter now composes the shared `sports/` sections
+ *     — which take matches as props and fetch nothing — so the page has a
+ *     single data consumer, and the invariant is now "exactly one request".
  *  2. useMatches never checked `response.ok`, so a 404 (function deployed under
  *     the wrong name) or a 500 was treated as a successful empty response.
  */
@@ -69,8 +86,10 @@ describe('live matches request de-duplication', () => {
     // Let any straggler effects flush before asserting the total.
     await new Promise((r) => setTimeout(r, 200));
 
-    // Sanity: the page really did render both consumers of useMatches.
-    expect(screen.getAllByText(/Premier League|Match Center|Live/i).length).toBeGreaterThan(0);
+    // Sanity: the page really rendered its live-scores section.
+    expect(screen.getAllByText(/Live Scores/i).length).toBeGreaterThan(0);
+    // One page load, one request. A second consumer added here (as the classic
+    // LiveScores once was) would re-break the quota this guards.
     expect(liveCount()).toBe(1);
   });
 
