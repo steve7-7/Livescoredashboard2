@@ -17,6 +17,8 @@ interface LiveScoresProps {
    * rather than silently passed off as live scores.
    */
   source?: string;
+  /** The reason the current source was reached, when it is not the primary API. */
+  sourceError?: string | null;
 }
 
 /** Badge copy for each non-primary source. `api-live` shows nothing. */
@@ -42,7 +44,7 @@ const SOURCE_NOTES: Record<string, { label: string; tone: string }> = {
 type SortOption = 'default' | 'league' | 'status';
 type StatusFilter = 'all' | 'live' | 'halftime' | 'final' | 'scheduled';
 
-const LiveScores: React.FC<LiveScoresProps> = ({ matches, activeSport, searchQuery, onMatchClick, source }) => {
+const LiveScores: React.FC<LiveScoresProps> = ({ matches, activeSport, searchQuery, onMatchClick, source, sourceError }) => {
   const [sortBy, setSortBy] = useState<SortOption>('default');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
@@ -120,6 +122,9 @@ const LiveScores: React.FC<LiveScoresProps> = ({ matches, activeSport, searchQue
                 <Radio className="h-3 w-3 shrink-0" />
                 {sourceNote.label}
               </p>
+            )}
+            {source === 'fallback-demo' && sourceError && (
+              <p className="mt-1 text-xs text-text-tertiary">{sourceError}</p>
             )}
           </div>
 

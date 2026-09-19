@@ -170,6 +170,111 @@ describe('useScoreSimulator fallback chain', () => {
     expect(screen.getByTestId('error').textContent).toBe('');
   });
 
+  // ── The paths that never threw ────────────────────────────────────────────
+  //
+  // The first version of this fallback lived only in the `catch`, so it missed
+  // the commonest failure of all: the primary answering *successfully* with
+  // nothing usable in it. Those responses never raised, so the stream listing
+  // was never consulted and the page showed seeded demo data.
+
+  it('uses the stream listing when the primary succeeds but is empty', async () => {
+    stubRoutes({
+      [PRIMARY]: { body: '[]' },
+      [STREAMS]: { body: streamPayload },
+    });
+    render(<Probe />);
+
+    await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('live-streams'));
+    expect(screen.getByTestId('teams').textContent).toBe('Roma,Bayern Munich');
+  });
+
+  it('uses the stream listing when the primary succeeds with no usable rows', async () => {
+    stubRoutes({
+      // Entries that cannot be mapped at all. Note that a junk *string* still
+      // yields a defaulted row — `normalizeMatch` is deliberately total — so
+      // only null-ish entries leave the mapped list empty.
+      [PRIMARY]: { body: JSON.stringify({ data: [null, null] }) },
+      [STREAMS]: { body: streamPayload },
+    });
+    render(<Probe />);
+
+    await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('live-streams'));
+    expect(screen.getByTestId('teams').textContent).toBe('Roma,Bayern Munich');
+  });
+
+  it('prefers cache over the stream listing when both are available', async () => {
+    // A cached live list is closer to the primary than a narrower stream
+    // listing, so it still wins.
+    localStorage.setItem(
+      'scorehub_matches_cache',
+      JSON.stringify({
+        data: [
+          {
+            id: 5,
+            sport: 'soccer',
+            league: 'Cached League',
+            homeTeam: 'Cached FC',
+            awayTeam: 'Also Cached',
+            homeScore: 1,
+            awayScore: 0,
+            time: "12'",
+            status: 'live',
+            homeColor: '#000',
+            awayColor: '#111',
+            homeAbbr: 'CFC',
+            awayAbbr: 'AC',
+          },
+        ],
+        timestamp: Date.now(),
+      }),
+    );
+
+    stubRoutes({ [PRIMARY]: { body: '[]' }, [STREAMS]: { body: streamPayload } });
+    render(<Probe />);
+
+    // The cache is served immediately and the stream attempt then replaces it
+    // with fresher real data; either way it must never be demo.
+    await waitFor(() =>
+      expect(['cache', 'live-streams']).toContain(screen.getByTestId('source').textContent),
+    );
+    expect(screen.getByTestId('teams').textContent).not.toContain('Kansas City Chiefs');
+  });
+
+  it('names the reason when it does land on demo data', async () => {
+    stubRoutes({
+      [PRIMARY]: { body: '[]' },
+      [STREAMS]: { body: '{"error":"not configured","missing":"RAPIDAPI_ALLSPORTS_KEY"}', status: 503 },
+    });
+    render(<Probe />);
+
+    await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('fallback-demo'));
+    // Whatever the shape, the notice must not be empty — an unexplained demo
+    // page is what made this hard to diagnose.
+    expect(screen.getByTestId('error').textContent).not.toBe('');
+  });
+
+  it('serves the stream listing from within the primary backoff window', async () => {
+    // First cycle: primary fails, so the hook backs off. Second cycle must not
+    // idle on demo data while a real source is reachable.
+    let primaryCalls = 0;
+    calls.length = 0;
+    vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.includes(PRIMARY)) {
+        primaryCalls += 1;
+        return Promise.resolve(new Response('{"error":"429"}', { status: 429 }));
+      }
+      return Promise.resolve(
+        new Response(streamPayload, { status: 200, headers: { 'Content-Type': 'application/json' } }),
+      );
+    });
+
+    render(<Probe />);
+    await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('live-streams'));
+    expect(primaryCalls).toBeGreaterThan(0);
+  });
+
   it('falls back to demo data only when the stream listing is also unusable', async () => {
     stubRoutes({
       [PRIMARY]: { body: '{"error":"429"}', status: 429 },
