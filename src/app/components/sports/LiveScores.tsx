@@ -13,7 +13,7 @@ interface LiveScoresProps {
 }
 
 type SortOption = 'default' | 'league' | 'status';
-type StatusFilter = 'all' | 'live' | 'halftime' | 'final';
+type StatusFilter = 'all' | 'live' | 'halftime' | 'final' | 'scheduled';
 
 const LiveScores: React.FC<LiveScoresProps> = ({ matches, activeSport, searchQuery, onMatchClick }) => {
   const [sortBy, setSortBy] = useState<SortOption>('default');
@@ -62,7 +62,7 @@ const LiveScores: React.FC<LiveScoresProps> = ({ matches, activeSport, searchQue
     if (sortBy === 'league') {
       result.sort((a, b) => a.league.localeCompare(b.league));
     } else if (sortBy === 'status') {
-      const order = { live: 0, halftime: 1, final: 2 };
+      const order = { live: 0, halftime: 1, scheduled: 2, final: 3 };
       result.sort((a, b) => order[a.status] - order[b.status]);
     } else {
       // Default: followed teams' matches first (stable sort keeps rest in order)
@@ -87,7 +87,7 @@ const LiveScores: React.FC<LiveScoresProps> = ({ matches, activeSport, searchQue
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Status filters */}
-            {(['all', 'live', 'halftime', 'final'] as StatusFilter[]).map((status) => (
+            {(['all', 'live', 'halftime', 'scheduled', 'final'] as StatusFilter[]).map((status) => (
               <button
                 key={status}
                 onClick={() => setStatusFilter(status)}
@@ -97,7 +97,7 @@ const LiveScores: React.FC<LiveScoresProps> = ({ matches, activeSport, searchQue
                     : 'bg-white/5 text-gray-400 border border-transparent hover:bg-white/10'
                 }`}
               >
-                {status === 'all' ? 'All' : status === 'halftime' ? 'HT' : status}
+                {status === 'all' ? 'All' : status === 'halftime' ? 'Half Time' : status}
               </button>
             ))}
 

@@ -1,4 +1,16 @@
+import { formatKickoffTime } from '@/app/services/matchTime';
+
 export type Sport = 'all' | 'football' | 'basketball' | 'soccer' | 'baseball' | 'tennis';
+
+/**
+ * Where a match sits in its lifecycle.
+ *
+ * `scheduled` is genuinely distinct from `live`: a not-yet-started fixture has
+ * no score and no clock, and treating it as live is what made the feed badge
+ * upcoming games as in-play and label them `0'` — a real elapsed minute of zero
+ * is meaningless.
+ */
+export type MatchStatus = 'scheduled' | 'live' | 'halftime' | 'final';
 
 export interface LiveMatch {
   id: number;
@@ -8,8 +20,20 @@ export interface LiveMatch {
   awayTeam: string;
   homeScore: number;
   awayScore: number;
+  /**
+   * Status-appropriate label for the card's time slot: the elapsed minute for
+   * an in-play match (`67'`), a period clock (`Q3 8:42`), `HT`, `FT`, or the
+   * kickoff time for a fixture that has not started.
+   */
   time: string;
-  status: 'live' | 'halftime' | 'final';
+  status: MatchStatus;
+  /**
+   * Elapsed-minute label, only while a match is actually in play (`67'`).
+   * Deliberately undefined before kickoff and after full time.
+   */
+  minute?: string;
+  /** Kickoff instant (ISO), when the provider supplies one. */
+  kickoffAt?: string;
   homeColor: string;
   awayColor: string;
   homeAbbr: string;
@@ -79,22 +103,53 @@ export interface NewsArticle {
 // data-show-logos="true"
 // data-favorite="true"
 
+/**
+ * Demo fixtures, timestamped relative to load.
+ *
+ * This is the fallback shown whenever the live API is unreachable or out of
+ * quota — which, on a BASIC RapidAPI plan, is a normal state rather than an
+ * error. The kickoffs are computed from "now" so the fallback always shows a
+ * believable spread of finished / in-play / upcoming matches tied to the
+ * current date, instead of a frozen set of times that read as stale.
+ *
+ * `time` and `minute` mirror what the normalizer would derive for the same
+ * status, so the demo path and the live path render identically.
+ */
+const kickoffIn = (offsetMinutes: number) =>
+  new Date(Date.now() + offsetMinutes * 60_000).toISOString();
+
+const minutesAgo = (minutes: number) => kickoffIn(-minutes);
+
 export const liveMatches: LiveMatch[] = [
-  { id: 1, sport: 'football', league: 'NFL', homeTeam: 'Kansas City Chiefs', awayTeam: 'Buffalo Bills', homeScore: 24, awayScore: 21, time: 'Q3 8:42', status: 'live', homeColor: '#E31837', awayColor: '#00338D', homeAbbr: 'KC', awayAbbr: 'BUF' },
-  { id: 2, sport: 'basketball', league: 'NBA', homeTeam: 'Los Angeles Lakers', awayTeam: 'Boston Celtics', homeScore: 98, awayScore: 102, time: 'Q4 3:15', status: 'live', homeColor: '#552583', awayColor: '#007A33', homeAbbr: 'LAL', awayAbbr: 'BOS' },
-  { id: 3, sport: 'soccer', league: 'Premier League', homeTeam: 'Manchester City', awayTeam: 'Liverpool', homeScore: 2, awayScore: 2, time: '72\'', status: 'live', homeColor: '#6CABDD', awayColor: '#C8102E', homeAbbr: 'MCI', awayAbbr: 'LIV' },
-  { id: 4, sport: 'baseball', league: 'MLB', homeTeam: 'New York Yankees', awayTeam: 'Boston Red Sox', homeScore: 5, awayScore: 3, time: 'Top 7th', status: 'live', homeColor: '#003087', awayColor: '#BD3039', homeAbbr: 'NYY', awayAbbr: 'BOS' },
-  { id: 5, sport: 'tennis', league: 'ATP Finals', homeTeam: 'C. Alcaraz', awayTeam: 'N. Djokovic', homeScore: 6, awayScore: 4, time: 'Set 2', status: 'live', homeColor: '#FFD700', awayColor: '#1E90FF', homeAbbr: 'ALC', awayAbbr: 'DJO' },
-  { id: 6, sport: 'basketball', league: 'NBA', homeTeam: 'Golden State Warriors', awayTeam: 'Phoenix Suns', homeScore: 87, awayScore: 91, time: 'Q3 1:30', status: 'live', homeColor: '#1D428A', awayColor: '#E56020', homeAbbr: 'GSW', awayAbbr: 'PHX' },
-  { id: 7, sport: 'soccer', league: 'La Liga', homeTeam: 'Real Madrid', awayTeam: 'Barcelona', homeScore: 1, awayScore: 0, time: 'HT', status: 'halftime', homeColor: '#FEBE10', awayColor: '#A50044', homeAbbr: 'RMA', awayAbbr: 'BAR' },
-  { id: 8, sport: 'football', league: 'NFL', homeTeam: 'Dallas Cowboys', awayTeam: 'Philadelphia Eagles', homeScore: 17, awayScore: 20, time: 'Q2 0:45', status: 'live', homeColor: '#003594', awayColor: '#004C54', homeAbbr: 'DAL', awayAbbr: 'PHI' },
-  { id: 9, sport: 'basketball', league: 'NBA', homeTeam: 'Milwaukee Bucks', awayTeam: 'Miami Heat', homeScore: 110, awayScore: 105, time: 'Final', status: 'final', homeColor: '#00471B', awayColor: '#98002E', homeAbbr: 'MIL', awayAbbr: 'MIA' },
-  { id: 10, sport: 'soccer', league: 'Serie A', homeTeam: 'AC Milan', awayTeam: 'Inter Milan', homeScore: 3, awayScore: 1, time: '88\'', status: 'live', homeColor: '#FB090B', awayColor: '#0068A8', homeAbbr: 'ACM', awayAbbr: 'INT' },
-  { id: 11, sport: 'baseball', league: 'MLB', homeTeam: 'LA Dodgers', awayTeam: 'SF Giants', homeScore: 2, awayScore: 4, time: 'Bot 5th', status: 'live', homeColor: '#005A9C', awayColor: '#FD5A1E', homeAbbr: 'LAD', awayAbbr: 'SF' },
-  { id: 12, sport: 'tennis', league: 'WTA Finals', homeTeam: 'I. Swiatek', awayTeam: 'A. Sabalenka', homeScore: 3, awayScore: 6, time: 'Set 1', status: 'live', homeColor: '#FF69B4', awayColor: '#8B0000', homeAbbr: 'SWI', awayAbbr: 'SAB' },
-  { id: 13, sport: 'football', league: 'NFL', homeTeam: 'San Francisco 49ers', awayTeam: 'Seattle Seahawks', homeScore: 28, awayScore: 24, time: 'Final', status: 'final', homeColor: '#AA0000', awayColor: '#002244', homeAbbr: 'SF', awayAbbr: 'SEA' },
-  { id: 14, sport: 'basketball', league: 'NBA', homeTeam: 'Denver Nuggets', awayTeam: 'Oklahoma City Thunder', homeScore: 76, awayScore: 72, time: 'Q2 5:00', status: 'live', homeColor: '#0E2240', awayColor: '#007AC1', homeAbbr: 'DEN', awayAbbr: 'OKC' },
-  { id: 15, sport: 'soccer', league: 'Bundesliga', homeTeam: 'Bayern Munich', awayTeam: 'Borussia Dortmund', homeScore: 0, awayScore: 0, time: '15\'', status: 'live', homeColor: '#DC052D', awayColor: '#FDE100', homeAbbr: 'BAY', awayAbbr: 'BVB' },
+  // ── In play ───────────────────────────────────────────────────────────────
+  { id: 3, sport: 'soccer', league: 'Premier League', homeTeam: 'Manchester City', awayTeam: 'Liverpool', homeScore: 2, awayScore: 2, time: "72'", minute: "72'", status: 'live', kickoffAt: minutesAgo(72), homeColor: '#6CABDD', awayColor: '#C8102E', homeAbbr: 'MCI', awayAbbr: 'LIV' },
+  { id: 15, sport: 'soccer', league: 'Bundesliga', homeTeam: 'Bayern Munich', awayTeam: 'Borussia Dortmund', homeScore: 0, awayScore: 0, time: "15'", minute: "15'", status: 'live', kickoffAt: minutesAgo(15), homeColor: '#DC052D', awayColor: '#FDE100', homeAbbr: 'BAY', awayAbbr: 'BVB' },
+  { id: 10, sport: 'soccer', league: 'Serie A', homeTeam: 'AC Milan', awayTeam: 'Inter Milan', homeScore: 3, awayScore: 1, time: "88'", minute: "88'", status: 'live', kickoffAt: minutesAgo(88), homeColor: '#FB090B', awayColor: '#0068A8', homeAbbr: 'ACM', awayAbbr: 'INT' },
+  { id: 1, sport: 'football', league: 'NFL', homeTeam: 'Kansas City Chiefs', awayTeam: 'Buffalo Bills', homeScore: 24, awayScore: 21, time: 'Q3 8:42', status: 'live', kickoffAt: minutesAgo(105), homeColor: '#E31837', awayColor: '#00338D', homeAbbr: 'KC', awayAbbr: 'BUF' },
+  { id: 8, sport: 'football', league: 'NFL', homeTeam: 'Dallas Cowboys', awayTeam: 'Philadelphia Eagles', homeScore: 17, awayScore: 20, time: 'Q2 0:45', status: 'live', kickoffAt: minutesAgo(70), homeColor: '#003594', awayColor: '#004C54', homeAbbr: 'DAL', awayAbbr: 'PHI' },
+  { id: 2, sport: 'basketball', league: 'NBA', homeTeam: 'Los Angeles Lakers', awayTeam: 'Boston Celtics', homeScore: 98, awayScore: 102, time: 'Q4 3:15', status: 'live', kickoffAt: minutesAgo(112), homeColor: '#552583', awayColor: '#007A33', homeAbbr: 'LAL', awayAbbr: 'BOS' },
+  { id: 6, sport: 'basketball', league: 'NBA', homeTeam: 'Golden State Warriors', awayTeam: 'Phoenix Suns', homeScore: 87, awayScore: 91, time: 'Q3 1:30', status: 'live', kickoffAt: minutesAgo(88), homeColor: '#1D428A', awayColor: '#E56020', homeAbbr: 'GSW', awayAbbr: 'PHX' },
+  { id: 14, sport: 'basketball', league: 'NBA', homeTeam: 'Denver Nuggets', awayTeam: 'Oklahoma City Thunder', homeScore: 76, awayScore: 72, time: 'Q2 5:00', status: 'live', kickoffAt: minutesAgo(60), homeColor: '#0E2240', awayColor: '#007AC1', homeAbbr: 'DEN', awayAbbr: 'OKC' },
+  { id: 4, sport: 'baseball', league: 'MLB', homeTeam: 'New York Yankees', awayTeam: 'Boston Red Sox', homeScore: 5, awayScore: 3, time: 'Top 7th', status: 'live', kickoffAt: minutesAgo(135), homeColor: '#003087', awayColor: '#BD3039', homeAbbr: 'NYY', awayAbbr: 'BOS' },
+  { id: 11, sport: 'baseball', league: 'MLB', homeTeam: 'LA Dodgers', awayTeam: 'SF Giants', homeScore: 2, awayScore: 4, time: 'Bot 5th', status: 'live', kickoffAt: minutesAgo(96), homeColor: '#005A9C', awayColor: '#FD5A1E', homeAbbr: 'LAD', awayAbbr: 'SF' },
+  { id: 5, sport: 'tennis', league: 'ATP Finals', homeTeam: 'C. Alcaraz', awayTeam: 'N. Djokovic', homeScore: 6, awayScore: 4, time: 'Set 2', status: 'live', kickoffAt: minutesAgo(78), homeColor: '#FFD700', awayColor: '#1E90FF', homeAbbr: 'ALC', awayAbbr: 'DJO' },
+  { id: 12, sport: 'tennis', league: 'WTA Finals', homeTeam: 'I. Swiatek', awayTeam: 'A. Sabalenka', homeScore: 3, awayScore: 6, time: 'Set 1', status: 'live', kickoffAt: minutesAgo(41), homeColor: '#FF69B4', awayColor: '#8B0000', homeAbbr: 'SWI', awayAbbr: 'SAB' },
+
+  // ── Half time ─────────────────────────────────────────────────────────────
+  { id: 7, sport: 'soccer', league: 'La Liga', homeTeam: 'Real Madrid', awayTeam: 'Barcelona', homeScore: 1, awayScore: 0, time: 'HT', status: 'halftime', kickoffAt: minutesAgo(55), homeColor: '#FEBE10', awayColor: '#A50044', homeAbbr: 'RMA', awayAbbr: 'BAR' },
+
+  // ── Finished earlier today ────────────────────────────────────────────────
+  { id: 9, sport: 'basketball', league: 'NBA', homeTeam: 'Milwaukee Bucks', awayTeam: 'Miami Heat', homeScore: 110, awayScore: 105, time: 'FT', status: 'final', kickoffAt: minutesAgo(210), homeColor: '#00471B', awayColor: '#98002E', homeAbbr: 'MIL', awayAbbr: 'MIA' },
+  { id: 13, sport: 'football', league: 'NFL', homeTeam: 'San Francisco 49ers', awayTeam: 'Seattle Seahawks', homeScore: 28, awayScore: 24, time: 'FT', status: 'final', kickoffAt: minutesAgo(260), homeColor: '#AA0000', awayColor: '#002244', homeAbbr: 'SF', awayAbbr: 'SEA' },
+  { id: 16, sport: 'soccer', league: 'Premier League', homeTeam: 'Arsenal', awayTeam: 'Chelsea', homeScore: 2, awayScore: 0, time: 'FT', status: 'final', kickoffAt: minutesAgo(300), homeColor: '#EF0107', awayColor: '#034694', homeAbbr: 'ARS', awayAbbr: 'CHE' },
+  { id: 17, sport: 'soccer', league: 'Ligue 1', homeTeam: 'PSG', awayTeam: 'Marseille', homeScore: 3, awayScore: 1, time: 'FT', status: 'final', kickoffAt: minutesAgo(340), homeColor: '#004170', awayColor: '#2FAEE0', homeAbbr: 'PSG', awayAbbr: 'OM' },
+  { id: 18, sport: 'tennis', league: 'ATP Finals', homeTeam: 'J. Sinner', awayTeam: 'D. Medvedev', homeScore: 2, awayScore: 0, time: 'FT', status: 'final', kickoffAt: minutesAgo(400), homeColor: '#E4332A', awayColor: '#1E90FF', homeAbbr: 'SIN', awayAbbr: 'MED' },
+
+  // ── Still to kick off ─────────────────────────────────────────────────────
+  { id: 19, sport: 'soccer', league: 'Premier League', homeTeam: 'Manchester United', awayTeam: 'Newcastle', homeScore: 0, awayScore: 0, time: formatKickoffTime(kickoffIn(45)), status: 'scheduled', kickoffAt: kickoffIn(45), homeColor: '#DA291C', awayColor: '#241F20', homeAbbr: 'MUN', awayAbbr: 'NEW' },
+  { id: 20, sport: 'basketball', league: 'NBA', homeTeam: 'New York Knicks', awayTeam: 'Brooklyn Nets', homeScore: 0, awayScore: 0, time: formatKickoffTime(kickoffIn(150)), status: 'scheduled', kickoffAt: kickoffIn(150), homeColor: '#006BB6', awayColor: '#C4CED4', homeAbbr: 'NYK', awayAbbr: 'BKN' },
+  { id: 21, sport: 'soccer', league: 'Champions League', homeTeam: 'Real Madrid', awayTeam: 'Bayern Munich', homeScore: 0, awayScore: 0, time: formatKickoffTime(kickoffIn(1500)), status: 'scheduled', kickoffAt: kickoffIn(1500), homeColor: '#FEBE10', awayColor: '#DC052D', homeAbbr: 'RMA', awayAbbr: 'BAY' },
+  { id: 22, sport: 'football', league: 'NFL', homeTeam: 'Detroit Lions', awayTeam: 'Green Bay Packers', homeScore: 0, awayScore: 0, time: formatKickoffTime(kickoffIn(2880)), status: 'scheduled', kickoffAt: kickoffIn(2880), homeColor: '#0076B6', awayColor: '#203731', homeAbbr: 'DET', awayAbbr: 'GB' },
 ];
 
 export const upcomingMatches: UpcomingMatch[] = [

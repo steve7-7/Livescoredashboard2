@@ -1,6 +1,7 @@
 import React from 'react';
 import { Star } from 'lucide-react';
 import { LiveMatch } from '@/app/data/sportsData';
+import { formatKickoffLabel } from '@/app/services/matchTime';
 
 interface LiveScoreCardProps {
   match: LiveMatch;
@@ -10,25 +11,40 @@ interface LiveScoreCardProps {
 }
 
 const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onToggleFavorite, onClick }) => {
+  /** True once there is a score worth showing. */
+  const hasScore = match.status !== 'scheduled';
+
+  /**
+   * The live minute rides in the badge, so an in-play match shows both its
+   * state and how far along it is without hunting for the time row.
+   */
   const statusBadge = () => {
     switch (match.status) {
       case 'live':
         return (
           <span className="flex items-center gap-1.5 px-2 py-0.5 bg-red-500/20 rounded-full">
             <span className="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse" />
-            <span className="text-red-400 text-[10px] font-bold uppercase">Live</span>
+            <span className="text-red-400 text-[10px] font-bold uppercase">
+              Live{match.minute ? ` · ${match.minute}` : ''}
+            </span>
           </span>
         );
       case 'halftime':
         return (
           <span className="px-2 py-0.5 bg-yellow-500/20 rounded-full text-yellow-400 text-[10px] font-bold uppercase">
-            HT
+            Half Time
           </span>
         );
       case 'final':
         return (
           <span className="px-2 py-0.5 bg-gray-500/20 rounded-full text-gray-400 text-[10px] font-bold uppercase">
             Final
+          </span>
+        );
+      case 'scheduled':
+        return (
+          <span className="px-2 py-0.5 bg-accent/15 rounded-full text-accent text-[10px] font-bold uppercase">
+            Upcoming
           </span>
         );
     }
@@ -116,9 +132,9 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
             <span className="text-white font-medium text-sm truncate">{match.homeTeam}</span>
           </div>
           <span className={`text-2xl font-black tabular-nums ml-2 flex-shrink-0 ${
-            match.homeScore > match.awayScore ? 'text-white' : 'text-gray-500'
+            hasScore && match.homeScore > match.awayScore ? 'text-white' : 'text-gray-500'
           }`}>
-            {match.homeScore}
+            {hasScore ? match.homeScore : '–'}
           </span>
         </div>
 
@@ -152,17 +168,24 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
             <span className="text-white font-medium text-sm truncate">{match.awayTeam}</span>
           </div>
           <span className={`text-2xl font-black tabular-nums ml-2 flex-shrink-0 ${
-            match.awayScore > match.homeScore ? 'text-white' : 'text-gray-500'
+            hasScore && match.awayScore > match.homeScore ? 'text-white' : 'text-gray-500'
           }`}>
-            {match.awayScore}
+            {hasScore ? match.awayScore : '–'}
           </span>
         </div>
       </div>
 
-      {/* Time bar */}
-      <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between">
-        <span className="text-accent text-xs font-mono font-semibold">{match.time}</span>
-        <span className="text-gray-600 text-xs group-hover:text-accent transition-colors">View Details →</span>
+      {/* Time bar — date and kickoff on the left, the status clock on the right.
+          Previously only `match.time` was rendered, with no date anywhere, so a
+          fixture and a finished match were indistinguishable at a glance. */}
+      <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between gap-2">
+        <span className="truncate text-xs text-gray-500">
+          {formatKickoffLabel(match.kickoffAt) ?? 'Kickoff TBD'}
+        </span>
+        <span className="flex flex-shrink-0 items-center gap-2">
+          <span className="text-accent text-xs font-mono font-semibold">{match.time}</span>
+          <span className="text-gray-600 text-xs group-hover:text-accent transition-colors">Details →</span>
+        </span>
       </div>
 
     </div>

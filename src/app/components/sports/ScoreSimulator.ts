@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { LiveMatch, liveMatches as fallbackMatches } from '@/app/data/sportsData';
 import { getAllSportsLiveMatches } from '@/app/services/allSportsApi';
-import { normalizeMatch, ApiMatch } from '@/app/services/normalizers';
+import { normalizeMatch, extractMatchArray, ApiMatch } from '@/app/services/normalizers';
 
 const POLL_INTERVAL = 30000; // Poll every 30 seconds
 const CACHE_KEY = 'scorehub_matches_cache';
@@ -36,17 +36,6 @@ function setCacheMatches(matches: LiveMatch[]) {
   } catch {
     // Cache write failed, continue anyway
   }
-}
-
-/** Extract the match array from various provider response envelopes. */
-function extractMatchArray(data: unknown): unknown[] {
-  if (Array.isArray(data)) return data;
-  if (!data || typeof data !== 'object') return [];
-  const record = data as Record<string, unknown>;
-  for (const key of ['matches', 'response', 'data', 'result', 'live']) {
-    if (Array.isArray(record[key])) return record[key] as unknown[];
-  }
-  return [];
 }
 
 export function useScoreSimulator() {
