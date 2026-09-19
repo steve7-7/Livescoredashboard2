@@ -1,3 +1,15 @@
+/**
+ * Prediction history (betigolo settled results) — recently graded tips with a
+ * win/loss record, filters and summary stats.
+ *
+ * Renamed from `UpcomingMatches.tsx`, which was a trap: the filename promised
+ * fixtures but the component renders settled betigolo results, so anyone
+ * searching for the upcoming-matches section found prediction history instead.
+ * The heading was always "History Predictions"; only the filename lied.
+ *
+ * Real upcoming fixtures now live in `sports/UpcomingFixtures.tsx` (on
+ * /matches), which consumes `useUpcomingMatches()`.
+ */
 import { CheckCircle2, Clock3, Loader2, Radio, TrendingUp, XCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { getBetigoloHistory, normalizeBetigoloResult } from '@/app/services/betigoloApi';
@@ -18,7 +30,7 @@ const formatMatchDate = (date: string) => {
     : matchDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 };
 
-const HistoryPredictions: React.FC = () => {
+const PredictionHistory: React.FC = () => {
   const [predictions, setPredictions] = useState<HistoryPrediction[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -59,7 +71,7 @@ const HistoryPredictions: React.FC = () => {
   const profitStreak = firstLoss === -1 ? filteredPredictions.length : firstLoss;
 
   return (
-    <section id="history-predictions" className="py-12">
+    <section id="prediction-history" className="py-12">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <div className="mb-8">
           <div className="flex items-center justify-between mb-2">
@@ -211,4 +223,4 @@ const HistoryPredictions: React.FC = () => {
   );
 };
 
-export default HistoryPredictions;
+export default PredictionHistory;

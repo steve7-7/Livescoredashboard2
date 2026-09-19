@@ -2,7 +2,7 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { liveMatches } from '@/app/data/sportsData';
+import { liveMatches, upcomingMatches } from '@/app/data/sportsData';
 
 /**
  * Guards the Match Center rebuild.
@@ -40,6 +40,17 @@ vi.mock('@/app/components/sports/AppLayout', () => ({
 // test stays about Match Center's composition and layout.
 vi.mock('@/app/hooks/useFavoriteTeams', () => ({
   useFavoriteTeams: () => ({ favorites: [], replaceFavorites: vi.fn() }),
+}));
+
+// UpcomingFixtures polls the edge function through useUpcomingMatches; stubbed
+// so this test stays synchronous and about composition, not network fallback.
+vi.mock('@/app/components/sports/UpcomingMatchesHook', () => ({
+  useUpcomingMatches: () => ({
+    matches: upcomingMatches,
+    source: 'api-live',
+    loading: false,
+    error: null,
+  }),
 }));
 
 const { MatchCenter } = await import('./MatchCenter');
@@ -92,11 +103,16 @@ describe('MatchCenter layout', () => {
     expect(wrappers).toHaveLength(0);
   });
 
-  it('shows live scores and standings using the shared sections', () => {
-    renderPage();
+  it('shows live scores, fixtures and standings using the shared sections', () => {
+    const { container } = renderPage();
 
     expect(screen.getByRole('heading', { level: 2, name: /live scores/i })).toBeDefined();
+    expect(screen.getByRole('heading', { level: 2, name: /upcoming fixtures/i })).toBeDefined();
     expect(screen.getByRole('heading', { level: 2, name: /standings/i })).toBeDefined();
+
+    // Order matters: live now, then upcoming, then the table.
+    const ids = Array.from(container.querySelectorAll('section[id]')).map((s) => s.id);
+    expect(ids).toEqual(['live-scores', 'upcoming-fixtures', 'standings']);
   });
 
   it('does not advertise a sport the app does not support', () => {

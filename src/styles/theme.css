@@ -12,6 +12,17 @@
   --foreground: #f0f6fc;
   --card: #161b22;
   --card-foreground: #f0f6fc;
+  /*
+   * Surface palette. Introduced by the Phase-1 token sweep (scripts/token-sweep.mjs
+   * maps `#161b22` -> `surface`, `#1c2333` -> `surface-raised`) and documented in
+   * guidelines/Guidelines.md, but the variables and their `@theme` mappings were
+   * never actually added - so every `bg-surface` / `bg-surface-raised` class
+   * generated no CSS and cards, nav, panels and hover states rendered
+   * transparent. Values are the exact hexes the sweep replaced, so restoring
+   * them is a 1:1 visual restoration.
+   */
+  --surface: #161b22;
+  --surface-raised: #1c2333;
   --popover: #161b22;
   --popover-foreground: #f0f6fc;
   --primary: #00d4ff;
@@ -58,6 +69,8 @@
   --foreground: #f0f6fc;
   --card: #161b22;
   --card-foreground: #f0f6fc;
+  --surface: #161b22;
+  --surface-raised: #1c2333;
   --popover: #161b22;
   --popover-foreground: #f0f6fc;
   --primary: #00d4ff;
@@ -103,6 +116,8 @@
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);

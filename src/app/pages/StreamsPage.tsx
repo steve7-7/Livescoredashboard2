@@ -28,7 +28,7 @@ export function StreamsPage() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
         {pageHeader}
         <div className="flex flex-col items-center justify-center py-20">
-          <Loader2 className="w-12 h-12 text-[#00d4ff] animate-spin mb-4" />
+          <Loader2 className="w-12 h-12 text-accent animate-spin mb-4" />
           <p className="text-slate-400">Loading live streams...</p>
         </div>
       </div>

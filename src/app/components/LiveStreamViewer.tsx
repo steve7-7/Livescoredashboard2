@@ -52,7 +52,7 @@ export function LiveStreamViewer({ match, onClose }: LiveStreamViewerProps) {
   return (
     <Card className="bg-slate-800/95 border-slate-700 overflow-hidden">
       {/* Header */}
-      <div className="bg-gradient-to-r from-[#00d4ff] to-[#0066ff] p-4">
+      <div className="bg-gradient-to-r from-accent to-accent-deep p-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-2">
@@ -84,7 +84,7 @@ export function LiveStreamViewer({ match, onClose }: LiveStreamViewerProps) {
       <div className="relative bg-slate-900">
         {loading && (
           <div className="flex flex-col items-center justify-center p-12 gap-4 aspect-video">
-            <Loader2 className="w-12 h-12 text-[#00d4ff] animate-spin" />
+            <Loader2 className="w-12 h-12 text-accent animate-spin" />
             <p className="text-slate-400">Loading live stream...</p>
           </div>
         )}
@@ -118,7 +118,7 @@ export function LiveStreamViewer({ match, onClose }: LiveStreamViewerProps) {
               </Button>
               <Button
                 onClick={() => setUseDemoMode(true)}
-                className="bg-[#00d4ff] hover:bg-[#00b8e6] text-white"
+                className="bg-accent hover:bg-accent text-white"
               >
                 <Play className="w-4 h-4 mr-2" />
                 Use Demo Stream
@@ -148,7 +148,7 @@ export function LiveStreamViewer({ match, onClose }: LiveStreamViewerProps) {
             </p>
             <Button
               onClick={() => setUseDemoMode(true)}
-              className="bg-[#00d4ff] hover:bg-[#00b8e6] text-white"
+              className="bg-accent hover:bg-accent text-white"
             >
               <Play className="w-4 h-4 mr-2" />
               Use Demo Stream instead

@@ -762,7 +762,10 @@ export function SureBets() {
                               <p className="text-base sm:text-lg font-bold text-white">{match.result_score}</p>
                               <p className="text-xs text-slate-400 mt-1">
                                 {match.is_prediction_correct ? (
-                                  <span className="text-success-DEFAULT font-semibold">✓ Correct</span>
+                                  // `text-success-DEFAULT` was a Tailwind v3 config key; under the v4
+                                  // @theme system the token is `--color-accent-success`, so the old
+                                  // class compiled to nothing and this rendered colourless.
+                                  <span className="text-accent-success font-semibold">✓ Correct</span>
                                 ) : (
                                   <span className="text-red-400 font-semibold">✗ Wrong</span>
                                 )}

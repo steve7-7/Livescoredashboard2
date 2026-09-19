@@ -501,7 +501,7 @@ export function PremiumUpgrade() {
       </div>
 
       {/* Refer & earn promo */}
-      <div className="mt-2 rounded-2xl border border-emerald-500/25 bg-gradient-to-r from-emerald-500/10 via-slate-800/60 to-[#00d4ff]/10 p-4 sm:p-5">
+      <div className="mt-2 rounded-2xl border border-emerald-500/25 bg-gradient-to-r from-emerald-500/10 via-slate-800/60 to-accent/10 p-4 sm:p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">

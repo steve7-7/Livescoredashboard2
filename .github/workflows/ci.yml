@@ -58,6 +58,12 @@ jobs:
       - name: Bundle budget + secret scan
         run: node scripts/check-bundle-budget.mjs
 
+      # Catches classes that compile to nothing (an unregistered `@theme` token,
+      # an invalid shade like `slate-750`) and brand hexes used instead of
+      # tokens. These fail silently in the browser, so CI is the only warning.
+      - name: Design-token integrity
+        run: node scripts/check-design-tokens.mjs
+
       - name: Assert SPA fallback assets ship
         run: |
           test -f dist/index.html || { echo "dist/index.html missing"; exit 1; }

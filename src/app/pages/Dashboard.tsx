@@ -8,7 +8,7 @@ import HeroSection from '@/app/components/sports/HeroSection';
 import StatsBar from '@/app/components/sports/StatsBar';
 import QuickLinks from '@/app/components/sports/QuickLinks';
 import LiveScores from '@/app/components/sports/LiveScores';
-const UpcomingMatches = lazy(() => import('@/app/components/sports/UpcomingMatches'));
+const PredictionHistory = lazy(() => import('@/app/components/sports/PredictionHistory'));
 const TopScorers = lazy(() => import('@/app/components/sports/TopScorers'));
 const Standings = lazy(() => import('@/app/components/sports/Standings'));
 const NewsFeed = lazy(() => import('@/app/components/sports/NewsFeed'));
@@ -108,7 +108,7 @@ export function Dashboard() {
           </div>
         }
       >
-        <UpcomingMatches />
+        <PredictionHistory />
         <TopScorers />
         <Standings standings={standings} />
         <TransfersFeed />

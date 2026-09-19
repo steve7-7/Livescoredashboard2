@@ -3,13 +3,19 @@ import { standings } from '@/app/data/sportsData';
 import { useScoreSimulator } from '@/app/components/sports/ScoreSimulator';
 import { useSportFilter } from '@/app/hooks/useSportFilter';
 import LiveScores from '@/app/components/sports/LiveScores';
+import UpcomingFixtures from '@/app/components/sports/UpcomingFixtures';
 import Standings from '@/app/components/sports/Standings';
 import { useAlerts } from '@/app/context/AlertsContext';
 import { useMatchModal } from '@/app/components/sports/AppLayout';
 
 /**
  * Match Center (/matches) — the all-in-one browse view: live scores with status
- * filters and league standings.
+ * filters, upcoming fixtures and league standings.
+ *
+ * Fixtures were the missing third: `seoMeta` for this route has always promised
+ * "live scores, upcoming fixtures, finished matches, statistics and league
+ * standings", but the page rendered only the first and last. `UpcomingFixtures`
+ * completes the pair the copy advertises and revives `useUpcomingMatches()`.
  *
  * These are the same `sports/` sections the dashboard composes, deliberately.
  * This page previously used a parallel set of "classic" components under
@@ -60,6 +66,8 @@ export function MatchCenter() {
         searchQuery={searchQuery}
         onMatchClick={onMatchClick}
       />
+
+      <UpcomingFixtures activeSport={sport} searchQuery={searchQuery} />
 
       <Standings standings={standings} />
     </>
