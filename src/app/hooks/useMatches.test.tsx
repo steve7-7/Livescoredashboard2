@@ -3,13 +3,30 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { useMatches } from './useMatches';
 
+// The /matches page is rendered below, and it reads the layout's match-modal
+// context and the alerts store. Stubbed so this file stays focused on request
+// behaviour instead of pulling in the whole AppLayout tree.
+vi.mock('@/app/components/sports/AppLayout', () => ({
+  useMatchModal: () => ({ onMatchClick: vi.fn() }),
+}));
+
+vi.mock('@/app/context/AlertsContext', () => ({
+  useAlerts: () => ({ setFeed: vi.fn() }),
+}));
+
+vi.mock('@/app/hooks/useFavoriteTeams', () => ({
+  useFavoriteTeams: () => ({ favorites: [], replaceFavorites: vi.fn() }),
+}));
+
 /**
  * Live-matches request behaviour.
  *
  * Two regressions are pinned here:
- *  1. `/matches` renders MatchCenter AND LiveScores, both of which call
- *     useMatches — the page used to fire two identical requests at a
- *     quota-limited endpoint on every load.
+ *  1. `/matches` used to fire two identical requests at a quota-limited
+ *     endpoint on every load: MatchCenter and the LiveScores it rendered both
+ *     called useMatches. MatchCenter now composes the shared `sports/` sections
+ *     — which take matches as props and fetch nothing — so the page has a
+ *     single data consumer, and the invariant is now "exactly one request".
  *  2. useMatches never checked `response.ok`, so a 404 (function deployed under
  *     the wrong name) or a 500 was treated as a successful empty response.
  */
@@ -36,6 +53,12 @@ function HookProbe() {
       <span data-testid="count">{matches.length}</span>
       <span data-testid="mock">{String(useMockData)}</span>
       <span data-testid="quota">{String(quotaExceeded)}</span>
+      <span data-testid="shape">
+        {matches
+          .map((m) => `${m.homeTeam}|${m.status}|${m.time}|${m.minute ?? '-'}|${m.kickoffAt ?? '-'}`)
+          .join(';')}
+      </span>
+      <span data-testid="sports">{matches.map((m) => m.sport).join(',')}</span>
     </div>
   );
 }
@@ -69,8 +92,10 @@ describe('live matches request de-duplication', () => {
     // Let any straggler effects flush before asserting the total.
     await new Promise((r) => setTimeout(r, 200));
 
-    // Sanity: the page really did render both consumers of useMatches.
-    expect(screen.getAllByText(/Premier League|Match Center|Live/i).length).toBeGreaterThan(0);
+    // Sanity: the page really rendered its live-scores section.
+    expect(screen.getAllByText(/Live Scores/i).length).toBeGreaterThan(0);
+    // One page load, one request. A second consumer added here (as the classic
+    // LiveScores once was) would re-break the quota this guards.
     expect(liveCount()).toBe(1);
   });
 
@@ -206,5 +231,90 @@ describe('distinguishing not-configured from quota from a quiet day', () => {
     expect(screen.getAllByTestId('error')[0].textContent).toBe(
       'Unable to fetch matches (status 500)'
     );
+  });
+});
+
+/**
+ * The data path behind `/match/:id`.
+ *
+ * This hook used to carry three hand-written transforms covering
+ * `response.live`, `response.events` and a bare `events` array. The configured
+ * highlights API returns none of those — it wraps matches in `{ data: [...] }`
+ * — so every lookup missed and the detail page silently rendered demo data
+ * instead of the match that was clicked, finished matches included.
+ */
+describe('provider envelope handling', () => {
+  const payload = JSON.stringify({
+    data: [
+      {
+        id: 501,
+        league: { name: 'Premier League' },
+        homeTeam: { name: 'Arsenal' },
+        awayTeam: { name: 'Chelsea' },
+        date: '2026-09-19T18:30:00.000Z',
+        state: { score: { current: '2 - 1' }, description: '2nd Half', clock: 67 },
+      },
+      {
+        id: 502,
+        league: { name: 'Serie A' },
+        homeTeam: { name: 'Milan' },
+        awayTeam: { name: 'Juve' },
+        date: '2026-09-19T14:00:00.000Z',
+        state: { score: { current: '3 - 0' }, description: 'Finished', clock: 90 },
+      },
+      {
+        id: 503,
+        league: { name: 'La Liga' },
+        homeTeam: { name: 'Real Madrid' },
+        awayTeam: { name: 'Barcelona' },
+        date: '2026-09-19T20:00:00.000Z',
+        state: { score: { current: '0 - 0' }, description: 'Not Started', clock: 0 },
+      },
+    ],
+  });
+
+  it('reads a { data: [...] } envelope instead of falling back to demo data', async () => {
+    stubFetch(payload);
+    render(<HookProbe />);
+
+    await waitFor(() =>
+      expect(screen.getByTestId('count').textContent).toBe('3'),
+    );
+    // Demo data would mean the transform missed the envelope entirely.
+    expect(screen.getByTestId('mock').textContent).toBe('false');
+  });
+
+  it('maps all three lifecycle states, with time and date intact', async () => {
+    stubFetch(payload);
+    render(<HookProbe />);
+
+    await waitFor(() => expect(screen.getByTestId('count').textContent).toBe('3'));
+    const shape = screen.getByTestId('shape').textContent!;
+    const [live, finished, scheduled] = shape.split(';');
+
+    // In play: finished → 'finished' is the detail page's spelling of 'final'.
+    expect(live).toContain('Arsenal|live|67\'|67\'|');
+    // Finished: FT, and no elapsed minute even though the payload had clock 90.
+    expect(finished).toContain('Milan|finished|FT|-|');
+    // Scheduled: upcoming, no minute, kickoff carried through.
+    expect(scheduled).toContain('Real Madrid|upcoming|');
+    expect(scheduled).toContain('2026-09-19T20:00:00.000Z');
+    expect(scheduled).not.toMatch(/\d+'/);
+  });
+
+  it('keeps the sport rather than collapsing everything to football', async () => {
+    stubFetch(
+      JSON.stringify({
+        data: [
+          { league: { name: 'NBA' }, homeTeam: { name: 'A' }, awayTeam: { name: 'B' } },
+          { league: { name: 'MLB' }, homeTeam: { name: 'C' }, awayTeam: { name: 'D' } },
+          { league: { name: 'ATP Tour' }, homeTeam: { name: 'E' }, awayTeam: { name: 'F' } },
+        ],
+      }),
+    );
+    render(<HookProbe />);
+
+    await waitFor(() => expect(screen.getByTestId('count').textContent).toBe('3'));
+    expect(screen.getByTestId('sports').textContent).toBe('basketball,baseball,tennis');
   });
 });

@@ -6,6 +6,7 @@ import { ArrowLeft, Clock, MapPin, Users, Calendar } from "lucide-react";
 import { useMatches } from "../hooks/useMatches";
 import { absoluteUrl } from "@/utils/siteUrl";
 import { setPageMeta } from "@/utils/seoMeta";
+import { formatKickoffLabel, formatMatchDay, formatKickoffTime } from "@/app/services/matchTime";
 
 export function MatchDetail() {
   const { id } = useParams();
@@ -124,7 +125,7 @@ export function MatchDetail() {
               )}
               {match.status === "finished" && (
                 <Badge className="bg-slate-700/50 text-slate-300 border-slate-600/50 uppercase text-sm font-bold px-4 py-2">
-                  Full Time
+                  Full Time · {match.time}
                 </Badge>
               )}
               {match.status === "upcoming" && (
@@ -137,7 +138,12 @@ export function MatchDetail() {
             </div>
             <div className="flex items-center gap-3 text-slate-400">
               <Calendar className="w-5 h-5" />
-              <span className="font-medium">{match.time}</span>
+              {/* The kickoff date is what the old header never showed: it
+                  printed `match.time`, which is a status clock ("67'", "FT")
+                  and reads as a time of day next to a calendar icon. */}
+              <span className="font-medium">
+                {formatKickoffLabel(match.kickoffAt) ?? match.time}
+              </span>
             </div>
           </div>
 
@@ -164,9 +170,13 @@ export function MatchDetail() {
                     {match.status === "upcoming" ? "-" : match.awayScore}
                   </span>
                 </div>
-                {match.minute && match.status === "live" && (
+                {/* `Match.status` folds half time into 'live'; `match.time`
+                    then carries 'HT' and the chip shows that. */}
+                {match.status === "live" && (
                   <div className="text-center mt-4">
-                    <span className="text-base text-emerald-400 font-bold bg-emerald-500/10 px-4 py-1 rounded-full">{match.minute}</span>
+                    <span className="text-base text-emerald-400 font-bold bg-emerald-500/10 px-4 py-1 rounded-full">
+                      {match.minute ?? match.time}
+                    </span>
                   </div>
                 )}
               </div>
@@ -230,6 +240,11 @@ export function MatchDetail() {
           <div className="p-16 text-center">
             <Clock className="w-20 h-20 text-slate-600 mx-auto mb-6" />
             <h3 className="text-2xl font-bold text-white mb-3">Match Upcoming</h3>
+            {match.kickoffAt && (
+              <p className="text-emerald-400 text-lg font-semibold mb-2">
+                Kickoff {formatMatchDay(match.kickoffAt)} at {formatKickoffTime(match.kickoffAt)}
+              </p>
+            )}
             <p className="text-slate-400 text-lg">Statistics will be available once the match starts</p>
           </div>
         </Card>

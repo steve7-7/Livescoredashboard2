@@ -1,7 +1,9 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { LiveMatch, liveMatches as fallbackMatches } from '@/app/data/sportsData';
 import { getAllSportsLiveMatches } from '@/app/services/allSportsApi';
-import { normalizeMatch, ApiMatch } from '@/app/services/normalizers';
+import { normalizeMatch, extractMatchArray, ApiMatch } from '@/app/services/normalizers';
+import { getLiveStreamMatches } from '@/app/services/streamApi';
+import { streamPayloadToLiveMatches } from '@/app/services/streamMatches';
 
 const POLL_INTERVAL = 30000; // Poll every 30 seconds
 const CACHE_KEY = 'scorehub_matches_cache';
@@ -38,17 +40,6 @@ function setCacheMatches(matches: LiveMatch[]) {
   }
 }
 
-/** Extract the match array from various provider response envelopes. */
-function extractMatchArray(data: unknown): unknown[] {
-  if (Array.isArray(data)) return data;
-  if (!data || typeof data !== 'object') return [];
-  const record = data as Record<string, unknown>;
-  for (const key of ['matches', 'response', 'data', 'result', 'live']) {
-    if (Array.isArray(record[key])) return record[key] as unknown[];
-  }
-  return [];
-}
-
 export function useScoreSimulator() {
   const [matches, setMatches] = useState<LiveMatch[]>(fallbackMatches);
   const [source, setSource] = useState<string>('loading');
@@ -56,18 +47,95 @@ export function useScoreSimulator() {
   const [error, setError] = useState<string | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const unavailableUntilRef = useRef(0);
+  /** Why the stream listing was unusable last time, for the demo-data notice. */
+  const streamFailureRef = useRef<string | null>(null);
+
+  /**
+   * Try the live stream listing — a different RapidAPI product with its own key
+   * and its own quota, carrying real scores and clocks.
+   *
+   * This is the ONLY gate before demo data, and it has to be reachable from
+   * every path that would otherwise show demo data. It previously ran only in
+   * the `catch`, so the commonest failure of all — the primary answering
+   * *successfully* with an empty list, or with rows that map to nothing — went
+   * straight to seeded demo data without ever asking the stream listing.
+   *
+   * Returns true when real matches were applied.
+   */
+  const applyStreamFallback = useCallback(async (): Promise<boolean> => {
+    try {
+      const streamMatches = streamPayloadToLiveMatches(await getLiveStreamMatches());
+      if (streamMatches.length > 0) {
+        setMatches(streamMatches);
+        setCacheMatches(streamMatches);
+        setSource('live-streams');
+        setError(null);
+        streamFailureRef.current = null;
+        return true;
+      }
+      streamFailureRef.current = 'it returned no matches';
+    } catch (streamError) {
+      streamFailureRef.current =
+        streamError instanceof Error ? streamError.message : String(streamError);
+      console.warn('Live stream fallback unavailable:', streamError);
+    }
+    return false;
+  }, []);
+
+  /**
+   * Seeded demo data — the last resort. Carries the reason it was reached, so
+   * the page can say *why* it is showing demo matches instead of leaving the
+   * user to guess.
+   */
+  const applyDemoMatches = useCallback((reason?: string | null) => {
+    setMatches(fallbackMatches);
+    setSource('fallback-demo');
+
+    // Name *both* upstreams. Telling the user only that the primary failed
+    // hides the actionable half: whether the stream listing was even reachable
+    // (an unset RAPIDAPI_ALLSPORTS_KEY looks identical to an outage otherwise).
+    const parts = [
+      reason,
+      streamFailureRef.current ? `stream listing: ${streamFailureRef.current}` : null,
+    ].filter(Boolean);
+
+    setError(parts.length > 0 ? `No live source available — ${parts.join('; ')}` : null);
+  }, []);
 
   const fetchLiveScores = useCallback(async () => {
     if (!LIVE_SPORTS_API_ENABLED) {
-      setMatches(getCachedMatches() || fallbackMatches);
-      setSource(getCachedMatches() ? 'cache' : 'fallback-demo');
+      // `VITE_ENABLE_LIVE_SPORTS_API=false` is an explicit operator kill switch
+      // for live fetching, so the stream listing is deliberately NOT consulted
+      // here — that would spend the stream provider's quota against the
+      // operator's wishes. Demo data is still reached silently in that case, so
+      // it is labelled as configured-off rather than as an outage.
+      const cached = getCachedMatches();
+      if (cached && cached.length > 0) {
+        setMatches(cached);
+        setSource('cache');
+        setLoading(false);
+        return;
+      }
+      applyDemoMatches('the live score provider is disabled by configuration');
       setLoading(false);
       return;
     }
 
     if (Date.now() < unavailableUntilRef.current) {
-      setMatches(getCachedMatches() || fallbackMatches);
-      setSource(getCachedMatches() ? 'cache' : 'fallback-demo');
+      const cached = getCachedMatches();
+      if (cached && cached.length > 0) {
+        setMatches(cached);
+        setSource('cache');
+        setLoading(false);
+        return;
+      }
+      // The primary is in its backoff window and there is nothing cached to
+      // serve, so this is a demo-data moment: ask the stream listing first.
+      if (await applyStreamFallback()) {
+        setLoading(false);
+        return;
+      }
+      applyDemoMatches();
       setLoading(false);
       return;
     }
@@ -143,19 +211,23 @@ export function useScoreSimulator() {
           setCacheMatches(mappedMatches);
           setSource('api-live');
           setError(null);
-        } else {
-          setMatches(fallbackMatches);
-          setSource('fallback-demo');
-          setError(null);
+        } else if (!(await applyStreamFallback())) {
+          // Rows came back but none mapped to a usable match.
+          applyDemoMatches('the live score feed returned no usable matches');
         }
-      } else {
-        // No live matches right now — normal when nothing is in play
-        setMatches(fallbackMatches);
-        setSource('fallback-demo');
-        setError(null);
+      } else if (!(await applyStreamFallback())) {
+        // A successful-but-empty primary response is the classic "quiet day"
+        // shape, but it is also what a quota-exhausted upstream returns. Ask
+        // the stream listing before concluding there is nothing to show.
+        applyDemoMatches('the live score feed returned no matches');
       }
     } catch (err: any) {
       unavailableUntilRef.current = Date.now() + POLL_INTERVAL;
+
+      // Real source before fabricated data. Attempted on *any* primary failure,
+      // not only a quota one — an unreachable host or a misconfigured key is
+      // exactly when a second real source matters.
+      if (await applyStreamFallback()) return;
 
       // Quota exceeded → try the AllSports fallback via the edge proxy (no client key)
       if (err?.quotaExceeded) {
@@ -191,9 +263,12 @@ export function useScoreSimulator() {
         setSource('cache');
         setError('Using cached data (API unavailable)');
       } else {
-        setMatches(fallbackMatches);
-        setSource('fallback-demo');
-        setError(isNetworkIssue ? null : (err?.message || 'Network error'));
+        // A network-shaped failure used to null the error out, which hid the
+        // one case an operator most needs to see: both real sources are down
+        // and this page is now showing invented scores.
+        applyDemoMatches(
+          isNetworkIssue ? null : err?.message || 'Network error',
+        );
       }
     } finally {
       setLoading(false);

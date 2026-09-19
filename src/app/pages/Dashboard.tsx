@@ -8,7 +8,7 @@ import HeroSection from '@/app/components/sports/HeroSection';
 import StatsBar from '@/app/components/sports/StatsBar';
 import QuickLinks from '@/app/components/sports/QuickLinks';
 import LiveScores from '@/app/components/sports/LiveScores';
-const UpcomingMatches = lazy(() => import('@/app/components/sports/UpcomingMatches'));
+const PredictionHistory = lazy(() => import('@/app/components/sports/PredictionHistory'));
 const TopScorers = lazy(() => import('@/app/components/sports/TopScorers'));
 const Standings = lazy(() => import('@/app/components/sports/Standings'));
 const NewsFeed = lazy(() => import('@/app/components/sports/NewsFeed'));
@@ -98,7 +98,7 @@ export function Dashboard() {
           </div>
         </div>
       </section>
-      <LiveScores matches={matches} activeSport={sport} searchQuery={searchQuery} onMatchClick={onMatchClick} />
+      <LiveScores matches={matches} activeSport={sport} searchQuery={searchQuery} onMatchClick={onMatchClick} source={source} sourceError={error} />
       <Suspense
         fallback={
           <div className="mx-auto max-w-7xl space-y-4 px-4 py-12 sm:px-6" aria-label="Loading more sports coverage">
@@ -108,7 +108,7 @@ export function Dashboard() {
           </div>
         }
       >
-        <UpcomingMatches />
+        <PredictionHistory />
         <TopScorers />
         <Standings standings={standings} />
         <TransfersFeed />

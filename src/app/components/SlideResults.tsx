@@ -741,14 +741,16 @@ export function SlideResults() {
                 <div className="flex items-start gap-3">
                   <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-premium" />
                   <div>
-                    <p className="font-bold text-foreground">Could not reach BetiGolo API</p>
+                    {/* User-facing copy only. This block used to print a cURL
+                        command and a placeholder API key to end users — a
+                        leftover from when the browser called RapidAPI directly.
+                        Provider calls now go through the Supabase edge function,
+                        so there is no key for a user to supply. */}
+                    <p className="font-bold text-foreground">Results are temporarily unavailable</p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      RapidAPI blocks CORS requests from browsers. Try using the terminal cURL command instead:
+                      We couldn&apos;t load the latest results just now. This is usually
+                      brief — try again in a moment.
                     </p>
-                    <pre className="mt-2 overflow-x-auto rounded-md bg-background-deep p-3 font-mono text-[11px] text-accent-success">{`curl --request GET \\
-  --url https://betigolo-predictions.p.rapidapi.com/sample \\
-  --header 'x-rapidapi-host: betigolo-predictions.p.rapidapi.com' \\
-  --header 'x-rapidapi-key: YOUR_RAPIDAPI_KEY'`}</pre>
                   </div>
                 </div>
               </div>

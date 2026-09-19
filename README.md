@@ -58,7 +58,36 @@ archive/                # superseded code (see archive/README.md)
 | Doc | Purpose |
 |---|---|
 | `UPGRADE_PLAN.md` | Master plan: audit findings, design direction, 6 upgrade phases, no-demolition contract |
+| `UPGRADE_IDEAS.md` | Verified upgrade menu + known defects, with effort/risk per item |
+| `PREMIUM_SECURITY.md` | How premium is granted, and the checklist to verify it — **read before touching payments** |
 | `ROADMAP.md` | Product roadmap (post-upgrade features) |
 | `CONTRIBUTING.md` | Dev workflow, conventions, branching |
 | `guidelines/Guidelines.md` | Design-system rules for UI work |
 | `PAYSTACK_*.md`, `CONTACT_FORM_*.md`, `API_RATE_LIMIT_FIX.md`, `FUNCTION_SECRET_CHECKLIST.md` | Operational runbooks |
+
+## Security
+
+- **Premium is server-authoritative.** The browser can *read* `user_plans` but never write it.
+  A pass is granted only by the `verify-payment` edge function (or the Paystack webhook), which
+  re-verifies the reference — amount, currency and ownership — against Paystack's API. Both
+  paths go through `grant_premium_for_reference()`, which claims each reference atomically so a
+  payment can never grant twice. See `PREMIUM_SECURITY.md`.
+- **The webhook has no signature bypass.** It verifies HMAC-SHA512 and, in addition, checks the
+  charged amount against the plan price. A test bypass exists for local development only and is
+  off unless explicitly enabled by environment variable.
+- **No provider keys reach the browser.** RapidAPI keys live in edge-function secrets; the
+  Supabase anon key and Paystack *public* key are public by design. CI scans the built bundle
+  for secret-like values and fails the build if any appear.
+- ⚠️ **`.env` is still tracked in git** (despite `.gitignore`). It currently holds only
+  public-by-design keys, but it is a trap for the next person who adds a real secret. Run
+  `git rm --cached .env` once you have confirmed your Vercel/host env vars are set — and never
+  put a secret key in a `VITE_*` variable.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every push and pull request:
+`npm ci` → `typecheck` → `test` → `build` → bundle budget + secret scan → dist asset checks.
+
+`vite build` does **not** type-check, so run `npm run typecheck` locally too (or let CI do it).
+The bundle budget (default 260 kB gzip for the largest chunk) and the secret scan live in
+`scripts/check-bundle-budget.mjs` and can be run by hand after a build.

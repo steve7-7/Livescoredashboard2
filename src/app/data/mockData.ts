@@ -16,7 +16,7 @@ export interface PredictionOdds {
 
 export interface Match {
   id: string;
-  sport: 'football' | 'basketball' | 'cricket';
+  sport: 'football' | 'basketball' | 'cricket' | 'soccer' | 'baseball' | 'tennis';
   homeTeam: string;
   awayTeam: string;
   homeScore: number;
@@ -25,6 +25,8 @@ export interface Match {
   time: string;
   league: string;
   minute?: string;
+  /** Kickoff instant (ISO) when the provider supplied one. */
+  kickoffAt?: string;
   prediction?: PredictionOdds;
 }
 

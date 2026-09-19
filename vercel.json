@@ -114,7 +114,7 @@
       "destination": "/webhook/index.html"
     },
     {
-      "source": "/((?!api/).*)",
+      "source": "/((?!api/|_vercel/).*)",
       "destination": "/index.html"
     }
   ],

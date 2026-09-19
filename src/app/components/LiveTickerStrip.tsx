@@ -48,7 +48,7 @@ function formatKickoffTime(raw?: string): string | null {
 
 /**
  * Short date for a finished fixture with no score, e.g. `Mar 18`.
- * Mirrors the history-row convention in `UpcomingMatches.tsx`.
+ * Mirrors the history-row convention in `PredictionHistory.tsx`.
  */
 function formatHistoryDate(raw?: string): string | null {
   if (!raw) return null;

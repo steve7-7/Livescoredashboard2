@@ -20,6 +20,8 @@ export function PremiumUpgrade() {
   const [scriptLoaded, setScriptLoaded] = useState(false);
   const [scriptError, setScriptError] = useState<string | null>(null);
   const [paymentSuccess, setPaymentSuccess] = useState<any>(null);
+  const [activationError, setActivationError] = useState<{ reference: string; message: string } | null>(null);
+  const [activating, setActivating] = useState(false);
   const [customPhone, setCustomPhone] = useState('+254701234567');
 
   useEffect(() => {
@@ -112,6 +114,14 @@ export function PremiumUpgrade() {
   }
 
   const handlePaystackCheckout = () => {
+    // Require a signed-in user: entitlement is attached to an account, so
+    // taking payment from a signed-out visitor would take money without being
+    // able to deliver the pass.
+    if (!user) {
+      alert('Please sign in first — your pass is linked to your account.');
+      return;
+    }
+
     if (!window.PaystackPop) {
       console.error('PaystackPop not available. Script may be blocked or not loaded.');
       if (scriptError) {
@@ -138,19 +148,37 @@ export function PremiumUpgrade() {
         currency: PLAN.code,
         ref: 'FP_DAY_' + Math.floor(Math.random() * 1000000000 + 1),
         metadata: {
+          // Read by verify-payment and the Paystack webhook to attribute the
+          // charge to an account.
+          user_id: user?.id,
+          plan_name: 'Premium Daily Pass',
           custom_fields: [
             { display_name: 'Member Name', variable_name: 'member_name', value: user?.name || 'ScoreHub Member' },
             { display_name: 'Mobile Number', variable_name: 'mobile_number', value: customPhone },
             { display_name: 'Plan', variable_name: 'plan', value: 'Daily Premium Pass' },
           ],
         },
-        callback: (response: any) => {
-          console.log('✓ Payment successful, reference:', response.reference);
-          setPaymentSuccess(response);
+        callback: async (response: any) => {
+          const reference: string = response?.reference || response?.ref || '';
           setLoadingPaystack(false);
-          upgrade(response.reference || response.ref || 'paystack-unknown').catch(err => {
-            console.error('Failed to save plan to Supabase:', err);
-          });
+          setActivationError(null);
+          // The server round-trip takes a moment; without this the user sees
+          // nothing happen right after paying, which reads as a failed payment.
+          setActivating(true);
+
+          // Premium is granted by the server, which re-verifies the payment with
+          // Paystack. Only report success once that confirmation comes back.
+          try {
+            await upgrade(reference);
+            setPaymentSuccess({ ...response, reference });
+          } catch (err) {
+            const message = err instanceof Error
+              ? err.message
+              : 'We could not activate your pass.';
+            setActivationError({ reference, message });
+          } finally {
+            setActivating(false);
+          }
         },
         onClose: () => {
           console.log('Payment popup closed by user');
@@ -172,19 +200,28 @@ export function PremiumUpgrade() {
     }
   };
 
-  const simulateSuccess = async () => {
-    const mockResponse = {
-      reference: 'FP_DAY_SIM_' + Math.floor(Math.random() * 1000000000 + 1),
-      status: 'success',
-      message: 'Approved Simulator Transaction',
-      transaction: '1234567890',
-    };
+  /**
+   * Dev-only probe for the activation path: send a reference Paystack cannot
+   * verify. The server must refuse it — a success here means payment
+   * verification is broken and premium can be obtained for free.
+   */
+  const probeRejectionPath = async () => {
+    const fakeReference = 'FP_DAY_FAKE_' + Math.floor(Math.random() * 1000000000 + 1);
+    setActivationError(null);
+    setPaymentSuccess(null);
+
     try {
-      await upgrade(mockResponse.reference);
+      await upgrade(fakeReference);
+      setActivationError({
+        reference: fakeReference,
+        message: 'SECURITY PROBLEM: the server accepted an unverifiable reference. Payment verification is not working.',
+      });
     } catch (err) {
-      console.error('Failed to save plan to Supabase:', err);
+      setActivationError({
+        reference: fakeReference,
+        message: `Correctly rejected: ${err instanceof Error ? err.message : 'unknown error'}`,
+      });
     }
-    setPaymentSuccess(mockResponse);
   };
 
   return (
@@ -310,6 +347,49 @@ export function PremiumUpgrade() {
             </div>
 
             <div className="space-y-2.5 pt-1">
+              {activating && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="p-3 bg-slate-800/60 border border-slate-700 rounded-lg flex items-center gap-2"
+                >
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin text-emerald-400" />
+                  <p className="text-xs text-slate-300">
+                    Confirming your payment… please don&apos;t close this page.
+                  </p>
+                </div>
+              )}
+
+              {activationError && (
+                <div
+                  role="alert"
+                  className="p-3 bg-red-900/20 border border-red-800 rounded-lg space-y-1"
+                >
+                  <p className="text-xs text-red-200 font-semibold">
+                    We could not activate your pass
+                  </p>
+                  <p className="text-xs text-red-200/90">{activationError.message}</p>
+                  {activationError.reference && (
+                    <p className="text-[11px] font-mono text-red-200/80 break-all">
+                      Reference: {activationError.reference}
+                    </p>
+                  )}
+                  <p className="text-[11px] text-red-200/70">
+                    Keep this reference and contact support — if you were charged, your
+                    payment can still be credited.
+                  </p>
+                </div>
+              )}
+
+              {!user && (
+                <div className="p-3 bg-slate-800/60 border border-slate-700 rounded-lg">
+                  <p className="text-xs text-slate-300">
+                    <span className="font-semibold">Sign in to continue.</span> Your pass is
+                    linked to your account so it follows you across devices.
+                  </p>
+                </div>
+              )}
+
               {scriptError && (
                 <div className="p-3 bg-amber-900/20 border border-amber-800 rounded-lg">
                   <p className="text-xs text-amber-200">
@@ -324,9 +404,11 @@ export function PremiumUpgrade() {
                 variant="premium"
                 className="w-full text-base h-12 flex items-center justify-center gap-2 shadow-lg hover:shadow-xl hover:shadow-emerald-500/20 transition-all font-bold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 disabled:opacity-50 disabled:cursor-not-allowed"
                 onClick={handlePaystackCheckout}
-                disabled={loadingPaystack}
+                disabled={loadingPaystack || activating || !user}
               >
-                {loadingPaystack ? (
+                {activating ? (
+                  <><RefreshCw className="w-5 h-5 animate-spin" /> Confirming payment...</>
+                ) : loadingPaystack ? (
                   <><RefreshCw className="w-5 h-5 animate-spin" /> Processing...</>
                 ) : !scriptLoaded && !scriptError ? (
                   <><RefreshCw className="w-5 h-5 animate-spin" /> Loading Gateway...</>
@@ -335,13 +417,18 @@ export function PremiumUpgrade() {
                 )}
               </Button>
 
-              <button
-                type="button"
-                onClick={simulateSuccess}
-                className="w-full text-center text-[11px] text-slate-500 underline-offset-2 hover:text-emerald-400 hover:underline"
-              >
-                Simulate a successful payment (testing)
-              </button>
+              {/* Dev-only. There is deliberately no user-facing way to grant a
+                  pass: entitlement is written by the server after Paystack
+                  verification (see supabase/functions/verify-payment). */}
+              {import.meta.env.DEV && (
+                <button
+                  type="button"
+                  onClick={probeRejectionPath}
+                  className="w-full text-center text-[11px] text-slate-500 underline-offset-2 hover:text-amber-400 hover:underline"
+                >
+                  Dev only: send an unverifiable reference (must be rejected)
+                </button>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -414,7 +501,7 @@ export function PremiumUpgrade() {
       </div>
 
       {/* Refer & earn promo */}
-      <div className="mt-2 rounded-2xl border border-emerald-500/25 bg-gradient-to-r from-emerald-500/10 via-slate-800/60 to-[#00d4ff]/10 p-4 sm:p-5">
+      <div className="mt-2 rounded-2xl border border-emerald-500/25 bg-gradient-to-r from-emerald-500/10 via-slate-800/60 to-accent/10 p-4 sm:p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">

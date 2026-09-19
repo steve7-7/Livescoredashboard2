@@ -3,6 +3,7 @@
 // Pure functions: no side effects, no console logging, unit-testable.
 
 import { LiveMatch, NewsArticle } from '@/app/data/sportsData';
+import { formatKickoffTime, formatMinute, toIsoTimestamp } from './matchTime';
 
 // ─── Matches ────────────────────────────────────────────────────────────────
 
@@ -20,6 +21,14 @@ export interface ApiMatch {
   country?: unknown;
   state?: Record<string, unknown> | null;
   status?: unknown;
+  date?: unknown;
+  kickoff?: unknown;
+  kickoffAt?: unknown;
+  start_time?: unknown;
+  startTimestamp?: unknown;
+  startTime?: unknown;
+  utcDate?: unknown;
+  match_date?: unknown;
   match_status?: string;
   time?: string;
   match_time?: string;
@@ -115,6 +124,19 @@ function readScores(match: ApiMatch): { homeScore: number; awayScore: number } {
   };
 }
 
+/**
+ * Which lifecycle state a raw payload describes.
+ *
+ * Two bugs lived here:
+ *
+ *  1. Anything unrecognised fell through to `'live'`, and providers describe a
+ *     fixture that has not kicked off as "Not Started" / "NS" / "Scheduled".
+ *     Those matches were badged Live with a `0'` clock.
+ *  2. The finished check used `raw.includes('ft')`, which is a substring rather
+ *     than a word test.
+ *
+ * Matching is now word-bounded, and the scheduled case is explicit.
+ */
 function readStatus(match: ApiMatch): LiveMatch['status'] {
   const state = asRecord(match.state);
   let raw = '';
@@ -123,33 +145,118 @@ function readStatus(match: ApiMatch): LiveMatch['status'] {
   } else if (match.status && typeof match.status === 'object') {
     const status = match.status as Record<string, unknown>;
     const type = String(status.type ?? status.description ?? status.status ?? '').toLowerCase();
-    if (status.finished || type.includes('finished') || type.includes('final') || type === 'ended') raw = 'finished';
-    else if (status.ongoing || status.started || type.includes('inprogress') || type.includes('live') || type.includes('halftime')) raw = 'live';
-    else raw = type;
+    // Explicit flags beat the free-text description: they are unambiguous.
+    if (status.finished) return 'final';
+    if (status.ongoing || status.started || status.live) return 'live';
+    raw = type;
   } else {
-    raw = String(match.status ?? match.match_status ?? 'live').toLowerCase();
+    raw = String(match.status ?? match.match_status ?? '').toLowerCase();
   }
 
-  if (raw.includes('finished') || raw.includes('final') || raw.includes('ft') || raw.includes('ended')) return 'final';
-  if (raw.includes('half time') || raw.includes('halftime') || raw.includes('ht')) return 'halftime';
+  // Checked before "live" so "Full Time" is not caught by a looser rule.
+  if (/\b(finished|final|ended|full[\s-]?time|ft|aet|after[\s-]?pen)\b/.test(raw)) return 'final';
+  if (/\b(half[\s-]?time|halftime|ht|interval|break)\b/.test(raw)) return 'halftime';
+  if (
+    /\b(not[\s-]?started|scheduled|upcoming|pre[\s-]?match|tbd|ns|postponed|cancelled|canceled|abandoned|delayed|suspended)\b/.test(
+      raw,
+    )
+  ) {
+    return 'scheduled';
+  }
+
+  // No status information at all: assume in play, which is the historical
+  // behaviour and the safer assumption for a feed built around live scores.
   return 'live';
 }
 
-function readTime(match: ApiMatch, status: LiveMatch['status']): string {
+/**
+ * Elapsed minute, but only while a match is actually in play.
+ *
+ * Returns undefined for `0` — "not started" and "no clock" both surface as a
+ * zero, and rendering a confident `0'` was the visible symptom of the
+ * scheduled-matches-labelled-live bug.
+ */
+function readMinute(match: ApiMatch, status: LiveMatch['status']): string | undefined {
+  if (status === 'final' || status === 'scheduled') return undefined;
+  if (status === 'halftime') return undefined;
+
   const state = asRecord(match.state);
-  const clock = state?.clock;
-  if (clock !== null && clock !== undefined && clock !== '') return `${clock}'`;
-  if (status === 'final') return 'FT';
+  const fromClock = formatMinute(state?.clock);
+  if (fromClock) return fromClock;
+
   const statusObj = asRecord(match.status);
   const liveTime = asRecord(statusObj?.liveTime);
-  if (typeof liveTime?.short === 'string') return liveTime.short;
-  if (typeof liveTime?.long === 'string') return `${String(liveTime.long).split(':')[0]}'`;
+  if (typeof liveTime?.short === 'string') {
+    // `liveTime.short` is already a display label ("67'", "90+3'").
+    return formatMinute(liveTime.short) ?? liveTime.short;
+  }
 
   const timeObject = asRecord(match.time);
-  if (timeObject?.minute !== undefined) return `${String(timeObject.minute)}'`;
-  if (typeof timeObject?.short === 'string') return timeObject.short;
+  return formatMinute(timeObject?.minute ?? match.minute ?? match.elapsed);
+}
 
-  return String(match.time ?? match.match_time ?? match.minute ?? match.elapsed ?? 'LIVE');
+/** Kickoff instant, from whichever field the provider chose to populate. */
+function readKickoffAt(match: ApiMatch): string | undefined {
+  const state = asRecord(match.state);
+
+  const candidates = [
+    match.date,
+    match.kickoff,
+    match.kickoffAt,
+    match.start_time,
+    match.startTimestamp,
+    match.startTime,
+    match.utcDate,
+    match.match_date,
+    state?.startTimestamp,
+  ];
+
+  for (const candidate of candidates) {
+    const iso = toIsoTimestamp(candidate);
+    if (iso) return iso;
+  }
+  return undefined;
+}
+
+/**
+ * The card's time slot, chosen by status rather than by which field happens to
+ * be populated.
+ *
+ * The old implementation tested `state.clock` *first*, so a finished match
+ * carrying `clock: 90` displayed `90'` instead of `FT`, and a fixture that had
+ * not started displayed `0'`. Status now decides.
+ */
+function readTime(
+  match: ApiMatch,
+  status: LiveMatch['status'],
+  minute: string | undefined,
+  kickoffAt: string | undefined,
+): string {
+  if (status === 'final') return 'FT';
+  if (status === 'halftime') return 'HT';
+
+  if (status === 'scheduled') {
+    return formatKickoffTime(kickoffAt) ?? 'TBD';
+  }
+
+  if (minute) return minute;
+
+  // Period clocks that are not elapsable minutes (NFL "Q3 8:42", MLB "Top 7th",
+  // tennis "Set 2") come through as display strings.
+  const state = asRecord(match.state);
+  if (typeof state?.clock === 'string' && state.clock.trim()) return state.clock.trim();
+
+  const statusObj = asRecord(match.status);
+  const liveTime = asRecord(statusObj?.liveTime);
+  if (typeof liveTime?.short === 'string' && liveTime.short.trim()) return liveTime.short.trim();
+
+  const timeObject = asRecord(match.time);
+  if (typeof timeObject?.short === 'string' && timeObject.short.trim()) return timeObject.short.trim();
+
+  const fallback = match.time ?? match.match_time;
+  if (typeof fallback === 'string' && fallback.trim()) return fallback.trim();
+
+  return 'LIVE';
 }
 
 const TEAM_COLORS = [
@@ -166,6 +273,24 @@ export function generateColorForTeam(teamName: string): string {
     hash = teamName.charCodeAt(i) + ((hash << 5) - hash);
   }
   return TEAM_COLORS[Math.abs(hash) % TEAM_COLORS.length];
+}
+
+/**
+ * Extract the match array from the various provider response envelopes.
+ *
+ * Lives here, not in the live-scores hook, because the match-detail route needs
+ * the identical unwrapping. It previously had its own three bespoke transforms
+ * that recognised none of the real envelopes (`{ data: [...] }` among them), so
+ * `/match/:id` silently fell back to demo data for every match.
+ */
+export function extractMatchArray(data: unknown): unknown[] {
+  if (Array.isArray(data)) return data;
+  if (!data || typeof data !== 'object') return [];
+  const record = data as Record<string, unknown>;
+  for (const key of ['matches', 'response', 'data', 'result', 'live', 'events']) {
+    if (Array.isArray(record[key])) return record[key] as unknown[];
+  }
+  return [];
 }
 
 /** Deterministic fallback numeric id when the payload has none (stable React keys). */
@@ -187,6 +312,8 @@ export function normalizeMatch(match: ApiMatch): LiveMatch | null {
     const league = readLeague(match);
     const status = readStatus(match);
     const { homeScore, awayScore } = readScores(match);
+    const minute = readMinute(match, status);
+    const kickoffAt = readKickoffAt(match);
 
     const country = asRecord(match.country);
 
@@ -201,8 +328,10 @@ export function normalizeMatch(match: ApiMatch): LiveMatch | null {
       awayTeam,
       homeScore,
       awayScore,
-      time: readTime(match, status),
+      time: readTime(match, status, minute, kickoffAt),
       status,
+      minute,
+      kickoffAt,
       homeColor: match.home_color ?? match.homeColor ?? generateColorForTeam(homeTeam),
       awayColor: match.away_color ?? match.awayColor ?? generateColorForTeam(awayTeam),
       homeAbbr: homeTeam.slice(0, 3).toUpperCase(),
