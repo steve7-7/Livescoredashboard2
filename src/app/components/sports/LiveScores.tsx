@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Filter, ArrowUpDown } from 'lucide-react';
+import { Filter, ArrowUpDown, Radio } from 'lucide-react';
 import { LiveMatch, Sport } from '@/app/data/sportsData';
 import LiveScoreCard from './LiveScoreCard';
 import { useFavoriteTeams } from '@/app/hooks/useFavoriteTeams';
@@ -10,12 +10,39 @@ interface LiveScoresProps {
   activeSport: Sport;
   searchQuery: string;
   onMatchClick: (match: LiveMatch) => void;
+  /**
+   * Where these matches came from (`useScoreSimulator().source`). Shown as a
+   * badge whenever the feed is *not* the primary live API, so a rate-limited
+   * primary that fell back to the stream listing — or to demo data — is visible
+   * rather than silently passed off as live scores.
+   */
+  source?: string;
 }
+
+/** Badge copy for each non-primary source. `api-live` shows nothing. */
+const SOURCE_NOTES: Record<string, { label: string; tone: string }> = {
+  'live-streams': {
+    label: 'Live scores unavailable — showing matches from the live stream listing',
+    tone: 'border-accent/30 bg-accent/10 text-accent',
+  },
+  'allsports-api': {
+    label: 'Live via backup provider',
+    tone: 'border-accent/30 bg-accent/10 text-accent',
+  },
+  cache: {
+    label: 'Cached data — live feed unreachable',
+    tone: 'border-white/10 bg-white/5 text-text-secondary',
+  },
+  'fallback-demo': {
+    label: 'Demo data — no live source available',
+    tone: 'border-yellow-500/30 bg-yellow-500/10 text-yellow-400',
+  },
+};
 
 type SortOption = 'default' | 'league' | 'status';
 type StatusFilter = 'all' | 'live' | 'halftime' | 'final' | 'scheduled';
 
-const LiveScores: React.FC<LiveScoresProps> = ({ matches, activeSport, searchQuery, onMatchClick }) => {
+const LiveScores: React.FC<LiveScoresProps> = ({ matches, activeSport, searchQuery, onMatchClick, source }) => {
   const [sortBy, setSortBy] = useState<SortOption>('default');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
@@ -27,6 +54,8 @@ const LiveScores: React.FC<LiveScoresProps> = ({ matches, activeSport, searchQue
   const toggleFavorite = (match: LiveMatch) => {
     replaceFavorites(nextFavoritesForMatch(favorites, match));
   };
+
+  const sourceNote = source && source !== 'api-live' ? SOURCE_NOTES[source] : undefined;
 
   const filteredMatches = useMemo(() => {
     let result = [...matches];
@@ -83,6 +112,15 @@ const LiveScores: React.FC<LiveScoresProps> = ({ matches, activeSport, searchQue
               Live Scores
             </h2>
             <p className="mt-1 text-sm text-text-secondary">{filteredMatches.length} matches found</p>
+            {sourceNote && (
+              <p
+                role="status"
+                className={`mt-2 inline-flex items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-semibold ${sourceNote.tone}`}
+              >
+                <Radio className="h-3 w-3 shrink-0" />
+                {sourceNote.label}
+              </p>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">

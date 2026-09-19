@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { LiveMatch, liveMatches as fallbackMatches } from '@/app/data/sportsData';
 import { getAllSportsLiveMatches } from '@/app/services/allSportsApi';
 import { normalizeMatch, extractMatchArray, ApiMatch } from '@/app/services/normalizers';
+import { getLiveStreamMatches } from '@/app/services/streamApi';
+import { streamPayloadToLiveMatches } from '@/app/services/streamMatches';
 
 const POLL_INTERVAL = 30000; // Poll every 30 seconds
 const CACHE_KEY = 'scorehub_matches_cache';
@@ -145,6 +147,25 @@ export function useScoreSimulator() {
       }
     } catch (err: any) {
       unavailableUntilRef.current = Date.now() + POLL_INTERVAL;
+
+      // Before falling back to anything fabricated, try the live *stream*
+      // listing: a different RapidAPI product with its own key and its own
+      // quota. It carries real scores and clocks, so a rate-limited primary
+      // feed no longer means a page of demo data. This is attempted on *any*
+      // primary failure, not only a quota one — an unreachable host or a
+      // misconfigured key is exactly when a second real source matters.
+      try {
+        const streamMatches = streamPayloadToLiveMatches(await getLiveStreamMatches());
+        if (streamMatches.length > 0) {
+          setMatches(streamMatches);
+          setCacheMatches(streamMatches);
+          setSource('live-streams');
+          setError(null);
+          return;
+        }
+      } catch (streamError) {
+        console.warn('Live stream fallback unavailable:', streamError);
+      }
 
       // Quota exceeded → try the AllSports fallback via the edge proxy (no client key)
       if (err?.quotaExceeded) {

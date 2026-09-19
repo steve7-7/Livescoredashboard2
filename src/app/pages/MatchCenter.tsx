@@ -37,7 +37,7 @@ import { useMatchModal } from '@/app/components/sports/AppLayout';
  * The page header carries its own container for the same reason.
  */
 export function MatchCenter() {
-  const { matches } = useScoreSimulator();
+  const { matches, source } = useScoreSimulator();
   const { sport, searchQuery } = useSportFilter();
   const { onMatchClick } = useMatchModal();
   const { setFeed } = useAlerts();
@@ -65,6 +65,7 @@ export function MatchCenter() {
         activeSport={sport}
         searchQuery={searchQuery}
         onMatchClick={onMatchClick}
+        source={source}
       />
 
       <UpcomingFixtures activeSport={sport} searchQuery={searchQuery} />
