@@ -1,0 +1,186 @@
+import React from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { fetchEspnMatches } from '@/app/services/espnMatches';
+import { LiveMatch } from '@/app/data/sportsData';
+import HighlightsPage from './HighlightsPage';
+
+vi.mock('@/app/services/espnMatches', () => ({
+  fetchEspnMatches: vi.fn(),
+}));
+
+vi.mock('@/app/services/espnVideos', () => ({
+  fetchEspnVideoHighlights: vi.fn(async () => []),
+}));
+
+const fetchEspnMock = vi.mocked(fetchEspnMatches);
+
+function live(overrides: Partial<LiveMatch> = {}): LiveMatch {
+  return {
+    id: 101,
+    sport: 'soccer',
+    league: 'Premier League',
+    homeTeam: 'Arsenal',
+    awayTeam: 'Chelsea',
+    homeScore: 2,
+    awayScore: 1,
+    time: 'FT',
+    status: 'final',
+    kickoffAt: '2026-09-20T16:30:00.000Z',
+    homeColor: '#EF0107',
+    awayColor: '#034694',
+    homeAbbr: 'ARS',
+    awayAbbr: 'CHE',
+    espnEventId: '401879276',
+    espnLeagueSlug: 'soccer/eng.1',
+    ...overrides,
+  };
+}
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+});
+
+describe('HighlightsPage ESPN finals', () => {
+  it('merges provider videos into matching ESPN finals and lists ESPN-only finals too', async () => {
+    fetchEspnMock.mockResolvedValue({
+      matches: [
+        live(),
+        live({
+          id: 102,
+          homeTeam: 'Manchester City',
+          awayTeam: 'Liverpool',
+          homeScore: 3,
+          awayScore: 2,
+          homeAbbr: 'MCI',
+          awayAbbr: 'LIV',
+          espnEventId: '401879277',
+        }),
+      ],
+      leaguesServed: 1,
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse({
+          success: true,
+          matches: [
+            {
+              id: 'provider-1',
+              homeTeam: 'Arsenal',
+              awayTeam: 'Chelsea',
+              league: 'Premier League',
+              videos: [
+                {
+                  title: 'Full Match Highlights',
+                  url: 'https://www.youtube.com/watch?v=arsenal-chelsea',
+                  duration: '6:12',
+                },
+              ],
+            },
+          ],
+        }),
+      ),
+    );
+
+    render(<HighlightsPage />);
+
+    // Both finals show under the default "All finished" tab…
+    const arsenalHeading = await screen.findByText(/Arsenal/, { selector: 'div' });
+    expect(arsenalHeading.textContent).toMatch(/Chelsea/);
+    expect(screen.getByText(/Manchester City/)).toBeTruthy();
+
+    // …the provider video attached to the matching ESPN card plays inline…
+    const playButton = screen.getByRole('button', {
+      name: /Play Full Match Highlights for Arsenal versus Chelsea/i,
+    });
+    fireEvent.click(playButton);
+    const dialog = await screen.findByRole('dialog');
+    const frame = within(dialog).getByTitle('Full Match Highlights') as HTMLIFrameElement;
+    expect(frame.tagName).toBe('IFRAME');
+    expect(frame.getAttribute('src')).toBe('https://www.youtube.com/embed/arsenal-chelsea');
+    fireEvent.click(screen.getByRole('button', { name: /Close highlights player/i }));
+
+    // …and the "With video" tab narrows to just the playable card.
+    fireEvent.click(screen.getByRole('button', { name: /^With video$/ }));
+    expect(screen.queryByText(/Manchester City/)).toBeNull();
+    expect(screen.getByText(/Arsenal/)).toBeTruthy();
+  });
+
+  it('resolves ESPN-only finals on demand and plays them in the same player', async () => {
+    fetchEspnMock.mockResolvedValue({
+      matches: [
+        live({
+          id: 102,
+          homeTeam: 'Manchester City',
+          awayTeam: 'Liverpool',
+          homeScore: 3,
+          awayScore: 2,
+          espnEventId: '401879277',
+        }),
+      ],
+      leaguesServed: 1,
+    });
+    const seen: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        seen.push(url);
+        if (url.includes('/highlights/finished')) {
+          return jsonResponse({ success: true, matches: [] });
+        }
+        return jsonResponse({
+          success: true,
+          highlights: [
+            { title: 'City vs Liverpool Highlights', url: 'https://youtu.be/city-liv' },
+          ],
+        });
+      }),
+    );
+
+    render(<HighlightsPage />);
+
+    const findButton = await screen.findByRole('button', { name: /Find match highlights/i });
+    fireEvent.click(findButton);
+
+    const dialog = await screen.findByRole('dialog');
+    const frame = within(dialog).getByTitle('City vs Liverpool Highlights') as HTMLIFrameElement;
+    expect(frame.getAttribute('src')).toBe('https://www.youtube.com/embed/city-liv');
+
+    const lookup = seen.find((u) => u.includes('/highlights/espn-'));
+    expect(lookup).toBeTruthy();
+    expect(lookup!).toContain('home=Manchester+City');
+    expect(lookup!).toContain('away=Liverpool');
+  });
+
+  it('marks the card when the provider has no clips yet', async () => {
+    fetchEspnMock.mockResolvedValue({ matches: [live()], leaguesServed: 1 });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('/highlights/finished')) {
+          return jsonResponse({ success: true, matches: [] });
+        }
+        return jsonResponse({ success: true, highlights: [] });
+      }),
+    );
+
+    render(<HighlightsPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Find match highlights/i }));
+    expect(
+      await screen.findByText(/No highlights found for this match yet/i),
+    ).toBeTruthy();
+  });
+});
