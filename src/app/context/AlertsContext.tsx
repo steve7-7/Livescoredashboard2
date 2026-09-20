@@ -3,6 +3,7 @@ import { LiveMatch } from '@/app/data/sportsData';
 import { MatchAlert } from '@/app/services/matchAlerts';
 import { useMatchAlerts } from '@/app/hooks/useMatchAlerts';
 import { useFavoriteTeams } from '@/app/hooks/useFavoriteTeams';
+import { PushPermission, usePushNotifications } from '@/app/hooks/usePushNotifications';
 
 interface AlertsContextValue {
   alerts: MatchAlert[];
@@ -11,6 +12,13 @@ interface AlertsContextValue {
   clearAlerts: () => void;
   /** Push the latest live-match snapshot; alerts are derived from changes. */
   setFeed: (matches: LiveMatch[]) => void;
+  /** Background browser notifications for new alerts (opt-in). */
+  push: {
+    supported: boolean;
+    permission: PushPermission;
+    enabled: boolean;
+    setEnabled: (next: boolean) => Promise<void>;
+  };
 }
 
 const AlertsContext = createContext<AlertsContextValue | null>(null);
@@ -23,14 +31,31 @@ const AlertsContext = createContext<AlertsContextValue | null>(null);
 export function AlertsProvider({ children }: { children: React.ReactNode }) {
   const [feed, setFeedState] = useState<LiveMatch[]>([]);
   const { favorites } = useFavoriteTeams();
-  const { alerts, unread, markAllRead, clearAlerts } = useMatchAlerts(feed, favorites);
+  const push = usePushNotifications();
+  const { alerts, unread, markAllRead, clearAlerts } = useMatchAlerts(feed, favorites, {
+    onAlerts: (batch) => push.notify(batch),
+  });
 
   const setFeed = useCallback((matches: LiveMatch[]) => {
     setFeedState(matches);
   }, []);
 
   return (
-    <AlertsContext.Provider value={{ alerts, unread, markAllRead, clearAlerts, setFeed }}>
+    <AlertsContext.Provider
+      value={{
+        alerts,
+        unread,
+        markAllRead,
+        clearAlerts,
+        setFeed,
+        push: {
+          supported: push.supported,
+          permission: push.permission,
+          enabled: push.enabled,
+          setEnabled: push.setEnabled,
+        },
+      }}
+    >
       {children}
     </AlertsContext.Provider>
   );

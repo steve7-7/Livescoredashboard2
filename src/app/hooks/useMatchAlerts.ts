@@ -27,8 +27,16 @@ function persist(alerts: MatchAlert[]) {
  * and pushes alerts (match live / goal / full time). Alerts persist across
  * sessions in localStorage.
  */
-export function useMatchAlerts(matches: LiveMatch[], favorites: string[]) {
+export interface UseMatchAlertsOptions {
+  /** Called with each newly derived batch (e.g. to raise push notifications). */
+  onAlerts?: (alerts: MatchAlert[]) => void;
+}
+
+export function useMatchAlerts(matches: LiveMatch[], favorites: string[], opts?: UseMatchAlertsOptions) {
   const prevRef = useRef<LiveMatch[]>([]);
+  // Ref, not dep: the callback must stay fresh without re-running detection.
+  const onAlertsRef = useRef<UseMatchAlertsOptions['onAlerts']>(undefined);
+  onAlertsRef.current = opts?.onAlerts;
   const [alerts, setAlerts] = useState<MatchAlert[]>(loadAlerts);
   const [unread, setUnread] = useState<number>(() => loadAlerts().filter((a) => !a.read).length);
 
@@ -36,6 +44,7 @@ export function useMatchAlerts(matches: LiveMatch[], favorites: string[]) {
     const next = deriveMatchAlerts(prevRef.current, matches, favorites);
     prevRef.current = matches;
     if (next.length === 0) return;
+    onAlertsRef.current?.(next);
 
     setAlerts((existing) => {
       const merged = [...next, ...existing].slice(0, MAX_ALERTS);

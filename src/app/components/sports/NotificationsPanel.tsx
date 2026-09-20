@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bell, Radio, Goal, Flag, CheckCheck, Trash2, Star } from 'lucide-react';
+import { Bell, BellRing, Radio, Goal, Flag, CheckCheck, Trash2, Star } from 'lucide-react';
 import { useAlerts } from '@/app/context/AlertsContext';
 import { formatAlertTime, MatchAlert } from '@/app/services/matchAlerts';
 
@@ -14,7 +14,7 @@ const TYPE_ICON: Record<MatchAlert['type'], React.ReactNode> = {
  * Renders inside the header; consumes the app-wide AlertsContext.
  */
 const NotificationsPanel: React.FC = () => {
-  const { alerts, unread, markAllRead, clearAlerts } = useAlerts();
+  const { alerts, unread, markAllRead, clearAlerts, push } = useAlerts();
   const [open, setOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -79,6 +79,35 @@ const NotificationsPanel: React.FC = () => {
               )}
             </div>
           </div>
+
+          {push.supported && (
+            <div className="flex items-center justify-between gap-3 border-b border-white/5 px-4 py-2.5">
+              <span className="flex items-center gap-2 text-xs text-gray-400">
+                <BellRing className="h-3.5 w-3.5" />
+                Background alerts
+              </span>
+              {push.permission === 'denied' ? (
+                <span className="text-[11px] text-gray-500">Blocked in browser settings</span>
+              ) : (
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={push.enabled}
+                  aria-label="Background browser notifications"
+                  onClick={() => push.setEnabled(!push.enabled)}
+                  className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${
+                    push.enabled ? 'bg-accent' : 'bg-white/10'
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                      push.enabled ? 'translate-x-4' : 'translate-x-0.5'
+                    }`}
+                  />
+                </button>
+              )}
+            </div>
+          )}
 
           {alerts.length === 0 ? (
             <div className="px-5 py-10 text-center">
