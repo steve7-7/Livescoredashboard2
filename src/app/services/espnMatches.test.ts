@@ -3,7 +3,9 @@ import {
   ESPN_MATCH_LEAGUES,
   clearEspnMatchesCache,
   espnEventToLiveMatch,
+  espnEventToUpcomingMatch,
   fetchEspnMatches,
+  fetchEspnUpcomingMatches,
   type EspnMatchLeague,
 } from './espnMatches';
 
@@ -224,6 +226,177 @@ describe('fetchEspnMatches', () => {
   it('covers every app sport except tennis', () => {
     const sports = new Set(ESPN_MATCH_LEAGUES.map((l) => l.sport));
     expect(sports).toEqual(new Set(['soccer', 'basketball', 'football', 'baseball']));
-    expect(ESPN_MATCH_LEAGUES.length).toBeGreaterThan(10);
+    expect(ESPN_MATCH_LEAGUES.length).toBe(24);
+  });
+
+  it('includes the expanded league set', () => {
+    const slugs = new Set(ESPN_MATCH_LEAGUES.map((l) => l.slug));
+    for (const slug of [
+      'soccer/sco.1',
+      'soccer/bel.1',
+      'soccer/tur.1',
+      'soccer/arg.1',
+      'soccer/jpn.1',
+      'soccer/aus.1',
+      'soccer/rsa.1',
+      'soccer/uefa.europa.conf',
+      'basketball/wnba',
+    ]) {
+      expect(slugs.has(slug)).toBe(true);
+    }
+  });
+
+  it('drops far-future scheduled matches from the live feed', async () => {
+    // Off-season/list-calendar slates answer with fixtures weeks away.
+    const farFuture = {
+      ...scheduledEvent,
+      id: '999000111',
+      date: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+    };
+    stubFetch((url) => {
+      if (url.includes('soccer/eng.1/scoreboard')) {
+        return { body: scoreboard([farFuture, liveEvent, finalEvent]) };
+      }
+      return { body: scoreboard([]) };
+    });
+
+    const { matches } = await fetchEspnMatches();
+    expect(matches.map((m) => m.status)).toEqual(['live', 'final']);
+  });
+
+  it('keeps far-future scheduled matches when the horizon is raised', async () => {
+    const farFuture = {
+      ...scheduledEvent,
+      id: '999000111',
+      date: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+    };
+    stubFetch(() => ({ body: scoreboard([farFuture]) }));
+
+    const { matches } = await fetchEspnMatches({
+      leagues: [SOCCER],
+      scheduledHorizonDays: 365,
+    });
+    expect(matches.map((m) => m.status)).toEqual(['scheduled']);
+  });
+});
+
+describe('espnEventToUpcomingMatch', () => {
+  const venueEvent = {
+    ...scheduledEvent,
+    competitions: [
+      {
+        ...scheduledEvent.competitions[0],
+        venue: { fullName: 'Emirates Stadium' },
+      },
+    ],
+  };
+
+  it('normalizes a scheduled event with labels, venue and ESPN ids', () => {
+    const f = espnEventToUpcomingMatch(venueEvent, SOCCER, 'English Premier League', 'https://example.com/epl.png');
+    expect(f).not.toBeNull();
+    expect(f).toMatchObject({
+      id: 401879300,
+      sport: 'soccer',
+      league: 'English Premier League',
+      homeTeam: 'Arsenal',
+      awayTeam: 'Chelsea',
+      homeAbbr: 'ARS',
+      awayAbbr: 'CHE',
+      venue: 'Emirates Stadium',
+      leagueLogo: 'https://example.com/epl.png',
+      espnEventId: '401879300',
+      espnLeagueSlug: 'soccer/eng.1',
+    });
+    // Display labels mirror the edge path's formatting ("Mar 8", "1:00 PM").
+    expect(f?.date).toMatch(/^[A-Z][a-z]{2} \d{1,2}$/);
+    expect(f?.time).toMatch(/^\d{1,2}:\d{2} (AM|PM)$/);
+    expect(f?.scheduledTime).toBe(`${f?.date} at ${f?.time}`);
+  });
+
+  it('returns null for started/finished events and dateless fixtures', () => {
+    expect(espnEventToUpcomingMatch(liveEvent, SOCCER)).toBeNull();
+    expect(espnEventToUpcomingMatch(finalEvent, SOCCER)).toBeNull();
+    expect(espnEventToUpcomingMatch(null, SOCCER)).toBeNull();
+    const dateless = structuredClone(scheduledEvent) as Record<string, unknown>;
+    delete dateless.date;
+    expect(espnEventToUpcomingMatch(dateless, SOCCER)).toBeNull();
+  });
+});
+
+describe('fetchEspnUpcomingMatches', () => {
+  const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString();
+
+  const fixtureOn = (id: string, daysOut: number, home: string, away: string) => ({
+    id,
+    date: inDays(daysOut),
+    competitions: [
+      {
+        status: { type: { state: 'pre', detail: 'Scheduled', shortDetail: 'Scheduled' } },
+        venue: { fullName: `${home} Stadium` },
+        competitors: [
+          competitor('home', '0', home),
+          competitor('away', '0', away),
+        ],
+      },
+    ],
+  });
+
+  it('keeps scheduled fixtures only, earliest kickoff first', async () => {
+    // The same events served on every queried day must dedupe to one row each.
+    stubFetch((url) => {
+      if (url.includes('soccer/eng.1/scoreboard')) {
+        return {
+          body: scoreboard([
+            fixtureOn('9001', 2, 'Arsenal', 'Chelsea'),
+            liveEvent,
+            finalEvent,
+            fixtureOn('9002', 1, 'Liverpool', 'Everton'),
+          ]),
+        };
+      }
+      return { body: scoreboard([]) };
+    });
+
+    const res = await fetchEspnUpcomingMatches({ leagues: [SOCCER], daysAhead: 2 });
+    expect(res.daysQueried).toHaveLength(2);
+    expect(res.leaguesServed).toBe(1);
+    expect(res.fixtures.map((f) => `${f.homeTeam} v ${f.awayTeam}`)).toEqual([
+      'Liverpool v Everton',
+      'Arsenal v Chelsea',
+    ]);
+    expect(res.fixtures[0]?.venue).toBe('Liverpool Stadium');
+  });
+
+  it('queries one scoreboard per league per day', async () => {
+    const seen = new Set<string>();
+    stubFetch((url) => {
+      if (url.includes('site.api.espn.com')) seen.add(url);
+      return { body: scoreboard([]) };
+    });
+
+    const leagues = [SOCCER, NBA];
+    await fetchEspnUpcomingMatches({ leagues, daysAhead: 3 });
+    // 2 leagues × 3 days, each with an explicit dates param.
+    expect(seen.size).toBe(6);
+    for (const url of seen) expect(url).toMatch(/dates=\d{8}$/);
+  });
+
+  it('caps the list and never throws when ESPN is unreachable', async () => {
+    stubFetch(() => ({ body: '{"error":"nope"}', status: 500 }));
+    const res = await fetchEspnUpcomingMatches({ leagues: [SOCCER] });
+    expect(res.fixtures).toEqual([]);
+    expect(res.leaguesServed).toBe(0);
+    expect(res.daysQueried).toHaveLength(3);
+  });
+
+  it('serves repeat calls from cache without refetching', async () => {
+    let calls = 0;
+    stubFetch(() => {
+      calls += 1;
+      return { body: scoreboard([fixtureOn('9003', 1, 'Arsenal', 'Spurs')]) };
+    });
+    await fetchEspnUpcomingMatches({ leagues: [SOCCER], daysAhead: 1 });
+    await fetchEspnUpcomingMatches({ leagues: [SOCCER], daysAhead: 1 });
+    expect(calls).toBe(1);
   });
 });

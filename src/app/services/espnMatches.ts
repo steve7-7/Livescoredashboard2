@@ -10,15 +10,20 @@
 // sits FIRST in the ScoreSimulator/useMatches chains and the edge feeds are
 // the backup, not the other way round.
 //
-// Coverage: 12 soccer leagues plus the NBA, NFL and MLB. ESPN's public site
-// API has no tennis scoreboard, so tennis views keep flowing through the
+// Coverage: 20 soccer leagues plus the NBA, WNBA, NFL and MLB. ESPN's public
+// site API has no tennis scoreboard, so tennis views keep flowing through the
 // legacy chain (the hooks skip ESPN when the active filter is tennis-only).
+//
+// `fetchEspnMatches` serves the live-scores feed (live + imminent + recent).
+// `fetchEspnUpcomingMatches` serves the Upcoming Fixtures section: it replays
+// the same scoreboards with explicit `dates` for the next few days and keeps
+// scheduled events only.
 //
 // Every match carries its ESPN event id + league slug, so the MatchCentre's
 // summary panel can pull commentary/boxscore stats directly without the fuzzy
 // scoreboard resolve.
 
-import { LiveMatch, MatchStatus, Sport } from '@/app/data/sportsData';
+import { LiveMatch, MatchStatus, Sport, UpcomingMatch } from '@/app/data/sportsData';
 import { formatKickoffTime } from '@/app/services/matchTime';
 
 export interface EspnMatchLeague {
@@ -33,6 +38,7 @@ export interface EspnMatchLeague {
 /**
  * Every league polled for matches. Failures are per-league, so a dead or
  * out-of-season league degrades to "no rows" instead of failing the feed.
+ * Every slug below was verified against the live scoreboard endpoint.
  */
 export const ESPN_MATCH_LEAGUES: EspnMatchLeague[] = [
   { slug: 'soccer/eng.1', sport: 'soccer', label: 'Premier League' },
@@ -42,12 +48,21 @@ export const ESPN_MATCH_LEAGUES: EspnMatchLeague[] = [
   { slug: 'soccer/fra.1', sport: 'soccer', label: 'Ligue 1' },
   { slug: 'soccer/uefa.champions', sport: 'soccer', label: 'Champions League' },
   { slug: 'soccer/uefa.europa', sport: 'soccer', label: 'Europa League' },
+  { slug: 'soccer/uefa.europa.conf', sport: 'soccer', label: 'Conference League' },
   { slug: 'soccer/ned.1', sport: 'soccer', label: 'Eredivisie' },
   { slug: 'soccer/por.1', sport: 'soccer', label: 'Primeira Liga' },
+  { slug: 'soccer/sco.1', sport: 'soccer', label: 'Scottish Premiership' },
+  { slug: 'soccer/bel.1', sport: 'soccer', label: 'Belgian Pro League' },
+  { slug: 'soccer/tur.1', sport: 'soccer', label: 'Turkish Süper Lig' },
   { slug: 'soccer/usa.1', sport: 'soccer', label: 'MLS' },
   { slug: 'soccer/mex.1', sport: 'soccer', label: 'Liga MX' },
   { slug: 'soccer/bra.1', sport: 'soccer', label: 'Brasileirão' },
+  { slug: 'soccer/arg.1', sport: 'soccer', label: 'Argentine Liga Profesional' },
+  { slug: 'soccer/jpn.1', sport: 'soccer', label: 'Japanese J1 League' },
+  { slug: 'soccer/aus.1', sport: 'soccer', label: 'A-League Men' },
+  { slug: 'soccer/rsa.1', sport: 'soccer', label: 'South African Premiership' },
   { slug: 'basketball/nba', sport: 'basketball', label: 'NBA' },
+  { slug: 'basketball/wnba', sport: 'basketball', label: 'WNBA' },
   { slug: 'football/nfl', sport: 'football', label: 'NFL' },
   { slug: 'baseball/mlb', sport: 'baseball', label: 'MLB' },
 ];
@@ -56,6 +71,18 @@ const ESPN_BASE = 'https://site.api.espn.com/apis/site/v2/sports';
 const CACHE_TTL_MS = 60_000;
 const EMPTY_TTL_MS = 30_000;
 const TOTAL_LIMIT = 200;
+/** Fixtures change rarely, so the upcoming feed caches far longer. */
+const UPCOMING_TTL_MS = 10 * 60_000;
+const UPCOMING_EMPTY_TTL_MS = 5 * 60_000;
+const UPCOMING_LIMIT = 60;
+const UPCOMING_DAYS_AHEAD = 3;
+/**
+ * Scheduled matches further out than this are dropped from the live feed.
+ * Off-season and list-calendar leagues (UECL, A-League, …) answer the
+ * default slate with fixtures weeks away — those belong to the Upcoming
+ * Fixtures section, not Live Scores.
+ */
+const SCHEDULED_HORIZON_DAYS = 7;
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return !!v && typeof v === 'object';
@@ -220,12 +247,89 @@ function compareMatches(a: LiveMatch, b: LiveMatch): number {
   return a.status === 'final' ? bMs - aMs : aMs - bMs;
 }
 
-/** Fetch + normalize one league's scoreboard. Resolves [] on any failure. */
-async function fetchLeague(
+function formatFixtureDate(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+/**
+ * Normalize one ESPN scoreboard event into an UpcomingMatch. Returns null for
+ * anything already started or finished, and for fixtures without a kickoff —
+ * a fixture with no date can be neither grouped nor sorted.
+ */
+export function espnEventToUpcomingMatch(
+  rawEvent: unknown,
+  league: EspnMatchLeague,
+  leagueName?: string,
+  leagueLogo?: string,
+): UpcomingMatch | null {
+  if (!isRecord(rawEvent)) return null;
+  const eventId = rawEvent.id != null ? String(rawEvent.id) : '';
+  if (!eventId) return null;
+
+  const compRaw = asArray(rawEvent.competitions)[0];
+  if (!isRecord(compRaw)) return null;
+
+  const statusRec = isRecord(compRaw.status) ? compRaw.status : {};
+  const typeRec = isRecord(statusRec.type) ? statusRec.type : {};
+  if (asText(typeRec.state) !== 'pre') return null;
+
+  const kickoffAt = typeof rawEvent.date === 'string' ? rawEvent.date : undefined;
+  if (!kickoffAt || Number.isNaN(new Date(kickoffAt).getTime())) return null;
+
+  const competitors = asArray(compRaw.competitors).filter(isRecord);
+  const homeRaw =
+    competitors.find((c) => c.homeAway === 'home') ?? competitors[0];
+  const awayRaw =
+    competitors.find((c) => c.homeAway === 'away') ?? competitors[1];
+  if (!homeRaw || !awayRaw) return null;
+
+  const home = readSide(homeRaw, 'Home');
+  const away = readSide(awayRaw, 'Away');
+
+  const venueRec = isRecord(compRaw.venue) ? compRaw.venue : {};
+  const venue = asText(venueRec.fullName) || undefined;
+
+  const date = formatFixtureDate(kickoffAt);
+  const time = formatKickoffTime(kickoffAt) ?? '';
+  const numericId = Number(eventId);
+
+  return {
+    id: Number.isFinite(numericId) ? numericId : hashId(eventId),
+    sport: league.sport,
+    league: leagueName || league.label,
+    homeTeam: home.name,
+    awayTeam: away.name,
+    date,
+    time,
+    scheduledTime: `${date} at ${time}`,
+    venue,
+    homeAbbr: home.abbr,
+    awayAbbr: away.abbr,
+    homeLogo: home.logo,
+    awayLogo: away.logo,
+    leagueLogo,
+    homeColor: home.color,
+    awayColor: away.color,
+    espnEventId: eventId,
+    espnLeagueSlug: league.slug,
+  };
+}
+
+interface ScoreboardPayload {
+  events: unknown[];
+  leagueName: string;
+  leagueLogo?: string;
+}
+
+/**
+ * Fetch one league's scoreboard. Resolves null on HTTP failure or a
+ * non-object body; a JSON parse error propagates to the caller's try/catch.
+ */
+async function fetchScoreboard(
   league: EspnMatchLeague,
   dates?: string,
   signal?: AbortSignal,
-): Promise<LiveMatch[]> {
+): Promise<ScoreboardPayload | null> {
   const url = `${ESPN_BASE}/${league.slug}/scoreboard${dates ? `?dates=${dates}` : ''}`;
   const res = await fetch(url, {
     method: 'GET',
@@ -233,9 +337,9 @@ async function fetchLeague(
     credentials: 'omit',
     signal,
   });
-  if (!res.ok) return [];
+  if (!res.ok) return null;
   const data: unknown = await res.json();
-  if (!isRecord(data)) return [];
+  if (!isRecord(data)) return null;
 
   const leaguesMeta = asArray(data.leagues).filter(isRecord);
   const meta = leaguesMeta[0];
@@ -245,9 +349,41 @@ async function fetchLeague(
   const leagueLogo =
     firstLogo && typeof firstLogo.href === 'string' ? firstLogo.href : undefined;
 
-  return asArray(data.events)
-    .map((ev) => espnEventToLiveMatch(ev, league, leagueName, leagueLogo))
+  return { events: asArray(data.events), leagueName, leagueLogo };
+}
+
+/** Fetch + normalize one league's scoreboard into LiveMatches. */
+async function fetchLeague(
+  league: EspnMatchLeague,
+  dates?: string,
+  signal?: AbortSignal,
+): Promise<LiveMatch[]> {
+  const sb = await fetchScoreboard(league, dates, signal);
+  if (!sb) return [];
+  return sb.events
+    .map((ev) => espnEventToLiveMatch(ev, league, sb.leagueName, sb.leagueLogo))
     .filter((m): m is LiveMatch => m !== null);
+}
+
+/** Fetch + normalize one league-day's scoreboard into upcoming fixtures. */
+async function fetchLeagueUpcoming(
+  league: EspnMatchLeague,
+  dates: string,
+  signal?: AbortSignal,
+): Promise<Array<{ fixture: UpcomingMatch; kickoffMs: number }>> {
+  const sb = await fetchScoreboard(league, dates, signal);
+  if (!sb) return [];
+  const out: Array<{ fixture: UpcomingMatch; kickoffMs: number }> = [];
+  for (const ev of sb.events) {
+    const fixture = espnEventToUpcomingMatch(ev, league, sb.leagueName, sb.leagueLogo);
+    if (!fixture) continue;
+    // The converter already validated the kickoff; this re-read only feeds
+    // the cross-day sort below.
+    const kickoffMs =
+      isRecord(ev) && typeof ev.date === 'string' ? new Date(ev.date).getTime() : NaN;
+    out.push({ fixture, kickoffMs: Number.isNaN(kickoffMs) ? 0 : kickoffMs });
+  }
+  return out;
 }
 
 export interface FetchEspnMatchesOptions {
@@ -256,6 +392,12 @@ export interface FetchEspnMatchesOptions {
   /** Scoreboard day as YYYYMMDD. Omit for ESPN's current slate. */
   dates?: string;
   limit?: number;
+  /**
+   * Scheduled matches kicking off further out than this are dropped from the
+   * live feed (off-season slates answer with fixtures weeks away). Defaults
+   * to 7 days; live, halftime and final matches are never filtered.
+   */
+  scheduledHorizonDays?: number;
   signal?: AbortSignal;
   /** Skip the cache read (still writes the fresh result). */
   force?: boolean;
@@ -283,6 +425,8 @@ function cacheKey(leagues: EspnMatchLeague[], dates?: string): string {
 export function clearEspnMatchesCache(): void {
   cache.clear();
   inFlight.clear();
+  upcomingCache.clear();
+  upcomingInFlight.clear();
 }
 
 /**
@@ -324,10 +468,19 @@ export async function fetchEspnMatches(
 
     const seen = new Set<string>();
     const unique: LiveMatch[] = [];
+    const horizonMs =
+      Date.now() + (opts.scheduledHorizonDays ?? SCHEDULED_HORIZON_DAYS) * 86_400_000;
     for (const m of perLeague.flat()) {
       const dedupeKey = `${m.espnLeagueSlug}:${m.espnEventId}`;
       if (seen.has(dedupeKey)) continue;
       seen.add(dedupeKey);
+      // Off-season/list-calendar slates answer with fixtures weeks out — those
+      // belong to Upcoming Fixtures, not Live Scores. Matches without a
+      // kickoff can't be judged, so they are kept.
+      if (m.status === 'scheduled' && m.kickoffAt) {
+        const kickoffMs = new Date(m.kickoffAt).getTime();
+        if (!Number.isNaN(kickoffMs) && kickoffMs > horizonMs) continue;
+      }
       unique.push(m);
     }
     unique.sort(compareMatches);
@@ -343,5 +496,115 @@ export async function fetchEspnMatches(
   });
 
   inFlight.set(key, run);
+  return run;
+}
+
+// ─── Upcoming fixtures ─────────────────────────────────────────────────────
+
+export interface FetchEspnUpcomingOptions {
+  /** League subset — defaults to all of ESPN_MATCH_LEAGUES. */
+  leagues?: EspnMatchLeague[];
+  /** How many days to query, starting today. Defaults to 3. */
+  daysAhead?: number;
+  limit?: number;
+  signal?: AbortSignal;
+  /** Skip the cache read (still writes the fresh result). */
+  force?: boolean;
+}
+
+export interface FetchEspnUpcomingResult {
+  fixtures: UpcomingMatch[];
+  /** How many leagues returned at least one fixture. */
+  leaguesServed: number;
+  /** The YYYYMMDD days that were queried, earliest first. */
+  daysQueried: string[];
+}
+
+interface UpcomingCacheEntry {
+  data: FetchEspnUpcomingResult;
+  ts: number;
+}
+
+const upcomingCache = new Map<string, UpcomingCacheEntry>();
+const upcomingInFlight = new Map<string, Promise<FetchEspnUpcomingResult>>();
+
+/** Local-time YYYYMMDD for `offsetDays` from today (matches local grouping). */
+function localYyyyMmDd(offsetDays: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}${m}${day}`;
+}
+
+/**
+ * Query every configured league's scoreboard for today + the next
+ * `daysAhead - 1` days and keep scheduled events only, earliest kickoff
+ * first. Never throws — resolves an empty fixture list when ESPN is
+ * unreachable so the caller's fallback chain proceeds.
+ *
+ * Request budget: leagues × daysAhead per refresh (24 × 3 = 72 by default),
+ * absorbed by the 10-minute cache — roughly 7 requests/minute amortized.
+ */
+export async function fetchEspnUpcomingMatches(
+  opts: FetchEspnUpcomingOptions = {},
+): Promise<FetchEspnUpcomingResult> {
+  const leagues = opts.leagues ?? ESPN_MATCH_LEAGUES;
+  const days = Array.from(
+    { length: opts.daysAhead ?? UPCOMING_DAYS_AHEAD },
+    (_, i) => localYyyyMmDd(i),
+  );
+  const key = `upcoming:${days.join(',')}:${leagues.map((l) => l.slug).join(',')}`;
+
+  if (!opts.force) {
+    const hit = upcomingCache.get(key);
+    if (hit) {
+      const ttl = hit.data.fixtures.length > 0 ? UPCOMING_TTL_MS : UPCOMING_EMPTY_TTL_MS;
+      if (Date.now() - hit.ts < ttl) return hit.data;
+    }
+    const pending = upcomingInFlight.get(key);
+    if (pending) return pending;
+  }
+
+  const run = (async (): Promise<FetchEspnUpcomingResult> => {
+    const served = new Set<string>();
+    const perDayLeague = await Promise.all(
+      days.flatMap((date) =>
+        leagues.map(async (league) => {
+          if (opts.signal?.aborted) return [];
+          try {
+            const items = await fetchLeagueUpcoming(league, date, opts.signal);
+            if (items.length > 0) served.add(league.slug);
+            return items;
+          } catch {
+            return [];
+          }
+        }),
+      ),
+    );
+
+    const seen = new Set<string>();
+    const scored: Array<{ fixture: UpcomingMatch; kickoffMs: number }> = [];
+    for (const { fixture, kickoffMs } of perDayLeague.flat()) {
+      const dedupeKey = `${fixture.espnLeagueSlug}:${fixture.espnEventId}`;
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+      scored.push({ fixture, kickoffMs });
+    }
+    scored.sort((a, b) => a.kickoffMs - b.kickoffMs);
+
+    const out: FetchEspnUpcomingResult = {
+      fixtures: scored.slice(0, opts.limit ?? UPCOMING_LIMIT).map((s) => s.fixture),
+      leaguesServed: served.size,
+      daysQueried: days,
+    };
+    upcomingCache.set(key, { data: out, ts: Date.now() });
+    return out;
+  })().finally(() => {
+    upcomingInFlight.delete(key);
+  });
+
+  upcomingInFlight.set(key, run);
   return run;
 }

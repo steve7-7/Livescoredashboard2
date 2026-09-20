@@ -72,6 +72,10 @@ export interface UpcomingMatch {
   countryLogo?: string;
   homeColor?: string;
   awayColor?: string;
+  /** ESPN event id — present when the fixture came from ESPN's scoreboard feed. */
+  espnEventId?: string | number;
+  /** ESPN sport-path slug (e.g. "soccer/eng.1"). */
+  espnLeagueSlug?: string;
 }
 
 export interface Standing {
