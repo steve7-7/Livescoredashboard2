@@ -41,6 +41,13 @@ export interface Match {
    * viewer skips the real-stream fetch and jumps to the demo player.
    */
   streamUnavailable?: boolean;
+  /**
+   * ESPN event id + league slug — present when the match came from ESPN's
+   * scoreboard feed, letting the detail page pull commentary/boxscore stats
+   * directly instead of fuzzy-matching the scoreboard.
+   */
+  espnEventId?: string | number;
+  espnLeagueSlug?: string;
 }
 
 export interface Standing {

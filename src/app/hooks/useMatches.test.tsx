@@ -2,6 +2,7 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { useMatches } from './useMatches';
+import { clearEspnMatchesCache } from '@/app/services/espnMatches';
 
 // The /matches page is rendered below, and it reads the layout's match-modal
 // context and the alerts store. Stubbed so this file stays focused on request
@@ -65,6 +66,9 @@ function HookProbe() {
 
 beforeEach(() => {
   requested.length = 0;
+  // The hook tries ESPN before the edge feed; keep its in-memory cache from
+  // leaking results between cases.
+  clearEspnMatchesCache();
 });
 
 afterEach(() => {

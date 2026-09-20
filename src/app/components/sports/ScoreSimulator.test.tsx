@@ -3,22 +3,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { useScoreSimulator } from './ScoreSimulator';
+import { clearEspnMatchesCache } from '@/app/services/espnMatches';
 
 /**
  * The live-scores fallback chain.
  *
- * The primary feed is `football-highlights-api`, a RapidAPI product whose daily
- * quota has already been exhausted in production. When that happens the page
- * used to drop straight to seeded demo data — fabricated scores shown as live
- * scores. The live stream listing is a *different* RapidAPI product with its
- * own key and its own quota, and it carries real scorelines, so it is tried
- * first.
+ * The primary feed is ESPN's public scoreboards — keyless and quota-free. The
+ * edge feed (`football-highlights-api`, a RapidAPI product whose daily quota
+ * has already been exhausted in production) is the backup: when it fails the
+ * page used to drop straight to seeded demo data — fabricated scores shown as
+ * live scores. The live stream listing is a *different* RapidAPI product with
+ * its own key and its own quota, and it carries real scorelines, so it is
+ * tried before demo data.
  *
- * Order under test: primary → live streams → backup provider → cache → demo.
+ * Order under test: ESPN → edge primary → live streams → backup provider → cache → demo.
  */
 
 const PRIMARY = '/matches/live';
 const STREAMS = '/streams/live';
+const ESPN = 'site.api.espn.com';
 
 /** Real-shaped payload from the primary feed. */
 const primaryPayload = JSON.stringify({
@@ -53,6 +56,50 @@ const streamPayload = JSON.stringify({
     },
   ],
 });
+
+/** Real-shaped ESPN scoreboard payload: one live Premier League event. */
+const espnPayload = JSON.stringify({
+  leagues: [{ name: 'English Premier League', logos: [{ href: 'https://example.com/epl.png' }] }],
+  events: [
+    {
+      id: '401879276',
+      date: '2026-09-20T13:00Z',
+      name: 'Liverpool at AFC Bournemouth',
+      competitions: [
+        {
+          status: { displayClock: "67'", period: 2, type: { state: 'in', detail: "67'", shortDetail: "67'" } },
+          competitors: [
+            { homeAway: 'home', score: '0', team: { displayName: 'AFC Bournemouth', abbreviation: 'BOU', color: 'f42727' } },
+            { homeAway: 'away', score: '1', team: { displayName: 'Liverpool', abbreviation: 'LIV', color: 'd11317' } },
+          ],
+        },
+      ],
+    },
+  ],
+});
+
+/** Real-shaped ESPN NBA scoreboard payload: one live game with a period clock. */
+const espnNbaPayload = JSON.stringify({
+  leagues: [{ name: 'NBA' }],
+  events: [
+    {
+      id: '401809999',
+      date: '2026-09-20T23:00Z',
+      name: 'Celtics at Lakers',
+      competitions: [
+        {
+          status: { displayClock: '8:42', period: 3, type: { state: 'in', detail: '3rd Quarter', shortDetail: 'Q3 8:42' } },
+          competitors: [
+            { homeAway: 'home', score: '98', team: { displayName: 'Lakers', abbreviation: 'LAL', color: '552583' } },
+            { homeAway: 'away', score: '102', team: { displayName: 'Celtics', abbreviation: 'BOS', color: '007A33' } },
+          ],
+        },
+      ],
+    },
+  ],
+});
+
+const emptyScoreboard = '{"leagues":[],"events":[]}';
 
 const calls: string[] = [];
 
@@ -96,6 +143,9 @@ beforeEach(() => {
   // "no source available" cases below would read the previous test's cache —
   // which is the chain working as designed, not a failure.
   localStorage.clear();
+  // Same for ESPN's in-memory scoreboard cache: an empty result cached by one
+  // test must not shadow a stubbed scoreboard in the next.
+  clearEspnMatchesCache();
 });
 
 afterEach(() => {
@@ -105,6 +155,43 @@ afterEach(() => {
 });
 
 describe('useScoreSimulator fallback chain', () => {
+  it('prefers ESPN when it returns matches, without touching the edge feed', async () => {
+    stubRoutes({
+      // Route matching is first-fragment-wins, so the eng.1 slate must come
+      // before the catch-all empty scoreboard.
+      ['soccer/eng.1/scoreboard']: { body: espnPayload },
+      [ESPN]: { body: emptyScoreboard },
+      [PRIMARY]: { body: primaryPayload },
+      [STREAMS]: { body: streamPayload },
+    });
+    render(<MemoryRouter><Probe /></MemoryRouter>);
+
+    await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('espn-live'));
+    expect(screen.getByTestId('teams').textContent).toBe('AFC Bournemouth');
+    expect(screen.getByTestId('clocks').textContent).toBe("live:67'");
+    expect(callsTo(PRIMARY)).toBe(0);
+    expect(callsTo(STREAMS)).toBe(0);
+    expect(screen.getByTestId('error').textContent).toBe('');
+  });
+
+  it('serves ESPN basketball when the sport filter is basketball', async () => {
+    stubRoutes({
+      ['basketball/nba/scoreboard']: { body: espnNbaPayload },
+      [ESPN]: { body: emptyScoreboard },
+    });
+    render(
+      <MemoryRouter initialEntries={['/?sport=basketball']}>
+        <Probe />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('espn-live'));
+    expect(screen.getByTestId('teams').textContent).toBe('Lakers');
+    expect(screen.getByTestId('clocks').textContent).toBe('live:Q3 8:42');
+    // The pinned Highlightly season feed is the backup, not the primary.
+    expect(callsTo('sport-matches')).toBe(0);
+  });
+
   it('uses the primary feed when it works, without touching the stream listing', async () => {
     stubRoutes({ [PRIMARY]: { body: primaryPayload }, [STREAMS]: { body: streamPayload } });
     render(<MemoryRouter><Probe /></MemoryRouter>);

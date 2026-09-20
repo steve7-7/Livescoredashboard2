@@ -8,7 +8,7 @@ import LiveScores from './LiveScores';
 /**
  * Provenance of the scores feed.
  *
- * The Match Center can be served by four different sources. Silently rendering
+ * The Match Center can be served by several different sources. Silently rendering
  * seeded demo data as if it were live scores was the original problem; a
  * fallback that works is fine, but it has to say so. `api-live` is the normal
  * state and gets no badge.

@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Match, mockMatches } from "../data/mockData";
 import { LiveMatch } from "../data/sportsData";
 import { ApiMatch, extractMatchArray, normalizeMatch } from "../services/normalizers";
+import { fetchEspnMatches } from "../services/espnMatches";
 import { projectId, publicAnonKey } from "/utils/supabase/info";
 
 const LIVE_MATCHES_URL = `https://${projectId}.supabase.co/functions/v1/make-server-ed1dd9fb/matches/live`;
@@ -51,6 +52,36 @@ function fetchLiveMatchesOnce(): Promise<LiveMatchesResponse> {
   return inFlight;
 }
 
+/**
+ * Map a normalized LiveMatch onto the detail page's `Match` shape. Shared by
+ * the ESPN and edge paths so both carry status, clocks, kickoff and — when
+ * the source supplies them — the ESPN ids the commentary panel needs.
+ */
+function toDetailMatch(match: LiveMatch): Match {
+  return {
+    id: String(match.id),
+    // A normalized match is always a concrete sport; `all` only exists as
+    // a filter value.
+    sport: match.sport === 'all' ? 'football' : match.sport,
+    homeTeam: match.homeTeam,
+    awayTeam: match.awayTeam,
+    homeScore: match.homeScore,
+    awayScore: match.awayScore,
+    status:
+      match.status === 'final'
+        ? 'finished'
+        : match.status === 'scheduled'
+          ? 'upcoming'
+          : 'live',
+    time: match.time,
+    league: match.league,
+    minute: match.minute,
+    kickoffAt: match.kickoffAt,
+    espnEventId: match.espnEventId,
+    espnLeagueSlug: match.espnLeagueSlug,
+  };
+}
+
 export function useMatches() {
   const [matches, setMatches] = useState<Match[]>([]);
   const [loading, setLoading] = useState(true);
@@ -68,6 +99,18 @@ export function useMatches() {
     setQuotaExceeded(false);
 
     try {
+      // ESPN first: keyless and quota-free, so deep links (`/match/:id`) into
+      // ESPN matches resolve even when the edge feed is quota-exhausted. The
+      // quota-limited edge feed below is the backup.
+      const espn = await fetchEspnMatches();
+      if (espn.matches.length > 0) {
+        setMatches(espn.matches.map(toDetailMatch));
+        setUseMockData(false);
+        setError(null);
+        setLoading(false);
+        return;
+      }
+
       const result = await fetchLiveMatchesOnce();
 
       if (result.nonJson) {
@@ -156,26 +199,7 @@ export function useMatches() {
     extractMatchArray(apiData)
       .map((raw) => normalizeMatch(raw as ApiMatch))
       .filter((match): match is LiveMatch => match !== null)
-      .map((match) => ({
-        id: String(match.id),
-        // A normalized match is always a concrete sport; `all` only exists as
-        // a filter value.
-        sport: match.sport === 'all' ? 'football' : match.sport,
-        homeTeam: match.homeTeam,
-        awayTeam: match.awayTeam,
-        homeScore: match.homeScore,
-        awayScore: match.awayScore,
-        status:
-          match.status === 'final'
-            ? 'finished'
-            : match.status === 'scheduled'
-              ? 'upcoming'
-              : 'live',
-        time: match.time,
-        league: match.league,
-        minute: match.minute,
-        kickoffAt: match.kickoffAt,
-      }));
+      .map(toDetailMatch);
 
   return { matches, loading, error, useMockData, quotaExceeded, refetch: fetchMatches };
 }
