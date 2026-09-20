@@ -128,6 +128,12 @@ const SUMMARY_TTL_MS = 30_000;
 const scoreboardCache = new Map<string, { data: unknown; ts: number }>();
 const SCOREBOARD_TTL_MS = 120_000;
 
+/** Test hook — clears the summary + scoreboard caches between cases. */
+export function clearEspnSummaryCache(): void {
+  summaryCache.clear();
+  scoreboardCache.clear();
+}
+
 const ESPN_BASE = 'https://site.api.espn.com/apis/site/v2/sports';
 
 // ─── HTTP helpers ───────────────────────────────────────────────────────────

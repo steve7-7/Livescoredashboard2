@@ -1,33 +1,12 @@
-import { useEffect, useState } from 'react';
 import { AlertCircle, BarChart3, Loader2, MessageSquareText, RefreshCw, Timer, Tv2, Trophy, Target } from 'lucide-react';
-import {
-  EspnSummary,
-  EspnTimelineEvent,
-  fetchEspnSummary,
-  resolveEspnEvent,
-} from '@/app/services/espnSummary';
-
-/** Minimum shape the ESPN summary panel needs — works for both the ScoreHub
- *  LiveMatch type (live-scores page) and the simpler Match type (match center). */
-interface EspnMatchLike {
-  id: number | string;
-  homeTeam: string;
-  awayTeam: string;
-  status: string;
-  kickoffAt?: string;
-  homeColor?: string;
-  awayColor?: string;
-  espnEventId?: string | number;
-  espnLeagueSlug?: string;
-}
+import { EspnTimelineEvent } from '@/app/services/espnSummary';
+import { useEspnSummary, type EspnMatchLike } from '@/app/hooks/useEspnSummary';
 
 interface Props {
   match: EspnMatchLike;
   /** If true, the caller is still loading match data; we wait. */
   disabled?: boolean;
 }
-
-type LoadState = 'idle' | 'loading' | 'ready' | 'unavailable';
 
 const TIMELINE_ICON: Record<EspnTimelineEvent['kind'], string> = {
   goal: '⚽',
@@ -77,71 +56,7 @@ function SimpleRow({ label, home, away }: { label: string; home: number | string
 }
 
 export function EspnMatchSummary({ match, disabled }: Props) {
-  const [state, setState] = useState<LoadState>('idle');
-  const [error, setError] = useState<string | null>(null);
-  const [summary, setSummary] = useState<EspnSummary | null>(null);
-  const [resolved, setResolved] = useState<{ eventId: string; sportSlug: string } | null>(null);
-
-  useEffect(() => {
-    if (disabled) return;
-    let cancelled = false;
-
-    const run = async () => {
-      // If the match already carries ESPN ids (e.g. from the NBA sport-matches
-      // normalizer once we extend it), use them directly.
-      let target: { eventId: string; sportSlug: string } | null = null;
-      if (match.espnEventId && match.espnLeagueSlug) {
-        target = { eventId: String(match.espnEventId), sportSlug: match.espnLeagueSlug };
-      } else if (match.status !== 'upcoming' && match.status !== 'scheduled') {
-        // Otherwise try a fuzzy resolve against the ESPN scoreboard.
-        setState('loading');
-        target = await resolveEspnEvent({
-          homeTeam: match.homeTeam,
-          awayTeam: match.awayTeam,
-          kickoffAt: match.kickoffAt,
-        });
-      }
-
-      if (cancelled) return;
-      if (!target) {
-        setSummary(null);
-        setResolved(null);
-        setState('unavailable');
-        setError("ESPN doesn't catalogue this match yet.");
-        return;
-      }
-
-      setResolved(target);
-      setState('loading');
-      const data = await fetchEspnSummary(target);
-      if (cancelled) return;
-      if (!data) {
-        setSummary(null);
-        setState('unavailable');
-        setError('ESPN summary unavailable for this event.');
-        return;
-      }
-      setSummary(data);
-      setState('ready');
-      setError(null);
-    };
-
-    run();
-    return () => {
-      cancelled = true;
-    };
-  }, [match.id, match.homeTeam, match.awayTeam, match.kickoffAt, match.status, match.espnEventId, match.espnLeagueSlug, disabled]);
-
-  // Live-match polling — refresh every 30s while in-play.
-  useEffect(() => {
-    if (state !== 'ready' || !summary || !resolved) return;
-    if (summary.statusState !== 'in') return;
-    const interval = setInterval(async () => {
-      const fresh = await fetchEspnSummary({ ...resolved, force: true });
-      if (fresh) setSummary(fresh);
-    }, 30_000);
-    return () => clearInterval(interval);
-  }, [state, summary, resolved]);
+  const { state, summary, error, refresh } = useEspnSummary(match, { disabled });
 
   if (state === 'idle' || disabled) return null;
 
@@ -187,17 +102,7 @@ export function EspnMatchSummary({ match, disabled }: Props) {
         </div>
         <button
           type="button"
-          onClick={async () => {
-            if (!resolved) return;
-            setState('loading');
-            const fresh = await fetchEspnSummary({ ...resolved, force: true });
-            if (fresh) {
-              setSummary(fresh);
-              setState('ready');
-            } else {
-              setState('unavailable');
-            }
-          }}
+          onClick={() => void refresh()}
           className="inline-flex items-center gap-1 rounded-md border border-border bg-surface px-2 py-1 font-semibold text-foreground transition-colors hover:bg-surface-raised"
         >
           <RefreshCw className="h-3 w-3" /> Refresh

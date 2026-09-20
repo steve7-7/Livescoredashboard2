@@ -1,0 +1,158 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  EspnSummary,
+  fetchEspnSummary,
+  resolveEspnEvent,
+} from '@/app/services/espnSummary';
+
+/**
+ * Minimum shape the ESPN summary needs — works for both the ScoreHub
+ * LiveMatch type (live-scores page) and the simpler Match type (match center).
+ */
+export interface EspnMatchLike {
+  id: number | string;
+  homeTeam: string;
+  awayTeam: string;
+  status: string;
+  kickoffAt?: string;
+  homeColor?: string;
+  awayColor?: string;
+  espnEventId?: string | number;
+  espnLeagueSlug?: string;
+}
+
+export type EspnSummaryLoadState = 'idle' | 'loading' | 'ready' | 'unavailable';
+
+export interface UseEspnSummaryOptions {
+  /** When true, no fetch is attempted and the state stays `idle`. */
+  disabled?: boolean;
+  /** Refresh in-play summaries on an interval. Defaults to true. */
+  poll?: boolean;
+  /** Poll interval in ms. Defaults to 30s. */
+  pollIntervalMs?: number;
+}
+
+export interface UseEspnSummaryResult {
+  state: EspnSummaryLoadState;
+  summary: EspnSummary | null;
+  error: string | null;
+  /** Re-fetch bypassing the cache (used by manual refresh + polling). */
+  refresh: () => Promise<void>;
+}
+
+/**
+ * Resolve a match to an ESPN event and load its summary (timeline, commentary,
+ * boxscore stats, scorers, odds).
+ *
+ * Matches carrying ESPN ids (every ESPN scoreboard row) fetch directly; the
+ * rest fuzzy-match against the ESPN scoreboard, except scheduled fixtures,
+ * which have no summary yet. Live summaries re-fetch on `pollIntervalMs`
+ * while in play.
+ */
+export function useEspnSummary(
+  match: EspnMatchLike | null | undefined,
+  opts: UseEspnSummaryOptions = {},
+): UseEspnSummaryResult {
+  const { disabled = false, poll = true, pollIntervalMs = 30_000 } = opts;
+  const [state, setState] = useState<EspnSummaryLoadState>('idle');
+  const [error, setError] = useState<string | null>(null);
+  const [summary, setSummary] = useState<EspnSummary | null>(null);
+  const [resolved, setResolved] = useState<{ eventId: string; sportSlug: string } | null>(null);
+  const cancelledRef = useRef(false);
+
+  const id = match?.id;
+  const homeTeam = match?.homeTeam;
+  const awayTeam = match?.awayTeam;
+  const kickoffAt = match?.kickoffAt;
+  const status = match?.status;
+  const espnEventId = match?.espnEventId;
+  const espnLeagueSlug = match?.espnLeagueSlug;
+
+  useEffect(() => {
+    cancelledRef.current = false;
+    if (disabled || !match) {
+      setState('idle');
+      setSummary(null);
+      setResolved(null);
+      setError(null);
+      return;
+    }
+
+    const run = async () => {
+      // Matches from the ESPN scoreboard feed carry their event ids and fetch
+      // directly; everything else fuzzy-matches (scheduled fixtures skip —
+      // there is no summary to fetch before kickoff).
+      let target: { eventId: string; sportSlug: string } | null = null;
+      if (match.espnEventId && match.espnLeagueSlug) {
+        target = { eventId: String(match.espnEventId), sportSlug: match.espnLeagueSlug };
+      } else if (match.status !== 'upcoming' && match.status !== 'scheduled') {
+        setState('loading');
+        target = await resolveEspnEvent({
+          homeTeam: match.homeTeam,
+          awayTeam: match.awayTeam,
+          kickoffAt: match.kickoffAt,
+        });
+      }
+
+      if (cancelledRef.current) return;
+      if (!target) {
+        setSummary(null);
+        setResolved(null);
+        setState('unavailable');
+        setError("ESPN doesn't catalogue this match yet.");
+        return;
+      }
+
+      setResolved(target);
+      setState('loading');
+      const data = await fetchEspnSummary(target);
+      if (cancelledRef.current) return;
+      if (!data) {
+        setSummary(null);
+        setState('unavailable');
+        setError('ESPN summary unavailable for this event.');
+        return;
+      }
+      setSummary(data);
+      setState('ready');
+      setError(null);
+    };
+
+    run();
+    return () => {
+      cancelledRef.current = true;
+    };
+    // Individual fields, not the match object: parents often rebuild the
+    // object every render, which would refetch in a loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, homeTeam, awayTeam, kickoffAt, status, espnEventId, espnLeagueSlug, disabled]);
+
+  const refresh = useCallback(async () => {
+    if (!resolved) return;
+    setState('loading');
+    const fresh = await fetchEspnSummary({ ...resolved, force: true });
+    if (cancelledRef.current) return;
+    if (fresh) {
+      setSummary(fresh);
+      setState('ready');
+      setError(null);
+    } else {
+      setSummary(null);
+      setState('unavailable');
+      setError('ESPN summary unavailable for this event.');
+    }
+  }, [resolved]);
+
+  // Live-match polling — refresh while in-play.
+  useEffect(() => {
+    if (!poll || state !== 'ready' || !summary || !resolved) return;
+    if (summary.statusState !== 'in') return;
+    const interval = setInterval(async () => {
+      const fresh = await fetchEspnSummary({ ...resolved, force: true });
+      if (fresh) setSummary(fresh);
+    }, pollIntervalMs);
+    return () => clearInterval(interval);
+  }, [poll, pollIntervalMs, state, summary, resolved]);
+
+  return { state, summary, error, refresh };
+}
