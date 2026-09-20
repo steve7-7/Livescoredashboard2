@@ -28,6 +28,19 @@ export interface Match {
   /** Kickoff instant (ISO) when the provider supplied one. */
   kickoffAt?: string;
   prediction?: PredictionOdds;
+  /**
+   * The opaque stream-provider id to use when requesting the HLS URL from the
+   * edge function. Present when the match card came from the same provider
+   * that serves stream links. Without it, the Watch Live action falls back
+   * to the demo player.
+   */
+  streamId?: string;
+  /**
+   * True when the match card was produced from a scores-only data source
+   * (AllSports fallback, demo data, etc.) and has no usable stream id. The
+   * viewer skips the real-stream fetch and jumps to the demo player.
+   */
+  streamUnavailable?: boolean;
 }
 
 export interface Standing {

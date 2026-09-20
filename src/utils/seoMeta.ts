@@ -90,6 +90,15 @@ export const seoMetaData: Record<string, SEOMeta> = {
     canonicalUrl: `${DOMAIN}/streams`,
     twitterCard: 'summary_large_image',
   },
+  highlights: {
+    title: 'Football Highlights, Goals & Match Recaps | ScoreHub',
+    description:
+      'Watch full-time recaps, goals and key moments from recently finished football matches across the Premier League, La Liga and more on ScoreHub.',
+    keywords: 'football highlights, match recaps, goals, full-time highlights, soccer highlights',
+    ogType: 'website',
+    canonicalUrl: `${DOMAIN}/highlights`,
+    twitterCard: 'summary_large_image',
+  },
   matches: {
     title: 'Match Center: Live Scores, Fixtures & Results | ScoreHub',
     description:

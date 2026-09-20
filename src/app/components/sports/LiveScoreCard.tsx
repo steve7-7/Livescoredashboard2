@@ -1,5 +1,6 @@
 import React from 'react';
-import { Star } from 'lucide-react';
+import { useNavigate } from 'react-router';
+import { Play, Star } from 'lucide-react';
 import { LiveMatch } from '@/app/data/sportsData';
 import { formatKickoffLabel } from '@/app/services/matchTime';
 
@@ -10,9 +11,17 @@ interface LiveScoreCardProps {
   onClick: (match: LiveMatch) => void;
 }
 
+const LIVE_SPORTS_WITH_STREAMS = new Set(['soccer', 'football']);
+
 const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onToggleFavorite, onClick }) => {
+  const navigate = useNavigate();
   /** True once there is a score worth showing. */
   const hasScore = match.status !== 'scheduled';
+  /** Only surface a Watch link for in-play football. Other sports and
+   *  scheduled/finished matches don't have a corresponding stream card. */
+  const canWatch =
+    LIVE_SPORTS_WITH_STREAMS.has(match.sport) &&
+    (match.status === 'live' || match.status === 'halftime');
 
   /**
    * The live minute rides in the badge, so an in-play match shows both its
@@ -24,20 +33,20 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
         return (
           <span className="flex items-center gap-1.5 px-2 py-0.5 bg-red-500/20 rounded-full">
             <span className="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse" />
-            <span className="text-red-400 text-[10px] font-bold uppercase">
+            <span className="text-red-300 text-[10px] font-bold uppercase">
               Live{match.minute ? ` · ${match.minute}` : ''}
             </span>
           </span>
         );
       case 'halftime':
         return (
-          <span className="px-2 py-0.5 bg-yellow-500/20 rounded-full text-yellow-400 text-[10px] font-bold uppercase">
+          <span className="px-2 py-0.5 bg-yellow-500/20 rounded-full text-yellow-300 text-[10px] font-bold uppercase">
             Half Time
           </span>
         );
       case 'final':
         return (
-          <span className="px-2 py-0.5 bg-gray-500/20 rounded-full text-gray-400 text-[10px] font-bold uppercase">
+          <span className="px-2 py-0.5 bg-gray-400/15 rounded-full text-gray-300 text-[10px] font-bold uppercase">
             Final
           </span>
         );
@@ -78,9 +87,9 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
               }}
             />
           )}
-          <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">{match.league}</span>
-          <span className="text-gray-700">|</span>
-          <span className="text-[10px] text-gray-500 capitalize">{match.sport}</span>
+          <span className="text-[10px] font-bold text-gray-300 uppercase tracking-wider">{match.league}</span>
+          <span className="text-gray-500" aria-hidden="true">|</span>
+          <span className="text-[10px] text-gray-300 capitalize">{match.sport}</span>
         </div>
         <div className="flex items-center gap-2">
           {statusBadge()}
@@ -89,11 +98,12 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
               e.stopPropagation();
               onToggleFavorite(match);
             }}
+            aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
             className="p-1 rounded-lg hover:bg-white/10 transition-colors"
           >
             <Star
               className={`w-4 h-4 transition-colors ${
-                isFavorite ? 'text-yellow-400 fill-yellow-400' : 'text-gray-600 hover:text-gray-400'
+                isFavorite ? 'text-yellow-400 fill-yellow-400' : 'text-gray-400 hover:text-gray-200'
               }`}
             />
           </button>
@@ -132,7 +142,7 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
             <span className="text-white font-medium text-sm truncate">{match.homeTeam}</span>
           </div>
           <span className={`text-2xl font-black tabular-nums ml-2 flex-shrink-0 ${
-            hasScore && match.homeScore > match.awayScore ? 'text-white' : 'text-gray-500'
+            hasScore && match.homeScore > match.awayScore ? 'text-white' : 'text-gray-400'
           }`}>
             {hasScore ? match.homeScore : '–'}
           </span>
@@ -168,24 +178,65 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
             <span className="text-white font-medium text-sm truncate">{match.awayTeam}</span>
           </div>
           <span className={`text-2xl font-black tabular-nums ml-2 flex-shrink-0 ${
-            hasScore && match.awayScore > match.homeScore ? 'text-white' : 'text-gray-500'
+            hasScore && match.awayScore > match.homeScore ? 'text-white' : 'text-gray-400'
           }`}>
             {hasScore ? match.awayScore : '–'}
           </span>
         </div>
       </div>
 
-      {/* Time bar — date and kickoff on the left, the status clock on the right.
-          Previously only `match.time` was rendered, with no date anywhere, so a
-          fixture and a finished match were indistinguishable at a glance. */}
-      <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between gap-2">
-        <span className="truncate text-xs text-gray-500">
-          {formatKickoffLabel(match.kickoffAt) ?? 'Kickoff TBD'}
-        </span>
-        <span className="flex flex-shrink-0 items-center gap-2">
-          <span className="text-accent text-xs font-mono font-semibold">{match.time}</span>
-          <span className="text-gray-600 text-xs group-hover:text-accent transition-colors">Details →</span>
-        </span>
+      {/* Time bar — date and kickoff on the left, actions on the right.
+          Watch jumps to /streams carrying the fixture so the streams page can
+          try to auto-open the same match; Details opens the match centre. */}
+      <div className="mt-4 border-t border-white/5 pt-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="truncate text-xs text-gray-300">
+            {formatKickoffLabel(match.kickoffAt) ?? 'Kickoff TBD'}
+          </span>
+          <span className="flex flex-shrink-0 items-center gap-2">
+            <span className="text-accent text-xs font-mono font-semibold">{match.time}</span>
+          </span>
+        </div>
+        <div className="mt-2 flex items-center justify-end gap-2">
+          {canWatch && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                // Carry the fixture over to the streams page. The streams
+                // feed comes from a different provider whose IDs don't line
+                // up with the scores feed, so we key on home/away/league.
+                try {
+                  sessionStorage.setItem(
+                    'streams:open-fixture',
+                    JSON.stringify({
+                      homeTeam: match.homeTeam,
+                      awayTeam: match.awayTeam,
+                      league: match.league,
+                    }),
+                  );
+                } catch {
+                  /* storage may be unavailable — ignore, streams page will just list */
+                }
+                navigate('/streams');
+              }}
+              className="inline-flex items-center gap-1 rounded-md bg-emerald-500/20 px-2 py-1 text-[11px] font-bold uppercase tracking-wider text-emerald-300 ring-1 ring-emerald-500/40 transition hover:bg-emerald-500/30 hover:text-emerald-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
+            >
+              <Play className="h-3 w-3 fill-current" />
+              Watch
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onClick(match);
+            }}
+            className="text-xs text-gray-300 transition-colors hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded px-1"
+          >
+            Details →
+          </button>
+        </div>
       </div>
 
     </div>

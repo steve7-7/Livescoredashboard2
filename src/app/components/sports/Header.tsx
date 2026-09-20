@@ -67,7 +67,7 @@ const Header: React.FC = () => {
             {/* Desktop Search */}
             <div className="hidden md:flex items-center flex-1 max-w-md mx-8">
               <div className="relative w-full">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-300" />
                 <input
                   type="text"
                   placeholder="Search teams, matches, leagues..."
@@ -108,13 +108,13 @@ const Header: React.FC = () => {
                       <div className="absolute right-0 top-full mt-2 w-56 bg-surface border border-white/10 rounded-xl shadow-2xl overflow-hidden z-20">
                         <div className="px-4 py-3 border-b border-white/5">
                           <p className="text-sm font-medium text-white truncate">{displayName}</p>
-                          <p className="text-xs text-gray-500 truncate">{user.email}</p>
+                          <p className="text-xs text-gray-300 truncate">{user.email}</p>
                           {isPremium ? (
                             <span className="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 bg-amber-500/15 border border-amber-500/30 rounded-full text-[10px] font-semibold text-amber-400">
                               <Crown className="w-3 h-3" /> Premium Active
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 bg-white/5 border border-white/10 rounded-full text-[10px] text-gray-500">
+                            <span className="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 bg-white/5 border border-white/10 rounded-full text-[10px] text-gray-300">
                               Free Plan
                             </span>
                           )}
@@ -175,7 +175,7 @@ const Header: React.FC = () => {
         {searchOpen && (
           <div className="md:hidden px-4 pb-3">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-300" />
               <input
                 type="text"
                 placeholder="Search teams, matches, leagues..."

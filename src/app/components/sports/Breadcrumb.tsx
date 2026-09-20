@@ -69,7 +69,7 @@ const Breadcrumb: React.FC = () => {
               </Link>
             ) : (
               <>
-                <ChevronRight className="w-4 h-4 text-gray-600" />
+                <ChevronRight className="w-4 h-4 text-gray-400" />
                 <span
                   className={
                     index === crumbs.length - 1

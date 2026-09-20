@@ -4,6 +4,8 @@ import { getAllSportsLiveMatches } from '@/app/services/allSportsApi';
 import { normalizeMatch, extractMatchArray, ApiMatch } from '@/app/services/normalizers';
 import { getLiveStreamMatches } from '@/app/services/streamApi';
 import { streamPayloadToLiveMatches } from '@/app/services/streamMatches';
+import { fetchSportMatches } from '@/app/services/sportMatches';
+import { useSportFilter } from '@/app/hooks/useSportFilter';
 
 const POLL_INTERVAL = 30000; // Poll every 30 seconds
 const CACHE_KEY = 'scorehub_matches_cache';
@@ -49,6 +51,7 @@ export function useScoreSimulator() {
   const unavailableUntilRef = useRef(0);
   /** Why the stream listing was unusable last time, for the demo-data notice. */
   const streamFailureRef = useRef<string | null>(null);
+  const { sport: activeSport } = useSportFilter();
 
   /**
    * Try the live stream listing — a different RapidAPI product with its own key
@@ -103,6 +106,39 @@ export function useScoreSimulator() {
   }, []);
 
   const fetchLiveScores = useCallback(async () => {
+    // Sport-specific feeds. Currently wired for NBA (2026 season pinned
+    // server-side). Other non-football sports fall through to demo data until
+    // their own endpoints are wired up.
+    const sportKey = String(activeSport || 'all').toLowerCase();
+    const isBasketball = sportKey === 'nba' || sportKey === 'basketball';
+
+    if (isBasketball) {
+      try {
+        setLoading(true);
+        const res = await fetchSportMatches({ sport: 'nba', limit: 100 });
+        if (res.success && res.matches.length > 0) {
+          setMatches(res.matches);
+          setCacheMatches(res.matches);
+          setSource('sport-highlights-nba');
+          setError(null);
+          setLoading(false);
+          return;
+        }
+        // No real matches yet — show basketball fallback (from seeded data)
+        const basketballDemo = fallbackMatches.filter((m) => m.sport === 'basketball');
+        setMatches(basketballDemo.length > 0 ? basketballDemo : fallbackMatches);
+        setSource('fallback-demo');
+        setError(res.error ? `NBA feed unavailable — ${res.error}` : null);
+      } catch (e) {
+        setMatches(fallbackMatches.filter((m) => m.sport === 'basketball'));
+        setSource('fallback-demo');
+        setError(e instanceof Error ? e.message : 'NBA feed unavailable');
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
     if (!LIVE_SPORTS_API_ENABLED) {
       // `VITE_ENABLE_LIVE_SPORTS_API=false` is an explicit operator kill switch
       // for live fetching, so the stream listing is deliberately NOT consulted
@@ -273,7 +309,7 @@ export function useScoreSimulator() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [activeSport]);
 
   useEffect(() => {
     // Initial fetch

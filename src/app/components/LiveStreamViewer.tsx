@@ -2,10 +2,22 @@ import { useState, useEffect, useCallback } from "react";
 import { Card } from "./ui/card";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
-import { Play, Loader2, X, Radio, AlertTriangle } from "lucide-react";
+import {
+  Play,
+  Loader2,
+  X,
+  Radio,
+  AlertTriangle,
+  RefreshCw,
+  Sparkles,
+  Clock,
+  Tv,
+} from "lucide-react";
 import { Match } from "../data/mockData";
 import { DemoStreamPlayer } from "./DemoStreamPlayer";
 import { extractEmbeddableUrl, getStreamForMatch } from "../services/streamApi";
+import { TeamCrest, teamColor } from "./livestreams/teamCrest";
+import "./livestreams/shimmer.css";
 
 interface LiveStreamViewerProps {
   match: Match;
@@ -18,15 +30,22 @@ export function LiveStreamViewer({ match, onClose }: LiveStreamViewerProps) {
   const [error, setError] = useState<string | null>(null);
   const [useDemoMode, setUseDemoMode] = useState(false);
 
+  const hasProviderStreamId = Boolean(match.streamId && !match.streamUnavailable);
+
   const fetchStreamLink = useCallback(async () => {
     setLoading(true);
     setError(null);
     setStreamData(null);
 
+    if (!hasProviderStreamId) {
+      setError(
+        "Live stream links aren't available for this match yet. The listing came from a scores-only source — you can still explore the demo player to preview the interface.",
+      );
+      setLoading(false);
+      return;
+    }
+
     try {
-      // The service builds the provider slug and URL-encodes it at the route
-      // boundary. This keeps punctuation in team/league names from changing
-      // which match the edge function receives.
       const data = await getStreamForMatch(match);
       setStreamData(data);
     } catch (err) {
@@ -34,15 +53,12 @@ export function LiveStreamViewer({ match, onClose }: LiveStreamViewerProps) {
     } finally {
       setLoading(false);
     }
-  }, [match]);
+  }, [match, hasProviderStreamId]);
 
-  // Auto-load the stream as soon as a match is opened (extra click not needed),
-  // and re-load whenever the selected match changes.
   useEffect(() => {
     fetchStreamLink();
   }, [fetchStreamLink]);
 
-  // Show demo player if the user chooses demo mode
   if (useDemoMode) {
     return <DemoStreamPlayer match={match} onClose={onClose} />;
   }
@@ -50,16 +66,16 @@ export function LiveStreamViewer({ match, onClose }: LiveStreamViewerProps) {
   const embeddableUrl = streamData ? extractEmbeddableUrl(streamData) : null;
 
   return (
-    <Card className="bg-slate-800/95 border-slate-700 overflow-hidden">
+    <Card className="overflow-hidden border-slate-700 bg-slate-800/95">
       {/* Header */}
       <div className="bg-gradient-to-r from-accent to-accent-deep p-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-2">
-              <Radio className="w-5 h-5 text-white animate-pulse" />
-              <span className="text-white font-semibold">Live Stream</span>
+              <Radio className="h-5 w-5 animate-pulse text-white" />
+              <span className="font-semibold text-white">Live Stream</span>
             </div>
-            <Badge className="bg-red-500 text-white animate-pulse">LIVE</Badge>
+            <Badge className="animate-pulse bg-red-500 text-white">LIVE</Badge>
           </div>
           {onClose && (
             <Button
@@ -68,7 +84,7 @@ export function LiveStreamViewer({ match, onClose }: LiveStreamViewerProps) {
               onClick={onClose}
               className="text-white hover:bg-white/20"
             >
-              <X className="w-5 h-5" />
+              <X className="h-5 w-5" />
             </Button>
           )}
         </div>
@@ -83,48 +99,20 @@ export function LiveStreamViewer({ match, onClose }: LiveStreamViewerProps) {
       {/* Stream Container */}
       <div className="relative bg-slate-900">
         {loading && (
-          <div className="flex flex-col items-center justify-center p-12 gap-4 aspect-video">
-            <Loader2 className="w-12 h-12 text-accent animate-spin" />
-            <p className="text-slate-400">Loading live stream...</p>
+          <div className="flex aspect-video flex-col items-center justify-center gap-4 p-12">
+            <Loader2 className="h-12 w-12 animate-spin text-accent" />
+            <p className="text-slate-400">Tuning in to the broadcast…</p>
           </div>
         )}
 
         {!loading && error && (
-          <div className="flex flex-col items-center justify-center p-12 gap-4">
-            <div className="w-20 h-20 rounded-full bg-blue-600/20 flex items-center justify-center">
-              <Radio className="w-10 h-10 text-blue-400" />
-            </div>
-            <div className="text-center max-w-md">
-              <h3 className="text-xl font-semibold text-white mb-2">
-                Stream Not Available
-              </h3>
-              <p className="text-slate-400 mb-4">
-                {error || "Live stream coverage is not available for this match at the moment."}
-              </p>
-              <div className="bg-blue-900/20 border border-blue-700/30 rounded-lg p-3 mb-4">
-                <p className="text-sm text-blue-300 flex items-start gap-2 text-left">
-                  <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
-                  Not all matches have live stream coverage. This is normal and doesn't indicate an error. Try the demo player to see how the streaming interface works.
-                </p>
-              </div>
-            </div>
-            <div className="flex gap-3">
-              <Button
-                onClick={fetchStreamLink}
-                variant="outline"
-                className="border-slate-600 text-slate-300 hover:bg-slate-700"
-              >
-                Try Again
-              </Button>
-              <Button
-                onClick={() => setUseDemoMode(true)}
-                className="bg-accent hover:bg-accent text-white"
-              >
-                <Play className="w-4 h-4 mr-2" />
-                Use Demo Stream
-              </Button>
-            </div>
-          </div>
+          <StreamUnavailablePreview
+            match={match}
+            error={error}
+            onRetry={fetchStreamLink}
+            onDemo={() => setUseDemoMode(true)}
+            hasProviderStreamId={hasProviderStreamId}
+          />
         )}
 
         {!loading && !error && streamData && embeddableUrl && (
@@ -132,7 +120,7 @@ export function LiveStreamViewer({ match, onClose }: LiveStreamViewerProps) {
             <iframe
               src={embeddableUrl}
               title={`${match.homeTeam} vs ${match.awayTeam} live stream`}
-              className="absolute inset-0 w-full h-full"
+              className="absolute inset-0 h-full w-full"
               allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
               allowFullScreen
               sandbox="allow-scripts allow-same-origin allow-presentation"
@@ -142,23 +130,18 @@ export function LiveStreamViewer({ match, onClose }: LiveStreamViewerProps) {
         )}
 
         {!loading && !error && streamData && !embeddableUrl && (
-          <div className="flex flex-col items-center justify-center p-12 gap-4">
-            <p className="max-w-md text-center text-white">
-              The provider returned stream data, but not an embeddable HTTPS video link.
-            </p>
-            <Button
-              onClick={() => setUseDemoMode(true)}
-              className="bg-accent hover:bg-accent text-white"
-            >
-              <Play className="w-4 h-4 mr-2" />
-              Use Demo Stream instead
-            </Button>
-          </div>
+          <StreamUnavailablePreview
+            match={match}
+            error="The provider returned stream data, but no embeddable HTTPS link was included."
+            onRetry={fetchStreamLink}
+            onDemo={() => setUseDemoMode(true)}
+            hasProviderStreamId={hasProviderStreamId}
+          />
         )}
       </div>
 
       {/* Match Info Footer */}
-      <div className="p-4 bg-slate-800/50 border-t border-slate-700">
+      <div className="border-t border-slate-700 bg-slate-800/50 p-4">
         <div className="flex items-center justify-between text-sm">
           <div className="flex items-center gap-4">
             <div className="text-slate-400">Score</div>
@@ -166,11 +149,138 @@ export function LiveStreamViewer({ match, onClose }: LiveStreamViewerProps) {
               {match.homeScore} - {match.awayScore}
             </div>
           </div>
-          <div className="text-slate-400">
-            {match.time}
-          </div>
+          <div className="text-slate-400">{match.time}</div>
         </div>
       </div>
     </Card>
+  );
+}
+
+/**
+ * Premium "broadcast unavailable" panel. Looks like a TV "off-air" card
+ * instead of a plain error message, and shows the teams/score/clock so the
+ * user understands *which* match they're waiting for.
+ */
+function StreamUnavailablePreview({
+  match,
+  error,
+  onRetry,
+  onDemo,
+  hasProviderStreamId,
+}: {
+  match: Match;
+  error: string;
+  onRetry: () => void;
+  onDemo: () => void;
+  hasProviderStreamId: boolean;
+}) {
+  const homeCol = teamColor(match.homeTeam);
+  const awayCol = teamColor(match.awayTeam);
+
+  return (
+    <div className="relative overflow-hidden">
+      <div className="relative aspect-video overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950">
+        {/* Pitch grid */}
+        <div
+          className="absolute inset-0 opacity-30"
+          style={{
+            backgroundImage:
+              "url(\"data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGRlZnM+PHBhdHRlcm4gaWQ9ImciIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgcGF0dGVyblVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHBhdGggZD0iTSAwIDEwIEwgNDAgMTAgTSAxMCAwIEwgMTAgNDAgTSAwIDIwIEwgNDAgMjAgTSAyMCAwIEwgMjAgNDAgTSAwIDMwIEwgNDAgMzAgTSAzMCAwIEwgMzAgNDAiIGZpbGw9Im5vbmUiIHN0cm9rZT0icmdiYSgyNTUsMjU1LDI1NSwwLjA3KSIgc3Ryb2tlLXdpZHRoPSIxIi8+PC9wYXR0ZXJuPjwvZGVmcz48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSJ1cmwoI2cpIi8+PC9zdmc+\")",
+          }}
+        />
+        {/* Color glow from teams */}
+        <div
+          className="pointer-events-none absolute -left-16 -top-16 h-64 w-64 rounded-full opacity-25 blur-3xl"
+          style={{ background: homeCol }}
+        />
+        <div
+          className="pointer-events-none absolute -bottom-16 -right-16 h-64 w-64 rounded-full opacity-25 blur-3xl"
+          style={{ background: awayCol }}
+        />
+        <div className="preview-shimmer pointer-events-none absolute inset-0" />
+
+        {/* TV-noise style "no signal" bars at the very top */}
+        <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-red-500 via-amber-400 to-blue-500 opacity-70" />
+
+        {/* Badges */}
+        <div className="absolute left-3 right-3 top-3 flex items-start justify-between sm:left-4 sm:right-4 sm:top-4">
+          <Badge className="gap-1.5 bg-slate-900/70 text-slate-200 ring-1 ring-white/10 backdrop-blur">
+            <Tv className="h-3 w-3" />
+            OFF-AIR PREVIEW
+          </Badge>
+          <Badge className="bg-slate-900/70 text-slate-300 ring-1 ring-white/10 backdrop-blur">
+            {match.league}
+          </Badge>
+        </div>
+
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 px-6 text-center sm:gap-6">
+          {/* Scoreboard */}
+          <div className="flex w-full max-w-xl items-center justify-between gap-4 rounded-2xl border border-white/10 bg-black/40 p-4 backdrop-blur-sm sm:p-6">
+            <div className="flex flex-1 flex-col items-center gap-2">
+              <TeamCrest name={match.homeTeam} size="lg" />
+              <p className="text-sm font-bold text-white sm:text-base">{match.homeTeam}</p>
+            </div>
+
+            <div className="flex flex-col items-center gap-1">
+              <div className="flex items-center gap-3">
+                <span className="font-display text-4xl font-black tabular-nums text-white sm:text-5xl">
+                  {match.homeScore}
+                </span>
+                <span className="text-2xl font-light text-slate-400">:</span>
+                <span className="font-display text-4xl font-black tabular-nums text-white sm:text-5xl">
+                  {match.awayScore}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 rounded-full bg-red-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-red-300 ring-1 ring-red-500/30">
+                <Clock className="h-3 w-3" />
+                {match.time}
+              </div>
+            </div>
+
+            <div className="flex flex-1 flex-col items-center gap-2">
+              <TeamCrest name={match.awayTeam} size="lg" />
+              <p className="text-sm font-bold text-white sm:text-base">{match.awayTeam}</p>
+            </div>
+          </div>
+
+          {/* Message + CTAs */}
+          <div className="max-w-lg">
+            <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full border border-blue-500/30 bg-blue-500/10">
+              {hasProviderStreamId ? (
+                <AlertTriangle className="h-7 w-7 text-blue-400" />
+              ) : (
+                <Sparkles className="h-7 w-7 text-blue-400" />
+              )}
+            </div>
+            <h3 className="text-lg font-bold text-white sm:text-xl">Stream not live yet</h3>
+            <p className="mt-1 text-sm text-slate-400 sm:text-base">{error}</p>
+            <p className="mt-2 hidden text-xs text-slate-400 sm:block">
+              Providers typically publish HLS links 5–15 minutes before kick-off. You can still
+              preview the player experience below.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+            {hasProviderStreamId && (
+              <Button
+                onClick={onRetry}
+                variant="outline"
+                className="gap-2 border-slate-600 bg-slate-800/60 text-slate-200 hover:bg-slate-700"
+              >
+                <RefreshCw className="h-4 w-4" />
+                Try again
+              </Button>
+            )}
+            <Button
+              onClick={onDemo}
+              className="gap-2 bg-accent text-background hover:bg-accent/90"
+            >
+              <Play className="h-4 w-4 fill-current" />
+              Open demo player
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }

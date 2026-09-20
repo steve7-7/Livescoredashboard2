@@ -19,9 +19,15 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
  * for the same payment without granting it twice.
  */
 
-// Product price. Keep in sync with PLAN in src/app/pages/PremiumUpgrade.tsx.
-const EXPECTED_AMOUNT_KOBO = 10000; // KSh 100 (Paystack amounts are in the minor unit)
-const EXPECTED_CURRENCY = "KES";
+// Accepted plans. Keep this list in sync with the PlanDef constants in
+// src/app/pages/PremiumUpgrade.tsx. Paystack amounts are in the minor unit of
+// the charged currency (kobo for NGN, cents for USD/KES/GHS etc.), so the
+// number below is per-currency. Any of these price+currency pairs grants a
+// 24-hour Premium pass.
+const PLANS = [
+  { amount: 10000, currency: "KES" }, // KSh 100 — Kenya daily pass
+  { amount: 99,    currency: "USD" }, // $0.99   — global daily pass
+];
 const PASS_HOURS = 24;
 const REFERENCE_MAX_LENGTH = 120;
 
@@ -138,11 +144,17 @@ serve(async (req: Request): Promise<Response> => {
     return json({ error: `Payment is not successful (status: ${String(tx.status)})` }, 402);
   }
 
-  // A reference is only valid for this price and currency. Without this check a
-  // 1-unit charge would buy the same 24h pass as a full-price one.
-  if (Number(tx.amount) !== EXPECTED_AMOUNT_KOBO || tx.currency !== EXPECTED_CURRENCY) {
+  // A reference is only valid for a recognized price+currency pair. Without
+  // this check a 1-unit charge in any currency would buy the same 24h pass.
+  const txAmount = Number(tx.amount);
+  const txCurrency = String(tx.currency ?? "");
+  const recognizedPlan = PLANS.some(
+    (p) => p.amount === txAmount && p.currency === txCurrency,
+  );
+  if (!recognizedPlan) {
     console.error(
-      `verify-payment: amount/currency mismatch (expected ${EXPECTED_AMOUNT_KOBO} ${EXPECTED_CURRENCY})`,
+      `verify-payment: amount/currency mismatch (got ${txAmount} ${txCurrency}; ` +
+        `expected one of ${PLANS.map((p) => `${p.amount} ${p.currency}`).join(", ")})`,
     );
     return json({ error: "Payment amount does not match the plan price" }, 402);
   }

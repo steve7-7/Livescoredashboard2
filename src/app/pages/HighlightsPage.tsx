@@ -1,0 +1,765 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Card } from '@/app/components/ui/card';
+import { Badge } from '@/app/components/ui/badge';
+import { Button } from '@/app/components/ui/button';
+import {
+  Film,
+  Loader2,
+  Play,
+  RefreshCw,
+  X,
+  Clock,
+  Trophy,
+  AlertCircle,
+  Calendar,
+} from 'lucide-react';
+import { projectId, publicAnonKey } from '/utils/supabase/info';
+import { absoluteUrl } from '@/utils/siteUrl';
+import { setPageMeta } from '@/utils/seoMeta';
+import { fetchEspnVideoHighlights, type EspnVideoHighlight } from '@/app/services/espnVideos';
+
+interface HighlightVideo {
+  title: string;
+  url: string;
+  thumbnail?: string;
+  duration?: string;
+  category?: string;
+}
+
+interface FinishedMatch {
+  id: string;
+  homeTeam: string;
+  awayTeam: string;
+  league: string;
+  homeScore?: number;
+  awayScore?: number;
+  finishedAt?: string;
+  videos: HighlightVideo[];
+}
+
+interface HighlightsPayload {
+  success: boolean;
+  matches: FinishedMatch[];
+  error?: string;
+  note?: string;
+}
+
+const FALLBACK: FinishedMatch[] = [
+  {
+    id: 'demo-1',
+    homeTeam: 'Arsenal',
+    awayTeam: 'Chelsea',
+    league: 'Premier League',
+    homeScore: 2,
+    awayScore: 1,
+    videos: [
+      { title: 'Full Match Highlights', url: '', duration: '6:12', category: 'match-highlights' },
+      { title: "All Goals", url: '', duration: '2:08', category: 'goal' },
+    ],
+  },
+  {
+    id: 'demo-2',
+    homeTeam: 'Manchester City',
+    awayTeam: 'Liverpool',
+    league: 'Premier League',
+    homeScore: 3,
+    awayScore: 2,
+    videos: [{ title: 'Extended Highlights', url: '', duration: '10:45', category: 'match-highlights' }],
+  },
+  {
+    id: 'demo-3',
+    homeTeam: 'Real Madrid',
+    awayTeam: 'Barcelona',
+    league: 'La Liga',
+    homeScore: 2,
+    awayScore: 2,
+    videos: [{ title: 'El Clásico — Full Highlights', url: '', duration: '8:30', category: 'match-highlights' }],
+  },
+];
+
+function isEmbeddable(url: string): boolean {
+  try {
+    const u = new URL(url);
+    const host = u.hostname.replace(/^www\./, '');
+    // Common hosts that allow iframe embeds. Anything HTTP or "?" flagged is
+    // dropped by default; player UI will surface an "Open external" button.
+    return (
+      u.protocol === 'https:' &&
+      (host.endsWith('youtube.com') ||
+        host.endsWith('youtu.be') ||
+        host.endsWith('dailymotion.com') ||
+        host.endsWith('streamable.com') ||
+        host.endsWith('streamff.com') ||
+        host.endsWith('highlightly.net') ||
+        host.endsWith('footballia.eu'))
+    );
+  } catch {
+    return false;
+  }
+}
+
+function toEmbedUrl(url: string): string {
+  try {
+    const u = new URL(url);
+    const host = u.hostname.replace(/^www\./, '');
+    if (host === 'youtube.com' && u.pathname === '/watch') {
+      return `https://www.youtube.com/embed/${u.searchParams.get('v') ?? ''}`;
+    }
+    if (host === 'youtu.be') {
+      return `https://www.youtube.com/embed/${u.pathname.slice(1)}`;
+    }
+    if (host.endsWith('dailymotion.com') && u.pathname.startsWith('/video/')) {
+      return `https://www.dailymotion.com/embed/video/${u.pathname.split('/')[2]}`;
+    }
+    return url;
+  } catch {
+    return url;
+  }
+}
+
+function groupByLeague(matches: FinishedMatch[]): Array<{ league: string; items: FinishedMatch[] }> {
+  const map = new Map<string, FinishedMatch[]>();
+  for (const m of matches) {
+    const key = m.league || 'Football';
+    if (!map.has(key)) map.set(key, []);
+    map.get(key)!.push(m);
+  }
+  return Array.from(map.entries())
+    .map(([league, items]) => ({ league, items }))
+    .sort((a, b) => b.items.length - a.items.length);
+}
+
+function formatFinishedAt(raw?: string): string {
+  if (!raw) return 'Recently finished';
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return 'Recently finished';
+  return d.toLocaleDateString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+export default function HighlightsPage() {
+  const [matches, setMatches] = useState<FinishedMatch[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [demo, setDemo] = useState(false);
+  const [selected, setSelected] = useState<{ match: FinishedMatch; video: HighlightVideo } | null>(null);
+  const [activeFilter, setActiveFilter] = useState<'all' | 'with-video'>('with-video');
+
+  // ESPN latest-video rail — pulled from ESPN's public video news across top leagues.
+  const [espnVideos, setEspnVideos] = useState<EspnVideoHighlight[]>([]);
+  const [espnLoading, setEspnLoading] = useState(true);
+  const [espnError, setEspnError] = useState<string | null>(null);
+
+  const loadEspnVideos = async () => {
+    setEspnLoading(true);
+    setEspnError(null);
+    try {
+      const vids = await fetchEspnVideoHighlights();
+      setEspnVideos(vids);
+    } catch (e) {
+      setEspnVideos([]);
+      setEspnError(e instanceof Error ? e.message : 'Unable to load ESPN clips.');
+    } finally {
+      setEspnLoading(false);
+    }
+  };
+
+  const load = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(
+        `https://${projectId}.supabase.co/functions/v1/make-server-ed1dd9fb/highlights/finished`,
+        { headers: { Authorization: `Bearer ${publicAnonKey}` } },
+      );
+      const text = await res.text();
+      let payload: HighlightsPayload;
+      try {
+        payload = text ? JSON.parse(text) : { success: false, matches: [] };
+      } catch {
+        throw new Error('Highlights endpoint returned an invalid response.');
+      }
+
+      if (!payload.success) {
+        throw new Error(payload.error ?? 'Failed to load highlights.');
+      }
+
+      const list = payload.matches ?? [];
+      const withVideos = list.filter((m) => m.videos.length > 0);
+      if (list.length === 0) {
+        // No finished matches right now — show demo examples so the page
+        // never renders as an empty shell.
+        setMatches(FALLBACK);
+        setDemo(true);
+      } else if (withVideos.length === 0) {
+        // Matches finished but video highlights aren't up yet — still show the
+        // finished cards (they have scores + "Highlights coming soon").
+        setMatches(list);
+        setDemo(Boolean(payload.note));
+      } else {
+        setMatches(withVideos.length > 0 ? withVideos : list);
+        setDemo(false);
+      }
+    } catch (e) {
+      setMatches(FALLBACK);
+      setDemo(true);
+      setError(e instanceof Error ? e.message : 'Unable to load highlights.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    load();
+    loadEspnVideos();
+    setPageMeta('highlights', {
+      title: 'Football Highlights & Match Recaps | ScoreHub',
+      description:
+        'Watch goals, full-time recaps and key moments from recently finished matches across the Premier League, La Liga and more.',
+      canonicalUrl: absoluteUrl('/highlights'),
+    });
+  }, []);
+
+  // Deep-link: "Watch Highlights" button on the Match Detail page stashes the
+  // fixture in sessionStorage before navigating here. Read it once, find the
+  // matching finished card, and auto-open its first video.
+  useEffect(() => {
+    if (loading || matches.length === 0) return;
+    let raw: string | null = null;
+    try {
+      raw = sessionStorage.getItem('highlights:open-fixture');
+      if (raw) sessionStorage.removeItem('highlights:open-fixture');
+    } catch {
+      return;
+    }
+    if (!raw) return;
+    let fixture: { homeTeam?: string; awayTeam?: string; league?: string } | null = null;
+    try { fixture = JSON.parse(raw); } catch { return; }
+    if (!fixture?.homeTeam || !fixture?.awayTeam) return;
+
+    const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, ' ').replace(/\s+/g, ' ').trim();
+    const home = norm(fixture.homeTeam);
+    const away = norm(fixture.awayTeam);
+    const match = matches.find((m) => {
+      const mh = norm(m.homeTeam);
+      const ma = norm(m.awayTeam);
+      return (mh.includes(home) || home.includes(mh) || mh.startsWith(home.slice(0, 4))) &&
+             (ma.includes(away) || away.includes(ma) || ma.startsWith(away.slice(0, 4)));
+    });
+    if (match) {
+      const v = match.videos.find((x) => x.url) ?? match.videos[0];
+      if (v) {
+        // Defer to next frame so the grid is mounted.
+        requestAnimationFrame(() => {
+          document.getElementById('highlights-grid')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          setSelected({ match, video: v });
+        });
+      }
+    }
+  }, [loading, matches]);
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') setSelected(null);
+    }
+    if (selected) window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selected]);
+
+  const groups = useMemo(() => {
+    const filtered = activeFilter === 'with-video'
+      ? matches.filter((m) => m.videos.some((v) => v.url))
+      : matches;
+    return groupByLeague(filtered);
+  }, [matches, activeFilter]);
+
+  const totalVideos = matches.reduce((n, m) => n + m.videos.length, 0);
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12 lg:py-14">
+      {/* Hero */}
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-emerald-300 ring-1 ring-emerald-500/30">
+            <Film className="h-3.5 w-3.5" />
+            Match Highlights
+          </div>
+          <h1 className="text-4xl font-black text-white tracking-tight sm:text-5xl">
+            Finished Matches
+          </h1>
+          <p className="mt-2 max-w-2xl text-gray-300 sm:text-lg">
+            Recaps, goals and key moments from recently concluded fixtures across every league we
+            cover. Highlights appear within minutes of full time.
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          onClick={load}
+          disabled={loading}
+          className="border-border text-gray-200 hover:bg-surface-raised"
+        >
+          <RefreshCw className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+          Refresh
+        </Button>
+      </div>
+
+      {/* Stats strip */}
+      <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <StatPill icon={Trophy} label="Finished today" value={matches.length} />
+        <StatPill icon={Play} label="Highlight clips" value={totalVideos} />
+        <StatPill
+          icon={Film}
+          label="With video"
+          value={matches.filter((m) => m.videos.some((v) => v.url)).length}
+        />
+        <StatPill
+          icon={AlertCircle}
+          label={demo ? 'Preview' : 'Live feed'}
+          value={demo ? 'Demo' : 'Online'}
+          tone={demo ? 'amber' : 'emerald'}
+        />
+      </div>
+
+      {demo && error && (
+        <div className="mb-6 flex items-start gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <div>
+            <p className="font-semibold">Couldn't reach the highlights service.</p>
+            <p className="text-amber-200/80">{error} Showing example cards below.</p>
+          </div>
+        </div>
+      )}
+
+      {demo && !error && (
+        <div className="mb-6 flex items-start gap-3 rounded-lg border border-blue-500/30 bg-blue-500/10 p-3 text-sm text-blue-200">
+          <Film className="mt-0.5 h-4 w-4 shrink-0" />
+          <p>
+            Highlights for recent finished matches will appear here as soon as the provider
+            publishes them. Until then you're looking at sample cards.
+          </p>
+        </div>
+      )}
+
+      {/* ESPN latest-video rail */}
+      <section aria-labelledby="espn-videos-heading" className="mb-10">
+        <div className="mb-4 flex items-end justify-between gap-3">
+          <div>
+            <div className="mb-1 inline-flex items-center gap-2 rounded-full bg-red-500/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-red-300 ring-1 ring-red-500/30">
+              Live · ESPN
+            </div>
+            <h2 id="espn-videos-heading" className="text-xl font-bold text-white">
+              Latest video clips
+            </h2>
+            <p className="text-sm text-gray-400">
+              Highlights and reaction pulled live from ESPN across Europe, MLS, Liga MX and Brasileirão.
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            onClick={loadEspnVideos}
+            disabled={espnLoading}
+            className="border-border text-gray-200 hover:bg-surface-raised"
+          >
+            <RefreshCw className={`mr-2 h-4 w-4 ${espnLoading ? 'animate-spin' : ''}`} />
+            Refresh
+          </Button>
+        </div>
+
+        {espnLoading && espnVideos.length === 0 ? (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="animate-pulse rounded-xl border border-border bg-surface p-0">
+                <div className="h-40 rounded-t-xl bg-white/5" />
+                <div className="space-y-2 p-4">
+                  <div className="h-3 w-1/3 rounded bg-white/10" />
+                  <div className="h-4 w-5/6 rounded bg-white/10" />
+                  <div className="h-3 w-1/2 rounded bg-white/10" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : espnError && espnVideos.length === 0 ? (
+          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200">
+            Couldn't reach ESPN video feed: {espnError}
+          </div>
+        ) : espnVideos.length === 0 ? (
+          <div className="rounded-xl border border-border bg-surface p-6 text-sm text-gray-400">
+            No ESPN clips available right now.
+          </div>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {espnVideos.map((v) => (
+              <EspnVideoCard key={v.id} video={v} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Filter tabs */}
+      <div className="mb-6 inline-flex rounded-lg border border-border bg-surface p-1">
+        <FilterTab active={activeFilter === 'with-video'} onClick={() => setActiveFilter('with-video')}>
+          With video
+        </FilterTab>
+        <FilterTab active={activeFilter === 'all'} onClick={() => setActiveFilter('all')}>
+          All finished
+        </FilterTab>
+      </div>
+
+      {loading ? (
+        <div className="flex min-h-[50vh] flex-col items-center justify-center">
+          <Loader2 className="h-12 w-12 animate-spin text-accent" />
+          <p className="mt-4 text-gray-300">Loading finished matches and highlights…</p>
+        </div>
+      ) : groups.length === 0 ? (
+        <Card className="border-border bg-surface p-12 text-center">
+          <Film className="mx-auto mb-4 h-12 w-12 text-gray-400" />
+          <h3 className="text-xl font-semibold text-white">No highlights right now</h3>
+          <p className="mt-2 text-gray-300">
+            Highlights are usually published a few minutes after the final whistle. Check back
+            shortly.
+          </p>
+        </Card>
+      ) : (
+        <div id="highlights-grid" className="space-y-10">
+          {groups.map(({ league, items }) => (
+            <section key={league}>
+              <div className="mb-4 flex items-center gap-3">
+                <span className="h-1 w-6 rounded-full bg-accent" />
+                <h2 className="section-title text-xl text-white">{league}</h2>
+                <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+                  {items.length} {items.length === 1 ? 'match' : 'matches'}
+                </span>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {items.map((m) => (
+                  <HighlightCard key={`${m.id}-${m.homeTeam}-${m.awayTeam}`} match={m} onPlay={(video) => setSelected({ match: m, video })} />
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
+
+      {selected && <VideoPlayerModal state={selected} onClose={() => setSelected(null)} />}
+    </div>
+  );
+}
+
+function StatPill({
+  icon: Icon,
+  label,
+  value,
+  tone = 'default',
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  value: number | string;
+  tone?: 'default' | 'emerald' | 'amber';
+}) {
+  const toneClasses =
+    tone === 'emerald'
+      ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'
+      : tone === 'amber'
+        ? 'border-amber-500/30 bg-amber-500/10 text-amber-200'
+        : 'border-border bg-surface text-white';
+  return (
+    <div className={`flex items-center gap-3 rounded-xl border p-4 ${toneClasses}`}>
+      <Icon className="h-5 w-5 opacity-80" />
+      <div>
+        <div className="text-lg font-bold leading-none">{value}</div>
+        <div className="mt-1 text-[11px] font-semibold uppercase tracking-wider opacity-70">
+          {label}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function FilterTab({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={`rounded-md px-4 py-1.5 text-sm font-semibold transition ${
+        active ? 'bg-accent text-background' : 'text-gray-300 hover:text-white'
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function HighlightCard({
+  match,
+  onPlay,
+}: {
+  match: FinishedMatch;
+  onPlay: (v: HighlightVideo) => void;
+}) {
+  const primary = match.videos.find((v) => v.url) ?? match.videos[0];
+  const hasVideo = Boolean(primary?.url);
+  const score =
+    match.homeScore != null && match.awayScore != null
+      ? `${match.homeScore} - ${match.awayScore}`
+      : 'FT';
+
+  return (
+    <Card className="group overflow-hidden border-border bg-surface transition hover:border-accent/30 hover:bg-surface-raised">
+      {/* Thumbnail */}
+      <button
+        type="button"
+        onClick={() => primary && hasVideo && onPlay(primary)}
+        disabled={!hasVideo}
+        className="relative block aspect-video w-full overflow-hidden bg-gradient-to-br from-slate-800 to-slate-950 text-left disabled:cursor-not-allowed"
+      >
+        {primary?.thumbnail ? (
+          <img
+            src={primary.thumbnail}
+            alt=""
+            className="h-full w-full object-cover transition group-hover:scale-105"
+            loading="lazy"
+          />
+        ) : (
+          <div className="absolute inset-0 flex items-center justify-center">
+            <span className="section-title text-3xl text-white/20 sm:text-4xl">FT</span>
+          </div>
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+        <div className="absolute left-3 top-3 flex gap-2">
+          <Badge className="bg-black/60 text-white ring-1 ring-white/20 backdrop-blur">
+            {match.league}
+          </Badge>
+          {hasVideo ? (
+            <Badge className="bg-emerald-500/90 text-white">
+              <Play className="mr-1 h-3 w-3 fill-current" />
+              Highlights
+            </Badge>
+          ) : (
+            <Badge className="bg-slate-600/80 text-slate-100">Coming soon</Badge>
+          )}
+        </div>
+        {primary?.duration && (
+          <span className="absolute bottom-3 right-3 rounded bg-black/80 px-1.5 py-0.5 text-[11px] font-mono font-semibold text-white">
+            {primary.duration}
+          </span>
+        )}
+        {hasVideo && (
+          <div className="absolute inset-0 flex items-center justify-center opacity-0 transition group-hover:opacity-100">
+            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-accent text-background shadow-2xl ring-4 ring-accent/30">
+              <Play className="h-6 w-6 translate-x-0.5 fill-current" />
+            </span>
+          </div>
+        )}
+      </button>
+
+      {/* Body */}
+      <div className="p-4">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm font-bold text-white">
+              {match.homeTeam} <span className="text-gray-400">vs</span> {match.awayTeam}
+            </div>
+            <div className="mt-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+              <Calendar className="h-3 w-3" />
+              {formatFinishedAt(match.finishedAt)}
+            </div>
+          </div>
+          <div className="section-title text-2xl text-white tabular-nums">{score}</div>
+        </div>
+
+        {match.videos.length > 0 ? (
+          <div className="space-y-1.5">
+            {match.videos.slice(0, 3).map((v, i) => (
+              <button
+                key={`${v.title}-${i}`}
+                onClick={() => v.url && onPlay(v)}
+                disabled={!v.url}
+                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <Play className={`h-3.5 w-3.5 flex-shrink-0 ${v.url ? 'text-emerald-400' : 'text-gray-500'}`} />
+                <span className={`flex-1 truncate ${v.url ? 'text-gray-200' : 'text-gray-400'}`}>
+                  {v.title}
+                </span>
+                {v.duration && (
+                  <span className="font-mono text-[11px] text-gray-400">
+                    <Clock className="mr-0.5 inline h-3 w-3" />
+                    {v.duration}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="rounded-md bg-white/5 p-2 text-xs text-gray-400">
+            Highlights are typically published 5–30 minutes after full time.
+          </p>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function VideoPlayerModal({
+  state,
+  onClose,
+}: {
+  state: { match: FinishedMatch; video: HighlightVideo };
+  onClose: () => void;
+}) {
+  const { match, video } = state;
+  const embeddable = isEmbeddable(video.url);
+  const embedUrl = embeddable ? toEmbedUrl(video.url) : '';
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${video.title} — ${match.homeTeam} vs ${match.awayTeam}`}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        className="relative w-full max-w-5xl overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-4 border-b border-border p-4">
+          <div className="min-w-0">
+            <h2 className="truncate text-lg font-bold text-white">{video.title}</h2>
+            <p className="truncate text-sm text-gray-300">
+              {match.homeTeam} {match.homeScore ?? ''} - {match.awayScore ?? ''} {match.awayTeam}{' '}
+              <span className="text-gray-400">· {match.league}</span>
+            </p>
+          </div>
+          <button
+            onClick={onClose}
+            aria-label="Close highlights player"
+            className="rounded-lg p-2 text-gray-300 hover:bg-white/10 hover:text-white"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <div className="aspect-video w-full bg-black">
+          {embeddable ? (
+            <iframe
+              src={embedUrl}
+              title={video.title}
+              className="h-full w-full"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+            />
+          ) : video.url ? (
+            <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
+              <Film className="h-12 w-12 text-gray-400" />
+              <p className="text-white">This clip can't be embedded here.</p>
+              <a
+                href={video.url}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-background hover:bg-accent/90"
+              >
+                Open in new tab
+              </a>
+            </div>
+          ) : (
+            <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
+              <Film className="h-12 w-12 text-gray-400" />
+              <p className="text-white">Demo clip — no video URL available.</p>
+              <p className="text-sm text-gray-400">
+                Real highlight embeds will render here once the upstream publishes them.
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function timeAgo(iso?: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const diffMin = Math.floor((Date.now() - d.getTime()) / 60000);
+  if (diffMin < 1) return 'Just now';
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const h = Math.floor(diffMin / 60);
+  if (h < 24) return `${h}h ago`;
+  const days = Math.floor(h / 24);
+  if (days < 7) return `${days}d ago`;
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+function EspnVideoCard({ video }: { video: EspnVideoHighlight }) {
+  return (
+    <a
+      href={video.link}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="group overflow-hidden rounded-xl border border-border bg-surface transition-colors hover:border-accent/40 hover:bg-surface-raised"
+    >
+      <div className="relative h-44 overflow-hidden bg-gradient-to-br from-accent/20 to-accent-deep/20">
+        {video.image ? (
+          <img
+            src={video.image}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            width="800"
+            height="480"
+            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+            onError={(e) => {
+              e.currentTarget.src =
+                'https://images.unsplash.com/photo-1522778119026-d647f0596c20?w=800';
+            }}
+          />
+        ) : (
+          <div className="h-full w-full bg-gradient-to-br from-accent/20 to-accent-deep/20" />
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-background via-background/30 to-transparent" />
+        <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white/90 backdrop-blur">
+          <Play className="h-3 w-3" /> ESPN
+        </span>
+        {video.publishedAt && (
+          <span className="absolute right-3 top-3 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-white/80 backdrop-blur">
+            <Clock className="mr-1 inline h-3 w-3 align-[-2px]" />
+            {timeAgo(video.publishedAt)}
+          </span>
+        )}
+      </div>
+      <div className="p-4">
+        <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <span className="text-red-400">{video.leagueLabel}</span>
+          {video.teamLabels.length > 0 && (
+            <>
+              <span aria-hidden="true">•</span>
+              <span className="truncate">{video.teamLabels.slice(0, 2).join(' vs ')}</span>
+            </>
+          )}
+        </div>
+        <h3 className="text-base font-bold leading-snug text-foreground group-hover:text-accent">
+          {video.title}
+        </h3>
+        {video.description && video.description !== video.title && (
+          <p className="mt-2 line-clamp-2 text-sm text-text-secondary">{video.description}</p>
+        )}
+        <div className="mt-3 flex items-center justify-between border-t border-border pt-3 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1 text-accent">
+            Watch on ESPN <span aria-hidden>↗</span>
+          </span>
+        </div>
+      </div>
+    </a>
+  );
+}

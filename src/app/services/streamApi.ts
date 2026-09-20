@@ -68,14 +68,20 @@ async function request(path: string): Promise<unknown> {
 }
 
 /**
- * The stream provider expects this compact slug format. Keep the same slug
- * convention for the listing card and the per-match endpoint, then URL-encode
- * it at the HTTP boundary so team names containing punctuation cannot break
- * the route.
+ * The per-match stream endpoint (`/stream/:id`) requires the opaque id issued
+ * by the SAME provider that lists matches on `/streams/live` (e.g.
+ * "pxwrxlhyljyvryk"). Earlier revisions built a human-readable slug from team
+ * names + league + a numeric id, but the stream provider does not resolve
+ * those slugs — they always 404'd and produced the "Not all matches have live
+ * stream coverage" message for every match.
+ *
+ * If a `streamId` was carried through from the listing payload (preferred),
+ * use it; otherwise fall back to the match's `id` field. The returned value
+ * is URL-encoded at the request boundary.
  */
-export function buildMatchSlug(match: Pick<Match, 'homeTeam' | 'awayTeam' | 'league' | 'id'>): string {
-  const compact = (value: string) => value.toLowerCase().replace(/\s+/g, '');
-  return `${compact(match.homeTeam)}-vs-${compact(match.awayTeam)}-${compact(match.league)}-${match.id}`;
+export function buildMatchSlug(match: Pick<Match, 'id'> & { streamId?: string | number }): string {
+  const id = match.streamId != null ? String(match.streamId) : String(match.id);
+  return id;
 }
 
 export async function getLiveStreamMatches(): Promise<unknown> {
@@ -86,7 +92,16 @@ export async function getLiveStreamMatches(): Promise<unknown> {
   return payload;
 }
 
-export async function getStreamForMatch(match: Match): Promise<unknown> {
+export async function getStreamForMatch(match: Match & { streamId?: string | number; streamUnavailable?: boolean }): Promise<unknown> {
+  // Demo matches and fallback (AllSports) listings do not have a usable
+  // provider id. Fail fast with a clear message rather than sending a bogus
+  // slug that will always 404.
+  if (match.streamUnavailable) {
+    throw new StreamApiError(
+      'Live stream links are not available for this match. The listing came from a scores-only provider; use the demo player to preview the interface.',
+    );
+  }
+
   const slug = buildMatchSlug(match);
   const payload = await request(`/stream/${encodeURIComponent(slug)}`);
 
@@ -105,7 +120,9 @@ export async function getStreamForMatch(match: Match): Promise<unknown> {
     );
   }
 
-  return record.streamData;
+  // Expose a top-level streamUrl if the edge function pre-parsed it, so the
+  // iframe can use it directly without re-scraping the raw payload.
+  return record.streamUrl ? { url: record.streamUrl, raw: record.streamData } : record.streamData;
 }
 
 /**

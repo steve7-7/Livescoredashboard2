@@ -42,6 +42,12 @@ export interface LiveMatch {
   awayLogo?: string;
   leagueLogo?: string;
   countryLogo?: string;
+  /** ESPN event id — when present, the MatchCentre can pull live commentary,
+   *  key-events timeline, and boxscore stats from ESPN's public summary API. */
+  espnEventId?: string | number;
+  /** ESPN sport-path slug (e.g. "soccer/eng.1", "basketball/nba"). Used together
+   *  with espnEventId to build the summary URL. */
+  espnLeagueSlug?: string;
 }
 
 export interface UpcomingMatch {
@@ -91,6 +97,14 @@ export interface NewsArticle {
   author: string;
   time: string;
   readTime: string;
+  /** Canonical URL to open the full story on the provider (e.g. ESPN). */
+  url?: string;
+  /** Stable league code for chip filtering — e.g. "eng.1", "All". */
+  leagueCode?: string;
+  /** Human-readable league label, e.g. "Premier League". */
+  league?: string;
+  /** Raw ISO publish time for sort stability. */
+  publishedAt?: string;
 }
 
 // API Sports Widget Configuration (commented out - not valid TypeScript)

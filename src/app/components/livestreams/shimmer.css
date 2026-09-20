@@ -1,0 +1,41 @@
+/* Animated "broadcast scan-line" shimmer used on preview/demo cards so they
+   look like a paused broadcast feed rather than a static broken tile. */
+.preview-shimmer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.preview-shimmer::after {
+  content: "";
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 60%;
+  background: linear-gradient(
+    115deg,
+    transparent 0%,
+    transparent 40%,
+    rgba(255, 255, 255, 0.08) 50%,
+    transparent 60%,
+    transparent 100%
+  );
+  animation: preview-shimmer-sweep 3.5s ease-in-out infinite;
+}
+
+@keyframes preview-shimmer-sweep {
+  0% {
+    transform: translateY(-100%);
+  }
+  100% {
+    transform: translateY(250%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .preview-shimmer::after {
+    animation: none;
+  }
+}
