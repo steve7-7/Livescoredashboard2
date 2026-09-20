@@ -10,9 +10,10 @@
 // sits FIRST in the ScoreSimulator/useMatches chains and the edge feeds are
 // the backup, not the other way round.
 //
-// Coverage: 20 soccer leagues plus the NBA, WNBA, NFL and MLB. ESPN's public
-// site API has no tennis scoreboard, so tennis views keep flowing through the
-// legacy chain (the hooks skip ESPN when the active filter is tennis-only).
+// Coverage: 27 soccer leagues plus the NBA, WNBA, NFL, MLB and NHL. ESPN's
+// public site API has no tennis scoreboard, so tennis views keep flowing
+// through the legacy chain (the hooks skip ESPN when the active filter is
+// tennis-only).
 //
 // `fetchEspnMatches` serves the live-scores feed (live + imminent + recent).
 // `fetchEspnUpcomingMatches` serves the Upcoming Fixtures section: it replays
@@ -61,10 +62,18 @@ export const ESPN_MATCH_LEAGUES: EspnMatchLeague[] = [
   { slug: 'soccer/jpn.1', sport: 'soccer', label: 'Japanese J1 League' },
   { slug: 'soccer/aus.1', sport: 'soccer', label: 'A-League Men' },
   { slug: 'soccer/rsa.1', sport: 'soccer', label: 'South African Premiership' },
+  { slug: 'soccer/eng.2', sport: 'soccer', label: 'English Championship' },
+  { slug: 'soccer/ksa.1', sport: 'soccer', label: 'Saudi Pro League' },
+  { slug: 'soccer/aut.1', sport: 'soccer', label: 'Austrian Bundesliga' },
+  { slug: 'soccer/den.1', sport: 'soccer', label: 'Danish Superliga' },
+  { slug: 'soccer/gre.1', sport: 'soccer', label: 'Greek Super League' },
+  { slug: 'soccer/col.1', sport: 'soccer', label: 'Colombian Primera A' },
+  { slug: 'soccer/nor.1', sport: 'soccer', label: 'Norwegian Eliteserien' },
   { slug: 'basketball/nba', sport: 'basketball', label: 'NBA' },
   { slug: 'basketball/wnba', sport: 'basketball', label: 'WNBA' },
   { slug: 'football/nfl', sport: 'football', label: 'NFL' },
   { slug: 'baseball/mlb', sport: 'baseball', label: 'MLB' },
+  { slug: 'hockey/nhl', sport: 'hockey', label: 'NHL' },
 ];
 
 const ESPN_BASE = 'https://site.api.espn.com/apis/site/v2/sports';
@@ -83,6 +92,13 @@ const UPCOMING_DAYS_AHEAD = 3;
  * Fixtures section, not Live Scores.
  */
 const SCHEDULED_HORIZON_DAYS = 7;
+/**
+ * ESPN sometimes pins a stale final on a scoreboard whose coverage has moved
+ * on (sui.1 served a year-old final with no newer events). Finals older than
+ * this never reach the live feed; finals without a kickoff can't be judged,
+ * so they are kept.
+ */
+const FINALS_HORIZON_DAYS = 7;
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return !!v && typeof v === 'object';
@@ -197,6 +213,13 @@ export function espnEventToLiveMatch(
       period != null && displayClock
         ? `Q${period} ${displayClock}`
         : displayClock || shortDetail || detail || '';
+  } else if (league.sport === 'hockey') {
+    // NHL: period + remaining clock ("P2 10:00"), falling back to ESPN's own
+    // shortDetail ("1st 12:34") when either part is missing.
+    time =
+      period != null && displayClock
+        ? `P${period} ${displayClock}`
+        : shortDetail || displayClock || detail || '';
   } else {
     // Baseball: ESPN puts "Top 7th" / "Final/10" style labels in shortDetail.
     time = shortDetail || displayClock || detail || '';
@@ -395,9 +418,15 @@ export interface FetchEspnMatchesOptions {
   /**
    * Scheduled matches kicking off further out than this are dropped from the
    * live feed (off-season slates answer with fixtures weeks away). Defaults
-   * to 7 days; live, halftime and final matches are never filtered.
+   * to 7 days; live and halftime matches are never filtered.
    */
   scheduledHorizonDays?: number;
+  /**
+   * Finals that kicked off longer ago than this are dropped from the live
+   * feed (abandoned-coverage slates pin stale finals). Defaults to 7 days;
+   * finals without a kickoff are kept.
+   */
+  finalsHorizonDays?: number;
   signal?: AbortSignal;
   /** Skip the cache read (still writes the fresh result). */
   force?: boolean;
@@ -470,6 +499,8 @@ export async function fetchEspnMatches(
     const unique: LiveMatch[] = [];
     const horizonMs =
       Date.now() + (opts.scheduledHorizonDays ?? SCHEDULED_HORIZON_DAYS) * 86_400_000;
+    const finalsFloorMs =
+      Date.now() - (opts.finalsHorizonDays ?? FINALS_HORIZON_DAYS) * 86_400_000;
     for (const m of perLeague.flat()) {
       const dedupeKey = `${m.espnLeagueSlug}:${m.espnEventId}`;
       if (seen.has(dedupeKey)) continue;
@@ -480,6 +511,12 @@ export async function fetchEspnMatches(
       if (m.status === 'scheduled' && m.kickoffAt) {
         const kickoffMs = new Date(m.kickoffAt).getTime();
         if (!Number.isNaN(kickoffMs) && kickoffMs > horizonMs) continue;
+      }
+      // Stale pinned finals (abandoned-coverage slates) are dropped; the rest
+      // of the feed is unaffected. Kickoff-less finals are kept.
+      if (m.status === 'final' && m.kickoffAt) {
+        const kickoffMs = new Date(m.kickoffAt).getTime();
+        if (!Number.isNaN(kickoffMs) && kickoffMs < finalsFloorMs) continue;
       }
       unique.push(m);
     }

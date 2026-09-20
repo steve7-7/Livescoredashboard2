@@ -11,6 +11,10 @@ import {
 
 const SOCCER: EspnMatchLeague = { slug: 'soccer/eng.1', sport: 'soccer', label: 'Premier League' };
 const NBA: EspnMatchLeague = { slug: 'basketball/nba', sport: 'basketball', label: 'NBA' };
+const NHL: EspnMatchLeague = { slug: 'hockey/nhl', sport: 'hockey', label: 'NHL' };
+
+/** Fixture dates stay relative so the horizon guards can't age them out. */
+const isoFromNow = (ms: number) => new Date(Date.now() + ms).toISOString();
 
 function competitor(homeAway: 'home' | 'away', score: string, name: string, extra = {}) {
   return {
@@ -29,7 +33,7 @@ function scoreboard(events: unknown[], leagueName = 'English Premier League') {
 
 const liveEvent = {
   id: '401879276',
-  date: '2026-09-20T13:00Z',
+  date: isoFromNow(-3_600_000),
   name: 'Liverpool at AFC Bournemouth',
   competitions: [
     {
@@ -44,7 +48,7 @@ const liveEvent = {
 
 const scheduledEvent = {
   id: '401879300',
-  date: '2026-09-21T19:00Z',
+  date: isoFromNow(86_400_000),
   name: 'Arsenal vs Chelsea',
   competitions: [
     {
@@ -56,7 +60,7 @@ const scheduledEvent = {
 
 const finalEvent = {
   id: '401879250',
-  date: '2026-09-19T13:00Z',
+  date: isoFromNow(-86_400_000),
   name: 'Everton vs Newcastle',
   competitions: [
     {
@@ -99,7 +103,7 @@ describe('espnEventToLiveMatch', () => {
       time: "67'",
       minute: "67'",
       status: 'live',
-      kickoffAt: '2026-09-20T13:00Z',
+      kickoffAt: liveEvent.date,
       homeAbbr: 'AFC',
       homeColor: '#ff0000',
       homeLogo: 'https://example.com/AFC Bournemouth.png',
@@ -146,6 +150,37 @@ describe('espnEventToLiveMatch', () => {
     const m = espnEventToLiveMatch(nba, NBA);
     expect(m).toMatchObject({ sport: 'basketball', status: 'live', time: 'Q3 8:42' });
     expect(m?.minute).toBeUndefined();
+  });
+
+  it('composes NHL clocks as P{period} {clock}', () => {
+    const nhl = {
+      id: '401810111',
+      date: isoFromNow(-1_800_000),
+      competitions: [
+        {
+          status: { displayClock: '10:00', period: 2, type: { state: 'in', detail: '2nd Period', shortDetail: '2nd 10:00' } },
+          competitors: [competitor('home', '2', 'Bruins'), competitor('away', '1', 'Rangers')],
+        },
+      ],
+    };
+    const m = espnEventToLiveMatch(nhl, NHL);
+    expect(m).toMatchObject({ sport: 'hockey', league: 'NHL', status: 'live', time: 'P2 10:00' });
+    expect(m?.minute).toBeUndefined();
+  });
+
+  it('falls back to shortDetail when the NHL clock parts are missing', () => {
+    const nhl = {
+      id: '401810112',
+      date: isoFromNow(-1_800_000),
+      competitions: [
+        {
+          status: { type: { state: 'in', detail: '1st Period', shortDetail: '1st 12:34' } },
+          competitors: [competitor('home', '0', 'Bruins'), competitor('away', '0', 'Rangers')],
+        },
+      ],
+    };
+    const m = espnEventToLiveMatch(nhl, NHL);
+    expect(m?.time).toBe('1st 12:34');
   });
 
   it('returns null for events without usable competition data', () => {
@@ -225,8 +260,8 @@ describe('fetchEspnMatches', () => {
 
   it('covers every app sport except tennis', () => {
     const sports = new Set(ESPN_MATCH_LEAGUES.map((l) => l.sport));
-    expect(sports).toEqual(new Set(['soccer', 'basketball', 'football', 'baseball']));
-    expect(ESPN_MATCH_LEAGUES.length).toBe(24);
+    expect(sports).toEqual(new Set(['soccer', 'basketball', 'football', 'baseball', 'hockey']));
+    expect(ESPN_MATCH_LEAGUES.length).toBe(32);
   });
 
   it('includes the expanded league set', () => {
@@ -241,6 +276,14 @@ describe('fetchEspnMatches', () => {
       'soccer/rsa.1',
       'soccer/uefa.europa.conf',
       'basketball/wnba',
+      'soccer/eng.2',
+      'soccer/ksa.1',
+      'soccer/aut.1',
+      'soccer/den.1',
+      'soccer/gre.1',
+      'soccer/col.1',
+      'soccer/nor.1',
+      'hockey/nhl',
     ]) {
       expect(slugs.has(slug)).toBe(true);
     }
@@ -277,6 +320,43 @@ describe('fetchEspnMatches', () => {
       scheduledHorizonDays: 365,
     });
     expect(matches.map((m) => m.status)).toEqual(['scheduled']);
+  });
+
+  it('drops stale pinned finals but keeps kickoff-less ones', async () => {
+    // Abandoned-coverage slates pin last season's final with no newer events.
+    const staleFinal = {
+      ...finalEvent,
+      id: '999000222',
+      date: new Date(Date.now() - 30 * 86_400_000).toISOString(),
+    };
+    const datelessFinal = structuredClone(finalEvent) as Record<string, unknown>;
+    delete datelessFinal.date;
+    datelessFinal.id = '999000333';
+    stubFetch((url) => {
+      if (url.includes('soccer/eng.1/scoreboard')) {
+        return { body: scoreboard([staleFinal, finalEvent, datelessFinal, liveEvent]) };
+      }
+      return { body: scoreboard([]) };
+    });
+
+    const { matches } = await fetchEspnMatches();
+    expect(matches.map((m) => m.status)).toEqual(['live', 'final', 'final']);
+    expect(matches.map((m) => m.espnEventId).sort()).toEqual(['401879250', '401879276', '999000333']);
+  });
+
+  it('keeps stale finals when the finals horizon is raised', async () => {
+    const staleFinal = {
+      ...finalEvent,
+      id: '999000222',
+      date: new Date(Date.now() - 30 * 86_400_000).toISOString(),
+    };
+    stubFetch(() => ({ body: scoreboard([staleFinal]) }));
+
+    const { matches } = await fetchEspnMatches({
+      leagues: [SOCCER],
+      finalsHorizonDays: 365,
+    });
+    expect(matches.map((m) => m.status)).toEqual(['final']);
   });
 });
 

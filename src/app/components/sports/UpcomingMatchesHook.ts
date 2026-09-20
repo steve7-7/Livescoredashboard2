@@ -37,12 +37,13 @@ function mapApiMatchToUpcomingMatch(dbMatch: any): UpcomingMatch | null {
     }
 
     // Determine sport
-    let sport: 'football' | 'basketball' | 'soccer' | 'baseball' | 'tennis' = 'soccer';
+    let sport: 'football' | 'basketball' | 'soccer' | 'baseball' | 'tennis' | 'hockey' = 'soccer';
     const leagueLower = String(league).toLowerCase();
     if (leagueLower.includes('nfl')) sport = 'football';
     else if (leagueLower.includes('nba') || leagueLower.includes('basketball')) sport = 'basketball';
     else if (leagueLower.includes('mlb') || leagueLower.includes('baseball')) sport = 'baseball';
     else if (leagueLower.includes('atp') || leagueLower.includes('tennis')) sport = 'tennis';
+    else if (leagueLower.includes('nhl') || leagueLower.includes('hockey')) sport = 'hockey';
 
     // Get abbreviations
     const homeAbbr = String(homeTeam).slice(0, 3).toUpperCase();

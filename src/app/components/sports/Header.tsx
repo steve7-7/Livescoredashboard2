@@ -14,6 +14,7 @@ const sports: { key: Sport; label: string; href: string }[] = [
   { key: 'soccer', label: 'Soccer', href: '/premier-league-live-scores' },
   { key: 'baseball', label: 'Baseball', href: '/mlb-scores' },
   { key: 'tennis', label: 'Tennis', href: '/tennis-scores' },
+  { key: 'hockey', label: 'Hockey', href: '/nhl-scores' },
 ];
 
 const Header: React.FC = () => {

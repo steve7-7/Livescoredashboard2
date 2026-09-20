@@ -58,6 +58,7 @@ describe('normalizeMatch', () => {
     expect(normalizeMatch({ league: 'NFL' })!.sport).toBe('football');
     expect(normalizeMatch({ league: 'MLB' })!.sport).toBe('baseball');
     expect(normalizeMatch({ league: 'ATP Tour' })!.sport).toBe('tennis');
+    expect(normalizeMatch({ league: 'NHL' })!.sport).toBe('hockey');
     expect(normalizeMatch({ league: 'Serie A' })!.sport).toBe('soccer');
   });
 

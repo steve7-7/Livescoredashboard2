@@ -435,6 +435,35 @@ export const SEO_PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
       },
     ],
   },
+  '/nhl-scores': {
+    key: 'nhlScores',
+    path: '/nhl-scores',
+    title: 'NHL Scores, Fixtures & Results | ScoreHub',
+    description:
+      'Follow NHL scores, game times, live updates and recent results with ScoreHub hockey coverage.',
+    heading: 'NHL Scores',
+    eyebrow: 'Hockey coverage',
+    intro:
+      'Find NHL games, check live score status and review recent results alongside the broader ScoreHub hockey and sports match center.',
+    keywords: 'NHL scores, hockey scores, NHL results, NHL fixtures, live NHL scores',
+    links: [
+      {
+        href: '/matches',
+        label: 'Hockey match center',
+        description: 'Filter live, upcoming and completed hockey matches.',
+      },
+      {
+        href: '/results',
+        label: 'NHL results',
+        description: 'Review completed games and recent scorelines.',
+      },
+      {
+        href: '/football-live-scores',
+        label: 'Football scores',
+        description: 'Switch to ScoreHub football coverage.',
+      },
+    ],
+  },
   '/mlb-scores': {
     key: 'mlbScores',
     path: '/mlb-scores',

@@ -30,6 +30,7 @@ const SCORING_ICON: Record<string, string> = {
   football: '🏈',
   baseball: '⚾',
   tennis: '🎾',
+  hockey: '🏒',
 };
 
 const KIND_LABEL: Record<EspnTimelineEvent['kind'], string> = {

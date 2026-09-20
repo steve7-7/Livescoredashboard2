@@ -73,6 +73,7 @@ function determineSport(league: string): LiveMatch['sport'] {
   if (lower.includes('nba') || lower.includes('basketball')) return 'basketball';
   if (lower.includes('mlb') || lower.includes('baseball')) return 'baseball';
   if (lower.includes('atp') || lower.includes('tennis') || lower.includes('wta')) return 'tennis';
+  if (lower.includes('nhl') || lower.includes('hockey')) return 'hockey';
   return 'soccer';
 }
 
