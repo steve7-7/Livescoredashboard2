@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { X, MapPin, User, Cloud, Activity, TrendingUp, Loader2 } from 'lucide-react';
 import { LiveMatch } from '@/app/data/sportsData';
 import { MatchEventsTimeline } from '@/app/components/MatchEventsTimeline';
+import { MatchCommentary } from '@/app/components/MatchCommentary';
 
 interface FeaturedMatchProps {
   match: LiveMatch | null;
@@ -261,6 +262,13 @@ const FeaturedMatch: React.FC<FeaturedMatchProps> = ({ match, onClose }) => {
           {match.status !== 'scheduled' && (
             <div className="mb-4">
               <MatchEventsTimeline match={match} onAvailability={setEspnEventsAvailable} />
+            </div>
+          )}
+
+          {/* Live commentary — minute-by-minute ESPN play-by-play */}
+          {match.status !== 'scheduled' && (
+            <div className="mb-4">
+              <MatchCommentary match={match} />
             </div>
           )}
 

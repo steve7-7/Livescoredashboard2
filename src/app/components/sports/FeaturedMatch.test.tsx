@@ -121,8 +121,11 @@ describe('FeaturedMatch events', () => {
     render(<FeaturedMatch match={liveMatch()} onClose={vi.fn()} />);
 
     expect(await screen.findByText('Match Events')).toBeTruthy();
-    expect(await screen.findByText(/Goal! Arsenal score through Saka!/)).toBeTruthy();
-    expect(screen.getByText(/Yellow card to Caicedo/)).toBeTruthy();
+    expect(await screen.findByText('Live Commentary')).toBeTruthy();
+    expect(screen.getByText('UPDATING LIVE')).toBeTruthy();
+    // Key moments appear in both the timeline and the commentary feed.
+    expect(await screen.findAllByText(/Goal! Arsenal score through Saka!/)).toHaveLength(2);
+    expect(screen.getAllByText(/Yellow card to Caicedo/)).toHaveLength(2);
     // Accessible per-event labels carry kind + minute.
     expect(screen.getByRole('listitem', { name: "Goal 67'" })).toBeTruthy();
     expect(screen.getByRole('listitem', { name: "Yellow card 54'" })).toBeTruthy();
@@ -139,7 +142,7 @@ describe('FeaturedMatch events', () => {
     });
     render(<FeaturedMatch match={noIds} onClose={vi.fn()} />);
 
-    expect(await screen.findByText(/Goal! Arsenal score through Saka!/)).toBeTruthy();
+    expect(await screen.findAllByText(/Goal! Arsenal score through Saka!/)).toHaveLength(2);
     expect(callsTo(SCOREBOARD)).toBeGreaterThan(0);
   });
 
@@ -154,6 +157,7 @@ describe('FeaturedMatch events', () => {
 
     await waitFor(() => expect(screen.getByText('Arsenal')).toBeTruthy());
     expect(screen.queryByText('Match Events')).toBeNull();
+    expect(screen.queryByText('Live Commentary')).toBeNull();
     expect(callsTo(SUMMARY)).toBe(0);
   });
 
