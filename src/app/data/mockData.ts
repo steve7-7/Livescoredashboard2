@@ -16,7 +16,7 @@ export interface PredictionOdds {
 
 export interface Match {
   id: string;
-  sport: 'football' | 'basketball' | 'cricket' | 'soccer' | 'baseball' | 'tennis';
+  sport: 'football' | 'basketball' | 'cricket' | 'soccer' | 'baseball' | 'tennis' | 'hockey';
   homeTeam: string;
   awayTeam: string;
   homeScore: number;
@@ -41,6 +41,13 @@ export interface Match {
    * viewer skips the real-stream fetch and jumps to the demo player.
    */
   streamUnavailable?: boolean;
+  /**
+   * ESPN event id + league slug — present when the match came from ESPN's
+   * scoreboard feed, letting the detail page pull commentary/boxscore stats
+   * directly instead of fuzzy-matching the scoreboard.
+   */
+  espnEventId?: string | number;
+  espnLeagueSlug?: string;
 }
 
 export interface Standing {
@@ -289,6 +296,9 @@ export interface Prediction {
   result?: string;
   status?: string;
   pickCode?: string;
+  /** ESPN league crest / country flag, attached after the list loads. */
+  leagueLogo?: string;
+  leagueFlag?: string;
 }
 
 export const MOCK_PREDICTIONS: Prediction[] = [

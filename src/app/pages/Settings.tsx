@@ -7,6 +7,7 @@ import {
   Edit3, Save, X, Lock, CreditCard, Webhook, Star, Search
 } from 'lucide-react';
 import { useFavoriteTeams } from '../hooks/useFavoriteTeams';
+import { usePushNotifications } from '../hooks/usePushNotifications';
 import { getKnownTeams } from '../data/sportsData';
 import { normalizeTeamName } from '../services/matchAlerts';
 import { ReferralsSection } from '../components/ReferralsSection';
@@ -16,6 +17,7 @@ export function Settings() {
   const [editMode, setEditMode] = useState(false);
   const [saving, setSaving] = useState(false);
   const { favorites, isFavorite, toggleFavorite, clearFavorites } = useFavoriteTeams();
+  const push = usePushNotifications();
   const [teamSearch, setTeamSearch] = useState('');
 
   const knownTeams = useMemo(() => getKnownTeams(), []);
@@ -48,7 +50,6 @@ export function Settings() {
         ...form,
         preferences: {
           email_notifications: notifs.email_notifications,
-          push_notifications: notifs.push_notifications,
           sms_notifications: notifs.sms_notifications,
         },
       });
@@ -209,7 +210,6 @@ export function Settings() {
             <div className="space-y-4">
               {[
                 { key: 'email_notifications' as const, label: 'Email Alerts', desc: 'Get updates sent to your email.' },
-                { key: 'push_notifications' as const, label: 'Push Notifications', desc: 'Browser push notifications for alerts.' },
                 { key: 'sms_notifications' as const, label: 'SMS Alerts', desc: 'Receive urgent updates via SMS.' },
               ].map(item => (
                 <div key={item.key} className="flex items-center justify-between">
@@ -226,6 +226,29 @@ export function Settings() {
                   </button>
                 </div>
               ))}
+              {/* Browser push lives outside edit mode: enabling it fires the
+                  browser permission prompt, which is its own explicit gesture. */}
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-slate-200">Push Notifications</p>
+                  <p className="text-xs text-slate-400">
+                    {!push.supported
+                      ? 'Not supported by this browser.'
+                      : push.permission === 'denied'
+                        ? 'Blocked — allow notifications in your browser site settings.'
+                        : 'Browser alerts for followed teams when the tab is in the background.'}
+                  </p>
+                </div>
+                <button
+                  disabled={!push.supported || push.permission === 'denied'}
+                  onClick={() => push.setEnabled(!push.enabled)}
+                  aria-label="Background browser notifications"
+                  aria-pressed={push.enabled}
+                  className={`relative w-12 h-6 rounded-full transition-colors focus:outline-none ${push.enabled ? 'bg-blue-600' : 'bg-slate-600'} ${!push.supported || push.permission === 'denied' ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
+                >
+                  <span className={`absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-transform ${push.enabled ? 'translate-x-7' : 'translate-x-1'}`} />
+                </button>
+              </div>
             </div>
           </div>
 

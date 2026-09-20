@@ -159,6 +159,14 @@ export const seoMetaData: Record<string, SEOMeta> = {
     canonicalUrl: `${DOMAIN}/tennis-scores`,
     twitterCard: 'summary_large_image',
   },
+  nflScores: {
+    title: 'NFL Scores, Fixtures & Results | ScoreHub',
+    description: 'Follow NFL scores, game times, live updates and recent results with ScoreHub football coverage.',
+    keywords: 'NFL scores, football scores, NFL results, NFL fixtures, live NFL scores',
+    ogType: 'website',
+    canonicalUrl: `${DOMAIN}/nfl-scores`,
+    twitterCard: 'summary_large_image',
+  },
   match: {
     title: 'Match Details, Live Score & Statistics | ScoreHub',
     description: 'Follow match details, live score, status and statistics on ScoreHub.',

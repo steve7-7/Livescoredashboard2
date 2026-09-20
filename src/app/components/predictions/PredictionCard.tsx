@@ -61,7 +61,29 @@ export function PredictionCard({
       <div className="flex h-full flex-col p-5">
         <div className="mb-4 flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              {prediction.leagueLogo ? (
+                <img
+                  src={prediction.leagueLogo}
+                  alt=""
+                  loading="lazy"
+                  className="h-4 w-4 object-contain"
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                  }}
+                />
+              ) : null}
+              {prediction.leagueFlag ? (
+                <img
+                  src={prediction.leagueFlag}
+                  alt=""
+                  loading="lazy"
+                  className="h-3 w-4 rounded-[2px] object-cover"
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                  }}
+                />
+              ) : null}
               {prediction.league}
             </span>
             <div className="mt-0.5 text-sm text-foreground/80">

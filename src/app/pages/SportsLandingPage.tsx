@@ -1,32 +1,49 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { ArrowRight, BarChart3, CalendarDays, Radio, ShieldCheck } from 'lucide-react';
 import { PageContainer } from '../components/ui/PageContainer';
 import { useMatchModal } from '../components/sports/AppLayout';
-import { liveMatches } from '../data/sportsData';
+import { liveMatches, type LiveMatch } from '../data/sportsData';
+import { fetchEspnMatches } from '@/app/services/espnMatches';
 import { premierLeagueStandings } from '../data/mockData';
 import { getSeoPageDefinition, type SeoPageDefinition } from '@/utils/seoPages';
 import { setPageMeta } from '@/utils/seoMeta';
 
-function matchFilterForPage(page: SeoPageDefinition) {
+function matchFilterForPage(page: SeoPageDefinition, matches: LiveMatch[]) {
   switch (page.key) {
     case 'footballScores':
+      return matches.filter((match) => match.sport === 'soccer');
     case 'premierLeagueScores':
-      return liveMatches.filter((match) => match.sport === 'soccer');
+      return matches.filter(
+        (match) => match.sport === 'soccer' && match.league.toLowerCase().includes('premier league'),
+      );
     case 'nbaScores':
-      return liveMatches.filter((match) => match.league === 'NBA' || match.sport === 'basketball');
+      return matches.filter((match) => match.league === 'NBA' || match.sport === 'basketball');
     case 'mlbScores':
-      return liveMatches.filter((match) => match.league === 'MLB' || match.sport === 'baseball');
+      return matches.filter((match) => match.league === 'MLB' || match.sport === 'baseball');
     case 'tennisScores':
-      return liveMatches.filter((match) => match.sport === 'tennis');
+      return matches.filter((match) => match.sport === 'tennis');
+    case 'nhlScores':
+      return matches.filter((match) => match.league === 'NHL' || match.sport === 'hockey');
+    case 'nflScores':
+      return matches.filter((match) => match.league === 'NFL');
     default:
       return [];
   }
 }
 
+// Live feed mixes in-progress, scheduled, and finished matches — in-progress
+// first so the snapshot earns its "Live feed" heading.
+function liveFirst(matches: LiveMatch[]): LiveMatch[] {
+  const rank = (status: string) =>
+    status === 'live' ? 0 : status === 'halftime' ? 1 : status === 'scheduled' ? 2 : 3;
+  return [...matches].sort((a, b) => rank(a.status) - rank(b.status));
+}
+
 function formatStatus(status: string) {
   if (status === 'halftime') return 'Half-time';
   if (status === 'final') return 'Final';
+  if (status === 'scheduled') return 'Upcoming';
   return 'Live';
 }
 
@@ -37,7 +54,29 @@ function DataSnapshot({
   page: SeoPageDefinition;
   onMatchClick: (match: (typeof liveMatches)[number]) => void;
 }) {
-  const matches = useMemo(() => matchFilterForPage(page), [page]);
+  // Seed renders instantly; the live feed replaces it when it resolves. When
+  // the live feed has nothing for this sport (or fails), the seed stays.
+  const [liveFeed, setLiveFeed] = useState<LiveMatch[] | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchEspnMatches()
+      .then(({ matches }) => {
+        if (!cancelled) setLiveFeed(matches);
+      })
+      .catch(() => {
+        if (!cancelled) setLiveFeed([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const matches = useMemo(() => {
+    if (liveFeed === null) return liveFirst(matchFilterForPage(page, liveMatches));
+    const filtered = matchFilterForPage(page, liveFeed);
+    return liveFirst(filtered.length > 0 ? filtered : matchFilterForPage(page, liveMatches));
+  }, [page, liveFeed]);
 
   if (page.key === 'premierLeagueTable') {
     return (

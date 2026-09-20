@@ -28,6 +28,7 @@ const PATH_META = {
   '/nba-scores': 'nbaScores',
   '/mlb-scores': 'mlbScores',
   '/tennis-scores': 'tennisScores',
+  '/nfl-scores': 'nflScores',
   '/sports-news': 'news',
   '/settings': 'settings',
   '/subscription': 'subscription',
@@ -63,6 +64,7 @@ const PAGE_TICKER_MODES: Record<string, LiveTickerMode> = {
   '/nba-scores': 'all',
   '/mlb-scores': 'all',
   '/tennis-scores': 'all',
+  '/nfl-scores': 'all',
 };
 
 export function getPageTickerMode(pathname: string) {

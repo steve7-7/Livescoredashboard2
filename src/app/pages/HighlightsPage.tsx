@@ -17,25 +17,13 @@ import { projectId, publicAnonKey } from '/utils/supabase/info';
 import { absoluteUrl } from '@/utils/siteUrl';
 import { setPageMeta } from '@/utils/seoMeta';
 import { fetchEspnVideoHighlights, type EspnVideoHighlight } from '@/app/services/espnVideos';
-
-interface HighlightVideo {
-  title: string;
-  url: string;
-  thumbnail?: string;
-  duration?: string;
-  category?: string;
-}
-
-interface FinishedMatch {
-  id: string;
-  homeTeam: string;
-  awayTeam: string;
-  league: string;
-  homeScore?: number;
-  awayScore?: number;
-  finishedAt?: string;
-  videos: HighlightVideo[];
-}
+import {
+  fetchEspnFinishedMatches,
+  fetchMatchHighlightVideos,
+  mergeFinishedMatches,
+  type FinishedMatch,
+  type HighlightVideo,
+} from '@/app/services/matchHighlights';
 
 interface HighlightsPayload {
   success: boolean;
@@ -147,8 +135,10 @@ export default function HighlightsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [demo, setDemo] = useState(false);
+  const [resolvingId, setResolvingId] = useState<string | null>(null);
+  const [unavailable, setUnavailable] = useState<Record<string, true>>({});
   const [selected, setSelected] = useState<{ match: FinishedMatch; video: HighlightVideo } | null>(null);
-  const [activeFilter, setActiveFilter] = useState<'all' | 'with-video'>('with-video');
+  const [activeFilter, setActiveFilter] = useState<'all' | 'with-video'>('all');
 
   // ESPN latest-video rail — pulled from ESPN's public video news across top leagues.
   const [espnVideos, setEspnVideos] = useState<EspnVideoHighlight[]>([]);
@@ -172,6 +162,11 @@ export default function HighlightsPage() {
   const load = async () => {
     setLoading(true);
     setError(null);
+    // The provider supplies playable videos; ESPN supplies the long tail of
+    // finished scores. Either source failing still leaves the other.
+    let providerList: FinishedMatch[] = [];
+    let providerNote = '';
+    let providerError: string | null = null;
     try {
       const res = await fetch(
         `https://${projectId}.supabase.co/functions/v1/make-server-ed1dd9fb/highlights/finished`,
@@ -189,28 +184,60 @@ export default function HighlightsPage() {
         throw new Error(payload.error ?? 'Failed to load highlights.');
       }
 
-      const list = payload.matches ?? [];
-      const withVideos = list.filter((m) => m.videos.length > 0);
-      if (list.length === 0) {
-        // No finished matches right now — show demo examples so the page
-        // never renders as an empty shell.
-        setMatches(FALLBACK);
-        setDemo(true);
-      } else if (withVideos.length === 0) {
-        // Matches finished but video highlights aren't up yet — still show the
-        // finished cards (they have scores + "Highlights coming soon").
-        setMatches(list);
-        setDemo(Boolean(payload.note));
-      } else {
-        setMatches(withVideos.length > 0 ? withVideos : list);
-        setDemo(false);
-      }
+      providerList = payload.matches ?? [];
+      providerNote = payload.note ?? '';
     } catch (e) {
+      providerError = e instanceof Error ? e.message : 'Unable to load highlights.';
+    }
+
+    let espnFinals: FinishedMatch[] = [];
+    try {
+      espnFinals = await fetchEspnFinishedMatches();
+    } catch {
+      espnFinals = [];
+    }
+
+    // Video-less provider cards stay hidden when playable ones exist (previous
+    // behavior); they still get to match ESPN finals when nothing playable
+    // came back.
+    const providerWithVideos = providerList.filter((m) => m.videos.some((v) => v.url));
+    const providerKept = providerWithVideos.length > 0 ? providerWithVideos : providerList;
+    const merged = mergeFinishedMatches(providerKept, espnFinals);
+    if (merged.length === 0) {
+      // Nothing live from either source — demo examples so the page never
+      // renders as an empty shell.
       setMatches(FALLBACK);
       setDemo(true);
-      setError(e instanceof Error ? e.message : 'Unable to load highlights.');
+      setError(providerError);
+    } else {
+      setMatches(merged);
+      setDemo(providerList.length > 0 && espnFinals.length === 0 ? Boolean(providerNote) : false);
+      setError(null);
+    }
+    setLoading(false);
+  };
+
+  // Play a card's video — or, for video-less cards (ESPN finals, not-yet-
+  // published), resolve highlights on demand and open the same player.
+  const resolveAndPlay = async (m: FinishedMatch) => {
+    const direct = m.videos.find((v) => v.url);
+    if (direct) {
+      setSelected({ match: m, video: direct });
+      return;
+    }
+    if (resolvingId || unavailable[m.id]) return;
+    setResolvingId(m.id);
+    try {
+      const videos = await fetchMatchHighlightVideos(m);
+      if (videos.length > 0) {
+        const updated = { ...m, videos };
+        setMatches((prev) => prev.map((x) => (x.id === m.id ? updated : x)));
+        setSelected({ match: updated, video: videos[0] });
+      } else {
+        setUnavailable((prev) => ({ ...prev, [m.id]: true }));
+      }
     } finally {
-      setLoading(false);
+      setResolvingId((cur) => (cur === m.id ? null : cur));
     }
   };
 
@@ -252,13 +279,16 @@ export default function HighlightsPage() {
              (ma.includes(away) || away.includes(ma) || ma.startsWith(away.slice(0, 4)));
     });
     if (match) {
-      const v = match.videos.find((x) => x.url) ?? match.videos[0];
+      const v = match.videos.find((x) => x.url);
       if (v) {
         // Defer to next frame so the grid is mounted.
         requestAnimationFrame(() => {
           document.getElementById('highlights-grid')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
           setSelected({ match, video: v });
         });
+      } else {
+        // Video-less card (ESPN final or not-yet-published) — resolve on demand.
+        void resolveAndPlay(match);
       }
     }
   }, [loading, matches]);
@@ -437,7 +467,14 @@ export default function HighlightsPage() {
               </div>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {items.map((m) => (
-                  <HighlightCard key={`${m.id}-${m.homeTeam}-${m.awayTeam}`} match={m} onPlay={(video) => setSelected({ match: m, video })} />
+                  <HighlightCard
+                    key={`${m.id}-${m.homeTeam}-${m.awayTeam}`}
+                    match={m}
+                    resolving={resolvingId === m.id}
+                    unavailable={Boolean(unavailable[m.id])}
+                    onPlay={(video) => setSelected({ match: m, video })}
+                    onResolve={() => resolveAndPlay(m)}
+                  />
                 ))}
               </div>
             </section>
@@ -503,13 +540,21 @@ function FilterTab({
 
 function HighlightCard({
   match,
+  resolving,
+  unavailable,
   onPlay,
+  onResolve,
 }: {
   match: FinishedMatch;
+  resolving?: boolean;
+  unavailable?: boolean;
   onPlay: (v: HighlightVideo) => void;
+  onResolve: () => void;
 }) {
   const primary = match.videos.find((v) => v.url) ?? match.videos[0];
   const hasVideo = Boolean(primary?.url);
+  const canResolve = !hasVideo && !unavailable && !resolving;
+  const clickable = hasVideo || canResolve;
   const score =
     match.homeScore != null && match.awayScore != null
       ? `${match.homeScore} - ${match.awayScore}`
@@ -520,8 +565,20 @@ function HighlightCard({
       {/* Thumbnail */}
       <button
         type="button"
-        onClick={() => primary && hasVideo && onPlay(primary)}
-        disabled={!hasVideo}
+        onClick={() => {
+          if (primary && hasVideo) onPlay(primary);
+          else if (canResolve) onResolve();
+        }}
+        disabled={!clickable}
+        aria-label={
+          hasVideo && primary
+            ? `Play ${primary.title} for ${match.homeTeam} versus ${match.awayTeam}`
+            : resolving
+              ? `Finding highlights for ${match.homeTeam} versus ${match.awayTeam}`
+              : unavailable
+                ? `${match.homeTeam} versus ${match.awayTeam} highlights unavailable`
+                : `Find highlights for ${match.homeTeam} versus ${match.awayTeam}`
+        }
         className="relative block aspect-video w-full overflow-hidden bg-gradient-to-br from-slate-800 to-slate-950 text-left disabled:cursor-not-allowed"
       >
         {primary?.thumbnail ? (
@@ -546,8 +603,18 @@ function HighlightCard({
               <Play className="mr-1 h-3 w-3 fill-current" />
               Highlights
             </Badge>
+          ) : resolving ? (
+            <Badge className="bg-emerald-500/90 text-white">
+              <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+              Finding…
+            </Badge>
+          ) : unavailable ? (
+            <Badge className="bg-slate-600/80 text-slate-100">No video yet</Badge>
           ) : (
-            <Badge className="bg-slate-600/80 text-slate-100">Coming soon</Badge>
+            <Badge className="bg-emerald-500/90 text-white">
+              <Play className="mr-1 h-3 w-3 fill-current" />
+              Find highlights
+            </Badge>
           )}
         </div>
         {primary?.duration && (
@@ -555,10 +622,14 @@ function HighlightCard({
             {primary.duration}
           </span>
         )}
-        {hasVideo && (
+        {clickable && (
           <div className="absolute inset-0 flex items-center justify-center opacity-0 transition group-hover:opacity-100">
             <span className="flex h-14 w-14 items-center justify-center rounded-full bg-accent text-background shadow-2xl ring-4 ring-accent/30">
-              <Play className="h-6 w-6 translate-x-0.5 fill-current" />
+              {resolving ? (
+                <Loader2 className="h-6 w-6 animate-spin" />
+              ) : (
+                <Play className="h-6 w-6 translate-x-0.5 fill-current" />
+              )}
             </span>
           </div>
         )}
@@ -579,9 +650,12 @@ function HighlightCard({
           <div className="section-title text-2xl text-white tabular-nums">{score}</div>
         </div>
 
-        {match.videos.length > 0 ? (
+        {hasVideo ? (
           <div className="space-y-1.5">
-            {match.videos.slice(0, 3).map((v, i) => (
+            {match.videos
+              .filter((v) => v.url)
+              .slice(0, 3)
+              .map((v, i) => (
               <button
                 key={`${v.title}-${i}`}
                 onClick={() => v.url && onPlay(v)}
@@ -601,10 +675,24 @@ function HighlightCard({
               </button>
             ))}
           </div>
-        ) : (
+        ) : unavailable ? (
           <p className="rounded-md bg-white/5 p-2 text-xs text-gray-400">
-            Highlights are typically published 5–30 minutes after full time.
+            No highlights found for this match yet — check back later.
           </p>
+        ) : (
+          <button
+            type="button"
+            onClick={onResolve}
+            disabled={resolving}
+            className="flex w-full items-center justify-center gap-2 rounded-md bg-emerald-500/10 px-2 py-2 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20 disabled:opacity-60"
+          >
+            {resolving ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Play className="h-3.5 w-3.5 fill-current" />
+            )}
+            {resolving ? 'Finding highlights…' : 'Find match highlights'}
+          </button>
         )}
       </div>
     </Card>

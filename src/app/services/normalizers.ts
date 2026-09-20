@@ -73,6 +73,7 @@ function determineSport(league: string): LiveMatch['sport'] {
   if (lower.includes('nba') || lower.includes('basketball')) return 'basketball';
   if (lower.includes('mlb') || lower.includes('baseball')) return 'baseball';
   if (lower.includes('atp') || lower.includes('tennis') || lower.includes('wta')) return 'tennis';
+  if (lower.includes('nhl') || lower.includes('hockey')) return 'hockey';
   return 'soccer';
 }
 
@@ -401,74 +402,4 @@ export function normalizeNewsArticle(item: ApiNewsItem, index: number): NewsArti
   } catch {
     return null;
   }
-}
-
-// ─── Transfers ──────────────────────────────────────────────────────────────
-
-export interface Transfer {
-  id: string;
-  player: string;
-  from: string;
-  to: string;
-  fee: string;
-  date: string;
-}
-
-/** Raw transfer item — field names vary by provider. */
-export interface ApiTransfer {
-  player?: unknown;
-  player_name?: unknown;
-  name?: unknown;
-  athlete?: unknown;
-  from?: unknown;
-  from_team?: unknown;
-  old_team?: unknown;
-  previous_team?: unknown;
-  source?: unknown;
-  to?: unknown;
-  to_team?: unknown;
-  new_team?: unknown;
-  current_team?: unknown;
-  destination?: unknown;
-  fee?: unknown;
-  transfer_fee?: unknown;
-  price?: unknown;
-  amount?: unknown;
-  date?: unknown;
-  transfer_date?: unknown;
-  created_at?: unknown;
-  id?: unknown;
-  [key: string]: unknown;
-}
-
-function readString(value: unknown): string {
-  if (typeof value === 'string' || typeof value === 'number') return String(value);
-  const record = asRecord(value);
-  if (record) return readString(record.name ?? record.displayName ?? record.title ?? record.shortName);
-  return '';
-}
-
-/** Extract the array of transfer items from a provider response envelope. */
-export function getTransferList(data: unknown): ApiTransfer[] {
-  if (Array.isArray(data)) return data.filter((item): item is ApiTransfer => Boolean(item && typeof item === 'object'));
-  const record = asRecord(data);
-  if (!record) return [];
-  for (const key of ['response', 'data', 'transfers', 'results']) {
-    if (Array.isArray(record[key])) return getTransferList(record[key]);
-  }
-  return [];
-}
-
-export function normalizeTransfer(item: ApiTransfer, index: number): Transfer | null {
-  const player = readString(item.player ?? item.player_name ?? item.name ?? item.athlete);
-  if (!player) return null;
-
-  return {
-    id: readString(item.id) || `${player}-${index}`,
-    player,
-    from: readString(item.from ?? item.from_team ?? item.old_team ?? item.previous_team ?? item.source) || 'Free agent',
-    to: readString(item.to ?? item.to_team ?? item.new_team ?? item.current_team ?? item.destination) || 'Undisclosed',
-    fee: readString(item.fee ?? item.transfer_fee ?? item.price ?? item.amount) || 'Undisclosed',
-    date: readString(item.date ?? item.transfer_date ?? item.created_at) || 'Recent',
-  };
 }

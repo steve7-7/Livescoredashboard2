@@ -182,6 +182,9 @@ export const router = createBrowserRouter([
       { path: "nba-scores", Component: SportsLandingPage },
       { path: "mlb-scores", Component: SportsLandingPage },
       { path: "tennis-scores", Component: SportsLandingPage },
+      { path: "nhl-scores", Component: SportsLandingPage },
+      { path: "nhl-scores", Component: SportsLandingPage },
+      { path: "nfl-scores", Component: SportsLandingPage },
       { path: "sports-news", Component: SportsNewsPage },
       // Legacy aliases render the dashboard directly; useSportFilter picks
       // up the sport from these paths as well as from ?sport=.

@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { X, MapPin, User, Cloud, Activity, TrendingUp, Loader2 } from 'lucide-react';
 import { LiveMatch } from '@/app/data/sportsData';
+import { MatchEventsTimeline } from '@/app/components/MatchEventsTimeline';
+import { MatchCommentary } from '@/app/components/MatchCommentary';
 
 interface FeaturedMatchProps {
   match: LiveMatch | null;
@@ -41,6 +43,15 @@ interface MatchDetails {
 const FeaturedMatch: React.FC<FeaturedMatchProps> = ({ match, onClose }) => {
   const [details, setDetails] = useState<MatchDetails | null>(null);
   const [loading, setLoading] = useState(false);
+  /**
+   * Whether ESPN served a real events timeline. The edge feed's events render
+   * only when ESPN definitively has nothing, so the modal never shows two
+   * competing timelines for one match.
+   */
+  const [espnEventsAvailable, setEspnEventsAvailable] = useState<boolean | null>(null);
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { setEspnEventsAvailable(null); }, [match?.id]);
 
   useEffect(() => {
     if (!match) return;
@@ -247,6 +258,20 @@ const FeaturedMatch: React.FC<FeaturedMatchProps> = ({ match, onClose }) => {
             </div>
           )}
 
+          {/* Match events — ESPN timeline first, edge feed's events as fallback */}
+          {match.status !== 'scheduled' && (
+            <div className="mb-4">
+              <MatchEventsTimeline match={match} onAvailability={setEspnEventsAvailable} />
+            </div>
+          )}
+
+          {/* Live commentary — minute-by-minute ESPN play-by-play */}
+          {match.status !== 'scheduled' && (
+            <div className="mb-4">
+              <MatchCommentary match={match} />
+            </div>
+          )}
+
           {/* Match Details Grid */}
           {details && (
             <div className="space-y-4">
@@ -313,8 +338,8 @@ const FeaturedMatch: React.FC<FeaturedMatchProps> = ({ match, onClose }) => {
                 </div>
               )}
 
-              {/* Match Events */}
-              {details.events && details.events.length > 0 && (
+              {/* Match Events — only when ESPN has no timeline of its own */}
+              {details.events && details.events.length > 0 && espnEventsAvailable === false && (
                 <div className="p-4 bg-white/5 rounded-lg">
                   <div className="flex items-center gap-2 mb-3">
                     <Activity className="w-4 h-4 text-accent" />

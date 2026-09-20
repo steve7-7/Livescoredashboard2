@@ -23,6 +23,10 @@ interface LiveScoresProps {
 
 /** Badge copy for each non-primary source. `api-live` shows nothing. */
 const SOURCE_NOTES: Record<string, { label: string; tone: string }> = {
+  'espn-live': {
+    label: 'Live via ESPN',
+    tone: 'border-accent/30 bg-accent/10 text-accent',
+  },
   'live-streams': {
     label: 'Live scores unavailable — showing matches from the live stream listing',
     tone: 'border-accent/30 bg-accent/10 text-accent',

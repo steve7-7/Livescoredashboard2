@@ -435,6 +435,64 @@ export const SEO_PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
       },
     ],
   },
+  '/nhl-scores': {
+    key: 'nhlScores',
+    path: '/nhl-scores',
+    title: 'NHL Scores, Fixtures & Results | ScoreHub',
+    description:
+      'Follow NHL scores, game times, live updates and recent results with ScoreHub hockey coverage.',
+    heading: 'NHL Scores',
+    eyebrow: 'Hockey coverage',
+    intro:
+      'Find NHL games, check live score status and review recent results alongside the broader ScoreHub hockey and sports match center.',
+    keywords: 'NHL scores, hockey scores, NHL results, NHL fixtures, live NHL scores',
+    links: [
+      {
+        href: '/matches',
+        label: 'Hockey match center',
+        description: 'Filter live, upcoming and completed hockey matches.',
+      },
+      {
+        href: '/results',
+        label: 'NHL results',
+        description: 'Review completed games and recent scorelines.',
+      },
+      {
+        href: '/football-live-scores',
+        label: 'Football scores',
+        description: 'Switch to ScoreHub football coverage.',
+      },
+    ],
+  },
+  '/nfl-scores': {
+    key: 'nflScores',
+    path: '/nfl-scores',
+    title: 'NFL Scores, Fixtures & Results | ScoreHub',
+    description:
+      'Follow NFL scores, game times, live updates and recent results with ScoreHub football coverage.',
+    heading: 'NFL Scores',
+    eyebrow: 'Football coverage',
+    intro:
+      'Find NFL games, check live score status and review recent results alongside the broader ScoreHub football and sports match center.',
+    keywords: 'NFL scores, football scores, NFL results, NFL fixtures, live NFL scores',
+    links: [
+      {
+        href: '/matches',
+        label: 'Football match center',
+        description: 'Filter live, upcoming and completed football matches.',
+      },
+      {
+        href: '/results',
+        label: 'NFL results',
+        description: 'Review completed games and recent scorelines.',
+      },
+      {
+        href: '/nba-scores',
+        label: 'NBA scores',
+        description: 'Switch to basketball coverage.',
+      },
+    ],
+  },
   '/mlb-scores': {
     key: 'mlbScores',
     path: '/mlb-scores',

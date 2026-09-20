@@ -1,60 +1,194 @@
-import React from 'react';
-import { Target } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Loader2, Target } from 'lucide-react';
 import { topScorers } from '@/app/data/sportsData';
+import { fetchTopScorers, SCORER_LEAGUES, type TopScorerRow } from '@/app/services/espnScorers';
+
+function initials(name: string): string {
+  const parts = (name || '?').trim().split(/\s+/);
+  return ((parts[0]?.[0] || '?') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+}
 
 const TopScorers: React.FC = () => {
+  const [leagueSlug, setLeagueSlug] = useState(SCORER_LEAGUES[0].slug);
+  const [rows, setRows] = useState<TopScorerRow[] | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setRows(null);
+    const ref = SCORER_LEAGUES.find((l) => l.slug === leagueSlug) ?? SCORER_LEAGUES[0];
+    fetchTopScorers(ref, 10).then((list) => {
+      if (cancelled) return;
+      setRows(list);
+      setLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [leagueSlug]);
+
+  const league = SCORER_LEAGUES.find((l) => l.slug === leagueSlug) ?? SCORER_LEAGUES[0];
+  const live = rows && rows.length > 0;
+  const usingFallback = !loading && !live;
+
   return (
     <section className="py-12">
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
-        {/* Section header */}
-        <div className="mb-8">
+        <div className="mb-6">
           <h2 className="text-2xl font-bold text-white flex items-center gap-3 mb-2">
             <Target className="w-6 h-6 text-accent" />
             Top Scorers
           </h2>
-          <p className="text-gray-500 text-sm">Leading goal scorers across all leagues</p>
+          <p className="text-gray-500 text-sm">Leading goal scorers, live from ESPN</p>
         </div>
 
-        {/* Leaderboard */}
+        <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Top scorer leagues">
+          {SCORER_LEAGUES.map((l) => (
+            <button
+              key={l.slug}
+              role="tab"
+              aria-selected={l.slug === leagueSlug}
+              onClick={() => setLeagueSlug(l.slug)}
+              className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${
+                l.slug === leagueSlug
+                  ? 'bg-accent text-background'
+                  : 'border border-border bg-card text-foreground hover:bg-surface-raised'
+              }`}
+            >
+              {l.label}
+            </button>
+          ))}
+        </div>
+
         <div className="bg-surface border border-white/5 rounded-xl overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-white/5 bg-white/5">
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Rank</th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Player</th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Team</th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">League</th>
-                  <th className="px-6 py-4 text-center text-xs font-semibold text-gray-400 uppercase tracking-wider">Goals</th>
-                </tr>
-              </thead>
-              <tbody>
-                {topScorers.map((scorer, i) => (
-                  <tr key={scorer.id} className="border-b border-white/5 hover:bg-white/5 transition-all">
-                    <td className="px-6 py-4">
-                      <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-accent/20 text-accent font-bold text-sm">
-                        {i + 1}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4">
-                      <p className="text-white font-semibold">{scorer.name}</p>
-                    </td>
-                    <td className="px-6 py-4">
-                      <p className="text-gray-400 text-sm">{scorer.team}</p>
-                    </td>
-                    <td className="px-6 py-4">
-                      <p className="text-gray-400 text-sm">{scorer.league}</p>
-                    </td>
-                    <td className="px-6 py-4 text-center">
-                      <span className="inline-flex items-center justify-center px-3 py-1 bg-green-500/20 text-green-400 font-bold rounded-lg text-sm">
-                        {scorer.goals}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="px-6 py-4 bg-white/5 border-b border-white/5 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-white font-bold text-lg">{league.label}</h3>
+            <span className="text-xs text-gray-400">
+              {loading ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading scorers…
+                </span>
+              ) : live ? (
+                'Live'
+              ) : (
+                'Live data unavailable — cached snapshot'
+              )}
+            </span>
           </div>
+
+          {loading ? (
+            <div className="space-y-2 px-6 py-4" aria-hidden="true">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="h-12 animate-pulse rounded bg-white/5" />
+              ))}
+            </div>
+          ) : live ? (
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b border-white/5 bg-white/5">
+                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Rank</th>
+                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Player</th>
+                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Team</th>
+                    <th className="px-6 py-4 text-center text-xs font-semibold text-gray-400 uppercase tracking-wider">Apps</th>
+                    <th className="px-6 py-4 text-center text-xs font-semibold text-gray-400 uppercase tracking-wider">Assists</th>
+                    <th className="px-6 py-4 text-center text-xs font-semibold text-gray-400 uppercase tracking-wider">Goals</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows!.map((row) => (
+                    <tr key={row.athleteId} className="border-b border-white/5 hover:bg-white/5 transition-all">
+                      <td className="px-6 py-4">
+                        <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-accent/20 text-accent font-bold text-sm">
+                          {row.rank}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4">
+                        <div className="flex items-center gap-3">
+                          <span className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-accent/20 text-sm font-bold text-accent">
+                            {initials(row.name)}
+                            <img
+                              src={row.headshot}
+                              alt=""
+                              loading="lazy"
+                              className="absolute inset-0 h-full w-full bg-surface object-cover object-top"
+                              onError={(e) => {
+                                e.currentTarget.style.display = 'none';
+                              }}
+                            />
+                          </span>
+                          <p className="text-white font-semibold">{row.name}</p>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4">
+                        <div className="flex items-center gap-2">
+                          {row.teamLogo ? (
+                            <img
+                              src={row.teamLogo}
+                              alt=""
+                              loading="lazy"
+                              className="h-5 w-5 shrink-0 object-contain"
+                              onError={(e) => {
+                                e.currentTarget.style.display = 'none';
+                              }}
+                            />
+                          ) : null}
+                          <p className="text-gray-400 text-sm">{row.team}</p>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 text-center text-gray-400 text-sm">{row.matches ?? '–'}</td>
+                      <td className="px-6 py-4 text-center text-gray-400 text-sm">{row.assists ?? '–'}</td>
+                      <td className="px-6 py-4 text-center">
+                        <span className="inline-flex items-center justify-center px-3 py-1 bg-green-500/20 text-green-400 font-bold rounded-lg text-sm">
+                          {row.goals}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : usingFallback ? (
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b border-white/5 bg-white/5">
+                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Rank</th>
+                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Player</th>
+                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Team</th>
+                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">League</th>
+                    <th className="px-6 py-4 text-center text-xs font-semibold text-gray-400 uppercase tracking-wider">Goals</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {topScorers.map((scorer, i) => (
+                    <tr key={scorer.id} className="border-b border-white/5 hover:bg-white/5 transition-all">
+                      <td className="px-6 py-4">
+                        <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-accent/20 text-accent font-bold text-sm">
+                          {i + 1}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4">
+                        <p className="text-white font-semibold">{scorer.name}</p>
+                      </td>
+                      <td className="px-6 py-4">
+                        <p className="text-gray-400 text-sm">{scorer.team}</p>
+                      </td>
+                      <td className="px-6 py-4">
+                        <p className="text-gray-400 text-sm">{scorer.league}</p>
+                      </td>
+                      <td className="px-6 py-4 text-center">
+                        <span className="inline-flex items-center justify-center px-3 py-1 bg-green-500/20 text-green-400 font-bold rounded-lg text-sm">
+                          {scorer.goals}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
         </div>
       </div>
     </section>

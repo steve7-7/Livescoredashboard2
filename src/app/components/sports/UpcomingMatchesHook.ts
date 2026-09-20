@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { UpcomingMatch, upcomingMatches as fallbackMatches } from '@/app/data/sportsData';
+import { Sport, UpcomingMatch, upcomingMatches as fallbackMatches } from '@/app/data/sportsData';
+import { fetchEspnUpcomingMatches } from '@/app/services/espnMatches';
 
 const POLL_INTERVAL = 60000; // Poll every 60 seconds (upcoming matches don't change as frequently)
 
@@ -36,12 +37,13 @@ function mapApiMatchToUpcomingMatch(dbMatch: any): UpcomingMatch | null {
     }
 
     // Determine sport
-    let sport: 'football' | 'basketball' | 'soccer' | 'baseball' | 'tennis' = 'soccer';
+    let sport: 'football' | 'basketball' | 'soccer' | 'baseball' | 'tennis' | 'hockey' = 'soccer';
     const leagueLower = String(league).toLowerCase();
     if (leagueLower.includes('nfl')) sport = 'football';
     else if (leagueLower.includes('nba') || leagueLower.includes('basketball')) sport = 'basketball';
     else if (leagueLower.includes('mlb') || leagueLower.includes('baseball')) sport = 'baseball';
     else if (leagueLower.includes('atp') || leagueLower.includes('tennis')) sport = 'tennis';
+    else if (leagueLower.includes('nhl') || leagueLower.includes('hockey')) sport = 'hockey';
 
     // Get abbreviations
     const homeAbbr = String(homeTeam).slice(0, 3).toUpperCase();
@@ -94,7 +96,14 @@ function mapApiMatchToUpcomingMatch(dbMatch: any): UpcomingMatch | null {
   }
 }
 
-export function useUpcomingMatches() {
+/**
+ * Upcoming fixtures: ESPN first, the `matches/upcoming` edge function second,
+ * seeded demo fixtures last.
+ *
+ * `activeSport` carries the section's sport filter so a tennis-only view can
+ * skip ESPN (which has no tennis scoreboard) and keep the legacy chain.
+ */
+export function useUpcomingMatches(activeSport: Sport = 'all') {
   const [matches, setMatches] = useState<UpcomingMatch[]>(fallbackMatches);
   const [source, setSource] = useState<string>('loading');
   const [loading, setLoading] = useState(true);
@@ -103,6 +112,20 @@ export function useUpcomingMatches() {
 
   const fetchUpcomingMatches = useCallback(async () => {
     try {
+      // ESPN first: keyless and quota-free, covering today + the next two
+      // days across every configured league.
+      if (activeSport !== 'tennis') {
+        const espn = await fetchEspnUpcomingMatches();
+        if (espn.fixtures.length > 0) {
+          console.log(`✅ Found ${espn.fixtures.length} upcoming fixtures from ESPN`);
+          setMatches(espn.fixtures);
+          setSource('espn-live');
+          setError(null);
+          setLoading(false);
+          return;
+        }
+      }
+
       console.log('Fetching upcoming matches from Supabase Edge Function...');
 
       const { projectId, publicAnonKey } = await import('/utils/supabase/info');
@@ -221,7 +244,7 @@ export function useUpcomingMatches() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [activeSport]);
 
   useEffect(() => {
     // Initial fetch

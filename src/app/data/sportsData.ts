@@ -1,6 +1,6 @@
 import { formatKickoffTime } from '@/app/services/matchTime';
 
-export type Sport = 'all' | 'football' | 'basketball' | 'soccer' | 'baseball' | 'tennis';
+export type Sport = 'all' | 'football' | 'basketball' | 'soccer' | 'baseball' | 'tennis' | 'hockey';
 
 /**
  * Where a match sits in its lifecycle.
@@ -72,6 +72,10 @@ export interface UpcomingMatch {
   countryLogo?: string;
   homeColor?: string;
   awayColor?: string;
+  /** ESPN event id — present when the fixture came from ESPN's scoreboard feed. */
+  espnEventId?: string | number;
+  /** ESPN sport-path slug (e.g. "soccer/eng.1"). */
+  espnLeagueSlug?: string;
 }
 
 export interface Standing {
@@ -279,6 +283,7 @@ export const sportIcons: Record<string, string> = {
   soccer: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z',
   baseball: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z',
   tennis: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z',
+  hockey: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z',
 };
 
 export interface TopScorer {

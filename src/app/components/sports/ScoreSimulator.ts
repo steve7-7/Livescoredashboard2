@@ -5,6 +5,7 @@ import { normalizeMatch, extractMatchArray, ApiMatch } from '@/app/services/norm
 import { getLiveStreamMatches } from '@/app/services/streamApi';
 import { streamPayloadToLiveMatches } from '@/app/services/streamMatches';
 import { fetchSportMatches } from '@/app/services/sportMatches';
+import { fetchEspnMatches, ESPN_MATCH_LEAGUES, type EspnMatchLeague } from '@/app/services/espnMatches';
 import { useSportFilter } from '@/app/hooks/useSportFilter';
 
 const POLL_INTERVAL = 30000; // Poll every 30 seconds
@@ -86,6 +87,29 @@ export function useScoreSimulator() {
   }, []);
 
   /**
+   * Try ESPN's public scoreboards — keyless, quota-free, and covering 12
+   * soccer leagues plus the NBA, NFL and MLB. This is the primary live source:
+   * every match it returns carries its ESPN event id, so the MatchCentre can
+   * pull commentary/boxscore stats directly. Returns true when real matches
+   * were applied.
+   */
+  const applyEspnLive = useCallback(async (leagues?: EspnMatchLeague[]): Promise<boolean> => {
+    try {
+      const espn = await fetchEspnMatches(leagues ? { leagues } : undefined);
+      if (espn.matches.length > 0) {
+        setMatches(espn.matches);
+        setCacheMatches(espn.matches);
+        setSource('espn-live');
+        setError(null);
+        return true;
+      }
+    } catch (err) {
+      console.warn('ESPN matches unavailable:', err);
+    }
+    return false;
+  }, []);
+
+  /**
    * Seeded demo data — the last resort. Carries the reason it was reached, so
    * the page can say *why* it is showing demo matches instead of leaving the
    * user to guess.
@@ -115,6 +139,13 @@ export function useScoreSimulator() {
     if (isBasketball) {
       try {
         setLoading(true);
+        // ESPN's NBA scoreboard first (one request, no quota); the pinned
+        // Highlightly season feed below is the backup.
+        const hoopsLeagues = ESPN_MATCH_LEAGUES.filter((l) => l.sport === 'basketball');
+        if (await applyEspnLive(hoopsLeagues)) {
+          setLoading(false);
+          return;
+        }
         const res = await fetchSportMatches({ sport: 'nba', limit: 100 });
         if (res.success && res.matches.length > 0) {
           setMatches(res.matches);
@@ -165,6 +196,13 @@ export function useScoreSimulator() {
         setLoading(false);
         return;
       }
+      // The backoff only gates the quota-limited primary — ESPN is free, so
+      // it is still worth one attempt (its own TTL cache absorbs the polls).
+      // Tennis has no ESPN scoreboard, so a tennis-only view skips it.
+      if (sportKey !== 'tennis' && (await applyEspnLive())) {
+        setLoading(false);
+        return;
+      }
       // The primary is in its backoff window and there is nothing cached to
       // serve, so this is a demo-data moment: ask the stream listing first.
       if (await applyStreamFallback()) {
@@ -184,6 +222,14 @@ export function useScoreSimulator() {
         setSource('cache');
         setLoading(false);
         setError(null);
+      }
+
+      // ESPN first: keyless and quota-free. The edge feed below is the backup.
+      // (Tennis has no ESPN scoreboard, so a tennis-only view skips straight
+      // to the legacy chain.)
+      if (sportKey !== 'tennis' && (await applyEspnLive())) {
+        setLoading(false);
+        return;
       }
 
       // Fetch from the deployed Supabase edge function (server-side keys only)
@@ -309,7 +355,7 @@ export function useScoreSimulator() {
     } finally {
       setLoading(false);
     }
-  }, [activeSport]);
+  }, [activeSport, applyEspnLive]);
 
   useEffect(() => {
     // Initial fetch

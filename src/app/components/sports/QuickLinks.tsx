@@ -7,11 +7,12 @@ interface QuickLinksProps {
 }
 
 const leagues = [
-  { name: 'NFL', href: '/matches', sport: 'football' as Sport, color: '#013369', accent: '#D50A0A', matches: 3 },
+  { name: 'NFL', href: '/nfl-scores', sport: 'football' as Sport, color: '#013369', accent: '#D50A0A', matches: 3 },
   { name: 'NBA', href: '/nba-scores', sport: 'basketball' as Sport, color: '#1D428A', accent: '#C8102E', matches: 4 },
   { name: 'Premier League', href: '/premier-league-live-scores', sport: 'soccer' as Sport, color: '#3D195B', accent: '#00FF87', matches: 2 },
   { name: 'MLB', href: '/mlb-scores', sport: 'baseball' as Sport, color: '#002D72', accent: '#E4002B', matches: 2 },
   { name: 'ATP Tour', href: '/tennis-scores', sport: 'tennis' as Sport, color: '#00A651', accent: '#FFD700', matches: 2 },
+  { name: 'NHL', href: '/nhl-scores', sport: 'hockey' as Sport, color: '#041E42', accent: '#A6192E', matches: 2 },
   { name: 'La Liga', href: '/football-live-scores', sport: 'soccer' as Sport, color: '#FF4B44', accent: '#2A2A2A', matches: 1 },
   { name: 'Serie A', href: '/football-live-scores', sport: 'soccer' as Sport, color: '#024494', accent: '#008FD5', matches: 1 },
   { name: 'Bundesliga', href: '/football-live-scores', sport: 'soccer' as Sport, color: '#D20515', accent: '#FFFFFF', matches: 1 },

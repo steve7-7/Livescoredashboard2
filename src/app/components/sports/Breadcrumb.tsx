@@ -19,6 +19,7 @@ const TAB_LABELS: Record<string, string> = {
   '/nba-scores': 'NBA Scores',
   '/mlb-scores': 'MLB Scores',
   '/tennis-scores': 'Tennis Scores',
+  '/nfl-scores': 'NFL Scores',
   '/sports-news': 'Sports News',
   '/settings': 'Settings',
   '/subscription': 'Subscription Management',
