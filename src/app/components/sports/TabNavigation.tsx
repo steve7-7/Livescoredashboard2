@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink, useLocation } from 'react-router';
-import { Radio, Target, Crown, Settings, BarChart3, Zap, Trophy, Tv, Newspaper } from 'lucide-react';
+import { Radio, Target, Crown, Settings, BarChart3, Zap, Trophy, Tv, Newspaper, Film } from 'lucide-react';
 
 interface Tab {
   path: string;
@@ -13,6 +13,7 @@ const TABS: Tab[] = [
   { path: '/', label: 'Live Scores', icon: <Radio className="w-4 h-4" />, end: true },
   { path: '/matches', label: 'Match Center', icon: <Target className="w-4 h-4" /> },
   { path: '/streams', label: 'Live Streams', icon: <Tv className="w-4 h-4" /> },
+  { path: '/highlights', label: 'Highlights', icon: <Film className="w-4 h-4" /> },
   { path: '/predictions', label: 'Predictions', icon: <Target className="w-4 h-4" /> },
   { path: '/results', label: 'Results', icon: <BarChart3 className="w-4 h-4" /> },
   { path: '/sports-news', label: 'Sports News', icon: <Newspaper className="w-4 h-4" /> },

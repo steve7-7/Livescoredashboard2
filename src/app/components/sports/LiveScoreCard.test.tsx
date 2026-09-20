@@ -1,6 +1,7 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { LiveMatch } from '@/app/data/sportsData';
 import LiveScoreCard from './LiveScoreCard';
 
@@ -27,17 +28,25 @@ const base = {
   awayAbbr: 'CHE',
 };
 
-/** Kickoff pinned to a fixed offset from now so the day label is deterministic. */
-const kickoffIn = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+/** Kickoff pinned to a fixed offset from today at noon local so the day label
+ *  is deterministic regardless of when the test suite runs (avoiding midnight
+ *  rollover flakiness in CI timezones). */
+const kickoffIn = (minutes: number) => {
+  const noon = new Date();
+  noon.setHours(12, 0, 0, 0);
+  return new Date(noon.getTime() + minutes * 60_000).toISOString();
+};
 
 function renderCard(match: LiveMatch) {
   return render(
-    <LiveScoreCard
-      match={match}
-      isFavorite={false}
-      onToggleFavorite={vi.fn()}
-      onClick={vi.fn()}
-    />,
+    <MemoryRouter>
+      <LiveScoreCard
+        match={match}
+        isFavorite={false}
+        onToggleFavorite={vi.fn()}
+        onClick={vi.fn()}
+      />
+    </MemoryRouter>,
   );
 }
 

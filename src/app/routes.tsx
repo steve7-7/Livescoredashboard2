@@ -46,6 +46,7 @@ const PremiumUpgrade = lazy(() => import("./pages/PremiumUpgrade").then((m) => (
 const MatchDetail = lazy(() => import("./components/MatchDetail").then((m) => ({ default: m.MatchDetail })));
 const MatchCenter = lazy(() => import("./pages/MatchCenter").then((m) => ({ default: m.MatchCenter })));
 const StreamsPage = lazy(() => import("./pages/StreamsPage").then((m) => ({ default: m.StreamsPage })));
+const HighlightsPage = lazy(() => import("./pages/HighlightsPage"));
 
 function LazyPage({ children }: { children: React.ReactNode }) {
   return (
@@ -162,6 +163,14 @@ export const router = createBrowserRouter([
         element: (
           <LazyPage>
             <StreamsPage />
+          </LazyPage>
+        ),
+      },
+      {
+        path: "highlights",
+        element: (
+          <LazyPage>
+            <HighlightsPage />
           </LazyPage>
         ),
       },

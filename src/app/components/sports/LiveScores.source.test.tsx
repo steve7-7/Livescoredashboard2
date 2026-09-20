@@ -1,6 +1,7 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { liveMatches } from '@/app/data/sportsData';
 import LiveScores from './LiveScores';
 
@@ -19,13 +20,15 @@ vi.mock('@/app/hooks/useFavoriteTeams', () => ({
 
 function renderScores(source?: string) {
   return render(
-    <LiveScores
-      matches={liveMatches}
-      activeSport="all"
-      searchQuery=""
-      onMatchClick={vi.fn()}
-      source={source}
-    />,
+    <MemoryRouter>
+      <LiveScores
+        matches={liveMatches}
+        activeSport="all"
+        searchQuery=""
+        onMatchClick={vi.fn()}
+        source={source}
+      />
+    </MemoryRouter>,
   );
 }
 

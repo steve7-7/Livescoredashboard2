@@ -10,6 +10,20 @@ import type { Match } from '@/app/data/mockData';
 
 const MATCH: Match = {
   id: 'match/42',
+  streamId: 'prov-match-42',
+  sport: 'football',
+  homeTeam: 'A/B United',
+  awayTeam: 'Chelsea',
+  homeScore: 1,
+  awayScore: 0,
+  status: 'live',
+  time: "72'",
+  league: 'Premier League',
+};
+
+const MATCH_NO_STREAM: Match = {
+  id: 'demo/1',
+  streamUnavailable: true,
   sport: 'football',
   homeTeam: 'A/B United',
   awayTeam: 'Chelsea',
@@ -44,16 +58,32 @@ afterEach(() => {
 });
 
 describe('stream endpoint request contracts', () => {
-  it('builds the provider slug and URL-encodes it in the per-match route', async () => {
+  it('uses the provider-issued stream id and URL-encodes it in the per-match route', async () => {
     stubFetch({ success: true, streamData: 'https://video.example.test/embed/42' });
 
-    expect(buildMatchSlug(MATCH)).toBe('a/bunited-vs-chelsea-premierleague-match/42');
+    // buildMatchSlug must return the provider's opaque id verbatim (not a
+    // fabricated human-readable slug) because that is the only value the
+    // /link/{id} endpoint resolves.
+    expect(buildMatchSlug(MATCH)).toBe('prov-match-42');
     await getStreamForMatch(MATCH);
 
-    expect(requested[0].url).toContain(
-      '/stream/a%2Fbunited-vs-chelsea-premierleague-match%2F42',
-    );
+    expect(requested[0].url).toContain('/stream/prov-match-42');
     expect((requested[0].init?.headers as Record<string, string>).Authorization).toMatch(/^Bearer ey/);
+  });
+
+  it('falls back to match.id when no streamId is set', () => {
+    expect(
+      buildMatchSlug({ id: 'abc123', homeTeam: 'x', awayTeam: 'y', league: 'L' } as Match),
+    ).toBe('abc123');
+  });
+
+  it('refuses to fetch for matches flagged streamUnavailable (e.g. demo cards)', async () => {
+    // No fetch stubbed — if getStreamForMatch attempted a fetch, vitest would
+    // throw because fetch is not defined.
+    await expect(getStreamForMatch(MATCH_NO_STREAM)).rejects.toThrow(
+      /stream links are not available/i,
+    );
+    expect(requested).toHaveLength(0);
   });
 
   it('uses the live-stream listing endpoint rather than the generic matches feed', async () => {

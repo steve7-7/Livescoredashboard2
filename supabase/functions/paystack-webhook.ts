@@ -18,9 +18,13 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
  *     without granting the same payment twice.
  */
 
-// Product price. Keep in sync with PLAN in src/app/pages/PremiumUpgrade.tsx.
-const EXPECTED_AMOUNT_KOBO = 10000; // KSh 100
-const EXPECTED_CURRENCY = "KES";
+// Accepted plans. Keep in sync with the PlanDef constants in
+// src/app/pages/PremiumUpgrade.tsx. Any of these (amount, currency) pairs
+// grants a 24-hour Premium pass. Minor units per Paystack's convention.
+const PLANS = [
+  { amount: 10000, currency: "KES" }, // KSh 100
+  { amount: 99,    currency: "USD" }, // $0.99
+];
 const PASS_HOURS = 24;
 
 interface PaystackChargeData {
@@ -163,11 +167,15 @@ serve(async (req: Request): Promise<Response> => {
       return json({ error: "Invalid webhook data" }, 400);
     }
 
-    // Price check: without this a 1-unit charge buys a full pass.
-    if (Number(amount) !== EXPECTED_AMOUNT_KOBO || currency !== EXPECTED_CURRENCY) {
+    // Price check: only recognized (amount, currency) plans are accepted.
+    const amountNum = Number(amount);
+    const recognizedPlan = PLANS.some(
+      (p) => p.amount === amountNum && p.currency === currency,
+    );
+    if (!recognizedPlan) {
       console.error(
-        `Amount/currency mismatch for reference ${reference} ` +
-          `(expected ${EXPECTED_AMOUNT_KOBO} ${EXPECTED_CURRENCY})`
+        `Amount/currency mismatch for reference ${reference} (got ${amountNum} ${currency}; ` +
+          `expected one of ${PLANS.map((p) => `${p.amount} ${p.currency}`).join(", ")})`
       );
       return json({ error: "Payment amount does not match the plan price" }, 400);
     }

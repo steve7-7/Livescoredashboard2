@@ -198,7 +198,7 @@ const FeaturedMatch: React.FC<FeaturedMatchProps> = ({ match, onClose }) => {
               <div className="text-center">
                 <div className="flex items-center gap-2 mb-2">
                   <span className="text-5xl font-black text-white tabular-nums">{match.homeScore}</span>
-                  <span className="text-3xl text-gray-600 font-light">-</span>
+                  <span className="text-3xl text-gray-400 font-light">-</span>
                   <span className="text-5xl font-black text-white tabular-nums">{match.awayScore}</span>
                 </div>
                 {match.status === 'live' && (
@@ -260,7 +260,7 @@ const FeaturedMatch: React.FC<FeaturedMatchProps> = ({ match, onClose }) => {
                     </div>
                     <p className="text-white text-sm font-medium">{details.venue.name || 'Unknown'}</p>
                     {details.venue.city && (
-                      <p className="text-gray-500 text-xs mt-1">{details.venue.city}</p>
+                      <p className="text-gray-300 text-xs mt-1">{details.venue.city}</p>
                     )}
                   </div>
                 )}

@@ -28,6 +28,38 @@
       <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
       <style>html, body { height: 100%; margin: 0; } #root { height: 100%; }</style>
       <meta name="google-site-verification" content="yZq0LXyvBCRWjecIrkfmx5E99Z07XgZVDpyVBYwriKE" />
+
+      <!-- Google tag (gtag.js) - Google Analytics 4 -->
+      <script async src="https://www.googletagmanager.com/gtag/js?id=G-1RVRLNN55N"></script>
+      <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+        // Disable analytics in local dev and preview deployments so the
+        // property isn't polluted by author/test traffic. Vite serves
+        // from localhost/127.0.0.1 in dev and preview hosts are checked
+        // against a well-known list.
+        (function () {
+          var host = window.location.hostname;
+          var isLocal =
+            host === 'localhost' ||
+            host === '127.0.0.1' ||
+            host === '';
+          var isPreview =
+            host.endsWith('.web.app') ||
+            host.endsWith('.vercel.app') ||
+            host.endsWith('.netlify.app') ||
+            host.endsWith('.e2b.app') ||
+            host.endsWith('.e2b.dev');
+          var sendPageView = !isLocal && !isPreview;
+          window.gtag('config', 'G-1RVRLNN55N', {
+            send_page_view: sendPageView,
+            anonymize_ip: true,
+          });
+          window.__gtagConfigured = true;
+          window.__gaDisabled = !sendPageView;
+        })();
+      </script>
     </head>
 
     <body>

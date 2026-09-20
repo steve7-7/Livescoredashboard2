@@ -1,95 +1,172 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Card } from "./ui/card";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
-import { AlertTriangle, Play, Radio, RefreshCw, TrendingUp } from "lucide-react";
+import {
+  AlertTriangle,
+  Clock,
+  Eye,
+  Play,
+  Radio,
+  RefreshCw,
+  Signal,
+  Sparkles,
+  TrendingUp,
+} from "lucide-react";
 import { LiveStreamViewer } from "./LiveStreamViewer";
 import { Match } from "../data/mockData";
 import { motion } from "motion/react";
+import { TeamCrest, teamColor } from "./livestreams/teamCrest";
+import "./livestreams/shimmer.css";
 
 interface LiveStreamsProps {
   matches: Match[];
   error?: string | null;
   usingDemoData?: boolean;
+  /** True when the edge function returned cards with usable stream ids. */
+  streamLinksAvailable?: boolean;
   onRetry?: () => void;
+  /** Optional match id that the page hero asked us to open. */
+  heroMatchId?: string;
 }
 
-export function LiveStreams({ matches, error, usingDemoData = false, onRetry }: LiveStreamsProps) {
+function TeamBadge({ name, size = "sm" }: { name: string; size?: "xs" | "sm" }) {
+  return <TeamCrest name={name} size={size} />;
+}
+
+export function LiveStreams({
+  matches,
+  error,
+  usingDemoData = false,
+  streamLinksAvailable = true,
+  onRetry,
+  heroMatchId,
+}: LiveStreamsProps) {
   const [selectedMatch, setSelectedMatch] = useState<Match | null>(null);
 
   const liveFootballMatches = matches.filter(
-    (m) => m.status === "live" && m.sport === "football"
+    (m) => m.status === "live" && m.sport === "football",
   );
+
+  useEffect(() => {
+    function handleOpen(e: Event) {
+      const detail = (e as CustomEvent<{ id?: string }>).detail;
+      const id = detail?.id ?? heroMatchId;
+      const match = matches.find((m) => m.id === id);
+      if (match) setSelectedMatch(match);
+    }
+    window.addEventListener("streams:open-match", handleOpen);
+    return () => window.removeEventListener("streams:open-match", handleOpen);
+  }, [matches, heroMatchId]);
 
   if (selectedMatch) {
     return (
       <div className="mb-8">
-        <LiveStreamViewer
-          match={selectedMatch}
-          onClose={() => setSelectedMatch(null)}
-        />
+        <LiveStreamViewer match={selectedMatch} onClose={() => setSelectedMatch(null)} />
       </div>
     );
   }
 
   return (
     <div className="mb-8">
-      {/* Section Header */}
-      <div className="mb-6">
-        <div className="flex items-center gap-3 mb-2">
-          <Radio className="w-6 h-6 text-emerald-500 animate-pulse" />
-          <h2 className="text-2xl font-bold text-white">Live Football Streams</h2>
-          <Badge className="bg-red-500/20 text-red-400 border-red-500/30 animate-pulse">
-            {liveFootballMatches.length} LIVE NOW
-          </Badge>
-        </div>
-        <p className="text-slate-400">
-          Watch live football matches from around the world in real-time
-        </p>
-        {usingDemoData && (
-          <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200" role="status">
-            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{error || 'The live stream listing is unavailable. Showing demo cards.'}</span>
-            {onRetry && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={onRetry}
-                className="border-amber-400/40 text-amber-100 hover:bg-amber-500/20"
-              >
-                <RefreshCw className="mr-2 h-4 w-4" />
-                Retry listing
-              </Button>
+      {/* Section header */}
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <div className="mb-2 flex flex-wrap items-center gap-3">
+            <div className="relative">
+              <Radio className="h-6 w-6 text-emerald-500" />
+              <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 animate-ping rounded-full bg-emerald-400/70" />
+              <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500" />
+            </div>
+            <h2 className="text-2xl font-bold text-white sm:text-3xl">Live Matches</h2>
+            <Badge className="border border-red-500/30 bg-red-500/15 text-red-300">
+              <span className="mr-1.5 h-1.5 w-1.5 animate-pulse rounded-full bg-red-400" />
+              {liveFootballMatches.length} LIVE
+            </Badge>
+            {!streamLinksAvailable && (
+              <Badge className="border border-blue-500/30 bg-blue-500/15 text-blue-300">
+                <Sparkles className="mr-1 h-3 w-3" />
+                Preview mode
+              </Badge>
             )}
           </div>
-        )}
-        {!usingDemoData && error && (
-          <p className="mt-3 text-sm text-amber-300" role="status">{error}</p>
+          <p className="text-sm text-slate-400 sm:text-base">
+            Tap a card to tune in. Emerald cards launch a real broadcast; blue cards open the
+            demo preview.
+          </p>
+        </div>
+        {onRetry && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onRetry}
+            className="hidden gap-2 border-slate-600 text-slate-200 hover:bg-slate-800 sm:inline-flex"
+          >
+            <RefreshCw className="h-4 w-4" />
+            Refresh
+          </Button>
         )}
       </div>
 
+      {usingDemoData && (
+        <div
+          className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200"
+          role="status"
+        >
+          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="flex-1">
+            {error || "The live stream listing is unavailable. Showing demo cards."}
+          </span>
+          {onRetry && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onRetry}
+              className="border-amber-400/40 text-amber-100 hover:bg-amber-500/20"
+            >
+              <RefreshCw className="mr-2 h-4 w-4" />
+              Retry listing
+            </Button>
+          )}
+        </div>
+      )}
+      {!usingDemoData && error && (
+        <p className="mb-4 text-sm text-amber-300" role="status">
+          {error}
+        </p>
+      )}
+
       {liveFootballMatches.length === 0 ? (
-        <Card className="bg-slate-800/50 border-slate-700 p-12">
+        <Card className="border-slate-700/60 bg-slate-800/40 p-10 sm:p-14">
           <div className="text-center">
-            <div className="w-20 h-20 mx-auto mb-4 rounded-full bg-slate-700/50 flex items-center justify-center">
-              <Radio className="w-10 h-10 text-slate-500" />
+            <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-slate-700/50">
+              <Radio className="h-10 w-10 text-slate-400" />
             </div>
-            <h3 className="text-xl font-semibold text-white mb-2">
-              No Live Streams Available
-            </h3>
-            <p className="text-slate-400">
-              Check back when there are live football matches
+            <h3 className="text-xl font-semibold text-white">No live streams right now</h3>
+            <p className="mt-2 text-slate-400">
+              Kick-offs are usually added 5–15 minutes before start time. Check back soon.
             </p>
+            {onRetry && (
+              <Button
+                type="button"
+                onClick={onRetry}
+                className="mt-6 gap-2 bg-accent text-background hover:bg-accent/90"
+              >
+                <RefreshCw className="h-4 w-4" />
+                Check again
+              </Button>
+            )}
           </div>
         </Card>
       ) : (
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4 xl:gap-6">
           {liveFootballMatches.map((match, index) => (
             <motion.div
               key={match.id}
-              initial={{ opacity: 0, y: 20 }}
+              initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3, delay: index * 0.1 }}
+              transition={{ duration: 0.25, delay: Math.min(index * 0.04, 0.4) }}
             >
               <StreamCard match={match} onWatch={() => setSelectedMatch(match)} />
             </motion.div>
@@ -106,77 +183,164 @@ interface StreamCardProps {
 }
 
 function StreamCard({ match, onWatch }: StreamCardProps) {
+  const streamReady = Boolean(match.streamId && !match.streamUnavailable);
+  const homeCol = teamColor(match.homeTeam);
+  const awayCol = teamColor(match.awayTeam);
+  const accentBg = streamReady ? "emerald" : "blue";
+
   return (
-    <Card className="bg-slate-800/50 border-slate-700 overflow-hidden hover:border-emerald-500/50 transition-all group">
-      {/* Thumbnail */}
-      <div className="relative aspect-video bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
-        {/* Animated background */}
-        <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGRlZnM+PHBhdHRlcm4gaWQ9ImdyaWQiIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgcGF0dGVyblVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHBhdGggZD0iTSAwIDEwIEwgNDAgMTAgTSAxMCAwIEwgMTAgNDAgTSAwIDIwIEwgNDAgMjAgTSAyMCAwIEwgMjAgNDAgTSAwIDMwIEwgNDAgMzAgTSAzMCAwIEwgMzAgNDAiIGZpbGw9Im5vbmUiIHN0cm9rZT0icmdiYSgyNTUsMjU1LDI1NSwwLjAzKSIgc3Ryb2tlLXdpZHRoPSIxIi8+PC9wYXR0ZXJuPjwvZGVmcz48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSJ1cmwoI2dyaWQpIi8+PC9zdmc+')] opacity-50"></div>
-
-        {/* Content Overlay */}
-        <div className="absolute inset-0 flex flex-col items-center justify-center p-6">
-          {/* Live Badge */}
-          <Badge className="absolute top-3 left-3 bg-red-500 text-white animate-pulse">
-            <span className="w-2 h-2 bg-white rounded-full mr-2 animate-pulse"></span>
-            LIVE
-          </Badge>
-
-          {/* Coverage status — viewer numbers are not supplied by the stream API. */}
-          <Badge className="absolute top-3 right-3 bg-slate-900/80 text-white backdrop-blur-sm">
-            <Radio className="w-3 h-3 mr-1" />
-            STREAM
-          </Badge>
-
-          {/* Teams */}
-          <div className="text-center mb-4">
-            <div className="text-sm font-medium text-emerald-400 mb-2">
-              {match.league}
-            </div>
-            <div className="text-lg font-bold text-white">
-              {match.homeTeam}
-            </div>
-            <div className="text-sm text-slate-400 my-1">vs</div>
-            <div className="text-lg font-bold text-white">
-              {match.awayTeam}
-            </div>
-          </div>
-
-          {/* Score */}
-          <div className="flex items-center gap-4 mb-4">
-            <div className="text-3xl font-bold text-emerald-400">
-              {match.homeScore}
-            </div>
-            <div className="text-slate-500">-</div>
-            <div className="text-3xl font-bold text-emerald-400">
-              {match.awayScore}
-            </div>
-          </div>
-
-          {/* Time */}
-          <div className="text-sm text-slate-400 mb-4">{match.time}</div>
-
-          {/* Play Button */}
-          <Button
-            onClick={onWatch}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white group-hover:scale-110 transition-transform"
+    <Card
+      className={
+        "group relative flex h-full flex-col overflow-hidden border-slate-700/60 bg-slate-800/40 transition-all hover:-translate-y-0.5 hover:shadow-2xl " +
+        (streamReady
+          ? "hover:border-emerald-500/40 hover:shadow-emerald-900/20"
+          : "hover:border-blue-500/40 hover:shadow-blue-900/20")
+      }
+    >
+      {/* Diagonal watermark for preview-only cards */}
+      {!streamReady && (
+        <>
+          <div
+            className="pointer-events-none absolute -right-10 top-4 z-20 rotate-45 overflow-hidden bg-gradient-to-r from-blue-600 to-blue-400 px-10 py-0.5 text-[9px] font-black uppercase tracking-[0.25em] text-white shadow-lg ring-1 ring-white/25 sm:text-[10px]"
+            aria-hidden="true"
           >
-            <Play className="w-4 h-4 mr-2" />
-            Watch Live
-          </Button>
+            Preview
+          </div>
+          <div className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-br from-blue-900/25 via-transparent to-purple-900/20" />
+          <div className="preview-shimmer pointer-events-none absolute inset-x-0 top-0 z-[1] h-full" />
+        </>
+      )}
+      {streamReady && (
+        <div className="pointer-events-none absolute inset-0 z-0 rounded-[inherit] opacity-0 ring-2 ring-emerald-400/40 transition-opacity group-hover:opacity-100" />
+      )}
+
+      {/* Thumbnail */}
+      <div className="relative aspect-[3/4] overflow-hidden bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 sm:aspect-[16/10]">
+        <div
+          className="absolute inset-0 opacity-40"
+          style={{
+            backgroundImage:
+              "url(\"data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGRlZnM+PHBhdHRlcm4gaWQ9ImciIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgcGF0dGVyblVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHBhdGggZD0iTSAwIDEwIEwgNDAgMTAgTSAxMCAwIEwgMTAgNDAgTSAwIDIwIEwgNDAgMjAgTSAyMCAwIEwgMjAgNDAgTSAwIDMwIEwgNDAgMzAgTSAzMCAwIEwgMzAgNDAiIGZpbGw9Im5vbmUiIHN0cm9rZT0icmdiYSgyNTUsMjU1LDI1NSwwLjA1KSIgc3Ryb2tlLXdpZHRoPSIxIi8+PC9wYXR0ZXJuPjwvZGVmcz48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSJ1cmwoI2cpIi8+PC9zdmc+\")",
+          }}
+        />
+        <div
+          className="pointer-events-none absolute -left-6 -top-6 h-24 w-24 rounded-full opacity-30 blur-3xl transition-opacity group-hover:opacity-50 sm:h-32 sm:w-32"
+          style={{ background: homeCol }}
+        />
+        <div
+          className="pointer-events-none absolute -bottom-6 -right-6 h-24 w-24 rounded-full opacity-30 blur-3xl transition-opacity group-hover:opacity-50 sm:h-32 sm:w-32"
+          style={{ background: awayCol }}
+        />
+
+        {/* Top badges */}
+        <div className="absolute inset-x-0 top-0 z-[3] flex items-start justify-between p-2 sm:p-3">
+          <Badge className="gap-1 bg-red-500/90 px-1.5 py-0 text-[10px] text-white shadow-lg shadow-red-900/30 sm:gap-1.5 sm:px-2 sm:py-0.5 sm:text-xs">
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
+            {match.status === "live" ? "LIVE" : "UPCOMING"}
+          </Badge>
+          <Badge
+            className={
+              "gap-1 px-1.5 py-0 text-[10px] backdrop-blur sm:gap-1 sm:px-2 sm:py-0.5 sm:text-xs " +
+              (streamReady
+                ? "bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/30"
+                : "bg-blue-500/20 text-blue-200 ring-1 ring-blue-400/30")
+            }
+          >
+            {streamReady ? <Signal className="h-2.5 w-2.5 sm:h-3 sm:w-3" /> : <Sparkles className="h-2.5 w-2.5 sm:h-3 sm:w-3" />}
+            {streamReady ? "HD" : "DEMO"}
+          </Badge>
         </div>
 
-        {/* Hover Effect */}
-        <div className="absolute inset-0 bg-gradient-to-t from-emerald-600/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
+        {/* Center content */}
+        <div className="absolute inset-0 z-[2] flex items-center justify-center px-2 sm:px-4">
+          <div className="flex w-full items-center justify-between gap-1.5 sm:gap-3">
+            <div className="flex min-w-0 flex-1 flex-col items-center gap-1 text-center sm:gap-2">
+              <TeamBadge name={match.homeTeam} size="xs" />
+              <p className="w-full max-w-[80px] truncate text-[10px] font-bold leading-tight text-white sm:max-w-[110px] sm:text-sm">
+                {match.homeTeam}
+              </p>
+            </div>
+            <div className="flex flex-col items-center gap-0.5 px-1 sm:gap-1 sm:px-2">
+              <div className="flex items-center gap-1.5 sm:gap-3">
+                <span className="font-display text-2xl font-black tabular-nums text-white sm:text-4xl">
+                  {match.homeScore}
+                </span>
+                <span className="text-lg font-light text-slate-400 sm:text-xl">-</span>
+                <span className="font-display text-2xl font-black tabular-nums text-white sm:text-4xl">
+                  {match.awayScore}
+                </span>
+              </div>
+              <div className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider text-slate-400 sm:text-[11px]">
+                <Clock className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
+                {match.time}
+              </div>
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col items-center gap-1 text-center sm:gap-2">
+              <TeamBadge name={match.awayTeam} size="xs" />
+              <p className="w-full max-w-[80px] truncate text-[10px] font-bold leading-tight text-white sm:max-w-[110px] sm:text-sm">
+                {match.awayTeam}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Play CTA */}
+        <div className="absolute inset-x-0 bottom-2 z-[3] flex justify-center px-2 sm:bottom-3 sm:px-3">
+          <Button
+            onClick={onWatch}
+            size="sm"
+            className={
+              "gap-1 px-3 text-[11px] font-semibold shadow-xl transition-transform group-hover:scale-105 sm:gap-2 sm:px-5 sm:text-sm " +
+              (streamReady
+                ? "bg-emerald-500 text-white hover:bg-emerald-400 shadow-emerald-900/40"
+                : "bg-blue-500 text-white hover:bg-blue-400 shadow-blue-900/40")
+            }
+          >
+            <Play className="h-3 w-3 fill-current sm:h-3.5 sm:w-3.5" />
+            {streamReady ? "Watch" : "Preview"}
+          </Button>
+        </div>
       </div>
 
-      {/* Card Footer */}
-      <div className="p-4 bg-slate-900/50">
-        <div className="flex items-center justify-between text-sm">
-          <div className="flex items-center gap-2 text-slate-400">
-            <TrendingUp className="w-4 h-4" />
-            <span>Live coverage</span>
+      {/* Footer */}
+      <div className="flex flex-1 flex-col justify-between gap-1.5 border-t border-slate-700/40 bg-slate-900/50 p-2.5 sm:gap-2 sm:p-4">
+        <div className="flex items-center gap-1.5">
+          <span
+            className={
+              "inline-block h-1.5 w-1.5 rounded-full " +
+              (streamReady ? "bg-emerald-400" : "bg-blue-400")
+            }
+          />
+          <p
+            className="truncate text-[10px] font-semibold uppercase tracking-wider sm:text-xs"
+            style={{ color: accentBg === "emerald" ? "rgb(110 231 183 / 0.9)" : "rgb(147 197 253 / 0.9)" }}
+          >
+            {match.league}
+          </p>
+        </div>
+        <div className="flex items-center justify-between text-[10px] sm:text-xs">
+          <div className="flex items-center gap-1 text-slate-400 sm:gap-1.5">
+            {streamReady ? (
+              <>
+                <TrendingUp className="h-3 w-3 text-emerald-400 sm:h-3.5 sm:w-3.5" />
+                <span>Live</span>
+              </>
+            ) : (
+              <>
+                <Eye className="h-3 w-3 text-blue-400 sm:h-3.5 sm:w-3.5" />
+                <span>Preview</span>
+              </>
+            )}
           </div>
-          <div className="text-emerald-400 font-semibold">Check availability</div>
+          <span
+            className={
+              "inline-flex items-center gap-1 font-semibold " +
+              (streamReady ? "text-emerald-400" : "text-blue-400")
+            }
+          >
+            <span className="hidden sm:inline">{streamReady ? "Tap to play" : "Demo player"}</span>
+            <Play className="h-2.5 w-2.5 fill-current opacity-70 sm:h-3 sm:w-3" />
+          </span>
         </div>
       </div>
     </Card>

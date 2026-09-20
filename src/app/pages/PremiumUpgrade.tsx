@@ -11,11 +11,63 @@ declare global {
 }
 
 const PAYSTACK_KEY = import.meta.env.VITE_PAYSTACK_PUBLIC_KEY || '';
-const PLAN = { code: 'KES', symbol: 'KSh', amount: 100, amountInKobo: 10000 };
+
+type PlanCode = 'KES' | 'USD';
+
+interface PlanDef {
+  /** Stable id — matches what the edge function expects. */
+  id: 'daily_kes' | 'daily_usd';
+  /** Paystack currency code. */
+  code: PlanCode;
+  /** Currency symbol printed on the card. */
+  symbol: string;
+  /** Major-unit price (KSh 100, $0.99). */
+  amount: number;
+  /** Minor-unit amount passed to Paystack (kobo / cents). */
+  amountInSubunit: number;
+  /** Human-readable price label (with symbol). */
+  priceLabel: string;
+  /** Card eyebrow text. */
+  eyebrow: string;
+  /** Plan name sent in metadata for webhook/back-office. */
+  planName: string;
+  /** Badge shown on the card (if any). */
+  badge?: string;
+  /** Methods line printed in the checkout box. */
+  methodsLine: string;
+}
+
+/** Kenya Shillings plan — unchanged (M-Pesa, cards, bank, mobile money). */
+const PLAN_KES: PlanDef = {
+  id: 'daily_kes',
+  code: 'KES',
+  symbol: 'KSh',
+  amount: 100,
+  amountInSubunit: 10000,
+  priceLabel: 'KSh 100',
+  eyebrow: 'Premium Daily Pass',
+  planName: 'Premium Daily Pass (KES)',
+  badge: '🔥 Best Value',
+  methodsLine: 'M-Pesa · Card · Bank transfer · Mobile money',
+};
+
+/** US Dollar plan — same 24h access, priced for international users. */
+const PLAN_USD: PlanDef = {
+  id: 'daily_usd',
+  code: 'USD',
+  symbol: '$',
+  amount: 0.99,
+  amountInSubunit: 99, // $0.99 in cents (Paystack sub-unit for USD)
+  priceLabel: '$0.99',
+  eyebrow: 'Premium Global Pass',
+  planName: 'Premium Daily Pass (USD)',
+  methodsLine: 'Credit / debit card · Apple Pay · Google Pay',
+};
 
 export function PremiumUpgrade() {
   const { user, upgrade, planLoading } = useAuth();
   const navigate = useNavigate();
+  const [selectedPlan, setSelectedPlan] = useState<PlanDef>(PLAN_KES);
   const [loadingPaystack, setLoadingPaystack] = useState(false);
   const [scriptLoaded, setScriptLoaded] = useState(false);
   const [scriptError, setScriptError] = useState<string | null>(null);
@@ -93,7 +145,7 @@ export function PremiumUpgrade() {
               <div className="text-xs text-slate-300 space-y-1 font-mono bg-white bg-slate-900 p-3 rounded-lg border border-emerald-900/50">
                 <div><span className="font-semibold text-slate-500">Reference:</span> {paymentSuccess.reference}</div>
                 <div><span className="font-semibold text-slate-500">Status:</span> {paymentSuccess.status || 'success'}</div>
-                <div><span className="font-semibold text-slate-500">Amount Paid:</span> KSh 100</div>
+                <div><span className="font-semibold text-slate-500">Amount Paid:</span> {selectedPlan.priceLabel}</div>
                 <div><span className="font-semibold text-slate-500">Access:</span> 24 Hours</div>
                 <div><span className="font-semibold text-slate-500">Account:</span> {user?.email}</div>
               </div>
@@ -144,8 +196,8 @@ export function PremiumUpgrade() {
       const handler = window.PaystackPop.setup({
         key: PAYSTACK_KEY,
         email: user?.email || 'customer@scorehub.app',
-        amount: PLAN.amountInKobo,
-        currency: PLAN.code,
+        amount: selectedPlan.amountInSubunit,
+        currency: selectedPlan.code,
         ref: 'FP_DAY_' + Math.floor(Math.random() * 1000000000 + 1),
         metadata: {
           // Read by verify-payment and the Paystack webhook to attribute the
@@ -155,7 +207,8 @@ export function PremiumUpgrade() {
           custom_fields: [
             { display_name: 'Member Name', variable_name: 'member_name', value: user?.name || 'ScoreHub Member' },
             { display_name: 'Mobile Number', variable_name: 'mobile_number', value: customPhone },
-            { display_name: 'Plan', variable_name: 'plan', value: 'Daily Premium Pass' },
+            { display_name: 'Plan', variable_name: 'plan', value: selectedPlan.planName },
+            { display_name: 'Plan ID', variable_name: 'plan_id', value: selectedPlan.id },
           ],
         },
         callback: async (response: any) => {
@@ -228,14 +281,14 @@ export function PremiumUpgrade() {
     <div className="max-w-5xl mx-auto py-6 space-y-8">
       <div className="text-center space-y-4">
         <div className="inline-flex items-center gap-2 bg-gradient-to-r from-emerald-500/10 to-teal-500/10 border border-emerald-500/20 text-emerald-400 px-4 py-1.5 rounded-full text-sm font-semibold">
-          <ShieldCheck className="w-4 h-4" /> Official Paystack Gateway — Kenya
+          <ShieldCheck className="w-4 h-4" /> Official Paystack Gateway — KES &amp; USD
         </div>
         <div className="space-y-3">
           <h1 className="text-4xl sm:text-5xl font-extrabold bg-gradient-to-r from-emerald-400 to-teal-400 bg-clip-text text-transparent">
             Unlock Premium Access
           </h1>
           <p className="text-xl text-white max-w-2xl mx-auto leading-relaxed">
-            Get instant access to unlimited expert predictions, premium picks, and advanced features for just <span className="font-bold" style={{ color: 'rgb(35, 223, 57)' }}>KSh 100</span>.
+            Get instant access to unlimited expert predictions, premium picks, and advanced features — pay in Kenyan Shillings or US Dollars.
           </p>
         </div>
 
@@ -258,7 +311,7 @@ export function PremiumUpgrade() {
         </div>
       </div>
 
-      <div className="grid md:grid-cols-2 gap-5 max-w-4xl mx-auto">
+      <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5 max-w-6xl mx-auto">
         {/* Free Plan */}
         <Card className="flex flex-col opacity-80 hover:opacity-100 transition-opacity">
           <div className="p-5 border-b border-border">
@@ -283,23 +336,26 @@ export function PremiumUpgrade() {
           </CardContent>
         </Card>
 
-        {/* Premium Daily Pass */}
-        <Card className="flex flex-col border-emerald-500/50 shadow-xl relative overflow-hidden">
-          <div className="absolute top-0 right-0 bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-xs font-black px-4 py-1 rounded-bl-lg uppercase tracking-wider shadow">
-            🔥 Best Value
-          </div>
+        {/* Premium Daily Pass — KES */}
+        <Card className={`flex flex-col relative overflow-hidden transition-all cursor-pointer ${selectedPlan.id === PLAN_KES.id ? 'border-emerald-500/60 shadow-xl shadow-emerald-500/10 ring-2 ring-emerald-500/40' : 'border-border hover:border-emerald-500/30'}`}
+              onClick={() => setSelectedPlan(PLAN_KES)}>
+          {PLAN_KES.badge && (
+            <div className="absolute top-0 right-0 bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-xs font-black px-4 py-1 rounded-bl-lg uppercase tracking-wider shadow">
+              {PLAN_KES.badge}
+            </div>
+          )}
           <div className="p-5 bg-gradient-to-br from-emerald-900/10 to-teal-900/10 border-b border-emerald-500/20">
             <div className="flex items-center gap-2 text-emerald-500 mb-1">
               <Crown className="w-5 h-5" />
-              <h3 className="text-lg font-bold text-emerald-400">Premium Daily Pass</h3>
+              <h3 className="text-lg font-bold text-emerald-400">{PLAN_KES.eyebrow}</h3>
             </div>
             <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-4xl font-black text-white">KSh {PLAN.amount}</span>
+              <span className="text-4xl font-black text-white">{PLAN_KES.priceLabel}</span>
               <span className="text-slate-400 font-medium flex items-center gap-1">
                 <Clock className="w-3.5 h-3.5" /> / 24 hours
               </span>
             </div>
-            <p className="text-xs text-slate-400 mt-1">One-time payment · expires in 24 hours</p>
+            <p className="text-xs text-slate-400 mt-1">One-time payment · Kenya Shillings · expires in 24 hours</p>
           </div>
 
           <CardContent className="flex-1 flex flex-col pt-5 space-y-4">
@@ -342,7 +398,7 @@ export function PremiumUpgrade() {
               </div>
 
               <p className="pt-1 text-[11px] text-slate-400">
-                M-Pesa · Card · Bank transfer · Mobile money
+                {selectedPlan.methodsLine}
               </p>
             </div>
 
@@ -403,17 +459,21 @@ export function PremiumUpgrade() {
               <Button
                 variant="premium"
                 className="w-full text-base h-12 flex items-center justify-center gap-2 shadow-lg hover:shadow-xl hover:shadow-emerald-500/20 transition-all font-bold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 disabled:opacity-50 disabled:cursor-not-allowed"
-                onClick={handlePaystackCheckout}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedPlan(PLAN_KES);
+                  requestAnimationFrame(() => handlePaystackCheckout());
+                }}
                 disabled={loadingPaystack || activating || !user}
               >
-                {activating ? (
+                {activating && selectedPlan.id === PLAN_KES.id ? (
                   <><RefreshCw className="w-5 h-5 animate-spin" /> Confirming payment...</>
-                ) : loadingPaystack ? (
+                ) : loadingPaystack && selectedPlan.id === PLAN_KES.id ? (
                   <><RefreshCw className="w-5 h-5 animate-spin" /> Processing...</>
                 ) : !scriptLoaded && !scriptError ? (
                   <><RefreshCw className="w-5 h-5 animate-spin" /> Loading Gateway...</>
                 ) : (
-                  <><Sparkles className="w-5 h-5" /> Unlock Premium Now <ExternalLink className="w-4 h-4 ml-1 opacity-80" /></>
+                  <><Sparkles className="w-5 h-5" /> Unlock with KSh {PLAN_KES.amount} <ExternalLink className="w-4 h-4 ml-1 opacity-80" /></>
                 )}
               </Button>
 
@@ -432,6 +492,77 @@ export function PremiumUpgrade() {
             </div>
           </CardContent>
         </Card>
+
+        {/* Premium Global Pass — USD */}
+        <Card
+          className={`flex flex-col relative overflow-hidden transition-all cursor-pointer ${selectedPlan.id === PLAN_USD.id ? 'border-sky-500/60 shadow-xl shadow-sky-500/10 ring-2 ring-sky-500/40' : 'border-border hover:border-sky-500/30'}`}
+          onClick={() => setSelectedPlan(PLAN_USD)}
+        >
+          <div className="absolute top-0 right-0 bg-gradient-to-r from-sky-500 to-blue-600 text-white text-xs font-black px-4 py-1 rounded-bl-lg uppercase tracking-wider shadow">
+            🌍 Global
+          </div>
+          <div className="p-5 bg-gradient-to-br from-sky-900/10 to-blue-900/10 border-b border-sky-500/20">
+            <div className="flex items-center gap-2 text-sky-400 mb-1">
+              <Crown className="w-5 h-5" />
+              <h3 className="text-lg font-bold text-sky-300">{PLAN_USD.eyebrow}</h3>
+            </div>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-4xl font-black text-white">{PLAN_USD.priceLabel}</span>
+              <span className="text-slate-400 font-medium flex items-center gap-1">
+                <Clock className="w-3.5 h-3.5" /> / 24 hours
+              </span>
+            </div>
+            <p className="text-xs text-slate-400 mt-1">One-time payment · US Dollars · expires in 24 hours</p>
+          </div>
+
+          <CardContent className="flex-1 flex flex-col pt-5 space-y-4">
+            <ul className="flex-1 space-y-2">
+              {[
+                'Everything in the Kenya pass',
+                'All global leagues and markets',
+                'International cards · Apple Pay · Google Pay',
+                'Instant activation after checkout',
+              ].map((feature) => (
+                <li key={feature} className="flex items-start gap-2.5 text-sm">
+                  <Check className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
+                  <span className="text-slate-200">{feature}</span>
+                </li>
+              ))}
+            </ul>
+
+            <div className="space-y-3 bg-slate-900/50 p-3.5 rounded-xl border border-slate-800 text-xs">
+              <div className="flex items-center justify-between font-semibold text-slate-300 border-b border-slate-800 pb-2">
+                <span className="flex items-center gap-1.5">
+                  <CreditCard className="w-4 h-4 text-sky-500" /> International Checkout
+                </span>
+                <span className="text-sky-400 flex items-center gap-1">
+                  <Lock className="w-3 h-3" /> Secure 256-bit SSL
+                </span>
+              </div>
+              <p className="pt-1 text-[11px] text-slate-400">{PLAN_USD.methodsLine}</p>
+            </div>
+
+            <Button
+              variant="premium"
+              className="w-full text-base h-12 flex items-center justify-center gap-2 shadow-lg font-bold bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-700 hover:to-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+              onClick={(e) => {
+                e.stopPropagation();
+                setSelectedPlan(PLAN_USD);
+                // Defer to next tick so state commits before opening.
+                requestAnimationFrame(() => handlePaystackCheckout());
+              }}
+              disabled={loadingPaystack || activating || !user}
+            >
+              {activating && selectedPlan.id === PLAN_USD.id ? (
+                <><RefreshCw className="w-5 h-5 animate-spin" /> Confirming payment...</>
+              ) : loadingPaystack && selectedPlan.id === PLAN_USD.id ? (
+                <><RefreshCw className="w-5 h-5 animate-spin" /> Processing...</>
+              ) : (
+                <><Sparkles className="w-5 h-5" /> Unlock with ${PLAN_USD.amount} <ExternalLink className="w-4 h-4 ml-1 opacity-80" /></>
+              )}
+            </Button>
+          </CardContent>
+        </Card>
       </div>
 
       {/* Paystack Info Banner */}
@@ -443,7 +574,7 @@ export function PremiumUpgrade() {
               <span>Enterprise Grade Security by Paystack</span>
             </div>
             <p className="text-slate-400 text-sm leading-relaxed max-w-xl">
-              Paystack is a PCI-DSS Level 1 compliant payment provider. Your card details are never stored on ScoreHub servers. Supports M-Pesa, cards, bank transfers, and mobile money across Kenya and Africa.
+              Paystack is a PCI-DSS Level 1 compliant payment provider. Your card details are never stored on ScoreHub servers. Pay in Kenyan Shillings (M-Pesa, cards, bank transfers, mobile money) or US Dollars (international cards, Apple Pay, Google Pay).
             </p>
           </div>
           <div className="flex flex-col items-center gap-2 shrink-0 bg-white/5 p-4 rounded-xl border border-white/10 w-full sm:w-auto text-center">
@@ -471,7 +602,11 @@ export function PremiumUpgrade() {
             },
             {
               q: 'What payment methods do you accept?',
-              a: 'We accept M-Pesa, credit/debit cards, bank transfers, and mobile money via Paystack.'
+              a: 'We accept M-Pesa, credit/debit cards, bank transfers, and mobile money in KES via Paystack. International users can pay in USD with Visa/Mastercard, Apple Pay or Google Pay.'
+            },
+            {
+              q: 'Can I pay in US Dollars?',
+              a: 'Yes. Pick the Premium Global Pass ($0.99) at checkout — Paystack handles the currency conversion and your pass activates immediately after payment.'
             },
             {
               q: 'When does my access expire?',

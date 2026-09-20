@@ -1,6 +1,7 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { useScoreSimulator } from './ScoreSimulator';
 
 /**
@@ -106,7 +107,7 @@ afterEach(() => {
 describe('useScoreSimulator fallback chain', () => {
   it('uses the primary feed when it works, without touching the stream listing', async () => {
     stubRoutes({ [PRIMARY]: { body: primaryPayload }, [STREAMS]: { body: streamPayload } });
-    render(<Probe />);
+    render(<MemoryRouter><Probe /></MemoryRouter>);
 
     await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('api-live'));
     expect(screen.getByTestId('teams').textContent).toBe('Arsenal');
@@ -118,7 +119,7 @@ describe('useScoreSimulator fallback chain', () => {
       [PRIMARY]: { body: '{"error":"429 Too Many Requests: RapidAPI daily quota exceeded"}', status: 429 },
       [STREAMS]: { body: streamPayload },
     });
-    render(<Probe />);
+    render(<MemoryRouter><Probe /></MemoryRouter>);
 
     await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('live-streams'));
 
@@ -132,7 +133,7 @@ describe('useScoreSimulator fallback chain', () => {
       [PRIMARY]: { body: '{"error":"quota"}', status: 429 },
       [STREAMS]: { body: streamPayload },
     });
-    render(<Probe />);
+    render(<MemoryRouter><Probe /></MemoryRouter>);
 
     await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('live-streams'));
     // Finished matches survive, and are not mislabelled as in play.
@@ -152,7 +153,7 @@ describe('useScoreSimulator fallback chain', () => {
         new Response(streamPayload, { status: 200, headers: { 'Content-Type': 'application/json' } }),
       );
     });
-    render(<Probe />);
+    render(<MemoryRouter><Probe /></MemoryRouter>);
 
     await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('live-streams'));
     expect(screen.getByTestId('teams').textContent).toBe('Roma,Bayern Munich');
@@ -163,7 +164,7 @@ describe('useScoreSimulator fallback chain', () => {
       [PRIMARY]: { body: '{"error":"429"}', status: 429 },
       [STREAMS]: { body: streamPayload },
     });
-    render(<Probe />);
+    render(<MemoryRouter><Probe /></MemoryRouter>);
 
     await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('live-streams'));
     // A successful alternate source is not a failure the user needs to see.
@@ -182,7 +183,7 @@ describe('useScoreSimulator fallback chain', () => {
       [PRIMARY]: { body: '[]' },
       [STREAMS]: { body: streamPayload },
     });
-    render(<Probe />);
+    render(<MemoryRouter><Probe /></MemoryRouter>);
 
     await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('live-streams'));
     expect(screen.getByTestId('teams').textContent).toBe('Roma,Bayern Munich');
@@ -196,7 +197,7 @@ describe('useScoreSimulator fallback chain', () => {
       [PRIMARY]: { body: JSON.stringify({ data: [null, null] }) },
       [STREAMS]: { body: streamPayload },
     });
-    render(<Probe />);
+    render(<MemoryRouter><Probe /></MemoryRouter>);
 
     await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('live-streams'));
     expect(screen.getByTestId('teams').textContent).toBe('Roma,Bayern Munich');
@@ -230,7 +231,7 @@ describe('useScoreSimulator fallback chain', () => {
     );
 
     stubRoutes({ [PRIMARY]: { body: '[]' }, [STREAMS]: { body: streamPayload } });
-    render(<Probe />);
+    render(<MemoryRouter><Probe /></MemoryRouter>);
 
     // The cache is served immediately and the stream attempt then replaces it
     // with fresher real data; either way it must never be demo.
@@ -245,7 +246,7 @@ describe('useScoreSimulator fallback chain', () => {
       [PRIMARY]: { body: '[]' },
       [STREAMS]: { body: '{"error":"not configured","missing":"RAPIDAPI_ALLSPORTS_KEY"}', status: 503 },
     });
-    render(<Probe />);
+    render(<MemoryRouter><Probe /></MemoryRouter>);
 
     await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('fallback-demo'));
     // Whatever the shape, the notice must not be empty — an unexplained demo
@@ -270,7 +271,7 @@ describe('useScoreSimulator fallback chain', () => {
       );
     });
 
-    render(<Probe />);
+    render(<MemoryRouter><Probe /></MemoryRouter>);
     await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('live-streams'));
     expect(primaryCalls).toBeGreaterThan(0);
   });
@@ -280,7 +281,7 @@ describe('useScoreSimulator fallback chain', () => {
       [PRIMARY]: { body: '{"error":"429"}', status: 429 },
       [STREAMS]: { body: '{"error":"not configured","missing":"RAPIDAPI_ALLSPORTS_KEY"}', status: 503 },
     });
-    render(<Probe />);
+    render(<MemoryRouter><Probe /></MemoryRouter>);
 
     await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('fallback-demo'));
     expect(screen.getByTestId('teams').textContent).toContain('Kansas City Chiefs');
@@ -291,7 +292,7 @@ describe('useScoreSimulator fallback chain', () => {
       [PRIMARY]: { body: '{"error":"429"}', status: 429 },
       [STREAMS]: { body: '{"success":true,"matches":[],"count":0}' },
     });
-    render(<Probe />);
+    render(<MemoryRouter><Probe /></MemoryRouter>);
 
     await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('fallback-demo'));
     expect(screen.getByTestId('teams').textContent).not.toBe('');
@@ -302,7 +303,7 @@ describe('useScoreSimulator fallback chain', () => {
       [PRIMARY]: { body: '{"error":"429"}', status: 429 },
       [STREAMS]: { body: streamPayload },
     });
-    render(<Probe />);
+    render(<MemoryRouter><Probe /></MemoryRouter>);
 
     await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('live-streams'));
 

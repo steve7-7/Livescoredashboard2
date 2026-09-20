@@ -5,6 +5,7 @@ import type { Match } from '../data/mockData';
 
 const MATCH: Match = {
   id: '42',
+  streamId: 'prov-42',
   sport: 'football',
   homeTeam: 'Arsenal',
   awayTeam: 'Chelsea',
@@ -37,7 +38,9 @@ describe('LiveStreams cards', () => {
   it('opens the selected match viewer and loads that match stream', async () => {
     render(<LiveStreams matches={[MATCH]} />);
 
-    fireEvent.click(screen.getByRole('button', { name: /watch live/i }));
+    // The CTA label compresses to "Watch" on mobile (jsdom viewport) and
+    // "Watch Live" at sm+ breakpoints — accept either.
+    fireEvent.click(screen.getByRole('button', { name: /^\s*watch(\s+live)?\s*$/i }));
 
     await waitFor(() => expect(screen.getByTitle(/Arsenal vs Chelsea live stream/i)).toBeTruthy());
     expect(screen.getByTitle(/Arsenal vs Chelsea live stream/i).getAttribute('src')).toBe(
@@ -56,7 +59,7 @@ describe('LiveStreams cards', () => {
       />,
     );
 
-    expect(screen.getAllByRole('button', { name: /watch live/i })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /^\s*watch(\s+live)?\s*$/i })).toHaveLength(1);
     expect(screen.queryByText('Lakers')).toBeNull();
     expect(screen.queryByText('City')).toBeNull();
   });

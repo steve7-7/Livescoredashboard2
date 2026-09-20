@@ -29,12 +29,16 @@ export function HighlightViewer({ match, onClose }: HighlightViewerProps) {
     setError(null);
 
     try {
-      // Per-match route. The previous URL was the general `/highlights` list,
-      // which ignores the match entirely — every card rendered the same
-      // unrelated feed under its own header, and because both routes return
-      // { success, highlights } the shape check passed, so it failed silently.
+      // Per-match route. The endpoint now hits the real highlights provider
+      // (free-football-api-data) instead of the live-streaming API. Pass the
+      // team names as query params so the edge function can fuzzy-match even
+      // if the upstream ignores matchId.
+      const qs = new URLSearchParams({
+        home: match.homeTeam,
+        away: match.awayTeam,
+      });
       const response = await fetch(
-        `https://${projectId}.supabase.co/functions/v1/make-server-ed1dd9fb/highlights/${encodeURIComponent(match.id)}`,
+        `https://${projectId}.supabase.co/functions/v1/make-server-ed1dd9fb/highlights/${encodeURIComponent(match.id)}?${qs.toString()}`,
         {
           headers: {
             Authorization: `Bearer ${publicAnonKey}`,
@@ -299,7 +303,7 @@ function HighlightCard({ title, duration, views, thumbnail, onClick }: Highlight
         </div>
 
         {/* Play Icon */}
-        <div className="text-slate-500 group-hover:text-accent transition-colors">
+        <div className="text-slate-400 group-hover:text-accent transition-colors">
           <Play className="w-6 h-6" />
         </div>
       </div>

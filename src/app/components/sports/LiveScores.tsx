@@ -190,10 +190,10 @@ const LiveScores: React.FC<LiveScoresProps> = ({ matches, activeSport, searchQue
         ) : (
           <div className="text-center py-16">
             <div className="w-16 h-16 mx-auto rounded-2xl bg-white/5 flex items-center justify-center mb-4">
-              <ArrowUpDown className="w-8 h-8 text-gray-600" />
+              <ArrowUpDown className="w-8 h-8 text-gray-400" />
             </div>
-            <p className="text-gray-400 font-medium">No matches found</p>
-            <p className="text-gray-600 text-sm mt-1">Try adjusting your filters or search query</p>
+            <p className="text-gray-200 font-medium">No matches found</p>
+            <p className="text-gray-400 text-sm mt-1">Try adjusting your filters or search query</p>
           </div>
         )}
       </div>
