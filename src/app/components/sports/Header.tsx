@@ -7,9 +7,10 @@ import { useSportFilter } from '@/app/hooks/useSportFilter';
 import AuthModal from './AuthModal';
 import NotificationsPanel from './NotificationsPanel';
 
-const sports: { key: Sport; label: string; href: string }[] = [
+const sports: { key: Sport; label: string; href: string; exactPathOnly?: boolean }[] = [
   { key: 'all', label: 'All Sports', href: '/' },
   { key: 'football', label: 'Football', href: '/football-live-scores' },
+  { key: 'football', label: 'NFL', href: '/nfl-scores', exactPathOnly: true },
   { key: 'basketball', label: 'Basketball', href: '/nba-scores' },
   { key: 'soccer', label: 'Soccer', href: '/premier-league-live-scores' },
   { key: 'baseball', label: 'Baseball', href: '/mlb-scores' },
@@ -193,11 +194,11 @@ const Header: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className={`${mobileMenuOpen ? 'flex flex-col gap-1 py-2' : 'hidden lg:flex'} items-start lg:items-center lg:flex-row gap-0 lg:gap-1`}>
             {sports.map((sport) => {
-              const isActive = location.pathname === sport.href || (location.pathname === '/' && activeSport === sport.key);
+              const isActive = location.pathname === sport.href || (!sport.exactPathOnly && location.pathname === '/' && activeSport === sport.key);
 
               return (
                 <Link
-                  key={sport.key}
+                  key={sport.href}
                   to={sport.href}
                   onClick={() => {
                     if (sport.key === 'all') onSportChange('all');

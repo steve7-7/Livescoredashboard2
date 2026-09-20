@@ -79,7 +79,7 @@ const Footer: React.FC = () => {
   };
 
   const leagueRoutes: Record<string, string> = {
-    NFL: '/matches',
+    NFL: '/nfl-scores',
     NBA: '/nba-scores',
     'Premier League': '/premier-league-live-scores',
     MLB: '/mlb-scores',

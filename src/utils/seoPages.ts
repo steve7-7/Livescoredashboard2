@@ -464,6 +464,35 @@ export const SEO_PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
       },
     ],
   },
+  '/nfl-scores': {
+    key: 'nflScores',
+    path: '/nfl-scores',
+    title: 'NFL Scores, Fixtures & Results | ScoreHub',
+    description:
+      'Follow NFL scores, game times, live updates and recent results with ScoreHub football coverage.',
+    heading: 'NFL Scores',
+    eyebrow: 'Football coverage',
+    intro:
+      'Find NFL games, check live score status and review recent results alongside the broader ScoreHub football and sports match center.',
+    keywords: 'NFL scores, football scores, NFL results, NFL fixtures, live NFL scores',
+    links: [
+      {
+        href: '/matches',
+        label: 'Football match center',
+        description: 'Filter live, upcoming and completed football matches.',
+      },
+      {
+        href: '/results',
+        label: 'NFL results',
+        description: 'Review completed games and recent scorelines.',
+      },
+      {
+        href: '/nba-scores',
+        label: 'NBA scores',
+        description: 'Switch to basketball coverage.',
+      },
+    ],
+  },
   '/mlb-scores': {
     key: 'mlbScores',
     path: '/mlb-scores',

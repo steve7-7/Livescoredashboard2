@@ -19,6 +19,7 @@ function renderFooter() {
         <Route path="/football-live-scores" element={<div>football-page</div>} />
         <Route path="/premier-league-live-scores" element={<div>premier-league-page</div>} />
         <Route path="/tennis-scores" element={<div>tennis-page</div>} />
+        <Route path="/nfl-scores" element={<div>nfl-page</div>} />
       </Routes>
     </MemoryRouter>
   );
@@ -47,6 +48,12 @@ describe('Footer sports links', () => {
     renderFooter();
     fireEvent.click(screen.getByRole('button', { name: 'Tennis' }));
     expect(screen.queryByText('tennis-page')).toBeTruthy();
+  });
+
+  it('opens the dedicated NFL scores page for the NFL league link', () => {
+    renderFooter();
+    fireEvent.click(screen.getByRole('button', { name: 'NFL' }));
+    expect(screen.queryByText('nfl-page')).toBeTruthy();
   });
 
   it('opens the relevant landing page for a league', () => {

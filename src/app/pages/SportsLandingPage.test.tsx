@@ -108,6 +108,41 @@ describe('SportsLandingPage match cards', () => {
     expect(screen.queryByText(/Real Madrid/)).toBeNull();
   });
 
+  it('shows NFL live-feed matches on the NFL page and excludes college football', async () => {
+    fetchEspnMock.mockResolvedValue({
+      matches: [
+        live({
+          id: 9005,
+          sport: 'football',
+          league: 'NFL',
+          homeTeam: 'Kansas City Chiefs',
+          awayTeam: 'Buffalo Bills',
+          homeAbbr: 'KC',
+          awayAbbr: 'BUF',
+        }),
+        live({
+          id: 9006,
+          sport: 'football',
+          league: 'College Football',
+          homeTeam: 'Georgia Bulldogs',
+          awayTeam: 'Alabama Crimson Tide',
+          homeAbbr: 'UGA',
+          awayAbbr: 'ALA',
+        }),
+      ],
+      leaguesServed: 2,
+    });
+    renderAt('/nfl-scores');
+
+    const card = await screen.findByRole('button', {
+      name: /View details for Kansas City Chiefs versus Buffalo Bills/i,
+    });
+    expect(card.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(
+      screen.queryByRole('button', { name: /Georgia Bulldogs versus Alabama Crimson Tide/i }),
+    ).toBeNull();
+  });
+
   it('labels scheduled live-feed matches as upcoming instead of live', async () => {
     fetchEspnMock.mockResolvedValue({
       matches: [

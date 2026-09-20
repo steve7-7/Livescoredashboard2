@@ -25,6 +25,8 @@ function matchFilterForPage(page: SeoPageDefinition, matches: LiveMatch[]) {
       return matches.filter((match) => match.sport === 'tennis');
     case 'nhlScores':
       return matches.filter((match) => match.league === 'NHL' || match.sport === 'hockey');
+    case 'nflScores':
+      return matches.filter((match) => match.league === 'NFL');
     default:
       return [];
   }

@@ -7,7 +7,7 @@ interface QuickLinksProps {
 }
 
 const leagues = [
-  { name: 'NFL', href: '/matches', sport: 'football' as Sport, color: '#013369', accent: '#D50A0A', matches: 3 },
+  { name: 'NFL', href: '/nfl-scores', sport: 'football' as Sport, color: '#013369', accent: '#D50A0A', matches: 3 },
   { name: 'NBA', href: '/nba-scores', sport: 'basketball' as Sport, color: '#1D428A', accent: '#C8102E', matches: 4 },
   { name: 'Premier League', href: '/premier-league-live-scores', sport: 'soccer' as Sport, color: '#3D195B', accent: '#00FF87', matches: 2 },
   { name: 'MLB', href: '/mlb-scores', sport: 'baseball' as Sport, color: '#002D72', accent: '#E4002B', matches: 2 },
