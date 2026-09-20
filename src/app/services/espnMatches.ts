@@ -10,7 +10,8 @@
 // sits FIRST in the ScoreSimulator/useMatches chains and the edge feeds are
 // the backup, not the other way round.
 //
-// Coverage: 27 soccer leagues plus the NBA, WNBA, NFL, MLB and NHL. ESPN's
+// Coverage: 43 soccer leagues plus the NFL, NCAA football, NBA, WNBA, NCAA
+// basketball, MLB and NHL (50 scoreboards). ESPN's
 // public site API has no tennis scoreboard, so tennis views keep flowing
 // through the legacy chain (the hooks skip ESPN when the active filter is
 // tennis-only).
@@ -69,9 +70,29 @@ export const ESPN_MATCH_LEAGUES: EspnMatchLeague[] = [
   { slug: 'soccer/gre.1', sport: 'soccer', label: 'Greek Super League' },
   { slug: 'soccer/col.1', sport: 'soccer', label: 'Colombian Primera A' },
   { slug: 'soccer/nor.1', sport: 'soccer', label: 'Norwegian Eliteserien' },
+  { slug: 'soccer/eng.3', sport: 'soccer', label: 'English League One' },
+  { slug: 'soccer/eng.4', sport: 'soccer', label: 'English League Two' },
+  { slug: 'soccer/esp.2', sport: 'soccer', label: 'LaLiga 2' },
+  { slug: 'soccer/ger.2', sport: 'soccer', label: '2. Bundesliga' },
+  { slug: 'soccer/ita.2', sport: 'soccer', label: 'Italian Serie B' },
+  { slug: 'soccer/fra.2', sport: 'soccer', label: 'French Ligue 2' },
+  { slug: 'soccer/chi.1', sport: 'soccer', label: 'Chilean Primera División' },
+  { slug: 'soccer/ecu.1', sport: 'soccer', label: 'LigaPro Ecuador' },
+  { slug: 'soccer/uru.1', sport: 'soccer', label: 'Liga AUF Uruguaya' },
+  { slug: 'soccer/per.1', sport: 'soccer', label: 'Peruvian Liga 1' },
+  { slug: 'soccer/par.1', sport: 'soccer', label: 'Paraguayan Primera División' },
+  { slug: 'soccer/ven.1', sport: 'soccer', label: 'Venezuelan Liga FUTVE' },
+  { slug: 'soccer/chn.1', sport: 'soccer', label: 'Chinese Super League' },
+  { slug: 'soccer/eng.w.1', sport: 'soccer', label: "Women's Super League" },
+  { slug: 'soccer/conmebol.libertadores', sport: 'soccer', label: 'Copa Libertadores' },
+  { slug: 'soccer/conmebol.sudamericana', sport: 'soccer', label: 'Copa Sudamericana' },
   { slug: 'basketball/nba', sport: 'basketball', label: 'NBA' },
   { slug: 'basketball/wnba', sport: 'basketball', label: 'WNBA' },
+  // Off-season until Nov 2026: contributes no rows until tip-off, then
+  // activates automatically (far-future fixtures never reach the feed).
+  { slug: 'basketball/mens-college-basketball', sport: 'basketball', label: 'College Basketball' },
   { slug: 'football/nfl', sport: 'football', label: 'NFL' },
+  { slug: 'football/college-football', sport: 'football', label: 'College Football' },
   { slug: 'baseball/mlb', sport: 'baseball', label: 'MLB' },
   { slug: 'hockey/nhl', sport: 'hockey', label: 'NHL' },
 ];

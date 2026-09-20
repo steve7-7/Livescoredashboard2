@@ -261,7 +261,7 @@ describe('fetchEspnMatches', () => {
   it('covers every app sport except tennis', () => {
     const sports = new Set(ESPN_MATCH_LEAGUES.map((l) => l.sport));
     expect(sports).toEqual(new Set(['soccer', 'basketball', 'football', 'baseball', 'hockey']));
-    expect(ESPN_MATCH_LEAGUES.length).toBe(32);
+    expect(ESPN_MATCH_LEAGUES.length).toBe(50);
   });
 
   it('includes the expanded league set', () => {
@@ -284,6 +284,24 @@ describe('fetchEspnMatches', () => {
       'soccer/col.1',
       'soccer/nor.1',
       'hockey/nhl',
+      'soccer/eng.3',
+      'soccer/eng.4',
+      'soccer/esp.2',
+      'soccer/ger.2',
+      'soccer/ita.2',
+      'soccer/fra.2',
+      'soccer/chi.1',
+      'soccer/ecu.1',
+      'soccer/uru.1',
+      'soccer/per.1',
+      'soccer/par.1',
+      'soccer/ven.1',
+      'soccer/chn.1',
+      'soccer/eng.w.1',
+      'soccer/conmebol.libertadores',
+      'soccer/conmebol.sudamericana',
+      'football/college-football',
+      'basketball/mens-college-basketball',
     ]) {
       expect(slugs.has(slug)).toBe(true);
     }
