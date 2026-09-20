@@ -3,6 +3,7 @@ import { PredictionCard } from '../components/predictions/PredictionCard';
 import { PredictionFilters, PredictionFilterOptions } from '../components/PredictionFilters';
 import { Button, Card, CardContent } from '../components/ui';
 import { getPredictions, getFederations, getMarkets, normalizeApiPrediction } from '../services/footballApi';
+import { attachPredictionAssets } from '../services/espnPredictionAssets';
 import { RefreshCw, WifiOff, Wifi, Calendar, Globe2, Filter, Target, Code, Copy, Check } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -89,6 +90,11 @@ export function PredictionsList() {
       if (predsRes.data && predsRes.data.length > 0) {
         const normalized = predsRes.data.map((p: any, i: number) => normalizeApiPrediction(p, i));
         setLivePredictions(normalized);
+        // ESPN crests/flags resolve a beat later — only apply if this fetch
+        // is still the list on screen.
+        void attachPredictionAssets(normalized).then((enriched) => {
+          setLivePredictions((prev) => (prev === normalized ? enriched : prev));
+        });
       } else {
         setApiFailed(true);
         if (predsRes.error) setApiError(predsRes.error);

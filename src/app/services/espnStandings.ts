@@ -1,0 +1,141 @@
+// ESPN league tables.
+//
+// The classic v2 `/standings` endpoint (the site-v2 path returns `{}` for
+// soccer) carries full rows — club, record, goals, points — plus the
+// qualification-zone note ESPN paints on its own tables ("Champions League",
+// "Relegation", …). Cached briefly: tables move on matchdays, not seconds.
+
+import type { EspnLeagueRef } from './espnLeagueMeta';
+
+export interface StandingRow {
+  rank: number;
+  team: string;
+  shortName: string;
+  abbr: string;
+  logo?: string;
+  played: number;
+  won: number;
+  drawn: number;
+  lost: number;
+  gf: number;
+  ga: number;
+  gd: number;
+  points: number;
+  zone?: string;
+  zoneColor?: string;
+}
+
+export interface LeagueTable {
+  seasonLabel: string;
+  rows: StandingRow[];
+}
+
+/** Leagues offered by the standings tabs. Single-group tables only — cup
+ *  group stages (UCL etc.) need a group picker the UI doesn't have yet. */
+export const TABLE_LEAGUES: EspnLeagueRef[] = [
+  { sportPath: 'soccer', slug: 'eng.1', label: 'Premier League' },
+  { sportPath: 'soccer', slug: 'esp.1', label: 'La Liga' },
+  { sportPath: 'soccer', slug: 'ger.1', label: 'Bundesliga' },
+  { sportPath: 'soccer', slug: 'ita.1', label: 'Serie A' },
+  { sportPath: 'soccer', slug: 'fra.1', label: 'Ligue 1' },
+];
+
+function text(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+function num(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+interface RawStat {
+  name?: unknown;
+  value?: unknown;
+}
+
+interface RawEntry {
+  team?: {
+    displayName?: unknown;
+    shortDisplayName?: unknown;
+    abbreviation?: unknown;
+    logos?: Array<{ href?: unknown }>;
+  };
+  note?: { description?: unknown; color?: unknown };
+  stats?: RawStat[];
+}
+
+function statMap(stats: RawStat[] | undefined): Map<string, number> {
+  const map = new Map<string, number>();
+  for (const s of stats ?? []) {
+    const name = text(s?.name);
+    if (name) map.set(name, num(s?.value));
+  }
+  return map;
+}
+
+export function parseTable(data: unknown, fallbackLabel: string): LeagueTable | null {
+  const root = data as {
+    children?: Array<{
+      abbreviation?: unknown;
+      name?: unknown;
+      standings?: { entries?: RawEntry[] };
+    }>;
+  };
+  const child = root?.children?.[0];
+  const entries = child?.standings?.entries;
+  if (!Array.isArray(entries) || entries.length === 0) return null;
+
+  const rows: StandingRow[] = [];
+  for (const entry of entries) {
+    const team = entry?.team?.displayName ? text(entry.team.displayName) : '';
+    if (!team) continue;
+    const stats = statMap(entry?.stats);
+    const logos = Array.isArray(entry?.team?.logos) ? entry.team.logos : [];
+    const logo = logos.length > 0 ? text(logos[0]?.href) : '';
+    rows.push({
+      rank: stats.get('rank') ?? rows.length + 1,
+      team,
+      shortName: text(entry?.team?.shortDisplayName) || team,
+      abbr: text(entry?.team?.abbreviation),
+      logo: logo || undefined,
+      played: stats.get('gamesPlayed') ?? 0,
+      won: stats.get('wins') ?? 0,
+      drawn: stats.get('ties') ?? 0,
+      lost: stats.get('losses') ?? 0,
+      gf: stats.get('pointsFor') ?? 0,
+      ga: stats.get('pointsAgainst') ?? 0,
+      gd: stats.get('pointDifferential') ?? 0,
+      points: stats.get('points') ?? 0,
+      zone: text(entry?.note?.description) || undefined,
+      zoneColor: text(entry?.note?.color) || undefined,
+    });
+  }
+  if (rows.length === 0) return null;
+  rows.sort((a, b) => a.rank - b.rank);
+  return {
+    seasonLabel: text(child?.abbreviation) || text(child?.name) || fallbackLabel,
+    rows,
+  };
+}
+
+const TABLE_TTL_MS = 15 * 60 * 1000;
+const tableCache = new Map<string, { at: number; table: LeagueTable | null }>();
+
+export function clearStandingsCache(): void {
+  tableCache.clear();
+}
+
+export async function fetchLeagueTable(ref: EspnLeagueRef): Promise<LeagueTable | null> {
+  const key = `${ref.sportPath}/${ref.slug}`;
+  const cached = tableCache.get(key);
+  if (cached && Date.now() - cached.at < TABLE_TTL_MS) return cached.table;
+  try {
+    const res = await fetch(`https://site.api.espn.com/apis/v2/sports/${key}/standings`);
+    if (!res.ok) return null;
+    const table = parseTable(await res.json(), ref.label);
+    tableCache.set(key, { at: Date.now(), table });
+    return table;
+  } catch {
+    return null;
+  }
+}

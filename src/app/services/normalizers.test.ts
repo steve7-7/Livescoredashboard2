@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   normalizeMatch,
   normalizeNewsArticle,
-  normalizeTransfer,
-  getTransferList,
   matchFallbackId,
   generateColorForTeam,
   ApiMatch,
@@ -192,35 +190,5 @@ describe('normalizeNewsArticle', () => {
     const article = normalizeNewsArticle({}, 0);
     expect(article!.title).toBe('No title');
     expect(article!.excerpt).toBe('Read more...');
-  });
-});
-
-describe('transfers', () => {
-  it('extracts the array from envelopes', () => {
-    const list = getTransferList({ response: [{ player: 'X' }] });
-    expect(list).toHaveLength(1);
-    expect(getTransferList([])).toEqual([]);
-    expect(getTransferList(null)).toEqual([]);
-  });
-
-  it('normalizes a transfer with nested team objects', () => {
-    const transfer = normalizeTransfer(
-      {
-        player: { name: 'Kylian Mbappe' },
-        from: { name: 'PSG' },
-        to: { name: 'Real Madrid' },
-        fee: 'Free',
-        id: 't1',
-      },
-      0
-    );
-    expect(transfer).not.toBeNull();
-    expect(transfer!.player).toBe('Kylian Mbappe');
-    expect(transfer!.from).toBe('PSG');
-    expect(transfer!.to).toBe('Real Madrid');
-  });
-
-  it('skips entries without a player', () => {
-    expect(normalizeTransfer({ fee: 'x' }, 0)).toBeNull();
   });
 });

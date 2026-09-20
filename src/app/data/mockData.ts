@@ -296,6 +296,9 @@ export interface Prediction {
   result?: string;
   status?: string;
   pickCode?: string;
+  /** ESPN league crest / country flag, attached after the list loads. */
+  leagueLogo?: string;
+  leagueFlag?: string;
 }
 
 export const MOCK_PREDICTIONS: Prediction[] = [

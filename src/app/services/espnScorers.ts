@@ -1,0 +1,133 @@
+// ESPN scoring leaders with player headshots.
+//
+// Per league this costs one leaders call, one (cached) teams call, plus one
+// athlete call per ranked player to resolve names — the leaders payload
+// carries goals but only `$ref`s for athletes. Headshots follow ESPN's CDN
+// convention `i/headshots/{sport}/players/full/{id}.png`; the UI falls back
+// to initials when a headshot 404s. Cached for 30 minutes — scorer order
+// only moves on matchdays.
+
+import { fallbackSeasonYear, fetchLeagueMeta, type EspnLeagueRef } from './espnLeagueMeta';
+import { fetchLeagueTeams } from './espnTeams';
+
+export interface TopScorerRow {
+  rank: number;
+  name: string;
+  athleteId: string;
+  headshot: string;
+  team: string;
+  teamLogo?: string;
+  goals: number;
+  assists?: number;
+  matches?: number;
+}
+
+export const SCORER_LEAGUES: EspnLeagueRef[] = [
+  { sportPath: 'soccer', slug: 'eng.1', label: 'Premier League' },
+  { sportPath: 'soccer', slug: 'esp.1', label: 'La Liga' },
+  { sportPath: 'soccer', slug: 'ger.1', label: 'Bundesliga' },
+  { sportPath: 'soccer', slug: 'ita.1', label: 'Serie A' },
+  { sportPath: 'soccer', slug: 'fra.1', label: 'Ligue 1' },
+];
+
+function text(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+/** Athlete/team ids hide in core-API `$ref` urls: `.../athletes/253989?lang=en`. */
+export function idFromRef(ref: string, kind: 'athletes' | 'teams'): string {
+  const m = ref.match(new RegExp(`/${kind}/(\\d+)`));
+  return m ? m[1] : '';
+}
+
+/** `shortDisplayValue` looks like "M: 4, G: 4: A: 0" — best-effort parse. */
+export function parseShortLine(line: string): { matches?: number; assists?: number } {
+  const m = line.match(/M:\s*(\d+).*?A:\s*(\d+)/);
+  if (!m) return {};
+  return { matches: Number(m[1]), assists: Number(m[2]) };
+}
+
+interface RawLeader {
+  value?: unknown;
+  shortDisplayValue?: unknown;
+  athlete?: { $ref?: unknown };
+  team?: { $ref?: unknown };
+}
+
+interface LeadersDoc {
+  categories?: Array<{ name?: unknown; leaders?: RawLeader[] }>;
+}
+
+async function fetchAthleteName(athleteRef: string): Promise<string> {
+  try {
+    const url = athleteRef.replace(/^http:\/\//i, 'https://');
+    const res = await fetch(url);
+    if (!res.ok) return '';
+    const data = (await res.json()) as { displayName?: unknown; fullName?: unknown };
+    return text(data?.displayName) || text(data?.fullName);
+  } catch {
+    return '';
+  }
+}
+
+const SCORER_TTL_MS = 30 * 60 * 1000;
+const scorerCache = new Map<string, { at: number; rows: TopScorerRow[] }>();
+
+export function clearScorersCache(): void {
+  scorerCache.clear();
+}
+
+export async function fetchTopScorers(ref: EspnLeagueRef, limit = 10): Promise<TopScorerRow[]> {
+  const cacheKey = `${ref.sportPath}/${ref.slug}`;
+  const cached = scorerCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < SCORER_TTL_MS) return cached.rows.slice(0, limit);
+
+  try {
+    const meta = await fetchLeagueMeta(ref);
+    const year = meta?.seasonYear ?? fallbackSeasonYear();
+    const res = await fetch(
+      `https://sports.core.api.espn.com/v2/sports/${ref.sportPath}/leagues/${ref.slug}/seasons/${year}/types/1/leaders?lang=en`,
+    );
+    if (!res.ok) return [];
+    const doc = (await res.json()) as LeadersDoc;
+    const category = doc?.categories?.find((c) => text(c?.name).toLowerCase().includes('goal'));
+    const leaders = category?.leaders?.slice(0, limit) ?? [];
+    if (leaders.length === 0) return [];
+
+    const [names, teams] = await Promise.all([
+      Promise.all(leaders.map((l) => fetchAthleteName(text(l?.athlete?.$ref)))),
+      fetchLeagueTeams(ref.sportPath, ref.slug),
+    ]);
+    const teamById = new Map(teams.map((t) => [t.id, t]));
+
+    const rows: TopScorerRow[] = [];
+    leaders.forEach((leader, i) => {
+      const athleteId = idFromRef(text(leader?.athlete?.$ref), 'athletes');
+      const name = names[i];
+      if (!athleteId || !name) return;
+      const goals = typeof leader?.value === 'number' ? leader.value : 0;
+      const { matches, assists } = parseShortLine(text(leader?.shortDisplayValue));
+      const team = teamById.get(idFromRef(text(leader?.team?.$ref), 'teams'));
+      rows.push({
+        rank: i + 1,
+        name,
+        athleteId,
+        headshot: `https://a.espncdn.com/i/headshots/${ref.sportPath}/players/full/${athleteId}.png`,
+        team: team?.shortName || team?.name || '',
+        teamLogo: team?.logo,
+        goals,
+        assists,
+        matches,
+      });
+    });
+
+    rows.sort((a, b) => b.goals - a.goals || (b.assists ?? 0) - (a.assists ?? 0));
+    rows.forEach((row, i) => {
+      row.rank = i + 1;
+    });
+    scorerCache.set(cacheKey, { at: Date.now(), rows });
+    return rows;
+  } catch {
+    return [];
+  }
+}
