@@ -32,7 +32,7 @@ import SportsNewsPage from "./pages/SportsNewsPage";
  *   /settings         → account settings
  *   /subscription     → subscription management
  *   /webhook          → webhook simulator (dev tool, under Settings)
- *   /match/:id        → match detail
+ *   /match/:id        → match centre page
  *   /about, /careers, … → informational pages
  *
  * Heavy pages are code-split (React.lazy) so the initial bundle stays small:
@@ -43,10 +43,12 @@ const SlideResults = lazy(() => import("./components/SlideResults").then((m) => 
 const SureBets = lazy(() => import("./components/sports/SureBets").then((m) => ({ default: m.SureBets })));
 const LeaderboardPage = lazy(() => import("./components/LeaderboardPage").then((m) => ({ default: m.LeaderboardPage })));
 const PremiumUpgrade = lazy(() => import("./pages/PremiumUpgrade").then((m) => ({ default: m.PremiumUpgrade })));
-const MatchDetail = lazy(() => import("./components/MatchDetail").then((m) => ({ default: m.MatchDetail })));
+const MatchCentrePage = lazy(() => import("./pages/MatchCentrePage").then((m) => ({ default: m.MatchCentrePage })));
 const MatchCenter = lazy(() => import("./pages/MatchCenter").then((m) => ({ default: m.MatchCenter })));
 const StreamsPage = lazy(() => import("./pages/StreamsPage").then((m) => ({ default: m.StreamsPage })));
 const HighlightsPage = lazy(() => import("./pages/HighlightsPage"));
+const SportPage = lazy(() => import("./pages/SportPage").then((m) => ({ default: m.SportPage })));
+const ArticleReaderPage = lazy(() => import("./pages/ArticleReaderPage").then((m) => ({ default: m.ArticleReaderPage })));
 
 function LazyPage({ children }: { children: React.ReactNode }) {
   return (
@@ -72,7 +74,7 @@ export const router = createBrowserRouter([
         path: "match/:id",
         element: (
           <LazyPage>
-            <MatchDetail />
+            <MatchCentrePage />
           </LazyPage>
         ),
       },
@@ -183,13 +185,31 @@ export const router = createBrowserRouter([
       { path: "mlb-scores", Component: SportsLandingPage },
       { path: "tennis-scores", Component: SportsLandingPage },
       { path: "nhl-scores", Component: SportsLandingPage },
-      { path: "nhl-scores", Component: SportsLandingPage },
       { path: "nfl-scores", Component: SportsLandingPage },
       { path: "sports-news", Component: SportsNewsPage },
-      // Legacy aliases render the dashboard directly; useSportFilter picks
-      // up the sport from these paths as well as from ?sport=.
+      // On-site article reader: full text for demo stories, the complete ESPN
+      // summary plus related on-site stories for live items.
+      {
+        path: "sports-news/:id",
+        element: (
+          <LazyPage>
+            <ArticleReaderPage />
+          </LazyPage>
+        ),
+      },
+      // Canonical per-sport pages: full match browser (live, half-time,
+      // finished, upcoming, schedule) with flags, crests, dates and odds.
+      {
+        path: "sport/:sport",
+        element: (
+          <LazyPage>
+            <SportPage />
+          </LazyPage>
+        ),
+      },
+      // Legacy alias renders the dashboard directly; useSportFilter picks
+      // up the sport from ?sport=.
       { path: "live-scores", Component: Dashboard },
-      { path: "sport/:sport", Component: Dashboard },
       { path: "terms", Component: TermsOfService },
       { path: "privacy", Component: PrivacyPolicy },
       { path: "cookies", Component: CookiePolicy },

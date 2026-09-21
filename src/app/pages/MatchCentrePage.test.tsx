@@ -1,0 +1,266 @@
+import React from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { useMatches } from '@/app/hooks/useMatches';
+import { useMatchCentreData, type MatchCentreData } from '@/app/hooks/useMatchCentreData';
+import { useEspnSummary } from '@/app/hooks/useEspnSummary';
+import { fetchMatchLineups } from '@/app/services/matchLineups';
+import type { EspnSummary } from '@/app/services/espnSummary';
+
+vi.mock('@/app/hooks/useMatches', () => ({
+  useMatches: vi.fn(),
+}));
+
+vi.mock('@/app/hooks/useMatchCentreData', () => ({
+  useMatchCentreData: vi.fn(),
+}));
+
+vi.mock('@/app/hooks/useEspnSummary', () => ({
+  useEspnSummary: vi.fn(),
+}));
+
+vi.mock('@/app/services/matchLineups', () => ({
+  fetchMatchLineups: vi.fn(),
+}));
+
+// The odds tab polls the odds edge function; the feed itself is covered by
+// useMatchOdds tests, so it stays stubbed here.
+vi.mock('@/app/services/matchOdds', () => ({
+  fetchOdds: vi.fn(async () => ({
+    success: false,
+    bookmaker: '',
+    oddsType: 'prematch',
+    matches: [],
+    error: 'mocked',
+  })),
+}));
+
+const { MatchCentrePage } = await import('./MatchCentrePage');
+
+const useMatchesMock = vi.mocked(useMatches);
+const useCentreDataMock = vi.mocked(useMatchCentreData);
+const useEspnSummaryMock = vi.mocked(useEspnSummary);
+const fetchLineupsMock = vi.mocked(fetchMatchLineups);
+
+const EMPTY_DATA: MatchCentreData = {
+  summary: null,
+  summaryState: 'unavailable',
+  summaryError: null,
+  refreshSummary: async () => {},
+  detail: null,
+  detailState: 'unavailable',
+  edgeStats: null,
+  edgeStatsState: 'unavailable',
+  formHome: [],
+  formAway: [],
+  formState: 'unavailable',
+  h2h: null,
+  table: null,
+  tableRef: null,
+  tableState: 'unavailable',
+};
+
+function summaryFixture(): EspnSummary {
+  const stats = {
+    possession: 58,
+    shots: 14,
+    shotsOnTarget: 6,
+    corners: 7,
+    fouls: 9,
+    yellowCards: 1,
+    redCards: 0,
+  };
+  return {
+    eventId: '740000',
+    sportSlug: 'soccer/eng.1',
+    leagueName: 'Premier League',
+    venue: 'Etihad Stadium',
+    city: 'Manchester',
+    broadcast: 'Sky Sports',
+    statusState: 'in',
+    clock: "72'",
+    home: {
+      name: 'Manchester City',
+      abbreviation: 'MCI',
+      score: 2,
+      homeAway: 'home',
+      logo: 'https://example.com/mci.png',
+      color: '#6CABDD',
+      stats,
+      topScorer: { name: 'E. Haaland', goals: 19 },
+    },
+    away: {
+      name: 'Liverpool',
+      abbreviation: 'LIV',
+      score: 2,
+      homeAway: 'away',
+      logo: 'https://example.com/liv.png',
+      color: '#C8102E',
+      stats: { ...stats, possession: 42, shots: 9 },
+      topScorer: { name: 'M. Salah', goals: 17 },
+    },
+    scorers: {
+      home: [{ name: 'E. Haaland', clock: "23'" }],
+      away: [{ name: 'M. Salah', clock: "51'" }],
+    },
+    odds: null,
+    timeline: [
+      { id: 't1', minute: "23'", minuteValue: 23, kind: 'goal', text: 'Haaland scores' },
+    ],
+    commentary: [
+      { id: 'c1', minute: "72'", minuteValue: 72, text: 'City pressing for a winner' },
+    ],
+    hasSoccerStats: true,
+  };
+}
+
+function renderAt(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/match/:id" element={<MatchCentrePage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+beforeEachSetup();
+function beforeEachSetup() {
+  // Default: empty live feed (seeds resolve synchronously), no centre data,
+  // ESPN summary unavailable.
+  useMatchesMock.mockReturnValue({
+    matches: [],
+    loading: false,
+    error: null,
+    useMockData: false,
+    quotaExceeded: false,
+    refetch: async () => {},
+  });
+  useCentreDataMock.mockReturnValue(EMPTY_DATA);
+  useEspnSummaryMock.mockReturnValue({
+    state: 'unavailable',
+    summary: null,
+    error: null,
+    refresh: async () => {},
+  });
+  fetchLineupsMock.mockResolvedValue(null);
+}
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  beforeEachSetup();
+});
+
+describe('MatchCentrePage', () => {
+  it('renders the score header and section tabs for a seed match', () => {
+    renderAt('/match/3');
+
+    expect(screen.getByText('Manchester City')).toBeDefined();
+    expect(screen.getByText('Liverpool')).toBeDefined();
+    expect(screen.getByText('Premier League')).toBeDefined();
+    for (const tab of ['Overview', 'Stats', 'Lineups', 'Form & H2H', 'Teams & Table', 'Odds']) {
+      expect(screen.getByRole('tab', { name: tab })).toBeDefined();
+    }
+    expect(screen.getByRole('tab', { name: 'Overview' }).getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('shows a not-found state for unknown ids', () => {
+    renderAt('/match/424242');
+    expect(screen.getByText('Match not found')).toBeDefined();
+    expect(screen.getByRole('link', { name: /Back to live scores/i }).getAttribute('href')).toBe('/');
+  });
+
+  it('shows honest empty states when no section data loads', async () => {
+    renderAt('/match/3');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Stats' }));
+    expect(screen.getByText('Statistics unavailable')).toBeDefined();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Form & H2H' }));
+    expect(screen.getByText('Form guide unavailable')).toBeDefined();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Teams & Table' }));
+    expect(screen.getByText('No standings available for this competition.')).toBeDefined();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Lineups' }));
+    await waitFor(() => {
+      expect(screen.getByText('Lineups unavailable')).toBeDefined();
+    });
+  });
+
+  it('renders ESPN scorers, venue and stats on the overview when the summary loads', () => {
+    const summary = summaryFixture();
+    useEspnSummaryMock.mockReturnValue({ state: 'ready', summary, error: null, refresh: async () => {} });
+    useCentreDataMock.mockReturnValue({ ...EMPTY_DATA, summary, summaryState: 'ready' });
+
+    renderAt('/match/3');
+
+    // Once as tonight's scorer, once as the season top scorer.
+    expect(screen.getAllByText('E. Haaland')).toHaveLength(2);
+    // Header strip + overview match-info card.
+    expect(screen.getAllByText(/Etihad Stadium/)).toHaveLength(2);
+    expect(screen.getByText('Key events')).toBeDefined();
+    expect(screen.getByText('Live commentary')).toBeDefined();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Stats' }));
+    expect(screen.getByText('Possession')).toBeDefined();
+    expect(screen.getByText('58%')).toBeDefined();
+  });
+
+  it('renders published lineups with formations and starters', async () => {
+    fetchLineupsMock.mockResolvedValue({
+      home: {
+        teamName: 'Manchester City',
+        formation: '4-3-3',
+        starters: [{ name: 'Ederson', number: 31, position: 'Goalkeeper' }],
+        substitutes: [{ name: 'Ortega', number: 18 }],
+      },
+      away: {
+        teamName: 'Liverpool',
+        formation: '4-2-3-1',
+        starters: [{ name: 'Alisson', number: 1, position: 'Goalkeeper' }],
+        substitutes: [],
+      },
+    });
+
+    renderAt('/match/3');
+    fireEvent.click(screen.getByRole('tab', { name: 'Lineups' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('4-3-3')).toBeDefined();
+    });
+    expect(screen.getByText('Ederson')).toBeDefined();
+    expect(screen.getByText('Alisson')).toBeDefined();
+    expect(screen.getAllByText('Starting XI')).toHaveLength(2);
+  });
+
+  it('resolves feed matches that are not seeds', () => {
+    useMatchesMock.mockReturnValue({
+      matches: [
+        {
+          id: '999001',
+          sport: 'soccer',
+          homeTeam: 'Napoli',
+          awayTeam: 'Roma',
+          homeScore: 1,
+          awayScore: 1,
+          status: 'live',
+          time: "55'",
+          league: 'Serie A',
+          minute: "55'",
+        },
+      ],
+      loading: false,
+      error: null,
+      useMockData: false,
+      quotaExceeded: false,
+      refetch: async () => {},
+    });
+
+    renderAt('/match/999001');
+    expect(screen.getByText('Napoli')).toBeDefined();
+    expect(screen.getByText('Roma')).toBeDefined();
+  });
+});

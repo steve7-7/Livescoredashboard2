@@ -1,10 +1,9 @@
-import React, { useEffect, useState } from 'react';
-import { Outlet, useLocation, useOutletContext } from 'react-router';
-import { LiveMatch } from '@/app/data/sportsData';
+import React, { useCallback, useEffect } from 'react';
+import { Outlet, useLocation, useNavigate, useOutletContext } from 'react-router';
+import { LiveMatch, matchPath } from '@/app/data/sportsData';
 import Header from './Header';
 import Breadcrumb from './Breadcrumb';
 import TabNavigation from './TabNavigation';
-import FeaturedMatch from './FeaturedMatch';
 import Footer from './Footer';
 import BackToTop from './BackToTop';
 import { LiveTickerStrip, type LiveTickerMode } from '@/app/components/LiveTickerStrip';
@@ -76,22 +75,22 @@ export function shouldShowPageTicker(pathname: string) {
 }
 
 export interface MatchModalContextValue {
-  /** Open the layout-level match detail modal. */
+  /** Open the Match Centre page for a match. */
   onMatchClick: (match: LiveMatch) => void;
 }
 
-/** Access the match modal trigger from any route (via Outlet context). */
+/** Access the match-centre navigation trigger from any route (via Outlet context). */
 export function useMatchModal() {
   return useOutletContext<MatchModalContextValue>();
 }
 
 /**
  * Layout shell: header, breadcrumb, tab nav, page content (Outlet),
- * footer, match modal.
+ * footer. Match detail is a full page (`/match/:id`), not a modal.
  */
 const AppLayout: React.FC = () => {
-  const [selectedMatch, setSelectedMatch] = useState<LiveMatch | null>(null);
   const location = useLocation();
+  const navigate = useNavigate();
 
   // Per-route document meta (title, description, OG tags)
   useEffect(() => {
@@ -106,7 +105,13 @@ const AppLayout: React.FC = () => {
     window.scrollTo(0, 0);
   }, [location.pathname]);
 
-  const matchModalContext: MatchModalContextValue = { onMatchClick: setSelectedMatch };
+  const onMatchClick = useCallback(
+    (match: LiveMatch) => {
+      navigate(matchPath(match.id));
+    },
+    [navigate],
+  );
+  const matchModalContext: MatchModalContextValue = { onMatchClick };
   const pageTickerMode = getPageTickerMode(location.pathname);
 
   return (
@@ -139,8 +144,6 @@ const AppLayout: React.FC = () => {
 
       <Footer />
       <BackToTop />
-
-      <FeaturedMatch match={selectedMatch} onClose={() => setSelectedMatch(null)} />
 
     </div>
   );

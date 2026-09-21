@@ -1,7 +1,7 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
-import { Sport } from '@/app/data/sportsData';
+import { Sport, upcomingMatches } from '@/app/data/sportsData';
 import { useUpcomingMatches } from './UpcomingMatchesHook';
 import { clearEspnMatchesCache } from '@/app/services/espnMatches';
 
@@ -139,8 +139,8 @@ describe('useUpcomingMatches chain', () => {
     render(<Probe />);
 
     await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('fallback-demo'));
-    // The seeded demo schedule.
-    expect(screen.getByTestId('count').textContent).toBe('8');
+    // The seeded demo schedule, in full.
+    expect(screen.getByTestId('count').textContent).toBe(String(upcomingMatches.length));
     expect(screen.getByTestId('teams').textContent).toContain('Green Bay Packers');
   });
 

@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { fetchEspnMatches } from '@/app/services/espnMatches';
 import { LiveMatch } from '@/app/data/sportsData';
@@ -8,6 +8,32 @@ import { SportsLandingPage } from './SportsLandingPage';
 
 vi.mock('@/app/services/espnMatches', () => ({
   fetchEspnMatches: vi.fn(),
+}));
+
+// The match browser's odds hook polls the odds edge function; the odds feed
+// itself is covered by useMatchOdds tests, so it stays stubbed here.
+vi.mock('@/app/services/matchOdds', () => ({
+  fetchOdds: vi.fn(async () => ({
+    success: false,
+    bookmaker: '',
+    oddsType: 'prematch',
+    matches: [],
+    error: 'mocked',
+  })),
+}));
+
+// The per-sport news section below the matches; empty league sets keep the
+// hook on seeded headlines so these tests stay offline.
+vi.mock('@/app/services/espnNews', () => ({
+  fetchEspnNews: vi.fn(),
+  ESPN_NEWS_LEAGUES_BY_SPORT: {
+    soccer: [],
+    basketball: [],
+    football: [],
+    baseball: [],
+    hockey: [],
+    tennis: [],
+  },
 }));
 
 const fetchEspnMock = vi.mocked(fetchEspnMatches);
@@ -46,17 +72,16 @@ afterEach(() => {
 });
 
 describe('SportsLandingPage match cards', () => {
-  it('keeps match details on the landing page instead of linking to Match Center', () => {
+  it('links snapshot cards to their match centre page', () => {
     fetchEspnMock.mockResolvedValue({ matches: [], leaguesServed: 0 });
     renderAt('/football-live-scores');
 
-    const card = screen.getByRole('button', {
-      name: /View details for Manchester City versus Liverpool/i,
+    const card = screen.getByRole('link', {
+      name: /View match centre for Manchester City versus Liverpool/i,
     });
 
     expect(card).toBeTruthy();
-    expect(card.closest('a')).toBeNull();
-    expect(card.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(card.getAttribute('href')).toMatch(/^\/match\//);
   });
 
   it('replaces the seed snapshot with live feed matches filtered to the page sport', async () => {
@@ -75,13 +100,17 @@ describe('SportsLandingPage match cards', () => {
     });
     renderAt('/nhl-scores');
 
-    const card = await screen.findByRole('button', {
-      name: /View details for Edmonton Oilers versus Colorado Avalanche/i,
+    // The seed renders instantly with the same matchup — wait for the feed
+    // row (id 9001) to replace it.
+    await waitFor(() => {
+      const card = screen.getByRole('link', {
+        name: /View match centre for Edmonton Oilers versus Colorado Avalanche/i,
+      });
+      expect(card.getAttribute('href')).toBe('/match/9001');
     });
-    expect(card.getAttribute('aria-haspopup')).toBe('dialog');
     // The NBA match belongs to another page.
     expect(
-      screen.queryByRole('button', { name: /Los Angeles Lakers versus Boston Celtics/i }),
+      screen.queryByRole('link', { name: /Los Angeles Lakers versus Boston Celtics/i }),
     ).toBeNull();
   });
 
@@ -101,8 +130,8 @@ describe('SportsLandingPage match cards', () => {
     renderAt('/tennis-scores');
 
     // ESPN carries no tennis — the seeded tennis snapshot stays put.
-    const card = await screen.findByRole('button', {
-      name: /View details for C\. Alcaraz versus N\. Djokovic/i,
+    const card = await screen.findByRole('link', {
+      name: /View match centre for C\. Alcaraz versus N\. Djokovic/i,
     });
     expect(card).toBeTruthy();
     expect(screen.queryByText(/Real Madrid/)).toBeNull();
@@ -134,12 +163,16 @@ describe('SportsLandingPage match cards', () => {
     });
     renderAt('/nfl-scores');
 
-    const card = await screen.findByRole('button', {
-      name: /View details for Kansas City Chiefs versus Buffalo Bills/i,
+    // The seed renders instantly with the same matchup — wait for the feed
+    // row (id 9005) to replace it.
+    await waitFor(() => {
+      const card = screen.getByRole('link', {
+        name: /View match centre for Kansas City Chiefs versus Buffalo Bills/i,
+      });
+      expect(card.getAttribute('href')).toBe('/match/9005');
     });
-    expect(card.getAttribute('aria-haspopup')).toBe('dialog');
     expect(
-      screen.queryByRole('button', { name: /Georgia Bulldogs versus Alabama Crimson Tide/i }),
+      screen.queryByRole('link', { name: /Georgia Bulldogs versus Alabama Crimson Tide/i }),
     ).toBeNull();
   });
 
@@ -164,8 +197,8 @@ describe('SportsLandingPage match cards', () => {
     });
     renderAt('/mlb-scores');
 
-    const card = await screen.findByRole('button', {
-      name: /View details for Chicago Cubs versus St. Louis Cardinals/i,
+    const card = await screen.findByRole('link', {
+      name: /View match centre for Chicago Cubs versus St. Louis Cardinals/i,
     });
     expect(card.textContent).toContain('Upcoming');
     expect(card.textContent).not.toContain('Live');

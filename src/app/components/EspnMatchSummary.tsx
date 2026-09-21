@@ -6,6 +6,8 @@ interface Props {
   match: EspnMatchLike;
   /** If true, the caller is still loading match data; we wait. */
   disabled?: boolean;
+  /** Resolve scheduled fixtures too (pre-match venue/odds). @see useEspnSummaryOptions. */
+  resolveScheduled?: boolean;
 }
 
 const TIMELINE_ICON: Record<EspnTimelineEvent['kind'], string> = {
@@ -55,8 +57,8 @@ function SimpleRow({ label, home, away }: { label: string; home: number | string
   );
 }
 
-export function EspnMatchSummary({ match, disabled }: Props) {
-  const { state, summary, error, refresh } = useEspnSummary(match, { disabled });
+export function EspnMatchSummary({ match, disabled, resolveScheduled }: Props) {
+  const { state, summary, error, refresh } = useEspnSummary(match, { disabled, resolveScheduled });
 
   if (state === 'idle' || disabled) return null;
 

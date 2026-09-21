@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import { flagUrl, getLeagueMeta } from './leagueMeta';
+
+describe('getLeagueMeta', () => {
+  it('maps English leagues to England', () => {
+    for (const league of ['Premier League', 'English Championship', 'English League One', "Women's Super League"]) {
+      const meta = getLeagueMeta(league);
+      expect(meta.country, league).toBe('England');
+      expect(meta.flagCodes, league).toEqual(['gb-eng']);
+    }
+  });
+
+  it('orders specific competitions before generic substrings', () => {
+    // "Austrian Bundesliga" contains "Bundesliga" but is not Germany.
+    expect(getLeagueMeta('Austrian Bundesliga')).toEqual({ country: 'Austria', flagCodes: ['at'] });
+    expect(getLeagueMeta('Bundesliga')).toEqual({ country: 'Germany', flagCodes: ['de'] });
+    expect(getLeagueMeta('2. Bundesliga')).toEqual({ country: 'Germany', flagCodes: ['de'] });
+  });
+
+  it('maps UEFA competitions to Europe', () => {
+    expect(getLeagueMeta('Champions League')).toEqual({ country: 'Europe', flagCodes: ['eu'] });
+    expect(getLeagueMeta('Europa League')).toEqual({ country: 'Europe', flagCodes: ['eu'] });
+  });
+
+  it('gives the NHL both North American flags', () => {
+    expect(getLeagueMeta('NHL')).toEqual({ country: 'USA & Canada', flagCodes: ['us', 'ca'] });
+  });
+
+  it('labels flag-less competitions without a flag', () => {
+    expect(getLeagueMeta('Copa Libertadores').country).toBe('South America');
+    expect(getLeagueMeta('Copa Libertadores').flagCodes).toEqual([]);
+    expect(getLeagueMeta('ATP Finals').country).toBe('International');
+    expect(getLeagueMeta('ATP Finals').flagCodes).toEqual([]);
+  });
+
+  it('returns unknown metadata for leagues it has never heard of', () => {
+    expect(getLeagueMeta('Klingon Premier Division')).toEqual({ country: null, flagCodes: [] });
+    expect(getLeagueMeta('')).toEqual({ country: null, flagCodes: [] });
+  });
+});
+
+describe('flagUrl', () => {
+  it('builds flagcdn URLs', () => {
+    expect(flagUrl('gb-eng')).toBe('https://flagcdn.com/w40/gb-eng.png');
+    expect(flagUrl('us', 80)).toBe('https://flagcdn.com/w80/us.png');
+  });
+});

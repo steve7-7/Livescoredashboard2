@@ -1,0 +1,273 @@
+// Match Centre data orchestration.
+//
+// One hook loads everything the `/match/:id` page needs, sharing a single
+// ESPN summary (and its live poll) across all sections:
+//
+//   - ESPN summary ...... events, commentary, boxscore stats, scorers, venue,
+//                         odds, team ids (keyless — always attempted)
+//   - detail extras ..... venue/referee/weather/probabilities from the edge
+//                         detail feed (provider matches only — gated)
+//   - edge stats ........ provider match statistics (provider matches only)
+//   - form + H2H ........ derived from ESPN team schedules (keyless)
+//   - league table ...... ESPN standings for the match's league (keyless)
+//
+// Quota discipline: the provider-backed calls (detail extras, edge stats,
+// lineups — lineups load lazily in their own tab) are skipped for ESPN-feed
+// matches, whose ids the provider doesn't know, so they never waste calls.
+
+import { useEffect, useState } from 'react';
+import type { LiveMatch } from '../data/sportsData';
+import { useEspnSummary, type EspnSummaryLoadState } from './useEspnSummary';
+import type { EspnSummary } from '../services/espnSummary';
+import {
+  fetchTeamSchedule,
+  selectForm,
+  deriveHeadToHead,
+  type HeadToHeadResult,
+  type TeamFormGame,
+} from '../services/espnSchedule';
+import { resolveTeamEntries } from '../services/espnTeams';
+import { guessLeagueRef, type EspnLeagueRef } from '../services/espnLeagueMeta';
+import { fetchLeagueTable, type LeagueTable } from '../services/espnStandings';
+import { fetchMatchDetailExtra, type MatchDetailExtra } from '../services/matchDetail';
+import {
+  fetchMatchStatistics,
+  type MatchStatistics,
+} from '../services/matchStatistics';
+
+export type CentreSectionState = 'idle' | 'loading' | 'ready' | 'unavailable';
+
+export interface MatchCentreData {
+  summary: EspnSummary | null;
+  summaryState: EspnSummaryLoadState;
+  summaryError: string | null;
+  refreshSummary: () => Promise<void>;
+  detail: MatchDetailExtra | null;
+  detailState: CentreSectionState;
+  edgeStats: MatchStatistics | null;
+  edgeStatsState: CentreSectionState;
+  formHome: TeamFormGame[];
+  formAway: TeamFormGame[];
+  formState: CentreSectionState;
+  h2h: HeadToHeadResult | null;
+  table: LeagueTable | null;
+  tableRef: EspnLeagueRef | null;
+  tableState: CentreSectionState;
+}
+
+const INITIAL: MatchCentreData = {
+  summary: null,
+  summaryState: 'idle',
+  summaryError: null,
+  refreshSummary: () => Promise.resolve(),
+  detail: null,
+  detailState: 'idle',
+  edgeStats: null,
+  edgeStatsState: 'idle',
+  formHome: [],
+  formAway: [],
+  formState: 'idle',
+  h2h: null,
+  table: null,
+  tableRef: null,
+  tableState: 'idle',
+};
+
+interface TeamIds {
+  sportPath: string;
+  slug: string;
+  homeId?: string | number;
+  awayId?: string | number;
+}
+
+/** Best-effort ESPN team ids: summary first, name resolution as fallback. */
+async function resolveIds(match: LiveMatch, summary: EspnSummary | null): Promise<TeamIds | null> {
+  if (summary?.home.id && summary?.away.id && summary.sportSlug) {
+    const [sportPath, slug] = summary.sportSlug.split('/');
+    if (sportPath && slug) {
+      return { sportPath, slug, homeId: summary.home.id, awayId: summary.away.id };
+    }
+  }
+  const ref = guessLeagueRef(match.league);
+  if (!ref) return null;
+  try {
+    const entries = await resolveTeamEntries([match.homeTeam, match.awayTeam], [ref]);
+    const homeId = entries.get(match.homeTeam)?.id;
+    const awayId = entries.get(match.awayTeam)?.id;
+    if (homeId == null && awayId == null) return null;
+    return { sportPath: ref.sportPath, slug: ref.slug, homeId, awayId };
+  } catch {
+    return null;
+  }
+}
+
+export function useMatchCentreData(match: LiveMatch | null | undefined): MatchCentreData {
+  const poll = match?.status === 'live' || match?.status === 'halftime';
+  const {
+    state: summaryState,
+    summary,
+    error: summaryError,
+    refresh: refreshSummary,
+  } = useEspnSummary(match, { disabled: !match, poll, resolveScheduled: true });
+
+  const [detail, setDetail] = useState<MatchDetailExtra | null>(null);
+  const [detailState, setDetailState] = useState<CentreSectionState>('idle');
+  const [edgeStats, setEdgeStats] = useState<MatchStatistics | null>(null);
+  const [edgeStatsState, setEdgeStatsState] = useState<CentreSectionState>('idle');
+  const [formHome, setFormHome] = useState<TeamFormGame[]>([]);
+  const [formAway, setFormAway] = useState<TeamFormGame[]>([]);
+  const [formState, setFormState] = useState<CentreSectionState>('idle');
+  const [h2h, setH2h] = useState<HeadToHeadResult | null>(null);
+  const [table, setTable] = useState<LeagueTable | null>(null);
+  const [tableRef, setTableRef] = useState<EspnLeagueRef | null>(null);
+  const [tableState, setTableState] = useState<CentreSectionState>('idle');
+
+  const matchId = match?.id;
+
+  // Provider detail extras + edge stats — provider ids only.
+  useEffect(() => {
+    if (!match) {
+      setDetail(null);
+      setDetailState('idle');
+      setEdgeStats(null);
+      setEdgeStatsState('idle');
+      return;
+    }
+    if (match.espnEventId != null) {
+      // ESPN-feed match: the provider doesn't know this id — skip quietly.
+      setDetail(null);
+      setDetailState('unavailable');
+      setEdgeStats(null);
+      setEdgeStatsState('unavailable');
+      return;
+    }
+    let cancelled = false;
+    setDetailState('loading');
+    setEdgeStatsState('loading');
+    void fetchMatchDetailExtra(match.id).then((data) => {
+      if (cancelled) return;
+      setDetail(data);
+      setDetailState(data ? 'ready' : 'unavailable');
+    });
+    void fetchMatchStatistics(match.id)
+      .then((res) => {
+        if (cancelled) return;
+        const stats = res && res.success && Object.keys(res.statistics ?? {}).length > 0
+          ? res.statistics
+          : null;
+        setEdgeStats(stats);
+        setEdgeStatsState(stats ? 'ready' : 'unavailable');
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setEdgeStats(null);
+        setEdgeStatsState('unavailable');
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [matchId]);
+
+  // Form + H2H from ESPN schedules. Runs once the summary settles (ids may
+  // come from it) — or immediately when the summary is already unavailable.
+  useEffect(() => {
+    if (!match) {
+      setFormHome([]);
+      setFormAway([]);
+      setFormState('idle');
+      setH2h(null);
+      return;
+    }
+    if (summaryState === 'idle' || summaryState === 'loading') {
+      setFormState('loading');
+      return;
+    }
+    let cancelled = false;
+    setFormState('loading');
+    void (async () => {
+      const ids = await resolveIds(match, summary);
+      if (cancelled) return;
+      if (!ids || (ids.homeId == null && ids.awayId == null)) {
+        setFormHome([]);
+        setFormAway([]);
+        setFormState('unavailable');
+        setH2h(null);
+        return;
+      }
+      const [homeSched, awaySched] = await Promise.all([
+        ids.homeId != null
+          ? fetchTeamSchedule({ sportPath: ids.sportPath, slug: ids.slug, teamId: ids.homeId })
+          : Promise.resolve([]),
+        ids.awayId != null
+          ? fetchTeamSchedule({ sportPath: ids.sportPath, slug: ids.slug, teamId: ids.awayId })
+          : Promise.resolve([]),
+      ]);
+      if (cancelled) return;
+      if (homeSched.length === 0 && awaySched.length === 0) {
+        setFormHome([]);
+        setFormAway([]);
+        setFormState('unavailable');
+        setH2h(null);
+        return;
+      }
+      setFormHome(selectForm(homeSched, match.homeTeam));
+      setFormAway(selectForm(awaySched, match.awayTeam));
+      setFormState('ready');
+      setH2h(deriveHeadToHead(homeSched, awaySched, match.homeTeam, match.awayTeam));
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [matchId, summaryState]);
+
+  // League table for the match's competition.
+  useEffect(() => {
+    if (!match) {
+      setTable(null);
+      setTableRef(null);
+      setTableState('idle');
+      return;
+    }
+    const ref = guessLeagueRef(match.league);
+    if (!ref) {
+      setTable(null);
+      setTableRef(null);
+      setTableState('unavailable');
+      return;
+    }
+    let cancelled = false;
+    setTableRef(ref);
+    setTableState('loading');
+    void fetchLeagueTable(ref).then((t) => {
+      if (cancelled) return;
+      setTable(t && t.rows.length > 0 ? t : null);
+      setTableState(t && t.rows.length > 0 ? 'ready' : 'unavailable');
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [matchId]);
+
+  if (!match) return INITIAL;
+
+  return {
+    summary,
+    summaryState,
+    summaryError,
+    refreshSummary,
+    detail,
+    detailState,
+    edgeStats,
+    edgeStatsState,
+    formHome,
+    formAway,
+    formState,
+    h2h,
+    table,
+    tableRef,
+    tableState,
+  };
+}
