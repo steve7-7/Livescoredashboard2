@@ -79,10 +79,10 @@ export function Settings() {
 
   return (
     <div className="space-y-6 max-w-4xl">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="section-title text-2xl text-foreground">Settings</h1>
-          <p className="text-slate-400 mt-1">Manage your account and preferences.</p>
+          <p className="text-white mt-1">Manage your account and preferences.</p>
         </div>
         {!editMode ? (
           <button
@@ -120,18 +120,18 @@ export function Settings() {
                 {initials}
               </div>
               <h2 className="text-lg font-bold text-white">{user.name}</h2>
-              <p className="text-sm text-slate-400 mb-3">{user.email}</p>
+              <p className="text-sm text-white mb-3">{user.email}</p>
               {user.plan === 'premium' ? (
                 <span className="inline-flex items-center gap-1 px-3 py-1 bg-amber-500/20 text-amber-400 text-sm font-medium rounded-full border border-amber-500/30">
                   <Crown className="w-3.5 h-3.5" /> Premium Member
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 px-3 py-1 bg-slate-700 text-slate-300 text-sm font-medium rounded-full">
+                <span className="inline-flex items-center gap-1 px-3 py-1 bg-slate-700 text-white text-sm font-medium rounded-full">
                   Free Tier
                 </span>
               )}
               {user.plan_expires_at && (
-                <p className="text-xs text-slate-400 mt-3">
+                <p className="text-xs text-white mt-3">
                   Premium until {format(new Date(user.plan_expires_at), 'MMM d, yyyy')}
                 </p>
               )}
@@ -148,7 +148,7 @@ export function Settings() {
             </h3>
             <div className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Full Name</label>
+                <label className="block text-xs font-semibold text-white uppercase tracking-wider mb-2">Full Name</label>
                 {editMode ? (
                   <input
                     type="text"
@@ -161,14 +161,14 @@ export function Settings() {
                 )}
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Email</label>
+                <label className="block text-xs font-semibold text-white uppercase tracking-wider mb-2">Email</label>
                 <div className="flex items-center gap-2">
-                  <Mail className="w-4 h-4 text-slate-500" />
-                  <p className="text-slate-300 text-sm">{user.email}</p>
+                  <Mail className="w-4 h-4 text-white" />
+                  <p className="text-white text-sm">{user.email}</p>
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Country</label>
+                <label className="block text-xs font-semibold text-white uppercase tracking-wider mb-2">Country</label>
                 {editMode ? (
                   <input
                     type="text"
@@ -178,13 +178,13 @@ export function Settings() {
                   />
                 ) : (
                   <div className="flex items-center gap-2">
-                    <Globe className="w-4 h-4 text-slate-500" />
-                    <p className="text-slate-300">{form.country || 'Not set'}</p>
+                    <Globe className="w-4 h-4 text-white" />
+                    <p className="text-white">{form.country || 'Not set'}</p>
                   </div>
                 )}
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Bio</label>
+                <label className="block text-xs font-semibold text-white uppercase tracking-wider mb-2">Bio</label>
                 {editMode ? (
                   <textarea
                     value={form.bio}
@@ -193,8 +193,8 @@ export function Settings() {
                     className="w-full border border-slate-600 rounded-lg px-3 py-2 text-sm bg-slate-700 text-white focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 resize-none"
                   />
                 ) : (
-                  <p className="text-slate-300 text-sm flex items-start gap-2">
-                    <FileText className="w-4 h-4 mt-0.5 text-slate-500 shrink-0" />
+                  <p className="text-white text-sm flex items-start gap-2">
+                    <FileText className="w-4 h-4 mt-0.5 text-white shrink-0" />
                     {form.bio || 'No bio set'}
                   </p>
                 )}
@@ -215,7 +215,7 @@ export function Settings() {
                 <div key={item.key} className="flex items-center justify-between">
                   <div>
                     <p className="text-sm font-medium text-slate-200">{item.label}</p>
-                    <p className="text-xs text-slate-400">{item.desc}</p>
+                    <p className="text-xs text-white">{item.desc}</p>
                   </div>
                   <button
                     disabled={!editMode}
@@ -231,7 +231,7 @@ export function Settings() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-medium text-slate-200">Push Notifications</p>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-white">
                     {!push.supported
                       ? 'Not supported by this browser.'
                       : push.permission === 'denied'
@@ -261,31 +261,31 @@ export function Settings() {
               {favorites.length > 0 && (
                 <button
                   onClick={clearFavorites}
-                  className="text-xs text-slate-400 hover:text-red-400 transition-colors"
+                  className="text-xs text-white hover:text-red-400 transition-colors"
                 >
                   Clear all ({favorites.length})
                 </button>
               )}
             </div>
-            <p className="text-xs text-slate-400 mb-4">
+            <p className="text-xs text-white mb-4">
               Follow teams to see their matches first on the dashboard and get in-app alerts
               when they go live, score, or finish.
             </p>
 
             <div className="relative mb-4">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white" />
               <input
                 type="text"
                 value={teamSearch}
                 onChange={(e) => setTeamSearch(e.target.value)}
                 placeholder="Search teams..."
-                className="w-full border border-slate-600 rounded-lg pl-9 pr-3 py-2 text-sm bg-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                className="w-full border border-slate-600 rounded-lg pl-9 pr-3 py-2 text-sm bg-slate-700 text-white placeholder-white/80 focus:outline-none focus:border-blue-500"
               />
             </div>
 
             {favorites.length > 0 && (
               <div className="mb-4">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2">Following</p>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-white mb-2">Following</p>
                 <div className="flex flex-wrap gap-2">
                   {favorites.map((team) => (
                     <button
@@ -311,7 +311,7 @@ export function Settings() {
                     className={`px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${
                       active
                         ? 'bg-blue-600/20 border-blue-500/40 text-blue-300'
-                        : 'bg-slate-700/60 border-slate-600 text-slate-300 hover:border-slate-500 hover:text-white'
+                        : 'bg-slate-700/60 border-slate-600 text-white hover:border-slate-500 hover:text-white'
                     }`}
                   >
                     {team}
@@ -319,7 +319,7 @@ export function Settings() {
                 );
               })}
               {filteredTeams.length === 0 && (
-                <p className="text-sm text-slate-500">No teams match "{teamSearch}".</p>
+                <p className="text-sm text-white">No teams match "{teamSearch}".</p>
               )}
             </div>
           </div>
@@ -336,7 +336,7 @@ export function Settings() {
               <div className="flex items-center justify-between py-3 border-b border-slate-700">
                 <div>
                   <p className="text-sm font-medium text-slate-200">Password</p>
-                  <p className="text-xs text-slate-400">Change your account password</p>
+                  <p className="text-xs text-white">Change your account password</p>
                 </div>
                 <button className="px-3 py-1.5 text-sm font-medium text-blue-400 hover:text-blue-300 transition-colors">
                   Change
@@ -345,7 +345,7 @@ export function Settings() {
               <div className="flex items-center justify-between py-3">
                 <div>
                   <p className="text-sm font-medium text-slate-200">Two-Factor Authentication</p>
-                  <p className="text-xs text-slate-400">Add extra security to your account</p>
+                  <p className="text-xs text-white">Add extra security to your account</p>
                 </div>
                 <button className="px-3 py-1.5 text-sm font-medium text-blue-400 hover:text-blue-300 transition-colors">
                   Enable
@@ -392,7 +392,7 @@ export function Settings() {
                 <Webhook className="w-5 h-5 text-blue-400" /> Developer Tools
               </h3>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <p className="text-sm text-slate-400">Paystack webhook simulator for local testing.</p>
+                <p className="text-sm text-white">Paystack webhook simulator for local testing.</p>
                 <Link
                   to="/webhook"
                   className="inline-flex items-center gap-2 shrink-0 px-4 py-2 rounded-lg bg-slate-700 text-white text-sm font-medium hover:bg-slate-600 transition-colors"

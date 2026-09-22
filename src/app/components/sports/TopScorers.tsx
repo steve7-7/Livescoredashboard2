@@ -40,7 +40,7 @@ const TopScorers: React.FC = () => {
             <Target className="w-6 h-6 text-accent" />
             Top Scorers
           </h2>
-          <p className="text-gray-500 text-sm">Leading goal scorers, live from ESPN</p>
+          <p className="text-white text-sm">Leading goal scorers, live from ESPN</p>
         </div>
 
         <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Top scorer leagues">
@@ -64,7 +64,7 @@ const TopScorers: React.FC = () => {
         <div className="bg-surface border border-white/5 rounded-xl overflow-hidden">
           <div className="px-6 py-4 bg-white/5 border-b border-white/5 flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-white font-bold text-lg">{league.label}</h3>
-            <span className="text-xs text-gray-400">
+            <span className="text-xs text-white">
               {loading ? (
                 <span className="inline-flex items-center gap-1.5">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading scorers…
@@ -88,12 +88,12 @@ const TopScorers: React.FC = () => {
               <table className="w-full">
                 <thead>
                   <tr className="border-b border-white/5 bg-white/5">
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Rank</th>
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Player</th>
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Team</th>
-                    <th className="px-6 py-4 text-center text-xs font-semibold text-gray-400 uppercase tracking-wider">Apps</th>
-                    <th className="px-6 py-4 text-center text-xs font-semibold text-gray-400 uppercase tracking-wider">Assists</th>
-                    <th className="px-6 py-4 text-center text-xs font-semibold text-gray-400 uppercase tracking-wider">Goals</th>
+                    <th className="px-6 py-4 text-left text-xs font-semibold text-white uppercase tracking-wider">Rank</th>
+                    <th className="px-6 py-4 text-left text-xs font-semibold text-white uppercase tracking-wider">Player</th>
+                    <th className="px-6 py-4 text-left text-xs font-semibold text-white uppercase tracking-wider">Team</th>
+                    <th className="px-6 py-4 text-center text-xs font-semibold text-white uppercase tracking-wider">Apps</th>
+                    <th className="px-6 py-4 text-center text-xs font-semibold text-white uppercase tracking-wider">Assists</th>
+                    <th className="px-6 py-4 text-center text-xs font-semibold text-white uppercase tracking-wider">Goals</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -108,7 +108,7 @@ const TopScorers: React.FC = () => {
                         <div className="flex items-center gap-3">
                           <span className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-accent/20 text-sm font-bold text-accent">
                             {initials(row.name)}
-                            <img
+                            <img decoding="async"
                               src={row.headshot}
                               alt=""
                               loading="lazy"
@@ -124,7 +124,7 @@ const TopScorers: React.FC = () => {
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-2">
                           {row.teamLogo ? (
-                            <img
+                            <img decoding="async"
                               src={row.teamLogo}
                               alt=""
                               loading="lazy"
@@ -134,11 +134,11 @@ const TopScorers: React.FC = () => {
                               }}
                             />
                           ) : null}
-                          <p className="text-gray-400 text-sm">{row.team}</p>
+                          <p className="text-white text-sm">{row.team}</p>
                         </div>
                       </td>
-                      <td className="px-6 py-4 text-center text-gray-400 text-sm">{row.matches ?? '–'}</td>
-                      <td className="px-6 py-4 text-center text-gray-400 text-sm">{row.assists ?? '–'}</td>
+                      <td className="px-6 py-4 text-center text-white text-sm">{row.matches ?? '–'}</td>
+                      <td className="px-6 py-4 text-center text-white text-sm">{row.assists ?? '–'}</td>
                       <td className="px-6 py-4 text-center">
                         <span className="inline-flex items-center justify-center px-3 py-1 bg-green-500/20 text-green-400 font-bold rounded-lg text-sm">
                           {row.goals}
@@ -154,11 +154,11 @@ const TopScorers: React.FC = () => {
               <table className="w-full">
                 <thead>
                   <tr className="border-b border-white/5 bg-white/5">
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Rank</th>
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Player</th>
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Team</th>
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">League</th>
-                    <th className="px-6 py-4 text-center text-xs font-semibold text-gray-400 uppercase tracking-wider">Goals</th>
+                    <th className="px-6 py-4 text-left text-xs font-semibold text-white uppercase tracking-wider">Rank</th>
+                    <th className="px-6 py-4 text-left text-xs font-semibold text-white uppercase tracking-wider">Player</th>
+                    <th className="px-6 py-4 text-left text-xs font-semibold text-white uppercase tracking-wider">Team</th>
+                    <th className="px-6 py-4 text-left text-xs font-semibold text-white uppercase tracking-wider">League</th>
+                    <th className="px-6 py-4 text-center text-xs font-semibold text-white uppercase tracking-wider">Goals</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -173,10 +173,10 @@ const TopScorers: React.FC = () => {
                         <p className="text-white font-semibold">{scorer.name}</p>
                       </td>
                       <td className="px-6 py-4">
-                        <p className="text-gray-400 text-sm">{scorer.team}</p>
+                        <p className="text-white text-sm">{scorer.team}</p>
                       </td>
                       <td className="px-6 py-4">
-                        <p className="text-gray-400 text-sm">{scorer.league}</p>
+                        <p className="text-white text-sm">{scorer.league}</p>
                       </td>
                       <td className="px-6 py-4 text-center">
                         <span className="inline-flex items-center justify-center px-3 py-1 bg-green-500/20 text-green-400 font-bold rounded-lg text-sm">

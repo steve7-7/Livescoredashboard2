@@ -46,7 +46,7 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
         );
       case 'final':
         return (
-          <span className="px-2 py-0.5 bg-gray-400/15 rounded-full text-gray-300 text-[10px] font-bold uppercase">
+          <span className="px-2 py-0.5 bg-gray-400/15 rounded-full text-white text-[10px] font-bold uppercase">
             Final
           </span>
         );
@@ -68,7 +68,7 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           {match.leagueLogo && (
-            <img
+            <img loading="lazy" decoding="async"
               src={match.leagueLogo}
               alt={match.league}
               className="w-4 h-4 object-contain"
@@ -78,7 +78,7 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
             />
           )}
           {match.countryLogo && (
-            <img
+            <img loading="lazy" decoding="async"
               src={match.countryLogo}
               alt="Country"
               className="w-4 h-4 object-contain"
@@ -87,9 +87,9 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
               }}
             />
           )}
-          <span className="text-[10px] font-bold text-gray-300 uppercase tracking-wider">{match.league}</span>
-          <span className="text-gray-500" aria-hidden="true">|</span>
-          <span className="text-[10px] text-gray-300 capitalize">{match.sport}</span>
+          <span className="text-[10px] font-bold text-white uppercase tracking-wider">{match.league}</span>
+          <span className="text-white" aria-hidden="true">|</span>
+          <span className="text-[10px] text-white capitalize">{match.sport}</span>
         </div>
         <div className="flex items-center gap-2">
           {statusBadge()}
@@ -103,7 +103,7 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
           >
             <Star
               className={`w-4 h-4 transition-colors ${
-                isFavorite ? 'text-yellow-400 fill-yellow-400' : 'text-gray-400 hover:text-gray-200'
+                isFavorite ? 'text-yellow-400 fill-yellow-400' : 'text-white hover:text-gray-200'
               }`}
             />
           </button>
@@ -117,7 +117,7 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
           <div className="flex items-center gap-3 flex-1 min-w-0">
             {match.homeLogo ? (
               <div className="w-9 h-9 rounded-full flex items-center justify-center bg-surface-raised border border-border overflow-hidden flex-shrink-0">
-                <img
+                <img loading="lazy" decoding="async"
                   src={match.homeLogo}
                   alt={match.homeTeam}
                   className="w-7 h-7 object-contain"
@@ -142,7 +142,7 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
             <span className="text-white font-medium text-sm truncate">{match.homeTeam}</span>
           </div>
           <span className={`text-2xl font-black tabular-nums ml-2 flex-shrink-0 ${
-            hasScore && match.homeScore > match.awayScore ? 'text-white' : 'text-gray-400'
+            hasScore && match.homeScore > match.awayScore ? 'text-white' : 'text-white'
           }`}>
             {hasScore ? match.homeScore : '–'}
           </span>
@@ -153,7 +153,7 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
           <div className="flex items-center gap-3 flex-1 min-w-0">
             {match.awayLogo ? (
               <div className="w-9 h-9 rounded-full flex items-center justify-center bg-surface-raised border border-border overflow-hidden flex-shrink-0">
-                <img
+                <img loading="lazy" decoding="async"
                   src={match.awayLogo}
                   alt={match.awayTeam}
                   className="w-7 h-7 object-contain"
@@ -178,7 +178,7 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
             <span className="text-white font-medium text-sm truncate">{match.awayTeam}</span>
           </div>
           <span className={`text-2xl font-black tabular-nums ml-2 flex-shrink-0 ${
-            hasScore && match.awayScore > match.homeScore ? 'text-white' : 'text-gray-400'
+            hasScore && match.awayScore > match.homeScore ? 'text-white' : 'text-white'
           }`}>
             {hasScore ? match.awayScore : '–'}
           </span>
@@ -190,7 +190,7 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
           try to auto-open the same match; Details opens the match centre. */}
       <div className="mt-4 border-t border-white/5 pt-3">
         <div className="flex items-center justify-between gap-2">
-          <span className="truncate text-xs text-gray-300">
+          <span className="truncate text-xs text-white">
             {formatKickoffLabel(match.kickoffAt) ?? 'Kickoff TBD'}
           </span>
           <span className="flex flex-shrink-0 items-center gap-2">
@@ -232,7 +232,7 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
               e.stopPropagation();
               onClick(match);
             }}
-            className="text-xs text-gray-300 transition-colors hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded px-1"
+            className="text-xs text-white transition-colors hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded px-1"
           >
             Details →
           </button>

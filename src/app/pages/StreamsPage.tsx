@@ -49,12 +49,12 @@ function HeroFeaturedMatch({ match, onWatch }: { match: Match; onWatch: () => vo
             <span className="font-display text-5xl font-black tabular-nums text-white sm:text-6xl">
               {match.homeScore}
             </span>
-            <span className="text-3xl font-light text-slate-400">:</span>
+            <span className="text-3xl font-light text-white">:</span>
             <span className="font-display text-5xl font-black tabular-nums text-white sm:text-6xl">
               {match.awayScore}
             </span>
           </div>
-          <p className="text-xs font-medium uppercase tracking-widest text-slate-400">
+          <p className="text-xs font-medium uppercase tracking-widest text-white">
             {match.league}
           </p>
           <Button
@@ -100,7 +100,7 @@ function StatChip({ icon: Icon, label, value, accent = 'text-accent' }: {
         <Icon className="h-4 w-4" />
       </div>
       <div>
-        <p className="text-xs font-medium uppercase tracking-wider text-slate-400">{label}</p>
+        <p className="text-xs font-medium uppercase tracking-wider text-white">{label}</p>
         <p className="text-lg font-bold text-white leading-none">{value}</p>
       </div>
     </Card>
@@ -175,7 +175,7 @@ export function StreamsPage() {
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
         <div className="flex min-h-[60vh] flex-col items-center justify-center">
           <Loader2 className="h-12 w-12 animate-spin text-accent" />
-          <p className="mt-4 text-slate-400">Tuning in to live broadcasts…</p>
+          <p className="mt-4 text-white">Tuning in to live broadcasts…</p>
         </div>
       </div>
     );
@@ -194,8 +194,8 @@ export function StreamsPage() {
         <div className="mb-5 flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-accent">
           <Tv className="h-3.5 w-3.5" />
           <span>Watch Live</span>
-          <span className="text-slate-400" aria-hidden="true">/</span>
-          <span className="text-slate-400">Football</span>
+          <span className="text-white" aria-hidden="true">/</span>
+          <span className="text-white">Football</span>
         </div>
 
         {/* Hero content — text on the left, CTA row */}
@@ -211,7 +211,7 @@ export function StreamsPage() {
               Live football <span className="text-accent">streams</span>,
               <br className="hidden sm:block" /> every kick-off.
             </h1>
-            <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
+            <p className="mt-4 max-w-xl text-base leading-relaxed text-white sm:text-lg">
               Tune in to real-time broadcasts with live scores, elapsed clock and league
               context. Matches with embeddable coverage launch directly in the player;
               everything else keeps you up to date with a demo preview of the interface.
@@ -249,7 +249,7 @@ export function StreamsPage() {
             <StatChip icon={Radio} label="Live now" value={liveFootballMatches.length} accent="text-red-400" />
             <StatChip icon={Play} label="Ready to stream" value={readyCount} accent="text-emerald-400" />
             <StatChip icon={Tv} label="Stream links" value={streamLinksAvailable ? 'On' : 'Preview'} accent="text-accent" />
-            <StatChip icon={RefreshCw} label="Upcoming" value={upcomingCount} accent="text-slate-300" />
+            <StatChip icon={RefreshCw} label="Upcoming" value={upcomingCount} accent="text-white" />
           </div>
         </div>
 
@@ -273,9 +273,9 @@ export function StreamsPage() {
           </div>
         ) : (
           <Card className="mb-10 border-slate-700/60 bg-slate-800/40 p-8 text-center">
-            <Radio className="mx-auto mb-3 h-10 w-10 text-slate-400" />
+            <Radio className="mx-auto mb-3 h-10 w-10 text-white" />
             <h3 className="text-xl font-semibold text-white">No matches are live right now</h3>
-            <p className="mt-2 text-slate-400">
+            <p className="mt-2 text-white">
               Stream listings refresh automatically. Check back in a few minutes, or use the demo
               player to preview the experience.
             </p>

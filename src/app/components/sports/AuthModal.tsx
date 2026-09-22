@@ -91,7 +91,7 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
             <CheckCircle className="w-7 h-7 text-emerald-400" />
           </div>
           <h3 className="text-lg font-semibold text-white mb-2">Check your email</h3>
-          <p className="text-sm text-gray-400 mb-6">
+          <p className="text-sm text-white mb-6">
             We sent a confirmation link to{' '}
             <span className="text-accent">{email}</span>.<br />
             Click it to activate your account, then sign in.
@@ -115,7 +115,7 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
             <Mail className="w-7 h-7 text-blue-400" />
           </div>
           <h3 className="text-lg font-semibold text-white mb-2">Reset link sent</h3>
-          <p className="text-sm text-gray-400 mb-6">
+          <p className="text-sm text-white mb-6">
             Check <span className="text-accent">{email}</span> for a password reset link.
           </p>
           <button
@@ -140,7 +140,7 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
               key={m}
               onClick={() => reset(m)}
               className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all ${
-                mode === m ? 'bg-accent text-background' : 'text-gray-400 hover:text-white'
+                mode === m ? 'bg-accent text-background' : 'text-white hover:text-white'
               }`}
             >
               {m === 'signin' ? 'Sign In' : 'Create Account'}
@@ -153,19 +153,19 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
         <div className="mb-6">
           <button
             onClick={() => reset('signin')}
-            className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-white transition-colors"
+            className="flex items-center gap-1.5 text-xs text-white hover:text-white transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" /> Back to Sign In
           </button>
           <h3 className="text-lg font-semibold text-white mt-3">Reset your password</h3>
-          <p className="text-sm text-gray-400 mt-1">Enter your email and we'll send a reset link.</p>
+          <p className="text-sm text-white mt-1">Enter your email and we'll send a reset link.</p>
         </div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
         {mode === 'signup' && (
           <Field label="Display Name">
-            <FieldIcon><User className="w-4 h-4 text-gray-500" /></FieldIcon>
+            <FieldIcon><User className="w-4 h-4 text-white" /></FieldIcon>
             <input
               type="text"
               value={displayName}
@@ -177,7 +177,7 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
         )}
 
         <Field label="Email">
-          <FieldIcon><Mail className="w-4 h-4 text-gray-500" /></FieldIcon>
+          <FieldIcon><Mail className="w-4 h-4 text-white" /></FieldIcon>
           <input
             type="email"
             value={email}
@@ -190,7 +190,7 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
 
         {mode !== 'forgot' && (
           <Field label="Password">
-            <FieldIcon><Lock className="w-4 h-4 text-gray-500" /></FieldIcon>
+            <FieldIcon><Lock className="w-4 h-4 text-white" /></FieldIcon>
             <input
               type={showPassword ? 'text' : 'password'}
               value={password}
@@ -203,7 +203,7 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300 transition-colors"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-white hover:text-white transition-colors"
             >
               {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
@@ -232,7 +232,7 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
       </form>
 
       {/* Footer links */}
-      <div className="mt-5 space-y-2 text-center text-xs text-gray-500">
+      <div className="mt-5 space-y-2 text-center text-xs text-white">
         {mode === 'signin' && (
           <>
             <p>
@@ -240,7 +240,7 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
               <button onClick={() => reset('signup')} className="text-accent hover:underline font-medium">Sign up</button>
             </p>
             <p>
-              <button onClick={() => reset('forgot')} className="text-gray-400 hover:text-white hover:underline transition-colors">
+              <button onClick={() => reset('forgot')} className="text-white hover:text-white hover:underline transition-colors">
                 Forgot password?
               </button>
             </p>
@@ -260,7 +260,7 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
 // ── Shared layout helpers ─────────────────────────────────────────────────────
 
 const inputCls =
-  'w-full pl-10 pr-4 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder-gray-500 focus:outline-none focus:border-accent/50 focus:bg-white/8 transition-all';
+  'w-full pl-10 pr-4 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder-white/80 focus:outline-none focus:border-accent/50 focus:bg-white/8 transition-all';
 
 function ModalShell({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
   // Escape closes the modal; lock body scroll while open
@@ -283,16 +283,16 @@ function ModalShell({ children, onClose }: { children: React.ReactNode; onClose:
       aria-label="Sign in to ScoreHub"
     >
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-md bg-surface border border-white/10 rounded-2xl shadow-2xl overflow-hidden">
+      <div className="relative w-full max-w-md bg-surface border border-white/10 rounded-2xl shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain">
         <div className="h-1 w-full bg-gradient-to-r from-accent via-accent-deep to-accent-success" />
         <button
           onClick={onClose}
           aria-label="Close sign in"
-          className="absolute top-4 right-4 p-1.5 rounded-lg text-gray-500 hover:text-white hover:bg-white/10 transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="absolute top-2 right-2 min-h-11 min-w-11 flex items-center justify-center p-2.5 rounded-lg text-white hover:text-white hover:bg-white/10 transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           <X className="w-4 h-4" />
         </button>
-        <div className="p-8">
+        <div className="p-5 sm:p-8">
           {/* Logo */}
           <div className="flex items-center gap-3 mb-8">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-accent to-accent-deep flex items-center justify-center shadow-lg shadow-accent/20">
@@ -302,7 +302,7 @@ function ModalShell({ children, onClose }: { children: React.ReactNode; onClose:
               <h1 className="text-xl font-bold text-white tracking-tight">
                 Score<span className="text-accent">Hub</span>
               </h1>
-              <p className="text-[10px] text-gray-500 -mt-0.5 tracking-widest uppercase">Live Sports</p>
+              <p className="text-[10px] text-white -mt-0.5 tracking-widest uppercase">Live Sports</p>
             </div>
           </div>
           {children}
@@ -315,7 +315,7 @@ function ModalShell({ children, onClose }: { children: React.ReactNode; onClose:
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <label className="block text-xs font-medium text-gray-400 mb-1.5">{label}</label>
+      <label className="block text-xs font-medium text-white mb-1.5">{label}</label>
       <div className="relative">{children}</div>
     </div>
   );

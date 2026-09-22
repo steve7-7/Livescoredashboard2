@@ -99,7 +99,7 @@ export function WebhookSimulator() {
       <ApiStatus />
       <div>
         <h1 className="section-title text-2xl text-foreground">Webhook Simulator</h1>
-        <p className="text-slate-400 mt-1">Test the Paystack webhook integration with your account.</p>
+        <p className="text-white mt-1">Test the Paystack webhook integration with your account.</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -110,19 +110,19 @@ export function WebhookSimulator() {
           </h3>
           <div className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-slate-300 mb-2">Reference ID</label>
+              <label className="block text-sm font-medium text-white mb-2">Reference ID</label>
               <input
                 type="text"
                 value={reference}
                 onChange={e => setReference(e.target.value)}
                 className="w-full border border-slate-600 rounded-lg px-3 py-2 text-sm bg-slate-700 text-white focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 font-mono text-xs"
               />
-              <p className="text-xs text-slate-400 mt-1">Unique transaction reference</p>
+              <p className="text-xs text-white mt-1">Unique transaction reference</p>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-2">Amount</label>
+                <label className="block text-sm font-medium text-white mb-2">Amount</label>
                 <input
                   type="number"
                   value={amount}
@@ -131,7 +131,7 @@ export function WebhookSimulator() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-2">Currency</label>
+                <label className="block text-sm font-medium text-white mb-2">Currency</label>
                 <select
                   value={currency}
                   onChange={e => setCurrency(e.target.value)}
@@ -145,14 +145,14 @@ export function WebhookSimulator() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-slate-300 mb-2">Plan Name</label>
+              <label className="block text-sm font-medium text-white mb-2">Plan Name</label>
               <input
                 type="text"
                 value={planName}
                 onChange={e => setPlanName(e.target.value)}
                 className="w-full border border-slate-600 rounded-lg px-3 py-2 text-sm bg-slate-700 text-white focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
               />
-              <p className="text-xs text-slate-400 mt-1">Plan name for this transaction</p>
+              <p className="text-xs text-white mt-1">Plan name for this transaction</p>
             </div>
 
             <div className="pt-2">
@@ -174,25 +174,25 @@ export function WebhookSimulator() {
             <h3 className="text-lg font-bold text-white mb-4">Current Account</h3>
             <div className="space-y-3">
               <div>
-                <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">User ID</p>
+                <p className="text-xs font-semibold text-white uppercase tracking-wider mb-1">User ID</p>
                 <p className="text-white font-mono text-xs break-all">{user.id}</p>
               </div>
               <div>
-                <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Email</p>
+                <p className="text-xs font-semibold text-white uppercase tracking-wider mb-1">Email</p>
                 <p className="text-white">{user.email}</p>
               </div>
               <div>
-                <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Current Plan</p>
+                <p className="text-xs font-semibold text-white uppercase tracking-wider mb-1">Current Plan</p>
                 <div className="flex items-center gap-2">
                   <span className={`inline-block px-3 py-1 rounded-full text-sm font-medium ${
                     user.plan === 'premium'
                       ? 'bg-amber-500/20 text-amber-400'
-                      : 'bg-slate-700 text-slate-300'
+                      : 'bg-slate-700 text-white'
                   }`}>
                     {user.plan.charAt(0).toUpperCase() + user.plan.slice(1)}
                   </span>
                   {user.plan === 'premium' && user.plan_expires_at && (
-                    <span className="text-xs text-slate-400">
+                    <span className="text-xs text-white">
                       Expires {new Date(user.plan_expires_at).toLocaleDateString()}
                     </span>
                   )}
@@ -231,7 +231,7 @@ export function WebhookSimulator() {
             <h3 className="text-lg font-bold text-white flex items-center gap-2 mb-4">
               <Code className="w-5 h-5 text-blue-400" /> How It Works
             </h3>
-            <ol className="space-y-2 text-sm text-slate-300">
+            <ol className="space-y-2 text-sm text-white">
               <li>1. Enter payment details above</li>
               <li>2. Click "Send Webhook" to simulate a Paystack webhook</li>
               <li>3. The webhook verifies the HMAC signature — unsigned requests are rejected with 401</li>
@@ -239,9 +239,9 @@ export function WebhookSimulator() {
               <li>5. The reference is claimed atomically, so a payment can only ever grant once</li>
               <li>6. Your plan is upgraded to premium for 24 hours and the payment is logged</li>
             </ol>
-            <p className="mt-3 text-xs text-slate-400">
+            <p className="mt-3 text-xs text-white">
               Premium is granted only by the server. The browser has no write access to
-              <code className="mx-1 text-slate-300">user_plans</code>, so a pass cannot be
+              <code className="mx-1 text-white">user_plans</code>, so a pass cannot be
               created without a verified payment.
             </p>
           </div>

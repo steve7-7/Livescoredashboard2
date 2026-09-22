@@ -18,7 +18,7 @@ export function PredictionBadge({
   const getConfidenceColor = () => {
     if (confidence >= 75) return 'bg-green-500/20 text-green-400';
     if (confidence >= 50) return 'bg-yellow-500/20 text-yellow-400';
-    return 'bg-gray-500/20 text-gray-400';
+    return 'bg-gray-500/20 text-white';
   };
 
   const getConfidenceBgGlow = () => {

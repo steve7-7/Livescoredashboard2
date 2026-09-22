@@ -30,13 +30,13 @@
   --secondary: #1c2128;
   --secondary-foreground: #f0f6fc;
   --muted: #161b22;
-  --muted-foreground: #8b949e;
+  --muted-foreground: #ffffff;
   --accent: #00d4ff;
   --accent-foreground: #0d1117;
   --accent-deep: #0066ff;
   --accent-success: #00ff88;
-  --text-secondary: #8b949e;
-  --text-tertiary: #7d8590;
+  --text-secondary: #ffffff;
+  --text-tertiary: #ffffff;
   --premium: #d4a72c;
   --destructive: #d4183d;
   --destructive-foreground: #ffffff;
@@ -78,13 +78,13 @@
   --secondary: #1c2128;
   --secondary-foreground: #f0f6fc;
   --muted: #161b22;
-  --muted-foreground: #8b949e;
+  --muted-foreground: #ffffff;
   --accent: #00d4ff;
   --accent-foreground: #0d1117;
   --accent-deep: #0066ff;
   --accent-success: #00ff88;
-  --text-secondary: #8b949e;
-  --text-tertiary: #7d8590;
+  --text-secondary: #ffffff;
+  --text-tertiary: #ffffff;
   --premium: #d4a72c;
   --destructive: #d4183d;
   --destructive-foreground: #ffffff;
@@ -326,5 +326,27 @@
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* Small-screen readability without shrinking the user's default font size.
+   Keep compact metadata at least 12px and form fields at 16px to avoid iOS
+   focus zoom. Larger breakpoint typography remains unchanged. */
+@media (max-width: 639px) {
+  .text-\[9px\],
+  .text-\[10px\],
+  .text-\[11px\] {
+    font-size: 0.75rem;
+    line-height: 1.4;
+  }
+
+  .text-xs {
+    font-size: 0.8125rem;
+  }
+
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea {
+    font-size: 1rem;
   }
 }

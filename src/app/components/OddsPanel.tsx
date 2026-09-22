@@ -110,7 +110,7 @@ export function OddsPanel({ matchId, homeTeam, awayTeam, title, limit }: OddsPan
         </div>
 
         {loading && (
-          <div className="flex flex-col items-center justify-center py-12 gap-3 text-slate-400">
+          <div className="flex flex-col items-center justify-center py-12 gap-3 text-white">
             <Loader2 className="h-8 w-8 animate-spin text-accent" />
             <p className="text-sm">Loading odds…</p>
           </div>
@@ -129,7 +129,7 @@ export function OddsPanel({ matchId, homeTeam, awayTeam, title, limit }: OddsPan
         )}
 
         {!loading && !error && visible.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-12 gap-3 text-slate-400">
+          <div className="flex flex-col items-center justify-center py-12 gap-3 text-white">
             <TrendingUp className="h-8 w-8" />
             <p className="text-sm">No odds are posted for this match yet.</p>
           </div>
@@ -140,7 +140,7 @@ export function OddsPanel({ matchId, homeTeam, awayTeam, title, limit }: OddsPan
             {visible.map((m) => (
               <OddsRow key={`${m.id}-${m.homeTeam}-${m.awayTeam}`} match={m} />
             ))}
-            <p className="pt-2 text-[11px] leading-relaxed text-gray-500">
+            <p className="pt-2 text-[11px] leading-relaxed text-white">
               Odds are for informational purposes only and may shift before kick-off. Must be 18+.
               Please gamble responsibly.
             </p>
@@ -162,9 +162,9 @@ function OddsRow({ match }: { match: MatchOdds }) {
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <div className="text-sm font-bold text-white">
-            {match.homeTeam} <span className="text-gray-500">vs</span> {match.awayTeam}
+            {match.homeTeam} <span className="text-white">vs</span> {match.awayTeam}
           </div>
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-white">
             {match.league}
           </div>
         </div>
@@ -205,14 +205,14 @@ function OddsButton({
           : 'border-white/5 bg-white/5'
       }`}
     >
-      <div className="truncate text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+      <div className="truncate text-[11px] font-semibold uppercase tracking-wider text-white">
         {label}
       </div>
-      <div className="mt-0.5 truncate text-[11px] text-gray-300" title={teamName}>
+      <div className="mt-0.5 truncate text-[11px] text-white" title={teamName}>
         {label === 'Draw' ? 'X' : teamName}
       </div>
       <div className="mt-1 text-xl font-black text-white tabular-nums">{formatOdds(odds)}</div>
-      {pct != null && <div className="text-[10px] font-semibold uppercase tracking-wider text-gray-400">{pct}%</div>}
+      {pct != null && <div className="text-[10px] font-semibold uppercase tracking-wider text-white">{pct}%</div>}
     </div>
   );
 }

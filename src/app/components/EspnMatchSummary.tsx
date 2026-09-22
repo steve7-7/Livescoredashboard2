@@ -1,6 +1,6 @@
 import { AlertCircle, BarChart3, Loader2, MessageSquareText, RefreshCw, Timer, Tv2, Trophy, Target } from 'lucide-react';
 import { EspnTimelineEvent } from '@/app/services/espnSummary';
-import { useEspnSummary, type EspnMatchLike } from '@/app/hooks/useEspnSummary';
+import { useEspnSummary, type UseEspnSummaryResult, type EspnMatchLike } from '@/app/hooks/useEspnSummary';
 
 interface Props {
   match: EspnMatchLike;
@@ -56,7 +56,12 @@ function SimpleRow({ label, home, away }: { label: string; home: number | string
 }
 
 export function EspnMatchSummary({ match, disabled }: Props) {
-  const { state, summary, error, refresh } = useEspnSummary(match, { disabled });
+  const result = useEspnSummary(match, { disabled });
+  return <EspnMatchSummaryContent match={match} disabled={disabled} result={result} />;
+}
+
+export function EspnMatchSummaryContent({ match, disabled, result }: Props & { result: UseEspnSummaryResult }) {
+  const { state, summary, error, refresh } = result;
 
   if (state === 'idle' || disabled) return null;
 

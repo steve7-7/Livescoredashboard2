@@ -73,9 +73,9 @@ export function MatchEventsTimeline({ match, onAvailability, limit = 25 }: Props
     <div className="mb-3 flex items-center justify-between">
       <div className="flex items-center gap-2">
         <Activity className="h-4 w-4 text-accent" />
-        <span className="text-xs font-semibold uppercase text-gray-400">Match Events</span>
+        <span className="text-xs font-semibold uppercase text-white">Match Events</span>
       </div>
-      <span className="text-[10px] font-semibold text-gray-500">Live via ESPN</span>
+      <span className="text-[10px] font-semibold text-white">Live via ESPN</span>
     </div>
   );
 
@@ -83,7 +83,7 @@ export function MatchEventsTimeline({ match, onAvailability, limit = 25 }: Props
     return (
       <div className="rounded-lg bg-white/5 p-4">
         {header}
-        <div className="flex items-center gap-2 text-sm text-gray-400">
+        <div className="flex items-center gap-2 text-sm text-white">
           <Loader2 className="h-4 w-4 animate-spin text-accent" />
           Loading match events…
         </div>
@@ -95,7 +95,7 @@ export function MatchEventsTimeline({ match, onAvailability, limit = 25 }: Props
     return (
       <div className="rounded-lg bg-white/5 p-4">
         {header}
-        <p className="text-sm text-gray-400">Match events unavailable for this match.</p>
+        <p className="text-sm text-white">Match events unavailable for this match.</p>
       </div>
     );
   }
@@ -108,11 +108,11 @@ export function MatchEventsTimeline({ match, onAvailability, limit = 25 }: Props
     <div className="rounded-lg bg-white/5 p-4">
       {header}
       {timeline.length === 0 ? (
-        <p className="text-sm text-gray-400">No key events reported yet.</p>
+        <p className="text-sm text-white">No key events reported yet.</p>
       ) : (
         <>
           {hidden > 0 && (
-            <p className="mb-2 text-xs text-gray-500">
+            <p className="mb-2 text-xs text-white">
               Showing latest {visible.length} of {timeline.length} events
             </p>
           )}

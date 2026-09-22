@@ -10,22 +10,22 @@ const Advertise: React.FC = () => {
           <div className="bg-white/5 border border-white/10 rounded-lg p-6">
             <Users className="w-8 h-8 text-accent mb-3" />
             <h3 className="text-2xl font-bold text-white">10M+</h3>
-            <p className="text-gray-400 text-sm mt-1">Monthly Active Users</p>
+            <p className="text-white text-sm mt-1">Monthly Active Users</p>
           </div>
           <div className="bg-white/5 border border-white/10 rounded-lg p-6">
             <TrendingUp className="w-8 h-8 text-accent mb-3" />
             <h3 className="text-2xl font-bold text-white">50M+</h3>
-            <p className="text-gray-400 text-sm mt-1">Monthly Page Views</p>
+            <p className="text-white text-sm mt-1">Monthly Page Views</p>
           </div>
           <div className="bg-white/5 border border-white/10 rounded-lg p-6">
             <BarChart3 className="w-8 h-8 text-accent mb-3" />
             <h3 className="text-2xl font-bold text-white">95%</h3>
-            <p className="text-gray-400 text-sm mt-1">User Engagement Rate</p>
+            <p className="text-white text-sm mt-1">User Engagement Rate</p>
           </div>
           <div className="bg-white/5 border border-white/10 rounded-lg p-6">
             <Zap className="w-8 h-8 text-accent mb-3" />
             <h3 className="text-2xl font-bold text-white">50+</h3>
-            <p className="text-gray-400 text-sm mt-1">Countries Covered</p>
+            <p className="text-white text-sm mt-1">Countries Covered</p>
           </div>
         </div>
 
@@ -35,10 +35,10 @@ const Advertise: React.FC = () => {
           <div className="space-y-6">
             <div className="bg-white/5 border border-white/10 rounded-lg p-6 hover:border-white/20 transition-colors">
               <h3 className="text-xl font-semibold text-white mb-2">Sponsored Highlights</h3>
-              <p className="text-gray-400 mb-4">
+              <p className="text-white mb-4">
                 Feature your brand in prominent positions across match highlights and featured content.
               </p>
-              <ul className="list-disc list-inside text-gray-400 space-y-1 text-sm ml-2">
+              <ul className="list-disc list-inside text-white space-y-1 text-sm ml-2">
                 <li>Prime placement in feature sections</li>
                 <li>Reach engaged sports fans</li>
                 <li>Custom creative options</li>
@@ -47,10 +47,10 @@ const Advertise: React.FC = () => {
 
             <div className="bg-white/5 border border-white/10 rounded-lg p-6 hover:border-white/20 transition-colors">
               <h3 className="text-xl font-semibold text-white mb-2">Display Advertising</h3>
-              <p className="text-gray-400 mb-4">
+              <p className="text-white mb-4">
                 Strategic ad placements across our platform including homepage, scorecards, and league pages.
               </p>
-              <ul className="list-disc list-inside text-gray-400 space-y-1 text-sm ml-2">
+              <ul className="list-disc list-inside text-white space-y-1 text-sm ml-2">
                 <li>High-traffic placements</li>
                 <li>Responsive banner ads</li>
                 <li>Performance tracking</li>
@@ -59,10 +59,10 @@ const Advertise: React.FC = () => {
 
             <div className="bg-white/5 border border-white/10 rounded-lg p-6 hover:border-white/20 transition-colors">
               <h3 className="text-xl font-semibold text-white mb-2">Native Advertising</h3>
-              <p className="text-gray-400 mb-4">
+              <p className="text-white mb-4">
                 Seamlessly integrate your message with our content for authentic engagement.
               </p>
-              <ul className="list-disc list-inside text-gray-400 space-y-1 text-sm ml-2">
+              <ul className="list-disc list-inside text-white space-y-1 text-sm ml-2">
                 <li>Branded content partnerships</li>
                 <li>Custom article sponsorships</li>
                 <li>Editorial collaboration</li>
@@ -71,10 +71,10 @@ const Advertise: React.FC = () => {
 
             <div className="bg-white/5 border border-white/10 rounded-lg p-6 hover:border-white/20 transition-colors">
               <h3 className="text-xl font-semibold text-white mb-2">Mobile App Advertising</h3>
-              <p className="text-gray-400 mb-4">
+              <p className="text-white mb-4">
                 Reach users on their mobile devices with our dedicated iOS and Android apps.
               </p>
-              <ul className="list-disc list-inside text-gray-400 space-y-1 text-sm ml-2">
+              <ul className="list-disc list-inside text-white space-y-1 text-sm ml-2">
                 <li>App exclusive placements</li>
                 <li>Push notification campaigns</li>
                 <li>In-app engagement tracking</li>
@@ -90,7 +90,7 @@ const Advertise: React.FC = () => {
             <div className="grid md:grid-cols-2 gap-8">
               <div>
                 <h3 className="text-white font-semibold mb-4">Demographics</h3>
-                <ul className="space-y-2 text-gray-400 text-sm">
+                <ul className="space-y-2 text-white text-sm">
                   <li>• Age: 18-65 years old</li>
                   <li>• Gender: 65% male, 35% female</li>
                   <li>• Income: Primarily middle to upper-middle class</li>
@@ -99,7 +99,7 @@ const Advertise: React.FC = () => {
               </div>
               <div>
                 <h3 className="text-white font-semibold mb-4">Interests</h3>
-                <ul className="space-y-2 text-gray-400 text-sm">
+                <ul className="space-y-2 text-white text-sm">
                   <li>• Passionate sports fans</li>
                   <li>• Tech-savvy and mobile-first</li>
                   <li>• Engaged with live sports content</li>
@@ -113,13 +113,13 @@ const Advertise: React.FC = () => {
         {/* Call to Action */}
         <div className="bg-gradient-to-r from-accent/10 to-accent-deep/10 border border-accent/20 rounded-2xl p-8">
           <h2 className="text-2xl font-bold text-white mb-4">Ready to Reach Millions?</h2>
-          <p className="text-gray-400 mb-6">
+          <p className="text-white mb-6">
             Connect with our advertising team to discuss custom packages and opportunities tailored to your brand.
           </p>
           <button className="px-6 py-3 bg-gradient-to-r from-accent to-accent-deep text-white font-semibold rounded-lg hover:shadow-lg hover:shadow-accent/25 transition-all">
             Get In Touch
           </button>
-          <p className="text-gray-500 text-sm mt-4">Email: partnerships@scorehub.com</p>
+          <p className="text-white text-sm mt-4">Email: partnerships@scorehub.com</p>
         </div>
       </PageShell>
   );

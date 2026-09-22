@@ -62,7 +62,7 @@ export function MatchCommentary({ match, onAvailability, limit = 30 }: Props) {
     <div className="mb-3 flex items-center justify-between">
       <div className="flex items-center gap-2">
         <MessageSquareText className="h-4 w-4 text-accent" />
-        <span className="text-xs font-semibold uppercase text-gray-400">Live Commentary</span>
+        <span className="text-xs font-semibold uppercase text-white">Live Commentary</span>
       </div>
       {summary?.statusState === 'in' ? (
         <span className="flex items-center gap-1.5 text-[10px] font-bold text-red-400">
@@ -70,7 +70,7 @@ export function MatchCommentary({ match, onAvailability, limit = 30 }: Props) {
           UPDATING LIVE
         </span>
       ) : (
-        <span className="text-[10px] font-semibold text-gray-500">via ESPN</span>
+        <span className="text-[10px] font-semibold text-white">via ESPN</span>
       )}
     </div>
   );
@@ -79,7 +79,7 @@ export function MatchCommentary({ match, onAvailability, limit = 30 }: Props) {
     return (
       <div className="rounded-lg bg-white/5 p-4">
         {header}
-        <div className="flex items-center gap-2 text-sm text-gray-400">
+        <div className="flex items-center gap-2 text-sm text-white">
           <Loader2 className="h-4 w-4 animate-spin text-accent" />
           Loading commentary…
         </div>
@@ -91,7 +91,7 @@ export function MatchCommentary({ match, onAvailability, limit = 30 }: Props) {
     return (
       <div className="rounded-lg bg-white/5 p-4">
         {header}
-        <p className="text-sm text-gray-400">Live commentary unavailable for this match.</p>
+        <p className="text-sm text-white">Live commentary unavailable for this match.</p>
       </div>
     );
   }
@@ -104,11 +104,11 @@ export function MatchCommentary({ match, onAvailability, limit = 30 }: Props) {
     <div className="rounded-lg bg-white/5 p-4">
       {header}
       {items.length === 0 ? (
-        <p className="text-sm text-gray-400">No commentary reported yet.</p>
+        <p className="text-sm text-white">No commentary reported yet.</p>
       ) : (
         <>
           {hidden > 0 && (
-            <p className="mb-2 text-xs text-gray-500">
+            <p className="mb-2 text-xs text-white">
               Showing latest {visible.length} of {items.length} updates
             </p>
           )}
@@ -130,7 +130,7 @@ export function MatchCommentary({ match, onAvailability, limit = 30 }: Props) {
                     )}
                     <span
                       className={`font-mono text-xs font-bold ${
-                        icon ? 'text-accent' : 'text-gray-500'
+                        icon ? 'text-accent' : 'text-white'
                       }`}
                     >
                       {item.minute || '—'}
@@ -138,7 +138,7 @@ export function MatchCommentary({ match, onAvailability, limit = 30 }: Props) {
                   </span>
                   <span
                     className={`flex-1 text-[13px] leading-snug ${
-                      icon ? 'font-semibold text-white' : 'text-gray-300'
+                      icon ? 'font-semibold text-white' : 'text-white'
                     }`}
                   >
                     {item.text}

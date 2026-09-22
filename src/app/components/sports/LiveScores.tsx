@@ -141,7 +141,7 @@ const LiveScores: React.FC<LiveScoresProps> = ({ matches, activeSport, searchQue
                 className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all capitalize ${
                   statusFilter === status
                     ? 'bg-accent/20 text-accent border border-accent/30'
-                    : 'bg-white/5 text-gray-400 border border-transparent hover:bg-white/10'
+                    : 'bg-white/5 text-white border border-transparent hover:bg-white/10'
                 }`}
               >
                 {status === 'all' ? 'All' : status === 'halftime' ? 'Half Time' : status}
@@ -156,7 +156,7 @@ const LiveScores: React.FC<LiveScoresProps> = ({ matches, activeSport, searchQue
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
                 showFavoritesOnly
                   ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30'
-                  : 'bg-white/5 text-gray-400 border border-transparent hover:bg-white/10'
+                  : 'bg-white/5 text-white border border-transparent hover:bg-white/10'
               }`}
             >
               <Filter className="w-3 h-3" />
@@ -167,7 +167,7 @@ const LiveScores: React.FC<LiveScoresProps> = ({ matches, activeSport, searchQue
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortOption)}
-              className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-surface text-gray-400 border border-white/10 focus:outline-none focus:border-accent/30 cursor-pointer"
+              className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-surface text-white border border-white/10 focus:outline-none focus:border-accent/30 cursor-pointer"
               style={{ colorScheme: 'dark' }}
             >
               <option value="default">Default</option>
@@ -194,10 +194,10 @@ const LiveScores: React.FC<LiveScoresProps> = ({ matches, activeSport, searchQue
         ) : (
           <div className="text-center py-16">
             <div className="w-16 h-16 mx-auto rounded-2xl bg-white/5 flex items-center justify-center mb-4">
-              <ArrowUpDown className="w-8 h-8 text-gray-400" />
+              <ArrowUpDown className="w-8 h-8 text-white" />
             </div>
             <p className="text-gray-200 font-medium">No matches found</p>
-            <p className="text-gray-400 text-sm mt-1">Try adjusting your filters or search query</p>
+            <p className="text-white text-sm mt-1">Try adjusting your filters or search query</p>
           </div>
         )}
       </div>

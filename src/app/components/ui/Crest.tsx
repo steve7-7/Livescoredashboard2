@@ -29,7 +29,7 @@ export function Crest({ src, alt, fallback, bgColor, size = 32, className = '' }
       aria-label={alt}
     >
       {showImage ? (
-        <img
+        <img decoding="async"
           src={src}
           alt={alt}
           className="h-full w-full object-contain"

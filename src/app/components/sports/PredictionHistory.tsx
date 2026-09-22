@@ -86,7 +86,7 @@ const PredictionHistory: React.FC = () => {
                   Loading...
                 </span>
               ) : error ? (
-                <span className="flex items-center gap-1.5 px-2.5 py-1 bg-white/5 border border-white/10 rounded-full text-gray-400">
+                <span className="flex items-center gap-1.5 px-2.5 py-1 bg-white/5 border border-white/10 rounded-full text-white">
                   <Radio className="w-3 h-3" />
                   History Unavailable
                 </span>
@@ -180,7 +180,7 @@ const PredictionHistory: React.FC = () => {
                         <p className="text-white font-semibold text-sm">{prediction.homeTeam}</p>
                       </div>
 
-                      <span className={`text-xs font-semibold ${prediction.homeScore > prediction.awayScore ? 'text-accent-success' : prediction.homeScore < prediction.awayScore ? 'text-red-500' : 'text-gray-600'}`}>
+                      <span className={`text-xs font-semibold ${prediction.homeScore > prediction.awayScore ? 'text-accent-success' : prediction.homeScore < prediction.awayScore ? 'text-red-500' : 'text-white'}`}>
                         {prediction.homeScore} - {prediction.awayScore}
                       </span>
 
@@ -214,8 +214,8 @@ const PredictionHistory: React.FC = () => {
           </div>
         ) : !loading ? (
           <div className="text-center py-12">
-            <Clock3 className="w-12 h-12 text-gray-600 mx-auto mb-4" />
-            <p className="text-gray-400 font-medium">{error || (predictions.length > 0 ? 'No predictions match the selected filters' : 'No prediction history available')}</p>
+            <Clock3 className="w-12 h-12 text-white mx-auto mb-4" />
+            <p className="text-white font-medium">{error || (predictions.length > 0 ? 'No predictions match the selected filters' : 'No prediction history available')}</p>
           </div>
         ) : null}
       </div>

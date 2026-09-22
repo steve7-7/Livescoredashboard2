@@ -117,7 +117,7 @@ export function PremiumUpgrade() {
 
   if (planLoading) {
     return (
-      <div className="flex items-center justify-center py-24 gap-3 text-slate-500">
+      <div className="flex items-center justify-center py-24 gap-3 text-white">
         <Loader2 className="w-5 h-5 animate-spin" />
         <span className="text-sm">Checking your plan...</span>
       </div>
@@ -131,7 +131,7 @@ export function PremiumUpgrade() {
           <Crown className="w-10 h-10 text-amber-500" />
         </div>
         <h1 className="section-title text-3xl text-foreground">Premium Active! 🎉</h1>
-        <p className="text-lg text-slate-400 max-w-xl mx-auto">
+        <p className="text-lg text-white max-w-xl mx-auto">
           Your daily pass is live for the next 24 hours. Enjoy unlimited access to all premium predictions, live API feeds, expert picks, and global leagues.
         </p>
 
@@ -142,12 +142,12 @@ export function PremiumUpgrade() {
                 <ShieldCheck className="w-5 h-5" />
                 <span>Paystack Payment Verified Successfully</span>
               </div>
-              <div className="text-xs text-slate-300 space-y-1 font-mono bg-white bg-slate-900 p-3 rounded-lg border border-emerald-900/50">
-                <div><span className="font-semibold text-slate-500">Reference:</span> {paymentSuccess.reference}</div>
-                <div><span className="font-semibold text-slate-500">Status:</span> {paymentSuccess.status || 'success'}</div>
-                <div><span className="font-semibold text-slate-500">Amount Paid:</span> {selectedPlan.priceLabel}</div>
-                <div><span className="font-semibold text-slate-500">Access:</span> 24 Hours</div>
-                <div><span className="font-semibold text-slate-500">Account:</span> {user?.email}</div>
+              <div className="text-xs text-white space-y-1 font-mono bg-slate-900 p-3 rounded-lg border border-emerald-900/50">
+                <div><span className="font-semibold text-white">Reference:</span> {paymentSuccess.reference}</div>
+                <div><span className="font-semibold text-white">Status:</span> {paymentSuccess.status || 'success'}</div>
+                <div><span className="font-semibold text-white">Amount Paid:</span> {selectedPlan.priceLabel}</div>
+                <div><span className="font-semibold text-white">Access:</span> 24 Hours</div>
+                <div><span className="font-semibold text-white">Account:</span> {user?.email}</div>
               </div>
               <p className="text-xs text-emerald-400 font-medium">
                 A receipt has been sent to your email. Your premium access expires in 24 hours.
@@ -294,17 +294,17 @@ export function PremiumUpgrade() {
 
         {/* Trust Signals */}
         <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-slate-400">
+          <div className="flex items-center gap-1.5 text-xs font-medium text-white">
             <Star className="w-4 h-4 text-amber-300 fill-amber-300" />
             <span className="text-amber-300">Trusted by 500+ users</span>
           </div>
           <div className="w-px h-4 bg-slate-700" />
-          <div className="flex items-center gap-1.5 text-xs font-medium text-slate-400">
+          <div className="flex items-center gap-1.5 text-xs font-medium text-white">
             <TrendingUp className="w-4 h-4 text-lime-400" />
             <span className="text-lime-400">24-hour access</span>
           </div>
           <div className="w-px h-4 bg-slate-700" />
-          <div className="flex items-center gap-1.5 text-xs font-medium text-slate-400">
+          <div className="flex items-center gap-1.5 text-xs font-medium text-white">
             <Lock className="w-4 h-4 text-cyan-400" />
             <span className="text-white">100% Secure</span>
           </div>
@@ -325,8 +325,8 @@ export function PremiumUpgrade() {
             <ul className="space-y-2.5 mb-6">
               {['2 Basic Predictions daily', 'Standard Leagues only', 'Basic odds display'].map((feature, i) => (
                 <li key={i} className="flex items-start text-sm">
-                  <Check className="w-4 h-4 text-slate-400 shrink-0 mr-3 mt-0.5" />
-                  <span className="text-slate-300">{feature}</span>
+                  <Check className="w-4 h-4 text-white shrink-0 mr-3 mt-0.5" />
+                  <span className="text-white">{feature}</span>
                 </li>
               ))}
             </ul>
@@ -351,11 +351,11 @@ export function PremiumUpgrade() {
             </div>
             <div className="mt-2 flex items-baseline gap-2">
               <span className="text-4xl font-black text-white">{PLAN_KES.priceLabel}</span>
-              <span className="text-slate-400 font-medium flex items-center gap-1">
+              <span className="text-white font-medium flex items-center gap-1">
                 <Clock className="w-3.5 h-3.5" /> / 24 hours
               </span>
             </div>
-            <p className="text-xs text-slate-400 mt-1">One-time payment · Kenya Shillings · expires in 24 hours</p>
+            <p className="text-xs text-white mt-1">One-time payment · Kenya Shillings · expires in 24 hours</p>
           </div>
 
           <CardContent className="flex-1 flex flex-col pt-5 space-y-4">
@@ -375,7 +375,7 @@ export function PremiumUpgrade() {
 
             {/* Checkout Settings */}
             <div className="space-y-3 bg-slate-900/50 p-3.5 rounded-xl border border-slate-800 text-xs">
-              <div className="flex items-center justify-between font-semibold text-slate-300 border-b border-slate-800 pb-2">
+              <div className="flex items-center justify-between font-semibold text-white border-b border-slate-800 pb-2">
                 <span className="flex items-center gap-1.5">
                   <CreditCard className="w-4 h-4 text-emerald-500" /> Paystack Checkout
                 </span>
@@ -391,13 +391,13 @@ export function PremiumUpgrade() {
                     type="text"
                     value={customPhone}
                     onChange={(e) => setCustomPhone(e.target.value)}
-                    className="w-full rounded-lg border border-slate-700 bg-white bg-slate-800 px-3 py-1.5 text-slate-200 focus:ring-2 focus:ring-emerald-500 outline-none text-xs"
+                    className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-slate-200 focus:ring-2 focus:ring-emerald-500 outline-none text-xs"
                     placeholder="+254 701 234 567"
                   />
                 </div>
               </div>
 
-              <p className="pt-1 text-[11px] text-slate-400">
+              <p className="pt-1 text-[11px] text-white">
                 {selectedPlan.methodsLine}
               </p>
             </div>
@@ -410,7 +410,7 @@ export function PremiumUpgrade() {
                   className="p-3 bg-slate-800/60 border border-slate-700 rounded-lg flex items-center gap-2"
                 >
                   <RefreshCw className="w-3.5 h-3.5 animate-spin text-emerald-400" />
-                  <p className="text-xs text-slate-300">
+                  <p className="text-xs text-white">
                     Confirming your payment… please don&apos;t close this page.
                   </p>
                 </div>
@@ -439,7 +439,7 @@ export function PremiumUpgrade() {
 
               {!user && (
                 <div className="p-3 bg-slate-800/60 border border-slate-700 rounded-lg">
-                  <p className="text-xs text-slate-300">
+                  <p className="text-xs text-white">
                     <span className="font-semibold">Sign in to continue.</span> Your pass is
                     linked to your account so it follows you across devices.
                   </p>
@@ -484,7 +484,7 @@ export function PremiumUpgrade() {
                 <button
                   type="button"
                   onClick={probeRejectionPath}
-                  className="w-full text-center text-[11px] text-slate-500 underline-offset-2 hover:text-amber-400 hover:underline"
+                  className="w-full text-center text-[11px] text-white underline-offset-2 hover:text-amber-400 hover:underline"
                 >
                   Dev only: send an unverifiable reference (must be rejected)
                 </button>
@@ -508,11 +508,11 @@ export function PremiumUpgrade() {
             </div>
             <div className="mt-2 flex items-baseline gap-2">
               <span className="text-4xl font-black text-white">{PLAN_USD.priceLabel}</span>
-              <span className="text-slate-400 font-medium flex items-center gap-1">
+              <span className="text-white font-medium flex items-center gap-1">
                 <Clock className="w-3.5 h-3.5" /> / 24 hours
               </span>
             </div>
-            <p className="text-xs text-slate-400 mt-1">One-time payment · US Dollars · expires in 24 hours</p>
+            <p className="text-xs text-white mt-1">One-time payment · US Dollars · expires in 24 hours</p>
           </div>
 
           <CardContent className="flex-1 flex flex-col pt-5 space-y-4">
@@ -531,7 +531,7 @@ export function PremiumUpgrade() {
             </ul>
 
             <div className="space-y-3 bg-slate-900/50 p-3.5 rounded-xl border border-slate-800 text-xs">
-              <div className="flex items-center justify-between font-semibold text-slate-300 border-b border-slate-800 pb-2">
+              <div className="flex items-center justify-between font-semibold text-white border-b border-slate-800 pb-2">
                 <span className="flex items-center gap-1.5">
                   <CreditCard className="w-4 h-4 text-sky-500" /> International Checkout
                 </span>
@@ -539,7 +539,7 @@ export function PremiumUpgrade() {
                   <Lock className="w-3 h-3" /> Secure 256-bit SSL
                 </span>
               </div>
-              <p className="pt-1 text-[11px] text-slate-400">{PLAN_USD.methodsLine}</p>
+              <p className="pt-1 text-[11px] text-white">{PLAN_USD.methodsLine}</p>
             </div>
 
             <Button
@@ -566,19 +566,19 @@ export function PremiumUpgrade() {
       </div>
 
       {/* Paystack Info Banner */}
-      <Card className="bg-slate-900 text-slate-300 border-none overflow-hidden max-w-4xl mx-auto">
+      <Card className="bg-slate-900 text-white border-none overflow-hidden max-w-4xl mx-auto">
         <CardContent className="p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-5">
           <div className="space-y-2 text-center sm:text-left">
             <div className="flex items-center justify-center sm:justify-start gap-2 text-white font-bold text-lg">
               <ShieldCheck className="w-6 h-6 text-emerald-400" />
               <span>Enterprise Grade Security by Paystack</span>
             </div>
-            <p className="text-slate-400 text-sm leading-relaxed max-w-xl">
+            <p className="text-white text-sm leading-relaxed max-w-xl">
               Paystack is a PCI-DSS Level 1 compliant payment provider. Your card details are never stored on ScoreHub servers. Pay in Kenyan Shillings (M-Pesa, cards, bank transfers, mobile money) or US Dollars (international cards, Apple Pay, Google Pay).
             </p>
           </div>
           <div className="flex flex-col items-center gap-2 shrink-0 bg-white/5 p-4 rounded-xl border border-white/10 w-full sm:w-auto text-center">
-            <span className="text-xs text-slate-400 font-semibold uppercase tracking-wider">Secured &amp; Verified</span>
+            <span className="text-xs text-white font-semibold uppercase tracking-wider">Secured &amp; Verified</span>
             <div className="flex items-center gap-2 text-white font-black text-xl tracking-tight">
               <span className="bg-blue-600 text-white px-2 py-0.5 rounded text-base font-bold">P</span>
               <span>paystack</span>
@@ -592,7 +592,7 @@ export function PremiumUpgrade() {
       <div className="max-w-4xl mx-auto">
         <div className="text-center mb-6">
           <h2 className="text-2xl font-bold text-white mb-2">Common Questions</h2>
-          <p className="text-slate-400">Everything you need to know about Premium access</p>
+          <p className="text-white">Everything you need to know about Premium access</p>
         </div>
         <div className="grid md:grid-cols-2 gap-4">
           {[
@@ -628,7 +628,7 @@ export function PremiumUpgrade() {
             <Card key={i} className="bg-slate-800 border-slate-700">
               <CardContent className="p-3.5">
                 <h3 className="font-semibold text-white text-sm mb-2">{faq.q}</h3>
-                <p className="text-xs text-slate-400 leading-relaxed">{faq.a}</p>
+                <p className="text-xs text-white leading-relaxed">{faq.a}</p>
               </CardContent>
             </Card>
           ))}
@@ -644,7 +644,7 @@ export function PremiumUpgrade() {
             </div>
             <div>
               <h3 className="text-sm font-bold text-white sm:text-base">Want Premium for free?</h3>
-              <p className="text-sm text-slate-400">
+              <p className="text-sm text-white">
                 Refer a friend — when they sign up with your link, <span className="text-slate-200">you both get 24h of Premium</span>. Rewards stack.
               </p>
             </div>

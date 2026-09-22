@@ -27,7 +27,7 @@ const Partners: React.FC = () => {
       <PageShell title="Partner With ScoreHub" subtitle="Build better experiences for sports fans together.">
 
         <section className="mb-12">
-          <p className="text-gray-300 leading-relaxed">
+          <p className="text-white leading-relaxed">
             ScoreHub works with leagues, teams, media organizations, data providers, and technology companies to make sports information more useful and accessible. Our partners help us bring fans closer to the games they love.
           </p>
         </section>
@@ -37,14 +37,14 @@ const Partners: React.FC = () => {
             <div key={title} className="bg-white/5 border border-white/10 rounded-lg p-6">
               <Icon className="w-8 h-8 text-accent mb-4" />
               <h2 className="text-lg font-semibold text-white mb-2">{title}</h2>
-              <p className="text-gray-400 text-sm leading-relaxed">{description}</p>
+              <p className="text-white text-sm leading-relaxed">{description}</p>
             </div>
           ))}
         </section>
 
         <section className="bg-gradient-to-r from-accent/10 to-accent-deep/10 border border-accent/20 rounded-2xl p-8">
           <h2 className="text-2xl font-bold text-white mb-4">Let’s explore a partnership</h2>
-          <p className="text-gray-400 mb-6">
+          <p className="text-white mb-6">
             Tell us about your organization and what you want to build for sports fans. Our partnerships team will be in touch.
           </p>
           <button

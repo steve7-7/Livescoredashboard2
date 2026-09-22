@@ -58,7 +58,8 @@ export function useEspnSummary(
   const [error, setError] = useState<string | null>(null);
   const [summary, setSummary] = useState<EspnSummary | null>(null);
   const [resolved, setResolved] = useState<{ eventId: string; sportSlug: string } | null>(null);
-  const cancelledRef = useRef(false);
+  const generationRef = useRef(0);
+  const ownerRef = useRef<string | number | undefined>(undefined);
 
   const id = match?.id;
   const homeTeam = match?.homeTeam;
@@ -69,7 +70,11 @@ export function useEspnSummary(
   const espnLeagueSlug = match?.espnLeagueSlug;
 
   useEffect(() => {
-    cancelledRef.current = false;
+    const generation = ++generationRef.current;
+    ownerRef.current = id;
+    setSummary(null);
+    setResolved(null);
+    setError(null);
     if (disabled || !match) {
       setState('idle');
       setSummary(null);
@@ -94,7 +99,7 @@ export function useEspnSummary(
         });
       }
 
-      if (cancelledRef.current) return;
+      if (generation !== generationRef.current) return;
       if (!target) {
         setSummary(null);
         setResolved(null);
@@ -106,7 +111,7 @@ export function useEspnSummary(
       setResolved(target);
       setState('loading');
       const data = await fetchEspnSummary(target);
-      if (cancelledRef.current) return;
+      if (generation !== generationRef.current) return;
       if (!data) {
         setSummary(null);
         setState('unavailable');
@@ -120,7 +125,7 @@ export function useEspnSummary(
 
     run();
     return () => {
-      cancelledRef.current = true;
+      generationRef.current++;
     };
     // Individual fields, not the match object: parents often rebuild the
     // object every render, which would refetch in a loop.
@@ -129,9 +134,10 @@ export function useEspnSummary(
 
   const refresh = useCallback(async () => {
     if (!resolved) return;
+    const generation = generationRef.current;
     setState('loading');
     const fresh = await fetchEspnSummary({ ...resolved, force: true });
-    if (cancelledRef.current) return;
+    if (generation !== generationRef.current) return;
     if (fresh) {
       setSummary(fresh);
       setState('ready');
@@ -147,12 +153,17 @@ export function useEspnSummary(
   useEffect(() => {
     if (!poll || state !== 'ready' || !summary || !resolved) return;
     if (summary.statusState !== 'in') return;
+    let cancelled = false;
+    let pending = false;
     const interval = setInterval(async () => {
+      if (pending || document.visibilityState === "hidden") return;
+      pending = true;
       const fresh = await fetchEspnSummary({ ...resolved, force: true });
-      if (fresh) setSummary(fresh);
+      pending = false;
+      if (!cancelled && fresh) setSummary(fresh);
     }, pollIntervalMs);
-    return () => clearInterval(interval);
+    return () => { cancelled = true; clearInterval(interval); };
   }, [poll, pollIntervalMs, state, summary, resolved]);
 
-  return { state, summary, error, refresh };
+  return { state, summary: ownerRef.current === id ? summary : null, error, refresh };
 }

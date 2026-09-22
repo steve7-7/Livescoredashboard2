@@ -495,7 +495,7 @@ export function SureBets() {
                   <h1 className="section-title text-3xl text-foreground">Sure Bets</h1>
                   <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300"><Crown className="h-3 w-3" /> Premium</span>
                 </div>
-                <p className="text-sm text-slate-400">High-confidence match analysis, refreshed throughout the day.</p>
+                <p className="text-sm text-white">High-confidence match analysis, refreshed throughout the day.</p>
               </div>
             </div>
           </div>
@@ -514,8 +514,8 @@ export function SureBets() {
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 text-white shadow-lg shadow-cyan-500/20"><Sparkles className="h-5 w-5" /></div>
                 <div>
                   <p className="text-base font-bold text-white">Today’s upcoming picks are Premium</p>
-                  <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-400">Review completed results for free. Upgrade to reveal upcoming match selections, odds, and confidence before kick-off.</p>
-                  <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-slate-300">
+                  <p className="mt-1 max-w-2xl text-sm leading-6 text-white">Review completed results for free. Upgrade to reveal upcoming match selections, odds, and confidence before kick-off.</p>
+                  <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-white">
                     <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" /> Completed results stay visible</span>
                     <span className="inline-flex items-center gap-1.5"><Lock className="h-3.5 w-3.5 text-amber-400" /> Upcoming picks are protected</span>
                   </div>
@@ -527,18 +527,18 @@ export function SureBets() {
         )}
         <div className="mb-8 space-y-4">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-slate-400" />
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-white" />
             <input
               type="text"
               placeholder="Search by team name or league..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-3 bg-slate-800 border border-slate-700 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-colors"
+              className="w-full pl-10 pr-4 py-3 bg-slate-800 border border-slate-700 rounded-lg text-white placeholder-white/80 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-colors"
             />
             {searchTerm && (
               <button
                 onClick={() => setSearchTerm("")}
-                className="absolute right-3 top-1/2 transform -translate-y-1/2 text-slate-400 hover:text-white"
+                className="absolute right-3 top-1/2 transform -translate-y-1/2 text-white hover:text-white"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -547,7 +547,7 @@ export function SureBets() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-semibold text-slate-300 mb-2">
+              <label className="block text-sm font-semibold text-white mb-2">
                 Prediction Type
               </label>
               <select
@@ -563,7 +563,7 @@ export function SureBets() {
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-slate-300 mb-2">
+              <label className="block text-sm font-semibold text-white mb-2">
                 Match Status
               </label>
               <select
@@ -580,7 +580,7 @@ export function SureBets() {
 
           {(searchTerm || filterPrediction || filterStatus) && (
             <div className="flex flex-wrap gap-2 items-center">
-              <span className="text-sm text-slate-400">Active filters:</span>
+              <span className="text-sm text-white">Active filters:</span>
               {searchTerm && (
                 <span className="inline-flex items-center gap-2 px-3 py-1 bg-slate-700 rounded-full text-sm text-white">
                   Search: "{searchTerm}"
@@ -639,8 +639,8 @@ export function SureBets() {
           animate="show"
         >
           <div>
-            <p className="text-sm text-slate-400">{cacheInfo || "Data loading..."}</p>
-            <p className="text-xs text-slate-500 mt-1">API Quota: ~3 calls/day (100/month limit) • Smart caching enabled</p>
+            <p className="text-sm text-white">{cacheInfo || "Data loading..."}</p>
+            <p className="text-xs text-white mt-1">API Quota: ~3 calls/day (100/month limit) • Smart caching enabled</p>
           </div>
           <motion.button
             onClick={() => fetchPredictions(currentPage, true)}
@@ -680,7 +680,7 @@ export function SureBets() {
                   <circle className="text-cyan-500" cx="25" cy="25" r="20" stroke="currentColor" strokeWidth="5" fill="none" strokeDasharray="100" strokeDashoffset="75" />
                 </svg>
               </div>
-              <p className="mt-4 text-slate-400">Loading predictions...</p>
+              <p className="mt-4 text-white">Loading predictions...</p>
             </div>
           </div>
         ) : error && !hasMatches ? (
@@ -690,9 +690,9 @@ export function SureBets() {
                 <p className="text-red-400 font-semibold mb-2">Error Loading Predictions</p>
                 <p className="text-red-300 text-sm mb-4">{error}</p>
                 {/exceeded|quota|429|rate limit/i.test(error) ? (
-                  <div className="text-sm text-slate-400 space-y-2">
+                  <div className="text-sm text-white space-y-2">
                     <p>Your API quota has been exceeded. Please:</p>
-                    <ul className="list-disc list-inside text-left text-slate-400">
+                    <ul className="list-disc list-inside text-left text-white">
                       <li>Upgrade your RapidAPI plan</li>
                       <li>Or contact support for assistance</li>
                     </ul>
@@ -713,8 +713,8 @@ export function SureBets() {
         ) : !hasMatches ? (
           <div className="flex justify-center items-center py-20">
             <div className="text-center">
-              <p className="text-slate-400 text-lg">No matches found</p>
-              <p className="text-slate-500 text-sm mt-2">
+              <p className="text-white text-lg">No matches found</p>
+              <p className="text-white text-sm mt-2">
                 {hasActiveFilters
                   ? "Try adjusting your search or filters."
                   : "The predictions API returned 0 matches for this page. It may be between match cycles — try another page, or hit Refresh."}
@@ -723,7 +723,7 @@ export function SureBets() {
           </div>
         ) : (
           <>
-            <div className="mb-4 text-slate-400 text-sm">
+            <div className="mb-4 text-white text-sm">
               Showing {displayMatches.length} of {data?.pagination?.no_of_docs_in_page || 0} matches on this page
             </div>
 
@@ -740,19 +740,19 @@ export function SureBets() {
                   <div className="p-4 sm:p-6">
                     <div className="flex items-center justify-between mb-4">
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-slate-400 uppercase">{formatDate(match.date_time)}</span>
-                        <span className="text-xs text-slate-500">•</span>
+                        <span className="text-xs font-semibold text-white uppercase">{formatDate(match.date_time)}</span>
+                        <span className="text-xs text-white">•</span>
                         <span className="text-xs font-semibold text-cyan-400">{match.league_name || leagues[match.league] || `League ${match.league}`}</span>
                       </div>
                       {match.is_finished && (
-                        <span className="text-xs font-bold text-slate-400 bg-slate-700/50 px-2 py-1 rounded">FINISHED</span>
+                        <span className="text-xs font-bold text-white bg-slate-700/50 px-2 py-1 rounded">FINISHED</span>
                       )}
                     </div>
 
                     <div className="grid grid-cols-12 gap-4 items-center mb-4">
                       <div className="col-span-5 sm:col-span-4">
                         <p className="text-sm font-semibold text-white truncate">{match.home_team}</p>
-                        <p className="text-xs text-slate-400 mt-1">Home</p>
+                        <p className="text-xs text-white mt-1">Home</p>
                       </div>
 
                       <div className="col-span-2 sm:col-span-4">
@@ -760,7 +760,7 @@ export function SureBets() {
                           {match.is_finished ? (
                             <div>
                               <p className="text-base sm:text-lg font-bold text-white">{match.result_score}</p>
-                              <p className="text-xs text-slate-400 mt-1">
+                              <p className="text-xs text-white mt-1">
                                 {match.is_prediction_correct ? (
                                   // `text-success-DEFAULT` was a Tailwind v3 config key; under the v4
                                   // @theme system the token is `--color-accent-success`, so the old
@@ -772,14 +772,14 @@ export function SureBets() {
                               </p>
                             </div>
                           ) : (
-                            <p className="text-xs text-slate-500 uppercase font-semibold">{formatTime(match.date_time)}</p>
+                            <p className="text-xs text-white uppercase font-semibold">{formatTime(match.date_time)}</p>
                           )}
                         </div>
                       </div>
 
                       <div className="col-span-5 sm:col-span-4 text-right">
                         <p className="text-sm font-semibold text-white truncate">{match.away_team}</p>
-                        <p className="text-xs text-slate-400 mt-1">Away</p>
+                        <p className="text-xs text-white mt-1">Away</p>
                       </div>
                     </div>
 
@@ -790,7 +790,7 @@ export function SureBets() {
                             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-amber-400/15 text-amber-300"><Lock className="h-4 w-4" /></div>
                             <div>
                               <p className="text-sm font-bold text-white">Upcoming pick locked</p>
-                              <p className="mt-0.5 text-xs text-slate-400">Selection, odds, and confidence unlock before kick-off.</p>
+                              <p className="mt-0.5 text-xs text-white">Selection, odds, and confidence unlock before kick-off.</p>
                             </div>
                           </div>
                           <button onClick={() => navigate('/premium')} className="inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-amber-400 to-orange-500 px-3.5 py-2 text-xs font-bold text-white transition-transform hover:scale-[1.02]"><Crown className="h-3.5 w-3.5" /> Reveal pick</button>

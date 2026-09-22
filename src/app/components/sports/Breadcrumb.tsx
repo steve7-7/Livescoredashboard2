@@ -62,7 +62,7 @@ const Breadcrumb: React.FC = () => {
             {index === 0 ? (
               <Link
                 to="/"
-                className="flex items-center gap-1 text-gray-400 transition-colors hover:text-accent"
+                className="flex items-center gap-1 text-white transition-colors hover:text-accent"
                 aria-label="Go to dashboard"
               >
                 <Home className="w-4 h-4" />
@@ -70,12 +70,12 @@ const Breadcrumb: React.FC = () => {
               </Link>
             ) : (
               <>
-                <ChevronRight className="w-4 h-4 text-gray-400" />
+                <ChevronRight className="w-4 h-4 text-white" />
                 <span
                   className={
                     index === crumbs.length - 1
                       ? 'font-medium text-accent'
-                      : 'text-gray-400'
+                      : 'text-white'
                   }
                 >
                   {crumb.label}

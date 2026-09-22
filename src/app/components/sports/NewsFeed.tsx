@@ -35,7 +35,7 @@ const NewsFeed: React.FC = () => {
             </h2>
             <div className="flex items-center gap-2 text-xs">{sourceBadge}</div>
           </div>
-          <p className="text-gray-500 text-sm">Breaking news and updates from the football world</p>
+          <p className="text-white text-sm">Breaking news and updates from the football world</p>
         </div>
 
         {/* Articles grid */}
@@ -78,24 +78,24 @@ const NewsFeed: React.FC = () => {
                 {/* Content */}
                 <div className="p-5">
                   <div className="flex items-center gap-2 mb-3">
-                    <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">
+                    <span className="text-[10px] font-bold text-white uppercase tracking-wider">
                       {article.league ?? article.category}
                     </span>
                     <span className="text-gray-700">|</span>
-                    <span className="text-[10px] text-gray-500">{article.author}</span>
+                    <span className="text-[10px] text-white">{article.author}</span>
                   </div>
 
                   <h3 className="text-white font-bold text-base mb-2 line-clamp-2 group-hover:text-accent transition-colors">
                     {article.title}
                   </h3>
 
-                  <p className="text-gray-400 text-sm mb-4 line-clamp-2">{article.excerpt}</p>
+                  <p className="text-white text-sm mb-4 line-clamp-2">{article.excerpt}</p>
 
                   <div className="flex items-center justify-between pt-3 border-t border-white/5">
                     <div className="flex items-center gap-2 text-xs">
-                      <span className="text-gray-600">{article.time}</span>
+                      <span className="text-white">{article.time}</span>
                       <span className="text-gray-700">•</span>
-                      <span className="text-gray-600">{article.readTime}</span>
+                      <span className="text-white">{article.readTime}</span>
                     </div>
                     <span className="flex items-center gap-1 text-xs font-semibold text-accent transition-colors hover:underline">
                       Read More

@@ -1,10 +1,9 @@
-import React, { useEffect, useState } from 'react';
-import { Outlet, useLocation, useOutletContext } from 'react-router';
+import React, { useEffect } from 'react';
+import { Outlet, useLocation, useOutletContext, useNavigate } from 'react-router';
 import { LiveMatch } from '@/app/data/sportsData';
 import Header from './Header';
 import Breadcrumb from './Breadcrumb';
 import TabNavigation from './TabNavigation';
-import FeaturedMatch from './FeaturedMatch';
 import Footer from './Footer';
 import BackToTop from './BackToTop';
 import { LiveTickerStrip, type LiveTickerMode } from '@/app/components/LiveTickerStrip';
@@ -76,8 +75,8 @@ export function shouldShowPageTicker(pathname: string) {
 }
 
 export interface MatchModalContextValue {
-  /** Open the layout-level match detail modal. */
-  onMatchClick: (match: LiveMatch) => void;
+  /** Open the detail route with the selected fixture as navigation state. */
+  onMatchClick: (match: LiveMatch, options?: { demo?: boolean }) => void;
 }
 
 /** Access the match modal trigger from any route (via Outlet context). */
@@ -87,10 +86,10 @@ export function useMatchModal() {
 
 /**
  * Layout shell: header, breadcrumb, tab nav, page content (Outlet),
- * footer, match modal.
+ * footer, and match-detail navigation.
  */
 const AppLayout: React.FC = () => {
-  const [selectedMatch, setSelectedMatch] = useState<LiveMatch | null>(null);
+  const navigate = useNavigate();
   const location = useLocation();
 
   // Per-route document meta (title, description, OG tags)
@@ -106,7 +105,11 @@ const AppLayout: React.FC = () => {
     window.scrollTo(0, 0);
   }, [location.pathname]);
 
-  const matchModalContext: MatchModalContextValue = { onMatchClick: setSelectedMatch };
+  const matchModalContext: MatchModalContextValue = {
+    onMatchClick: (match, options) => navigate(`/match/${encodeURIComponent(String(match.id))}`, {
+      state: { selectedMatch: match, demo: options?.demo ?? false },
+    }),
+  };
   const pageTickerMode = getPageTickerMode(location.pathname);
 
   return (
@@ -140,7 +143,6 @@ const AppLayout: React.FC = () => {
       <Footer />
       <BackToTop />
 
-      <FeaturedMatch match={selectedMatch} onClose={() => setSelectedMatch(null)} />
 
     </div>
   );

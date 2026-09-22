@@ -2,24 +2,25 @@ import { createBrowserRouter } from "react-router";
 import { lazy, Suspense } from "react";
 import AppLayout from "./components/sports/AppLayout";
 import { Dashboard } from "./pages/Dashboard";
-import NotFound from "./pages/NotFound";
 import { PageContainer } from "./components/ui/PageContainer";
-import { Settings } from "./pages/Settings";
-import { SubscriptionManagement } from "./pages/SubscriptionManagement";
-import { WebhookSimulator } from "./pages/WebhookSimulator";
-import TermsOfService from "./pages/TermsOfService";
-import PrivacyPolicy from "./pages/PrivacyPolicy";
-import CookiePolicy from "./pages/CookiePolicy";
-import AccessibilityStatement from "./pages/AccessibilityStatement";
-import HelpCenter from "./pages/HelpCenter";
-import About from "./pages/About";
-import Careers from "./pages/Careers";
-import Press from "./pages/Press";
-import Contact from "./pages/Contact";
-import Advertise from "./pages/Advertise";
-import Partners from "./pages/Partners";
-import SportsLandingPage from "./pages/SportsLandingPage";
-import SportsNewsPage from "./pages/SportsNewsPage";
+
+const NotFound = lazy(() => import("./pages/NotFound"));
+const Settings = lazy(() => import("./pages/Settings").then((m) => ({ default: m.Settings })));
+const SubscriptionManagement = lazy(() => import("./pages/SubscriptionManagement").then((m) => ({ default: m.SubscriptionManagement })));
+const WebhookSimulator = lazy(() => import("./pages/WebhookSimulator").then((m) => ({ default: m.WebhookSimulator })));
+const TermsOfService = lazy(() => import("./pages/TermsOfService"));
+const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
+const CookiePolicy = lazy(() => import("./pages/CookiePolicy"));
+const AccessibilityStatement = lazy(() => import("./pages/AccessibilityStatement"));
+const HelpCenter = lazy(() => import("./pages/HelpCenter"));
+const About = lazy(() => import("./pages/About"));
+const Careers = lazy(() => import("./pages/Careers"));
+const Press = lazy(() => import("./pages/Press"));
+const Contact = lazy(() => import("./pages/Contact"));
+const Advertise = lazy(() => import("./pages/Advertise"));
+const Partners = lazy(() => import("./pages/Partners"));
+const SportsLandingPage = lazy(() => import("./pages/SportsLandingPage"));
+const SportsNewsPage = lazy(() => import("./pages/SportsNewsPage"));
 
 /**
  * Single source of truth for routes. Every tab is a real URL:
@@ -35,8 +36,8 @@ import SportsNewsPage from "./pages/SportsNewsPage";
  *   /match/:id        → match detail
  *   /about, /careers, … → informational pages
  *
- * Heavy pages are code-split (React.lazy) so the initial bundle stays small:
- * Predictions, Results, Sure Bets, Leaderboard, Premium, Match detail.
+ * Secondary pages are code-split with React.lazy and loading boundaries.
+ * Keep the home dashboard eager for a fast initial render.
  */
 const PredictionsList = lazy(() => import("./pages/PredictionsList").then((m) => ({ default: m.PredictionsList })));
 const SlideResults = lazy(() => import("./components/SlideResults").then((m) => ({ default: m.SlideResults })));
@@ -130,7 +131,7 @@ export const router = createBrowserRouter([
         path: "settings",
         element: (
           <PageContainer>
-            <Settings />
+            <LazyPage><Settings /></LazyPage>
           </PageContainer>
         ),
       },
@@ -138,7 +139,7 @@ export const router = createBrowserRouter([
         path: "subscription",
         element: (
           <PageContainer>
-            <SubscriptionManagement />
+            <LazyPage><SubscriptionManagement /></LazyPage>
           </PageContainer>
         ),
       },
@@ -146,7 +147,7 @@ export const router = createBrowserRouter([
         path: "webhook",
         element: (
           <PageContainer>
-            <WebhookSimulator />
+            <LazyPage><WebhookSimulator /></LazyPage>
           </PageContainer>
         ),
       },
@@ -176,32 +177,31 @@ export const router = createBrowserRouter([
       },
       // Search-intent landing pages have stable URLs, useful copy, internal
       // links and a small data snapshot before the live feed loads.
-      { path: "football-live-scores", Component: SportsLandingPage },
-      { path: "premier-league-live-scores", Component: SportsLandingPage },
-      { path: "premier-league-table", Component: SportsLandingPage },
-      { path: "nba-scores", Component: SportsLandingPage },
-      { path: "mlb-scores", Component: SportsLandingPage },
-      { path: "tennis-scores", Component: SportsLandingPage },
-      { path: "nhl-scores", Component: SportsLandingPage },
-      { path: "nhl-scores", Component: SportsLandingPage },
-      { path: "nfl-scores", Component: SportsLandingPage },
-      { path: "sports-news", Component: SportsNewsPage },
+      { path: "football-live-scores", element: <LazyPage><SportsLandingPage /></LazyPage> },
+      { path: "premier-league-live-scores", element: <LazyPage><SportsLandingPage /></LazyPage> },
+      { path: "premier-league-table", element: <LazyPage><SportsLandingPage /></LazyPage> },
+      { path: "nba-scores", element: <LazyPage><SportsLandingPage /></LazyPage> },
+      { path: "mlb-scores", element: <LazyPage><SportsLandingPage /></LazyPage> },
+      { path: "tennis-scores", element: <LazyPage><SportsLandingPage /></LazyPage> },
+      { path: "nhl-scores", element: <LazyPage><SportsLandingPage /></LazyPage> },
+      { path: "nfl-scores", element: <LazyPage><SportsLandingPage /></LazyPage> },
+      { path: "sports-news", element: <LazyPage><SportsNewsPage /></LazyPage> },
       // Legacy aliases render the dashboard directly; useSportFilter picks
       // up the sport from these paths as well as from ?sport=.
       { path: "live-scores", Component: Dashboard },
       { path: "sport/:sport", Component: Dashboard },
-      { path: "terms", Component: TermsOfService },
-      { path: "privacy", Component: PrivacyPolicy },
-      { path: "cookies", Component: CookiePolicy },
-      { path: "accessibility", Component: AccessibilityStatement },
-      { path: "help", Component: HelpCenter },
-      { path: "about", Component: About },
-      { path: "careers", Component: Careers },
-      { path: "press", Component: Press },
-      { path: "contact", Component: Contact },
-      { path: "advertise", Component: Advertise },
-      { path: "partners", Component: Partners },
-      { path: "*", Component: NotFound },
+      { path: "terms", element: <LazyPage><TermsOfService /></LazyPage> },
+      { path: "privacy", element: <LazyPage><PrivacyPolicy /></LazyPage> },
+      { path: "cookies", element: <LazyPage><CookiePolicy /></LazyPage> },
+      { path: "accessibility", element: <LazyPage><AccessibilityStatement /></LazyPage> },
+      { path: "help", element: <LazyPage><HelpCenter /></LazyPage> },
+      { path: "about", element: <LazyPage><About /></LazyPage> },
+      { path: "careers", element: <LazyPage><Careers /></LazyPage> },
+      { path: "press", element: <LazyPage><Press /></LazyPage> },
+      { path: "contact", element: <LazyPage><Contact /></LazyPage> },
+      { path: "advertise", element: <LazyPage><Advertise /></LazyPage> },
+      { path: "partners", element: <LazyPage><Partners /></LazyPage> },
+      { path: "*", element: <LazyPage><NotFound /></LazyPage> },
     ],
   },
 ]);

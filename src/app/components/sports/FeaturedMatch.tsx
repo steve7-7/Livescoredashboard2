@@ -140,7 +140,7 @@ const FeaturedMatch: React.FC<FeaturedMatchProps> = ({ match, onClose }) => {
         <div className="flex items-center justify-between p-6 border-b border-white/5">
           <div className="flex items-center gap-3">
             {match.leagueLogo && (
-              <img
+              <img loading="lazy" decoding="async"
                 src={match.leagueLogo}
                 alt={match.league}
                 className="w-6 h-6 object-contain"
@@ -150,7 +150,7 @@ const FeaturedMatch: React.FC<FeaturedMatchProps> = ({ match, onClose }) => {
               />
             )}
             {match.countryLogo && (
-              <img
+              <img loading="lazy" decoding="async"
                 src={match.countryLogo}
                 alt="Country"
                 className="w-6 h-6 object-contain"
@@ -180,7 +180,7 @@ const FeaturedMatch: React.FC<FeaturedMatchProps> = ({ match, onClose }) => {
               <div className="flex-1 text-center">
                 {match.homeLogo ? (
                   <div className="w-20 h-20 mx-auto rounded-2xl flex items-center justify-center bg-white/5 border border-white/10 mb-3 shadow-lg overflow-hidden">
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={match.homeLogo}
                       alt={match.homeTeam}
                       className="w-16 h-16 object-contain"
@@ -209,7 +209,7 @@ const FeaturedMatch: React.FC<FeaturedMatchProps> = ({ match, onClose }) => {
               <div className="text-center">
                 <div className="flex items-center gap-2 mb-2">
                   <span className="text-5xl font-black text-white tabular-nums">{match.homeScore}</span>
-                  <span className="text-3xl text-gray-400 font-light">-</span>
+                  <span className="text-3xl text-white font-light">-</span>
                   <span className="text-5xl font-black text-white tabular-nums">{match.awayScore}</span>
                 </div>
                 {match.status === 'live' && (
@@ -224,7 +224,7 @@ const FeaturedMatch: React.FC<FeaturedMatchProps> = ({ match, onClose }) => {
               <div className="flex-1 text-center">
                 {match.awayLogo ? (
                   <div className="w-20 h-20 mx-auto rounded-2xl flex items-center justify-center bg-white/5 border border-white/10 mb-3 shadow-lg overflow-hidden">
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={match.awayLogo}
                       alt={match.awayTeam}
                       className="w-16 h-16 object-contain"
@@ -254,7 +254,7 @@ const FeaturedMatch: React.FC<FeaturedMatchProps> = ({ match, onClose }) => {
           {loading && (
             <div className="flex items-center justify-center py-8">
               <Loader2 className="w-6 h-6 text-accent animate-spin" />
-              <span className="ml-2 text-gray-400 text-sm">Loading match details...</span>
+              <span className="ml-2 text-white text-sm">Loading match details...</span>
             </div>
           )}
 
@@ -281,11 +281,11 @@ const FeaturedMatch: React.FC<FeaturedMatchProps> = ({ match, onClose }) => {
                   <div className="p-4 bg-white/5 rounded-lg">
                     <div className="flex items-center gap-2 mb-2">
                       <MapPin className="w-4 h-4 text-accent" />
-                      <span className="text-gray-400 text-xs uppercase font-semibold">Venue</span>
+                      <span className="text-white text-xs uppercase font-semibold">Venue</span>
                     </div>
                     <p className="text-white text-sm font-medium">{details.venue.name || 'Unknown'}</p>
                     {details.venue.city && (
-                      <p className="text-gray-300 text-xs mt-1">{details.venue.city}</p>
+                      <p className="text-white text-xs mt-1">{details.venue.city}</p>
                     )}
                   </div>
                 )}
@@ -294,7 +294,7 @@ const FeaturedMatch: React.FC<FeaturedMatchProps> = ({ match, onClose }) => {
                   <div className="p-4 bg-white/5 rounded-lg">
                     <div className="flex items-center gap-2 mb-2">
                       <User className="w-4 h-4 text-accent" />
-                      <span className="text-gray-400 text-xs uppercase font-semibold">Referee</span>
+                      <span className="text-white text-xs uppercase font-semibold">Referee</span>
                     </div>
                     <p className="text-white text-sm font-medium">{details.referee.name}</p>
                   </div>
@@ -304,7 +304,7 @@ const FeaturedMatch: React.FC<FeaturedMatchProps> = ({ match, onClose }) => {
                   <div className="p-4 bg-white/5 rounded-lg">
                     <div className="flex items-center gap-2 mb-2">
                       <Cloud className="w-4 h-4 text-accent" />
-                      <span className="text-gray-400 text-xs uppercase font-semibold">Weather</span>
+                      <span className="text-white text-xs uppercase font-semibold">Weather</span>
                     </div>
                     <p className="text-white text-sm font-medium">
                       {details.forecast.temperature}
@@ -319,19 +319,19 @@ const FeaturedMatch: React.FC<FeaturedMatchProps> = ({ match, onClose }) => {
                 <div className="p-4 bg-white/5 rounded-lg">
                   <div className="flex items-center gap-2 mb-3">
                     <TrendingUp className="w-4 h-4 text-accent" />
-                    <span className="text-gray-400 text-xs uppercase font-semibold">Match Predictions</span>
+                    <span className="text-white text-xs uppercase font-semibold">Match Predictions</span>
                   </div>
                   <div className="grid grid-cols-3 gap-3">
                     <div className="text-center">
-                      <p className="text-gray-400 text-xs mb-1">Home</p>
+                      <p className="text-white text-xs mb-1">Home</p>
                       <p className="text-white text-lg font-bold">{details.predictions.prematch[0].probabilities.home || 'N/A'}</p>
                     </div>
                     <div className="text-center">
-                      <p className="text-gray-400 text-xs mb-1">Draw</p>
+                      <p className="text-white text-xs mb-1">Draw</p>
                       <p className="text-white text-lg font-bold">{details.predictions.prematch[0].probabilities.draw || 'N/A'}</p>
                     </div>
                     <div className="text-center">
-                      <p className="text-gray-400 text-xs mb-1">Away</p>
+                      <p className="text-white text-xs mb-1">Away</p>
                       <p className="text-white text-lg font-bold">{details.predictions.prematch[0].probabilities.away || 'N/A'}</p>
                     </div>
                   </div>
@@ -343,7 +343,7 @@ const FeaturedMatch: React.FC<FeaturedMatchProps> = ({ match, onClose }) => {
                 <div className="p-4 bg-white/5 rounded-lg">
                   <div className="flex items-center gap-2 mb-3">
                     <Activity className="w-4 h-4 text-accent" />
-                    <span className="text-gray-400 text-xs uppercase font-semibold">Match Events</span>
+                    <span className="text-white text-xs uppercase font-semibold">Match Events</span>
                   </div>
                   <div className="space-y-2 max-h-64 overflow-y-auto">
                     {details.events.map((event, index) => (
@@ -352,7 +352,7 @@ const FeaturedMatch: React.FC<FeaturedMatchProps> = ({ match, onClose }) => {
                         <div className="flex-1">
                           <p className="text-white text-sm font-medium capitalize">{event.type}</p>
                           {event.player && (
-                            <p className="text-gray-400 text-xs mt-0.5">
+                            <p className="text-white text-xs mt-0.5">
                               {event.player}
                               {event.team?.name && ` (${event.team.name})`}
                             </p>
@@ -369,15 +369,15 @@ const FeaturedMatch: React.FC<FeaturedMatchProps> = ({ match, onClose }) => {
           {/* Basic Match Info (always visible) */}
           <div className="space-y-3 p-4 bg-white/5 rounded-lg mt-4">
             <div className="flex justify-between items-center">
-              <span className="text-gray-400 text-sm">Match Time</span>
+              <span className="text-white text-sm">Match Time</span>
               <span className="text-white font-semibold">{match.time}</span>
             </div>
             <div className="flex justify-between items-center">
-              <span className="text-gray-400 text-sm">Status</span>
+              <span className="text-white text-sm">Status</span>
               <span className="text-white font-semibold capitalize">{match.status}</span>
             </div>
             <div className="flex justify-between items-center">
-              <span className="text-gray-400 text-sm">Sport</span>
+              <span className="text-white text-sm">Sport</span>
               <span className="text-white font-semibold capitalize">{match.sport}</span>
             </div>
           </div>

@@ -107,7 +107,7 @@ const Footer: React.FC = () => {
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
             <div>
               <h3 className="font-display mb-1 text-2xl font-semibold uppercase tracking-wide text-foreground">Never Miss a Score</h3>
-              <p className="text-gray-400 text-sm">Get live score alerts and breaking sports news delivered to your inbox.</p>
+              <p className="text-white text-sm">Get live score alerts and breaking sports news delivered to your inbox.</p>
             </div>
             <form onSubmit={handleSubscribe} className="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
               <div className="relative">
@@ -116,7 +116,7 @@ const Footer: React.FC = () => {
                   placeholder="Enter your email"
                   value={email}
                   onChange={(e) => { setEmail(e.target.value); setEmailError(''); }}
-                  className={`w-full sm:w-64 px-4 py-3 bg-white/5 border rounded-xl text-sm text-white placeholder-gray-500 focus:outline-none transition-all ${
+                  className={`w-full sm:w-64 px-4 py-3 bg-white/5 border rounded-xl text-sm text-white placeholder-white/80 focus:outline-none transition-all ${
                     emailError ? 'border-red-500/50' : 'border-white/10 focus:border-accent/50'
                   }`}
                 />
@@ -157,7 +157,7 @@ const Footer: React.FC = () => {
                 Score<span className="text-accent">Hub</span>
               </span>
             </div>
-            <p className="text-gray-300 text-sm leading-relaxed mb-4">
+            <p className="text-white text-sm leading-relaxed mb-4">
               Your ultimate destination for live sports scores, stats, and breaking news.
             </p>
             {socialLinks.length > 0 && (
@@ -168,7 +168,7 @@ const Footer: React.FC = () => {
                     href={url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-9 h-9 rounded-lg bg-white/5 flex items-center justify-center text-gray-300 hover:text-white hover:bg-white/10 transition-all"
+                    className="w-9 h-9 rounded-lg bg-white/5 flex items-center justify-center text-white hover:text-white hover:bg-white/10 transition-all"
                     aria-label={label}
                   >
                     <Icon className="w-4 h-4" />
@@ -186,7 +186,7 @@ const Footer: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate('/matches')}
-                  className="text-gray-300 text-sm hover:text-accent transition-colors"
+                  className="text-white text-sm hover:text-accent transition-colors"
                 >
                   Match Center
                 </button>
@@ -195,7 +195,7 @@ const Footer: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate('/streams')}
-                  className="text-gray-300 text-sm hover:text-accent transition-colors"
+                  className="text-white text-sm hover:text-accent transition-colors"
                 >
                   Live Streams
                 </button>
@@ -205,7 +205,7 @@ const Footer: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => navigate(sportRoutes[link] || '/matches')}
-                    className="text-gray-300 text-sm hover:text-accent transition-colors"
+                    className="text-white text-sm hover:text-accent transition-colors"
                   >
                     {link}
                   </button>
@@ -223,7 +223,7 @@ const Footer: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => navigate(leagueRoutes[link] || '/matches')}
-                    className="text-gray-300 text-sm hover:text-accent transition-colors"
+                    className="text-white text-sm hover:text-accent transition-colors"
                   >
                     {link}
                   </button>
@@ -241,7 +241,7 @@ const Footer: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => navigate(item.href)}
-                    className="text-gray-300 text-sm hover:text-accent transition-colors"
+                    className="text-white text-sm hover:text-accent transition-colors"
                   >
                     {item.label}
                   </button>
@@ -259,7 +259,7 @@ const Footer: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => navigate(item.href)}
-                    className="text-gray-300 text-sm hover:text-accent transition-colors"
+                    className="text-white text-sm hover:text-accent transition-colors"
                   >
                     {item.label}
                   </button>
@@ -271,11 +271,11 @@ const Footer: React.FC = () => {
 
         {/* Bottom bar */}
         <div className="pt-8 border-t border-white/5 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p className="text-gray-400 text-xs">
+          <p className="text-white text-xs">
             &copy; 2026 ScoreHub. All rights reserved. Scores are provided for informational purposes only.
           </p>
           <div className="flex items-center gap-4">
-            <span className="text-gray-400 text-xs">Made with passion for sports fans worldwide</span>
+            <span className="text-white text-xs">Made with passion for sports fans worldwide</span>
           </div>
         </div>
       </div>

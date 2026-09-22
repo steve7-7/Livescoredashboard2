@@ -119,7 +119,7 @@ export function HighlightViewer({ match, onClose }: HighlightViewerProps) {
               <h3 className="text-xl font-semibold text-white mb-2">
                 Ready to Watch Highlights
               </h3>
-              <p className="text-slate-400 mb-4">
+              <p className="text-white mb-4">
                 Click below to load match highlights and key moments
               </p>
             </div>
@@ -136,7 +136,7 @@ export function HighlightViewer({ match, onClose }: HighlightViewerProps) {
         {loading && (
           <div className="flex flex-col items-center justify-center p-12 gap-4">
             <Loader2 className="w-12 h-12 text-accent animate-spin" />
-            <p className="text-slate-400">Loading highlights...</p>
+            <p className="text-white">Loading highlights...</p>
           </div>
         )}
 
@@ -149,7 +149,7 @@ export function HighlightViewer({ match, onClose }: HighlightViewerProps) {
               <h3 className="text-xl font-semibold text-white mb-2">
                 Highlights Unavailable
               </h3>
-              <p className="text-slate-400 mb-4">{error}</p>
+              <p className="text-white mb-4">{error}</p>
               <div className="bg-amber-900/20 border border-amber-700/30 rounded-lg p-3 mb-4">
                 <p className="text-sm text-amber-300">
                   Highlights may not be available yet. They're usually published shortly after the match ends.
@@ -159,7 +159,7 @@ export function HighlightViewer({ match, onClose }: HighlightViewerProps) {
             <Button
               onClick={fetchHighlights}
               variant="outline"
-              className="border-slate-600 text-slate-300 hover:bg-slate-700"
+              className="border-slate-600 text-white hover:bg-slate-700"
             >
               Try Again
             </Button>
@@ -170,7 +170,7 @@ export function HighlightViewer({ match, onClose }: HighlightViewerProps) {
           <div className="p-6">
             <div className="mb-4">
               <h3 className="text-lg font-semibold text-white mb-2">Available Highlights</h3>
-              <p className="text-sm text-slate-400">Select a highlight to watch</p>
+              <p className="text-sm text-white">Select a highlight to watch</p>
             </div>
 
             {/* Display highlights data */}
@@ -201,7 +201,7 @@ export function HighlightViewer({ match, onClose }: HighlightViewerProps) {
 
             {/* Show raw API response for debugging */}
             <div className="mt-6 bg-slate-800 rounded-lg p-4">
-              <p className="text-xs text-slate-400 mb-2">API Response:</p>
+              <p className="text-xs text-white mb-2">API Response:</p>
               <pre className="text-xs text-accent overflow-auto max-h-40">
                 {JSON.stringify(highlights, null, 2)}
               </pre>
@@ -215,7 +215,7 @@ export function HighlightViewer({ match, onClose }: HighlightViewerProps) {
               onClick={() => setSelectedHighlight(null)}
               variant="ghost"
               size="sm"
-              className="mb-4 text-slate-400 hover:text-white"
+              className="mb-4 text-white hover:text-white"
             >
               ← Back to list
             </Button>
@@ -225,7 +225,7 @@ export function HighlightViewer({ match, onClose }: HighlightViewerProps) {
                 <div className="text-center">
                   <Film className="w-16 h-16 text-white/60 mb-4 mx-auto" />
                   <p className="text-white mb-2">Video Player</p>
-                  <p className="text-sm text-slate-400">{selectedHighlight.title}</p>
+                  <p className="text-sm text-white">{selectedHighlight.title}</p>
                 </div>
               </div>
             </div>
@@ -239,12 +239,12 @@ export function HighlightViewer({ match, onClose }: HighlightViewerProps) {
       <div className="p-4 bg-slate-800/50 border-t border-slate-700">
         <div className="flex items-center justify-between text-sm">
           <div className="flex items-center gap-4">
-            <div className="text-slate-400">Final Score</div>
+            <div className="text-white">Final Score</div>
             <div className="text-2xl font-bold text-white">
               {match.homeScore} - {match.awayScore}
             </div>
           </div>
-          <div className="text-slate-400">
+          <div className="text-white">
             {match.time}
           </div>
         </div>
@@ -290,7 +290,7 @@ function HighlightCard({ title, duration, views, thumbnail, onClick }: Highlight
           <h4 className="text-white font-semibold mb-1 group-hover:text-accent transition-colors">
             {title}
           </h4>
-          <div className="flex items-center gap-3 text-xs text-slate-400">
+          <div className="flex items-center gap-3 text-xs text-white">
             <span className="flex items-center gap-1">
               <Eye className="w-3 h-3" />
               {views} views
@@ -303,7 +303,7 @@ function HighlightCard({ title, duration, views, thumbnail, onClick }: Highlight
         </div>
 
         {/* Play Icon */}
-        <div className="text-slate-400 group-hover:text-accent transition-colors">
+        <div className="text-white group-hover:text-accent transition-colors">
           <Play className="w-6 h-6" />
         </div>
       </div>

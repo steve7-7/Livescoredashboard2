@@ -151,7 +151,7 @@ export function ApiStatus() {
           className="p-2 rounded-lg hover:bg-slate-700 transition-colors"
           title="Refresh status"
         >
-          <RefreshCw className="w-4 h-4 text-slate-400" />
+          <RefreshCw className="w-4 h-4 text-white" />
         </button>
       </div>
 
@@ -159,7 +159,7 @@ export function ApiStatus() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             {getStatusIcon(status.backend)}
-            <span className="text-sm text-slate-300">Backend Server</span>
+            <span className="text-sm text-white">Backend Server</span>
           </div>
           {getStatusBadge(status.backend)}
         </div>
@@ -167,7 +167,7 @@ export function ApiStatus() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             {getStatusIcon(status.apiKey)}
-            <span className="text-sm text-slate-300">RapidAPI Key</span>
+            <span className="text-sm text-white">RapidAPI Key</span>
           </div>
           {getStatusBadge(status.apiKey)}
         </div>
@@ -175,7 +175,7 @@ export function ApiStatus() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             {getStatusIcon(status.liveData)}
-            <span className="text-sm text-slate-300">Live Data Feed</span>
+            <span className="text-sm text-white">Live Data Feed</span>
           </div>
           {getStatusBadge(status.liveData)}
         </div>
@@ -183,7 +183,7 @@ export function ApiStatus() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             {getStatusIcon(status.streamApi)}
-            <span className="text-sm text-slate-300">Stream API</span>
+            <span className="text-sm text-white">Stream API</span>
           </div>
           {getStatusBadge(status.streamApi)}
         </div>
@@ -191,7 +191,7 @@ export function ApiStatus() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             {getStatusIcon(status.highlightsApi)}
-            <span className="text-sm text-slate-300">Highlights API</span>
+            <span className="text-sm text-white">Highlights API</span>
           </div>
           {getStatusBadge(status.highlightsApi)}
         </div>
@@ -199,8 +199,8 @@ export function ApiStatus() {
 
       {status.details && (
         <div className="mt-4 p-3 bg-slate-900/50 rounded-lg">
-          <p className="text-xs text-slate-400 mb-1">Debug Info:</p>
-          <pre className="text-xs text-slate-300 overflow-auto">
+          <p className="text-xs text-white mb-1">Debug Info:</p>
+          <pre className="text-xs text-white overflow-auto">
             {JSON.stringify(status.details, null, 2)}
           </pre>
         </div>
