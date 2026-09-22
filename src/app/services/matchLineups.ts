@@ -6,9 +6,8 @@
 // defensively: unknown layouts resolve to `null` (the UI renders an honest
 // "not published yet" state) instead of crashing.
 //
-// Quota note: successful payloads are cached for the session — published
-// lineups don't change. Misses are NOT cached, so a revisit can pick up
-// lineups published after the first look.
+// Cache successes and misses briefly. Explicit refresh bypasses the cache
+// so late publications and lineup corrections can be picked up.
 
 import { projectId, publicAnonKey } from '/utils/supabase/info';
 import { normalizeTeamName } from './espnTeams';
@@ -33,7 +32,7 @@ export interface MatchLineups {
   away: TeamLineup;
 }
 
-const lineupsCache = new Map<string, MatchLineups>();
+const lineupsCache = new Map<string, { data: MatchLineups; ts: number }>();
 // Misses are cached briefly: lineups publish ~1h before kickoff, so retrying
 // every few minutes picks them up without burning provider quota per visit.
 const missCache = new Map<string, number>();
@@ -138,12 +137,13 @@ function parseSide(raw: unknown): TeamLineup | null {
 export async function fetchMatchLineups(
   matchId: string | number,
   names?: { homeName?: string; awayName?: string },
+  options: { force?: boolean } = {},
 ): Promise<MatchLineups | null> {
   const key = String(matchId);
   const cached = lineupsCache.get(key);
-  if (cached) return cached;
+  if (!options.force && cached && Date.now() - cached.ts < MISS_TTL_MS) return cached.data;
   const missedAt = missCache.get(key);
-  if (missedAt != null && Date.now() - missedAt < MISS_TTL_MS) return null;
+  if (!options.force && missedAt != null && Date.now() - missedAt < MISS_TTL_MS) return null;
 
   try {
     const res = await fetch(`${LINEUPS_URL}/${encodeURIComponent(key)}`, {
@@ -191,7 +191,8 @@ export async function fetchMatchLineups(
       away = { teamName: names?.awayName ?? '', starters: [], substitutes: [] };
     }
     const result = { home, away };
-    lineupsCache.set(key, result);
+    lineupsCache.set(key, { data: result, ts: Date.now() });
+    missCache.delete(key);
     return result;
   } catch {
     missCache.set(key, Date.now());

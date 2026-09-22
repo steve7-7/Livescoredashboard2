@@ -237,9 +237,10 @@ export function MatchCentrePage() {
             summaryState={data.summaryState}
             edgeStats={data.edgeStats}
             edgeStatsState={data.edgeStatsState}
+            disabled={demo}
           />
         )}
-        {tab === 'lineups' && <MatchLineupsPanel match={match} disabled={demo} />}
+        {tab === 'lineups' && <MatchLineupsPanel match={match} disabled={demo} summary={data.summary} summaryState={data.summaryState} onRefreshSummary={data.refreshSummary} />}
         {tab === 'form' && (
           <MatchFormPanel
             match={match}

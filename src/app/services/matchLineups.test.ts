@@ -75,6 +75,24 @@ describe('fetchMatchLineups', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it('bypasses a cached miss when explicitly refreshed', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(json({ lineups: [] }))
+      .mockResolvedValueOnce(json({ lineups: [side('Arsenal', '4-3-3'), side('Chelsea', '4-4-2')] }));
+    vi.stubGlobal('fetch', fetchMock);
+    expect(await fetchMatchLineups(782, names)).toBeNull();
+    expect((await fetchMatchLineups(782, names, { force: true }))?.home.formation).toBe('4-3-3');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('refreshes published lineups so late corrections are not cached forever', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(json({ lineups: [side('Arsenal', '4-3-3')] }))
+      .mockResolvedValueOnce(json({ lineups: [side('Arsenal', '4-4-2')] }));
+    vi.stubGlobal('fetch', fetchMock);
+    expect((await fetchMatchLineups(783, names))?.home.formation).toBe('4-3-3');
+    expect((await fetchMatchLineups(783, names, { force: true }))?.home.formation).toBe('4-4-2');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it('resolves null on HTTP failure without throwing', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('x', { status: 500 })));
     expect(await fetchMatchLineups(781, names)).toBeNull();
