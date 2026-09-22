@@ -26,11 +26,40 @@ interface LeagueRule {
 
 const LEAGUE_RULES: LeagueRule[] = [
   // Continental / international first (they share words with domestic leagues).
+  // AFC/CAF/CONCACAF "Champions" variants must beat the generic UEFA
+  // "champions league" rule below, or they'd all badge as Europe.
+  { match: /afc champions/i, country: 'Asia', codes: [] },
+  { match: /caf champions|caf confederation/i, country: 'Africa', codes: [] },
+  { match: /concacaf/i, country: 'North & Central America', codes: [] },
   { match: /champions league|\bucl\b/i, country: 'Europe', codes: ['eu'] },
   { match: /europa league|\buel\b/i, country: 'Europe', codes: ['eu'] },
   { match: /conference league/i, country: 'Europe', codes: ['eu'] },
-  { match: /libertadores|sudamericana/i, country: 'South America', codes: [] },
+  { match: /concacaf nations league/i, country: 'North & Central America', codes: [] },
+  { match: /nations league|uefa super cup|euro(pean championship)?( qualif)?/i, country: 'Europe', codes: ['eu'] },
+  { match: /libertadores|sudamericana|copa américa|copa america/i, country: 'South America', codes: [] },
+  { match: /africa(n)? cup of nations|\bafcon\b/i, country: 'Africa', codes: [] },
+  { match: /asian cup/i, country: 'Asia', codes: [] },
+  { match: /leagues cup/i, country: 'North & Central America', codes: [] },
+  { match: /gold cup/i, country: 'North & Central America', codes: [] },
+  { match: /friendly|friendlies|club world cup/i, country: 'International', codes: [] },
   { match: /world cup/i, country: 'International', codes: [] },
+
+  // National cups — before their parent leagues. Scottish cups before the
+  // English "league cup" they share words with; Supercopa MX before Spain's
+  // Supercopa.
+  { match: /scottish cup|scottish league cup|\bcis cup\b/i, country: 'Scotland', codes: ['gb-sct'] },
+  { match: /supercopa (mex|mx)/i, country: 'Mexico', codes: ['mx'] },
+  { match: /fa cup|community shield|carabao|efl cup|league cup/i, country: 'England', codes: ['gb-eng'] },
+  { match: /copa del rey|supercopa de espa|supercopa espa/i, country: 'Spain', codes: ['es'] },
+  { match: /dfb[ -]?pokal|german super(supercup| cup)/i, country: 'Germany', codes: ['de'] },
+  { match: /coppa italia|supercoppa/i, country: 'Italy', codes: ['it'] },
+  { match: /coupe de france|trophée des champions|trophee des champions/i, country: 'France', codes: ['fr'] },
+  { match: /taça de portugal|taca de portugal/i, country: 'Portugal', codes: ['pt'] },
+  { match: /knvb (beker|cup)|dutch cup/i, country: 'Netherlands', codes: ['nl'] },
+  { match: /copa do brasil/i, country: 'Brazil', codes: ['br'] },
+  { match: /copa argentina/i, country: 'Argentina', codes: ['ar'] },
+  { match: /open cup/i, country: 'USA', codes: ['us'] },
+  { match: /king'?s cup/i, country: 'Saudi Arabia', codes: ['sa'] },
 
   // England (before anything matching "premier"/"league").
   { match: /premier league|\bepl\b/i, country: 'England', codes: ['gb-eng'] },
@@ -53,8 +82,15 @@ const LEAGUE_RULES: LeagueRule[] = [
   { match: /greek/i, country: 'Greece', codes: ['gr'] },
   { match: /eliteserien|norwegian/i, country: 'Norway', codes: ['no'] },
 
+  { match: /swedish|allsvenskan/i, country: 'Sweden', codes: ['se'] },
+  { match: /cypriot/i, country: 'Cyprus', codes: ['cy'] },
+  { match: /russian/i, country: 'Russia', codes: ['ru'] },
+  { match: /league of ireland|irish premier/i, country: 'Ireland', codes: ['ie'] },
+  { match: /eerste divisie/i, country: 'Netherlands', codes: ['nl'] },
+
   // Americas.
-  { match: /major league soccer|\bmls\b/i, country: 'USA', codes: ['us'] },
+  { match: /major league soccer|\bmls\b|\busl\b|nwsl/i, country: 'USA', codes: ['us'] },
+  { match: /liga de expansión|liga de expansion/i, country: 'Mexico', codes: ['mx'] },
   { match: /liga mx/i, country: 'Mexico', codes: ['mx'] },
   { match: /brasileir|campeonato brasileiro/i, country: 'Brazil', codes: ['br'] },
   { match: /argentine|liga profesional/i, country: 'Argentina', codes: ['ar'] },
@@ -72,6 +108,12 @@ const LEAGUE_RULES: LeagueRule[] = [
   { match: /south african/i, country: 'South Africa', codes: ['za'] },
   { match: /saudi/i, country: 'Saudi Arabia', codes: ['sa'] },
   { match: /chinese/i, country: 'China', codes: ['cn'] },
+  { match: /indian super/i, country: 'India', codes: ['in'] },
+  { match: /thai/i, country: 'Thailand', codes: ['th'] },
+  { match: /malaysian/i, country: 'Malaysia', codes: ['my'] },
+  { match: /singapore/i, country: 'Singapore', codes: ['sg'] },
+  { match: /bolivian/i, country: 'Bolivia', codes: ['bo'] },
+  { match: /indonesian/i, country: 'Indonesia', codes: ['id'] },
 
   // North American leagues.
   { match: /\bwnba\b/i, country: 'USA', codes: ['us'] },

@@ -10,8 +10,10 @@
 // sits FIRST in the ScoreSimulator/useMatches chains and the edge feeds are
 // the backup, not the other way round.
 //
-// Coverage: 43 soccer leagues plus the NFL, NCAA football, NBA, WNBA, NCAA
-// basketball, MLB and NHL (50 scoreboards). ESPN's
+// Coverage: 95 soccer competitions — domestic leagues, national cups,
+// continental tournaments and FIFA/UEFA/CAF/CONCACAF/CONMEBOL/AFC events —
+// plus the NFL, NCAA football, NBA, WNBA, NCAA basketball, MLB and NHL (102
+// scoreboards). ESPN's
 // public site API has no tennis scoreboard, so tennis views keep flowing
 // through the legacy chain (the hooks skip ESPN when the active filter is
 // tennis-only).
@@ -86,6 +88,73 @@ export const ESPN_MATCH_LEAGUES: EspnMatchLeague[] = [
   { slug: 'soccer/eng.w.1', sport: 'soccer', label: "Women's Super League" },
   { slug: 'soccer/conmebol.libertadores', sport: 'soccer', label: 'Copa Libertadores' },
   { slug: 'soccer/conmebol.sudamericana', sport: 'soccer', label: 'Copa Sudamericana' },
+
+  // ── National cups & super cups ──────────────────────────────────────────
+  // Single-match slates: off-season boards answer empty and contribute no
+  // rows (per-league failure sets `hasData:false`), so they cost nothing when
+  // dormant and appear automatically when silverware is at stake.
+  { slug: 'soccer/eng.fa', sport: 'soccer', label: 'FA Cup' },
+  { slug: 'soccer/eng.league_cup', sport: 'soccer', label: 'EFL Cup' },
+  { slug: 'soccer/eng.charity', sport: 'soccer', label: 'Community Shield' },
+  { slug: 'soccer/esp.copa_del_rey', sport: 'soccer', label: 'Copa del Rey' },
+  { slug: 'soccer/esp.super_cup', sport: 'soccer', label: 'Supercopa de España' },
+  { slug: 'soccer/ger.dfb_pokal', sport: 'soccer', label: 'DFB-Pokal' },
+  { slug: 'soccer/ita.coppa_italia', sport: 'soccer', label: 'Coppa Italia' },
+  { slug: 'soccer/fra.coupe_de_france', sport: 'soccer', label: 'Coupe de France' },
+  { slug: 'soccer/por.taca.portugal', sport: 'soccer', label: 'Taça de Portugal' },
+  { slug: 'soccer/ned.cup', sport: 'soccer', label: 'KNVB Beker' },
+  { slug: 'soccer/bra.copa_do_brazil', sport: 'soccer', label: 'Copa do Brasil' },
+  { slug: 'soccer/arg.copa', sport: 'soccer', label: 'Copa Argentina' },
+  { slug: 'soccer/usa.open', sport: 'soccer', label: 'U.S. Open Cup' },
+  { slug: 'soccer/ksa.kings.cup', sport: 'soccer', label: "King's Cup" },
+  { slug: 'soccer/mex.supercopa', sport: 'soccer', label: 'Supercopa MX' },
+  { slug: 'soccer/ger.super_cup', sport: 'soccer', label: 'German Supercup' },
+  { slug: 'soccer/ita.super_cup', sport: 'soccer', label: 'Supercoppa Italiana' },
+  { slug: 'soccer/fra.super_cup', sport: 'soccer', label: 'Trophée des Champions' },
+
+  // ── Second tiers & growth leagues ────────────────────────────────────────
+  { slug: 'soccer/bra.2', sport: 'soccer', label: 'Brasileirão Série B' },
+  { slug: 'soccer/ned.2', sport: 'soccer', label: 'Dutch Eerste Divisie' },
+  { slug: 'soccer/eng.5', sport: 'soccer', label: 'English National League' },
+  { slug: 'soccer/bol.1', sport: 'soccer', label: 'Bolivian Liga Profesional' },
+  { slug: 'soccer/irl.1', sport: 'soccer', label: 'League of Ireland Premier' },
+  { slug: 'soccer/cyp.1', sport: 'soccer', label: 'Cypriot First Division' },
+  { slug: 'soccer/rus.1', sport: 'soccer', label: 'Russian Premier League' },
+  { slug: 'soccer/ind.1', sport: 'soccer', label: 'Indian Super League' },
+  { slug: 'soccer/tha.1', sport: 'soccer', label: 'Thai League 1' },
+  { slug: 'soccer/mys.1', sport: 'soccer', label: 'Malaysian Super League' },
+  { slug: 'soccer/sgp.1', sport: 'soccer', label: 'Singapore Premier League' },
+  { slug: 'soccer/usa.nwsl', sport: 'soccer', label: 'NWSL' },
+  { slug: 'soccer/mex.2', sport: 'soccer', label: 'Liga de Expansión MX' },
+
+  // ── Continental club tournaments (UEFA cups + CONMEBOL cups already sit at
+  //    the top of this list) ────────────────────────────────────────────────
+  { slug: 'soccer/afc.champions', sport: 'soccer', label: 'AFC Champions League Elite' },
+  { slug: 'soccer/afc.cup', sport: 'soccer', label: 'AFC Champions League Two' },
+  { slug: 'soccer/concacaf.champions', sport: 'soccer', label: 'CONCACAF Champions Cup' },
+  { slug: 'soccer/caf.champions', sport: 'soccer', label: 'CAF Champions League' },
+  { slug: 'soccer/caf.confed', sport: 'soccer', label: 'CAF Confederation Cup' },
+  { slug: 'soccer/concacaf.leagues.cup', sport: 'soccer', label: 'Leagues Cup' },
+
+  // ── International tournaments & qualifiers ────────────────────────────────
+  // Off-season boards are empty slates — they appear only when games are
+  // scheduled or played (World Cup, Club World Cup, qualifying windows).
+  { slug: 'soccer/fifa.world', sport: 'soccer', label: 'FIFA World Cup' },
+  { slug: 'soccer/fifa.wwc', sport: 'soccer', label: 'FIFA Women\'s World Cup' },
+  { slug: 'soccer/fifa.cwc', sport: 'soccer', label: 'FIFA Club World Cup' },
+  { slug: 'soccer/fifa.worldq', sport: 'soccer', label: 'World Cup Qualifying' },
+  { slug: 'soccer/fifa.friendly', sport: 'soccer', label: 'International Friendlies' },
+  { slug: 'soccer/club.friendly', sport: 'soccer', label: 'Club Friendlies' },
+  { slug: 'soccer/uefa.nations', sport: 'soccer', label: 'UEFA Nations League' },
+  { slug: 'soccer/uefa.super_cup', sport: 'soccer', label: 'UEFA Super Cup' },
+  { slug: 'soccer/uefa.wchampions', sport: 'soccer', label: "UEFA Women's Champions League" },
+  { slug: 'soccer/uefa.euro', sport: 'soccer', label: 'UEFA European Championship' },
+  { slug: 'soccer/conmebol.america', sport: 'soccer', label: 'Copa América' },
+  { slug: 'soccer/concacaf.gold', sport: 'soccer', label: 'CONCACAF Gold Cup' },
+  { slug: 'soccer/caf.nations', sport: 'soccer', label: 'Africa Cup of Nations' },
+  { slug: 'soccer/afc.asian.cup', sport: 'soccer', label: 'AFC Asian Cup' },
+  { slug: 'soccer/usa.usl.1', sport: 'soccer', label: 'USL Championship' },
+
   { slug: 'basketball/nba', sport: 'basketball', label: 'NBA' },
   { slug: 'basketball/wnba', sport: 'basketball', label: 'WNBA' },
   // Off-season until Nov 2026: contributes no rows until tip-off, then

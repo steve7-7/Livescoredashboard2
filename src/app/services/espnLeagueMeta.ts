@@ -157,6 +157,7 @@ const SLUG_RULES: SlugRule[] = [
   //    generic "bundesliga" — aut.1, because aus.1 is the Australian
   //    A-League Men.
   { match: /dfb[ -]?pokal|deutscher pokal|german cup/i, ref: { sportPath: 'soccer', slug: 'ger.dfb_pokal', label: 'DFB-Pokal' } },
+  { match: /german super(supercup| cup)|dfl[- ]supercup/i, ref: { sportPath: 'soccer', slug: 'ger.super_cup', label: 'German Supercup' } },
   { match: /2\.?\s*bundesliga|bundesliga 2|bundesliga ii|zweite bundesliga/i, ref: { sportPath: 'soccer', slug: 'ger.2', label: '2. Bundesliga' } },
   { match: /austrian bundesliga|austria bundesliga/i, ref: { sportPath: 'soccer', slug: 'aut.1', label: 'Austrian Bundesliga' } },
   { match: /bundesliga/i, ref: { sportPath: 'soccer', slug: 'ger.1', label: 'Bundesliga' } },
@@ -169,6 +170,7 @@ const SLUG_RULES: SlugRule[] = [
 
   // ── France: cup and Ligue 2 before Ligue 1.
   { match: /coupe de france|french cup/i, ref: { sportPath: 'soccer', slug: 'fra.coupe_de_france', label: 'Coupe de France' } },
+  { match: /trophée des champions|trophee des champions|french super cup/i, ref: { sportPath: 'soccer', slug: 'fra.super_cup', label: 'Trophée des Champions' } },
   { match: /ligue 2/i, ref: { sportPath: 'soccer', slug: 'fra.2', label: 'Ligue 2' } },
   { match: /ligue 1|league 1 france|french ligue/i, ref: { sportPath: 'soccer', slug: 'fra.1', label: 'Ligue 1' } },
 
@@ -194,6 +196,7 @@ const SLUG_RULES: SlugRule[] = [
   { match: /supercopa (mex|mx)/i, ref: { sportPath: 'soccer', slug: 'mex.supercopa', label: 'Supercopa MX' } },
   { match: /liga mx|\bligamx\b/i, ref: { sportPath: 'soccer', slug: 'mex.1', label: 'Liga MX' } },
   { match: /us open cup|u\.s\. open|\bopen cup\b/i, ref: { sportPath: 'soccer', slug: 'usa.open', label: 'U.S. Open Cup' } },
+  { match: /usl championship|\busl\b|us league championship/i, ref: { sportPath: 'soccer', slug: 'usa.usl.1', label: 'USL Championship' } },
   { match: /nwsl|national women's soccer/i, ref: { sportPath: 'soccer', slug: 'usa.nwsl', label: 'NWSL' } },
   { match: /major league soccer|\bmls\b/i, ref: { sportPath: 'soccer', slug: 'usa.1', label: 'MLS' } },
 

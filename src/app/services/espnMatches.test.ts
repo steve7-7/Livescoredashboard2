@@ -261,7 +261,7 @@ describe('fetchEspnMatches', () => {
   it('covers every app sport except tennis', () => {
     const sports = new Set(ESPN_MATCH_LEAGUES.map((l) => l.sport));
     expect(sports).toEqual(new Set(['soccer', 'basketball', 'football', 'baseball', 'hockey']));
-    expect(ESPN_MATCH_LEAGUES.length).toBe(50);
+    expect(ESPN_MATCH_LEAGUES.length).toBe(102);
   });
 
   it('includes the expanded league set', () => {
@@ -302,6 +302,61 @@ describe('fetchEspnMatches', () => {
       'soccer/conmebol.sudamericana',
       'football/college-football',
       'basketball/mens-college-basketball',
+      // Cups
+      'soccer/eng.fa',
+      'soccer/eng.league_cup',
+      'soccer/eng.charity',
+      'soccer/esp.copa_del_rey',
+      'soccer/esp.super_cup',
+      'soccer/ger.dfb_pokal',
+      'soccer/ita.coppa_italia',
+      'soccer/fra.coupe_de_france',
+      'soccer/por.taca.portugal',
+      'soccer/ned.cup',
+      'soccer/bra.copa_do_brazil',
+      'soccer/arg.copa',
+      'soccer/usa.open',
+      'soccer/ksa.kings.cup',
+      'soccer/mex.supercopa',
+      'soccer/ger.super_cup',
+      'soccer/ita.super_cup',
+      'soccer/fra.super_cup',
+      // Lower tiers & growth leagues
+      'soccer/bra.2',
+      'soccer/ned.2',
+      'soccer/eng.5',
+      'soccer/bol.1',
+      'soccer/irl.1',
+      'soccer/cyp.1',
+      'soccer/rus.1',
+      'soccer/ind.1',
+      'soccer/tha.1',
+      'soccer/mys.1',
+      'soccer/sgp.1',
+      'soccer/usa.nwsl',
+      'soccer/mex.2',
+      'soccer/usa.usl.1',
+      // Continental & international
+      'soccer/afc.champions',
+      'soccer/afc.cup',
+      'soccer/concacaf.champions',
+      'soccer/caf.champions',
+      'soccer/caf.confed',
+      'soccer/concacaf.leagues.cup',
+      'soccer/fifa.world',
+      'soccer/fifa.wwc',
+      'soccer/fifa.cwc',
+      'soccer/fifa.worldq',
+      'soccer/fifa.friendly',
+      'soccer/club.friendly',
+      'soccer/uefa.nations',
+      'soccer/uefa.super_cup',
+      'soccer/uefa.wchampions',
+      'soccer/uefa.euro',
+      'soccer/conmebol.america',
+      'soccer/concacaf.gold',
+      'soccer/caf.nations',
+      'soccer/afc.asian.cup',
     ]) {
       expect(slugs.has(slug)).toBe(true);
     }

@@ -28,6 +28,17 @@ export const SCORER_LEAGUES: EspnLeagueRef[] = [
   { sportPath: 'soccer', slug: 'ger.1', label: 'Bundesliga' },
   { sportPath: 'soccer', slug: 'ita.1', label: 'Serie A' },
   { sportPath: 'soccer', slug: 'fra.1', label: 'Ligue 1' },
+  { sportPath: 'soccer', slug: 'eng.2', label: 'Championship' },
+  { sportPath: 'soccer', slug: 'ned.1', label: 'Eredivisie' },
+  { sportPath: 'soccer', slug: 'por.1', label: 'Primeira Liga' },
+  { sportPath: 'soccer', slug: 'bel.1', label: 'Belgian Pro League' },
+  { sportPath: 'soccer', slug: 'tur.1', label: 'Süper Lig' },
+  { sportPath: 'soccer', slug: 'sco.1', label: 'Scottish Premiership' },
+  { sportPath: 'soccer', slug: 'bra.1', label: 'Brasileirão' },
+  { sportPath: 'soccer', slug: 'arg.1', label: 'Liga Profesional' },
+  { sportPath: 'soccer', slug: 'jpn.1', label: 'J.League' },
+  { sportPath: 'soccer', slug: 'ksa.1', label: 'Saudi Pro League' },
+  { sportPath: 'soccer', slug: 'mex.1', label: 'Liga MX' },
 ];
 
 function text(value: unknown): string {
