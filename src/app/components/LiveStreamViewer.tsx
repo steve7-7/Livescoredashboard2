@@ -101,7 +101,7 @@ export function LiveStreamViewer({ match, onClose }: LiveStreamViewerProps) {
         {loading && (
           <div className="flex aspect-video flex-col items-center justify-center gap-4 p-12">
             <Loader2 className="h-12 w-12 animate-spin text-accent" />
-            <p className="text-slate-400">Tuning in to the broadcast…</p>
+            <p className="text-white">Tuning in to the broadcast…</p>
           </div>
         )}
 
@@ -144,12 +144,12 @@ export function LiveStreamViewer({ match, onClose }: LiveStreamViewerProps) {
       <div className="border-t border-slate-700 bg-slate-800/50 p-4">
         <div className="flex items-center justify-between text-sm">
           <div className="flex items-center gap-4">
-            <div className="text-slate-400">Score</div>
+            <div className="text-white">Score</div>
             <div className="text-2xl font-bold text-white">
               {match.homeScore} - {match.awayScore}
             </div>
           </div>
-          <div className="text-slate-400">{match.time}</div>
+          <div className="text-white">{match.time}</div>
         </div>
       </div>
     </Card>
@@ -208,7 +208,7 @@ function StreamUnavailablePreview({
             <Tv className="h-3 w-3" />
             OFF-AIR PREVIEW
           </Badge>
-          <Badge className="bg-slate-900/70 text-slate-300 ring-1 ring-white/10 backdrop-blur">
+          <Badge className="bg-slate-900/70 text-white ring-1 ring-white/10 backdrop-blur">
             {match.league}
           </Badge>
         </div>
@@ -226,7 +226,7 @@ function StreamUnavailablePreview({
                 <span className="font-display text-4xl font-black tabular-nums text-white sm:text-5xl">
                   {match.homeScore}
                 </span>
-                <span className="text-2xl font-light text-slate-400">:</span>
+                <span className="text-2xl font-light text-white">:</span>
                 <span className="font-display text-4xl font-black tabular-nums text-white sm:text-5xl">
                   {match.awayScore}
                 </span>
@@ -253,8 +253,8 @@ function StreamUnavailablePreview({
               )}
             </div>
             <h3 className="text-lg font-bold text-white sm:text-xl">Stream not live yet</h3>
-            <p className="mt-1 text-sm text-slate-400 sm:text-base">{error}</p>
-            <p className="mt-2 hidden text-xs text-slate-400 sm:block">
+            <p className="mt-1 text-sm text-white sm:text-base">{error}</p>
+            <p className="mt-2 hidden text-xs text-white sm:block">
               Providers typically publish HLS links 5–15 minutes before kick-off. You can still
               preview the player experience below.
             </p>

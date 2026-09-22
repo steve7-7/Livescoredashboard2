@@ -70,15 +70,15 @@ const Careers: React.FC = () => {
           <div className="grid md:grid-cols-3 gap-6">
             <div className="bg-white/5 border border-white/10 rounded-lg p-6">
               <h3 className="text-lg font-semibold text-white mb-2">Passionate Team</h3>
-              <p className="text-gray-400 text-sm">Work with people who love sports and technology.</p>
+              <p className="text-white text-sm">Work with people who love sports and technology.</p>
             </div>
             <div className="bg-white/5 border border-white/10 rounded-lg p-6">
               <h3 className="text-lg font-semibold text-white mb-2">Growth Opportunities</h3>
-              <p className="text-gray-400 text-sm">Learn and grow with a fast-growing startup.</p>
+              <p className="text-white text-sm">Learn and grow with a fast-growing startup.</p>
             </div>
             <div className="bg-white/5 border border-white/10 rounded-lg p-6">
               <h3 className="text-lg font-semibold text-white mb-2">Great Benefits</h3>
-              <p className="text-gray-400 text-sm">Competitive salary, health insurance, and more.</p>
+              <p className="text-white text-sm">Competitive salary, health insurance, and more.</p>
             </div>
           </div>
         </div>
@@ -100,8 +100,8 @@ const Careers: React.FC = () => {
                     {job.type}
                   </span>
                 </div>
-                <p className="text-gray-300 text-sm mb-4">{job.description}</p>
-                <div className="flex flex-wrap gap-4 text-sm text-gray-400">
+                <p className="text-white text-sm mb-4">{job.description}</p>
+                <div className="flex flex-wrap gap-4 text-sm text-white">
                   <div className="flex items-center gap-1.5">
                     <MapPin className="w-4 h-4" />
                     {job.location}
@@ -121,7 +121,7 @@ const Careers: React.FC = () => {
 
         <div className="mt-12 bg-gradient-to-r from-accent/10 to-accent-deep/10 border border-accent/20 rounded-2xl p-8">
           <h2 className="text-2xl font-bold text-white mb-4">Don't see a fit?</h2>
-          <p className="text-gray-400 mb-6">
+          <p className="text-white mb-6">
             We're always looking for talented individuals. Send us your resume and let us know how you can contribute to ScoreHub.
           </p>
           <button className="px-6 py-3 bg-gradient-to-r from-accent to-accent-deep text-white font-semibold rounded-lg hover:shadow-lg hover:shadow-accent/25 transition-all">

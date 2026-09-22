@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router';
 import { Newspaper, ArrowRight, Loader2, Wifi, Radio, ExternalLink } from 'lucide-react';
 import { useNews } from './useNewsHook';
+import { articleReaderPath } from '@/app/data/sportsData';
 
 const NewsFeed: React.FC = () => {
   const { articles, source, loading } = useNews();
@@ -35,16 +36,17 @@ const NewsFeed: React.FC = () => {
             </h2>
             <div className="flex items-center gap-2 text-xs">{sourceBadge}</div>
           </div>
-          <p className="text-gray-500 text-sm">Breaking news and updates from the football world</p>
+          <p className="text-white text-sm">Breaking news and updates from the football world</p>
         </div>
 
         {/* Articles grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {articles.map((article) => {
             const hasExternal = Boolean(article.url);
-            const readMoreTarget = hasExternal
-              ? article.url!
-              : `/sports-news#article-${article.id}`;
+            // Every story opens in the on-site reader: full text for demo
+            // stories, the complete summary plus related stories for ESPN
+            // items — the reader links out only for ESPN's full text.
+            const readMoreTarget = articleReaderPath(article);
 
             const cardContent = (
               <>
@@ -78,24 +80,24 @@ const NewsFeed: React.FC = () => {
                 {/* Content */}
                 <div className="p-5">
                   <div className="flex items-center gap-2 mb-3">
-                    <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">
+                    <span className="text-[10px] font-bold text-white uppercase tracking-wider">
                       {article.league ?? article.category}
                     </span>
                     <span className="text-gray-700">|</span>
-                    <span className="text-[10px] text-gray-500">{article.author}</span>
+                    <span className="text-[10px] text-white">{article.author}</span>
                   </div>
 
                   <h3 className="text-white font-bold text-base mb-2 line-clamp-2 group-hover:text-accent transition-colors">
                     {article.title}
                   </h3>
 
-                  <p className="text-gray-400 text-sm mb-4 line-clamp-2">{article.excerpt}</p>
+                  <p className="text-white text-sm mb-4 line-clamp-2">{article.excerpt}</p>
 
                   <div className="flex items-center justify-between pt-3 border-t border-white/5">
                     <div className="flex items-center gap-2 text-xs">
-                      <span className="text-gray-600">{article.time}</span>
+                      <span className="text-white">{article.time}</span>
                       <span className="text-gray-700">•</span>
-                      <span className="text-gray-600">{article.readTime}</span>
+                      <span className="text-white">{article.readTime}</span>
                     </div>
                     <span className="flex items-center gap-1 text-xs font-semibold text-accent transition-colors hover:underline">
                       Read More
@@ -109,19 +111,13 @@ const NewsFeed: React.FC = () => {
             const baseClass =
               'group block bg-surface border border-white/5 rounded-xl overflow-hidden hover:border-accent/20 hover:bg-surface-raised transition-all';
 
-            return hasExternal ? (
-              <a
+            return (
+              <Link
                 key={article.id}
-                href={readMoreTarget}
-                target="_blank"
-                rel="noopener noreferrer"
+                to={readMoreTarget}
                 className={baseClass}
-                aria-label={`Read "${article.title}" on ESPN`}
+                aria-label={`Read "${article.title}"`}
               >
-                {cardContent}
-              </a>
-            ) : (
-              <Link key={article.id} to={readMoreTarget} className={baseClass}>
                 {cardContent}
               </Link>
             );

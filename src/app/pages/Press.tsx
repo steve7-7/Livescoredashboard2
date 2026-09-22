@@ -83,7 +83,7 @@ const Press: React.FC = () => {
                 <div className="flex items-start justify-between mb-3">
                   <div className="flex items-center gap-3">
                     <Calendar className="w-4 h-4 text-accent" />
-                    <span className="text-sm text-gray-400">{release.date}</span>
+                    <span className="text-sm text-white">{release.date}</span>
                   </div>
                   <span className="px-3 py-1 bg-accent/10 border border-accent/30 rounded-full text-xs text-accent font-semibold">
                     {release.category}
@@ -92,7 +92,7 @@ const Press: React.FC = () => {
                 <h3 className="text-xl font-bold text-white mb-2 group-hover:text-accent transition-colors">
                   {release.title}
                 </h3>
-                <p className="text-gray-400 mb-4">{release.summary}</p>
+                <p className="text-white mb-4">{release.summary}</p>
                 <div className="flex items-center gap-2 text-accent font-semibold text-sm group-hover:gap-3 transition-all">
                   Read More <ArrowRight className="w-4 h-4" />
                 </div>
@@ -103,7 +103,7 @@ const Press: React.FC = () => {
 
         <div className="bg-gradient-to-r from-accent/10 to-accent-deep/10 border border-accent/20 rounded-2xl p-8">
           <h2 className="text-2xl font-bold text-white mb-4">Media Kit</h2>
-          <p className="text-gray-400 mb-6">
+          <p className="text-white mb-6">
             Download our media kit for logos, screenshots, and company information.
           </p>
           <button className="px-6 py-3 bg-gradient-to-r from-accent to-accent-deep text-white font-semibold rounded-lg hover:shadow-lg hover:shadow-accent/25 transition-all">
@@ -113,7 +113,7 @@ const Press: React.FC = () => {
 
         <div className="mt-12 text-center">
           <h2 className="text-2xl font-bold text-white mb-4">Press Inquiries</h2>
-          <p className="text-gray-400 mb-6">
+          <p className="text-white mb-6">
             For press inquiries, interviews, or partnership opportunities, please contact us at press@scorehub.com
           </p>
         </div>

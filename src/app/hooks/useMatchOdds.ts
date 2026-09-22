@@ -1,0 +1,138 @@
+import { useEffect, useMemo, useState } from 'react';
+import type { LiveMatch, MatchOddsTriple, Sport } from '@/app/data/sportsData';
+import { fetchOdds, type MatchOdds } from '@/app/services/matchOdds';
+import { matchJoinKey } from './useSportPageMatches';
+
+export type OddsOrigin = 'fixture' | 'remote' | 'demo';
+
+export interface ResolvedOdds extends MatchOddsTriple {
+  origin: OddsOrigin;
+}
+
+export interface MatchOddsResult {
+  /** Resolved odds by normalized "home|away" key — scheduled matches only. */
+  oddsByKey: Map<string, ResolvedOdds>;
+  /** Bookmaker label for the odds footnote. Null when nothing resolved. */
+  bookmaker: string | null;
+  /** True when the shown odds are illustrative demo values, not a real feed. */
+  isDemoOdds: boolean;
+}
+
+function hashSeed(value: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < value.length; i++) {
+    h = Math.imul(h ^ value.charCodeAt(i), 16777619);
+  }
+  return h >>> 0;
+}
+
+/** Deterministic PRNG so demo odds are stable across renders and reloads. */
+function mulberry32(seed: number): () => number {
+  let state = seed | 0;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Stable illustrative odds for a fixture. Only used when the whole feed is
+ * demo data (which the page labels as such) — fabricated odds must never sit
+ * next to real scores. Three-way for soccer/hockey, two-way otherwise.
+ */
+export function demoOddsFor(
+  homeTeam: string,
+  awayTeam: string,
+  sport: Sport,
+): MatchOddsTriple {
+  const rnd = mulberry32(hashSeed(`${homeTeam}|${awayTeam}`));
+  const price = (min: number, span: number) => (min + rnd() * span).toFixed(2);
+  const odds: MatchOddsTriple = {
+    home: price(1.55, 1.9),
+    away: price(1.7, 2.6),
+  };
+  if (sport === 'soccer' || sport === 'hockey') {
+    odds.draw = price(2.9, 1.1);
+  }
+  return odds;
+}
+
+function remoteToTriple(m: MatchOdds): MatchOddsTriple | null {
+  if (m.homeOdds == null && m.awayOdds == null) return null;
+  const fmt = (v: number | null) => (v == null ? '—' : v % 1 === 0 ? String(v) : v.toFixed(2));
+  return {
+    home: fmt(m.homeOdds),
+    ...(m.drawOdds != null ? { draw: fmt(m.drawOdds) } : {}),
+    away: fmt(m.awayOdds),
+  };
+}
+
+/**
+ * Pre-match odds for a sport page's fixtures.
+ *
+ * Resolution per scheduled match, in order: odds already on the match (seed
+ * fixtures carry their own) → the remote odds feed joined by normalized team
+ * pair → deterministic demo odds, but only when the page itself is showing
+ * demo data. Live and finished matches resolve nothing: pre-match odds are
+ * meaningless once a match has started.
+ */
+export function useMatchOdds(matches: LiveMatch[], demoMode: boolean): MatchOddsResult {
+  const [remote, setRemote] = useState<Map<string, MatchOddsTriple> | null>(null);
+  const [bookmaker, setBookmaker] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (demoMode) {
+      setRemote(null);
+      setBookmaker(null);
+      return;
+    }
+    let cancelled = false;
+    fetchOdds({ limit: 100, oddsType: 'prematch', bookmakerName: 'Stake.com', bookmakerId: 1 })
+      .then((res) => {
+        if (cancelled || !res.success) return;
+        const joined = new Map<string, MatchOddsTriple>();
+        for (const m of res.matches) {
+          const triple = remoteToTriple(m);
+          if (triple) joined.set(matchJoinKey(m.homeTeam, m.awayTeam), triple);
+        }
+        setRemote(joined);
+        setBookmaker(res.bookmaker || null);
+      })
+      .catch(() => {
+        // Odds are decorative on these pages — a failed feed just leaves the
+        // fixtures without prices rather than breaking the page.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [demoMode]);
+
+  return useMemo(() => {
+    const oddsByKey = new Map<string, ResolvedOdds>();
+    for (const m of matches) {
+      if (m.status !== 'scheduled') continue;
+      const key = matchJoinKey(m.homeTeam, m.awayTeam);
+      if (m.odds) {
+        oddsByKey.set(key, { ...m.odds, origin: 'fixture' });
+        continue;
+      }
+      const remoteTriple = remote?.get(key);
+      if (remoteTriple) {
+        oddsByKey.set(key, { ...remoteTriple, origin: 'remote' });
+        continue;
+      }
+      if (demoMode) {
+        oddsByKey.set(key, { ...demoOddsFor(m.homeTeam, m.awayTeam, m.sport), origin: 'demo' });
+      }
+    }
+    const origins = new Set(Array.from(oddsByKey.values(), (o) => o.origin));
+    const isDemoOdds = origins.size > 0 && origins.has('demo') && !origins.has('remote');
+    return {
+      oddsByKey,
+      bookmaker: bookmaker ?? (oddsByKey.size > 0 ? 'Demo' : null),
+      isDemoOdds,
+    };
+  }, [matches, remote, bookmaker, demoMode]);
+}

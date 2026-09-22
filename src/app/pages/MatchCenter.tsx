@@ -39,7 +39,8 @@ import { useMatchModal } from '@/app/components/sports/AppLayout';
 export function MatchCenter() {
   const { matches, source, error } = useScoreSimulator();
   const { sport, searchQuery } = useSportFilter();
-  const { onMatchClick } = useMatchModal();
+  const { onMatchClick: openMatch } = useMatchModal();
+  const onMatchClick = (match: import("../data/sportsData").LiveMatch) => openMatch(match, { demo: source === "fallback-demo" });
   const { setFeed } = useAlerts();
 
   // Feed the app-wide alert engine so followed-team alerts fire even when a

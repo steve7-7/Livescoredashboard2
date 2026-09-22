@@ -67,14 +67,14 @@ const HelpCenter: React.FC = () => {
               >
                 <span className="font-semibold text-white">{faq.question}</span>
                 <ChevronDown
-                  className={`w-5 h-5 text-gray-400 transition-transform ${
+                  className={`w-5 h-5 text-white transition-transform ${
                     expandedIndex === index ? 'rotate-180' : ''
                   }`}
                 />
               </button>
               {expandedIndex === index && (
                 <div className="px-6 py-4 border-t border-white/10 bg-white/2.5">
-                  <p className="text-gray-300 leading-relaxed">{faq.answer}</p>
+                  <p className="text-white leading-relaxed">{faq.answer}</p>
                 </div>
               )}
             </div>
@@ -83,17 +83,17 @@ const HelpCenter: React.FC = () => {
 
         <div className="mt-12 bg-gradient-to-r from-accent/10 to-accent-deep/10 border border-accent/20 rounded-2xl p-8">
           <h2 className="text-2xl font-bold text-white mb-4">Still need help?</h2>
-          <p className="text-gray-400 mb-6">
+          <p className="text-white mb-6">
             If you couldn't find the answer you're looking for, our support team is here to help. Reach out to us through any of these channels:
           </p>
           <div className="space-y-3">
-            <p className="text-gray-300">
+            <p className="text-white">
               <span className="font-semibold text-white">Email:</span> support@scorehub.com
             </p>
-            <p className="text-gray-300">
+            <p className="text-white">
               <span className="font-semibold text-white">Response Time:</span> We aim to respond within 24 business hours
             </p>
-            <p className="text-gray-300">
+            <p className="text-white">
               <span className="font-semibold text-white">Availability:</span> Monday to Friday, 9 AM - 6 PM EST
             </p>
           </div>

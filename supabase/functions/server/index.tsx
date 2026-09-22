@@ -312,6 +312,76 @@ app.get("/make-server-ed1dd9fb/match/:matchId", async (c) => {
   }
 });
 
+// Fetch starting lineups (formations, XI, substitutes) for a match.
+//
+// Proxies Highlightly's `/football/lineups/{matchId}` verbatim: the response
+// shape varies by sport, so the client normalizes defensively. Lineups are
+// typically published ~1h before kickoff — missing data is a normal state,
+// not an error.
+app.get("/make-server-ed1dd9fb/match-lineups/:matchId", async (c) => {
+  try {
+    const apiKey = Deno.env.get("RAPIDAPI_FOOTBALL_HIGHLIGHTS_KEY");
+
+    if (!apiKey) {
+      console.log("Error fetching match lineups: RAPIDAPI_KEY environment variable not set");
+      return c.json({ error: "API key not configured" }, 500);
+    }
+
+    const matchId = c.req.param("matchId");
+    console.log(`Fetching lineups for match ID: ${matchId}`);
+
+    const url = `https://football-highlights-api.p.rapidapi.com/football/lineups/${matchId}`;
+
+    const response = await fetch(url, {
+      method: "GET",
+      headers: {
+        "x-rapidapi-key": apiKey,
+        "x-rapidapi-host": "football-highlights-api.p.rapidapi.com",
+      },
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.log(`Error fetching match lineups from API: ${response.status} - ${errorText}`);
+      return c.json({
+        error: `Match lineups API request failed with status ${response.status}`,
+        details: errorText,
+        matchId: matchId,
+        message: "Lineups may not be available for this match yet."
+      }, 200);
+    }
+
+    const responseText = await response.text();
+    let data;
+    try {
+      data = responseText.trim().startsWith("{") || responseText.trim().startsWith("[")
+        ? JSON.parse(responseText)
+        : null;
+      if (!data) throw new Error("empty response");
+    } catch (parseError) {
+      console.log(`Failed to parse match lineups response: ${parseError}`);
+      return c.json({
+        error: "Failed to parse match lineups response",
+        details: String(parseError),
+        matchId: matchId
+      }, 200);
+    }
+
+    return c.json({
+      success: true,
+      lineups: data,
+      matchId: matchId
+    });
+  } catch (error) {
+    console.log(`Exception while fetching match lineups: ${error}`);
+    return c.json({
+      error: "Failed to fetch match lineups",
+      details: String(error),
+      message: "An error occurred while trying to fetch match lineups."
+    }, 200);
+  }
+});
+
 // Fetch prematch (or live) odds from Highlightly's odds endpoint.
 //
 // Query params (all optional, passed through from the client):

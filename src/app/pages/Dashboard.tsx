@@ -26,7 +26,8 @@ import { useMatchModal } from '@/app/components/sports/AppLayout';
 export function Dashboard() {
   const { matches, source, loading, error } = useScoreSimulator();
   const { sport, searchQuery, setSport } = useSportFilter();
-  const { onMatchClick } = useMatchModal();
+  const { onMatchClick: openMatch } = useMatchModal();
+  const onMatchClick = (match: import("../data/sportsData").LiveMatch) => openMatch(match, { demo: source === "fallback-demo" });
   const { setFeed } = useAlerts();
 
   // Push the live feed into the app-wide alert engine (followed teams)
@@ -39,7 +40,7 @@ export function Dashboard() {
       {/* Data source indicator — dev-only debugging aid, hidden in production */}
       {import.meta.env.DEV && (
       <div className="mx-auto max-w-7xl px-4 pt-3 sm:px-6">
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
           {loading ? (
             <span className="flex items-center gap-1.5 border border-yellow-500/20 bg-yellow-500/10 px-2.5 py-1 rounded-full text-yellow-400">
               <Loader2 className="h-3 w-3 animate-spin" />

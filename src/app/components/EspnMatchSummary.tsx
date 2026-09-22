@@ -1,11 +1,13 @@
 import { AlertCircle, BarChart3, Loader2, MessageSquareText, RefreshCw, Timer, Tv2, Trophy, Target } from 'lucide-react';
 import { EspnTimelineEvent } from '@/app/services/espnSummary';
-import { useEspnSummary, type EspnMatchLike } from '@/app/hooks/useEspnSummary';
+import { useEspnSummary, type UseEspnSummaryResult, type EspnMatchLike } from '@/app/hooks/useEspnSummary';
 
 interface Props {
   match: EspnMatchLike;
   /** If true, the caller is still loading match data; we wait. */
   disabled?: boolean;
+  /** Resolve scheduled fixtures too (pre-match venue/odds). @see useEspnSummaryOptions. */
+  resolveScheduled?: boolean;
 }
 
 const TIMELINE_ICON: Record<EspnTimelineEvent['kind'], string> = {
@@ -24,23 +26,23 @@ const TIMELINE_CLASS: Record<EspnTimelineEvent['kind'], string> = {
   other: 'border-l-white/20',
 };
 
-function StatRow({ label, home, away, homeColor, awayColor }: { label: string; home: number | string; away: number | string; homeColor?: string; awayColor?: string }) {
+function StatRow({ label, home, away, homeColor, awayColor }: { label: string; home: number | string | null; away: number | string | null; homeColor?: string; awayColor?: string }) {
   const hNum = typeof home === 'number' ? home : parseInt(String(home), 10);
   const aNum = typeof away === 'number' ? away : parseInt(String(away), 10);
   const total = (hNum || 0) + (aNum || 0);
-  const hPct = total > 0 ? Math.max(5, Math.round(((hNum || 0) / total) * 100)) : 50;
+  const hPct = total > 0 ? Math.round(((hNum || 0) / total) * 100) : 50;
   const aPct = 100 - hPct;
   return (
     <div className="py-2">
       <div className="mb-1 flex items-center justify-between text-xs">
-        <span className="font-mono font-semibold text-foreground">{home}{label === 'Possession' ? '%' : ''}</span>
+        <span className="font-mono font-semibold text-foreground">{home ?? '—'}{home != null && label === 'Possession' ? '%' : ''}</span>
         <span className="font-semibold uppercase tracking-wider text-muted-foreground">{label}</span>
-        <span className="font-mono font-semibold text-foreground">{away}{label === 'Possession' ? '%' : ''}</span>
+        <span className="font-mono font-semibold text-foreground">{away ?? '—'}{away != null && label === 'Possession' ? '%' : ''}</span>
       </div>
-      <div className="flex h-1.5 overflow-hidden rounded-full bg-white/5">
+      {home != null && away != null && total > 0 && <div className="flex h-1.5 overflow-hidden rounded-full bg-white/5">
         <div className="h-full" style={{ width: `${hPct}%`, backgroundColor: homeColor || 'var(--accent, #f59e0b)' }} />
         <div className="h-full" style={{ width: `${aPct}%`, backgroundColor: awayColor || '#60a5fa' }} />
-      </div>
+      </div>}
     </div>
   );
 }
@@ -48,15 +50,20 @@ function StatRow({ label, home, away, homeColor, awayColor }: { label: string; h
 function SimpleRow({ label, home, away }: { label: string; home: number | string; away: number | string }) {
   return (
     <div className="flex items-center justify-between py-1.5 text-sm">
-      <span className="font-mono text-foreground">{home}</span>
+      <span className="font-mono text-foreground">{home ?? '—'}</span>
       <span className="text-xs uppercase tracking-wider text-muted-foreground">{label}</span>
-      <span className="font-mono text-foreground">{away}</span>
+      <span className="font-mono text-foreground">{away ?? '—'}</span>
     </div>
   );
 }
 
-export function EspnMatchSummary({ match, disabled }: Props) {
-  const { state, summary, error, refresh } = useEspnSummary(match, { disabled });
+export function EspnMatchSummary({ match, disabled, resolveScheduled }: Props) {
+  const result = useEspnSummary(match, { disabled, resolveScheduled });
+  return <EspnMatchSummaryContent match={match} disabled={disabled} result={result} />;
+}
+
+export function EspnMatchSummaryContent({ match, disabled, result }: Props & { result: UseEspnSummaryResult }) {
+  const { state, summary, error, refresh } = result;
 
   if (state === 'idle' || disabled) return null;
 

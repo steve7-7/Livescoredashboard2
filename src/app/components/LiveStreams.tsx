@@ -90,7 +90,7 @@ export function LiveStreams({
               </Badge>
             )}
           </div>
-          <p className="text-sm text-slate-400 sm:text-base">
+          <p className="text-sm text-white sm:text-base">
             Tap a card to tune in. Emerald cards launch a real broadcast; blue cards open the
             demo preview.
           </p>
@@ -141,10 +141,10 @@ export function LiveStreams({
         <Card className="border-slate-700/60 bg-slate-800/40 p-10 sm:p-14">
           <div className="text-center">
             <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-slate-700/50">
-              <Radio className="h-10 w-10 text-slate-400" />
+              <Radio className="h-10 w-10 text-white" />
             </div>
             <h3 className="text-xl font-semibold text-white">No live streams right now</h3>
-            <p className="mt-2 text-slate-400">
+            <p className="mt-2 text-white">
               Kick-offs are usually added 5–15 minutes before start time. Check back soon.
             </p>
             {onRetry && (
@@ -265,12 +265,12 @@ function StreamCard({ match, onWatch }: StreamCardProps) {
                 <span className="font-display text-2xl font-black tabular-nums text-white sm:text-4xl">
                   {match.homeScore}
                 </span>
-                <span className="text-lg font-light text-slate-400 sm:text-xl">-</span>
+                <span className="text-lg font-light text-white sm:text-xl">-</span>
                 <span className="font-display text-2xl font-black tabular-nums text-white sm:text-4xl">
                   {match.awayScore}
                 </span>
               </div>
-              <div className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider text-slate-400 sm:text-[11px]">
+              <div className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider text-white sm:text-[11px]">
                 <Clock className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
                 {match.time}
               </div>
@@ -319,7 +319,7 @@ function StreamCard({ match, onWatch }: StreamCardProps) {
           </p>
         </div>
         <div className="flex items-center justify-between text-[10px] sm:text-xs">
-          <div className="flex items-center gap-1 text-slate-400 sm:gap-1.5">
+          <div className="flex items-center gap-1 text-white sm:gap-1.5">
             {streamReady ? (
               <>
                 <TrendingUp className="h-3 w-3 text-emerald-400 sm:h-3.5 sm:w-3.5" />

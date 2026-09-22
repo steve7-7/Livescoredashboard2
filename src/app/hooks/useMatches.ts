@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { toDetailMatch } from "../services/matchNavigation";
+import { useState, useEffect, useRef } from "react";
 import { Match, mockMatches } from "../data/mockData";
 import { LiveMatch } from "../data/sportsData";
 import { ApiMatch, extractMatchArray, normalizeMatch } from "../services/normalizers";
@@ -52,37 +53,8 @@ function fetchLiveMatchesOnce(): Promise<LiveMatchesResponse> {
   return inFlight;
 }
 
-/**
- * Map a normalized LiveMatch onto the detail page's `Match` shape. Shared by
- * the ESPN and edge paths so both carry status, clocks, kickoff and — when
- * the source supplies them — the ESPN ids the commentary panel needs.
- */
-function toDetailMatch(match: LiveMatch): Match {
-  return {
-    id: String(match.id),
-    // A normalized match is always a concrete sport; `all` only exists as
-    // a filter value.
-    sport: match.sport === 'all' ? 'football' : match.sport,
-    homeTeam: match.homeTeam,
-    awayTeam: match.awayTeam,
-    homeScore: match.homeScore,
-    awayScore: match.awayScore,
-    status:
-      match.status === 'final'
-        ? 'finished'
-        : match.status === 'scheduled'
-          ? 'upcoming'
-          : 'live',
-    time: match.time,
-    league: match.league,
-    minute: match.minute,
-    kickoffAt: match.kickoffAt,
-    espnEventId: match.espnEventId,
-    espnLeagueSlug: match.espnLeagueSlug,
-  };
-}
-
-export function useMatches() {
+export function useMatches({ pollIntervalMs = 0 }: { pollIntervalMs?: number } = {}) {
+  const fetching = useRef(false);
   const [matches, setMatches] = useState<Match[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -93,8 +65,10 @@ export function useMatches() {
     fetchMatches();
   }, []);
 
-  const fetchMatches = async () => {
-    setLoading(true);
+  const fetchMatches = async (background = false) => {
+    if (fetching.current) return;
+    fetching.current = true;
+    if (!background) setLoading(true);
     setError(null);
     setQuotaExceeded(false);
 
@@ -102,7 +76,7 @@ export function useMatches() {
       // ESPN first: keyless and quota-free, so deep links (`/match/:id`) into
       // ESPN matches resolve even when the edge feed is quota-exhausted. The
       // quota-limited edge feed below is the backup.
-      const espn = await fetchEspnMatches();
+      const espn = await fetchEspnMatches({ force: background });
       if (espn.matches.length > 0) {
         setMatches(espn.matches.map(toDetailMatch));
         setUseMockData(false);
@@ -135,8 +109,8 @@ export function useMatches() {
       if (result.status === 429 || bodySaysQuota) {
         console.warn("API quota exceeded, using mock data");
         setQuotaExceeded(true);
-        setUseMockData(true);
-        setMatches(mockMatches);
+        if (!background) setUseMockData(true);
+        if (!background) setMatches(mockMatches);
         setError("API quota exceeded. Showing demo data.");
         setLoading(false);
         return;
@@ -166,9 +140,10 @@ export function useMatches() {
       const transformedMatches: Match[] = transformApiData(data);
 
       if (transformedMatches.length === 0) {
+        if (background) setError("No current scores were returned. Showing the last loaded feed.");
         console.log("No live matches from API, using mock data");
-        setUseMockData(true);
-        setMatches(mockMatches);
+        if (!background) setUseMockData(true);
+        if (!background) setMatches(mockMatches);
       } else {
         setMatches(transformedMatches);
         setUseMockData(false);
@@ -176,12 +151,23 @@ export function useMatches() {
     } catch (err) {
       console.error("Error fetching live matches:", err);
       setError(err instanceof Error ? err.message : "Failed to fetch matches");
-      setUseMockData(true);
-      setMatches(mockMatches);
+      if (!background) setUseMockData(true);
+      if (!background) setMatches(mockMatches);
     } finally {
+      fetching.current = false;
       setLoading(false);
     }
   };
+
+  const refreshRef = useRef(fetchMatches);
+  refreshRef.current = fetchMatches;
+  useEffect(() => {
+    if (!pollIntervalMs) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState !== 'hidden') void refreshRef.current(true);
+    }, pollIntervalMs);
+    return () => clearInterval(timer);
+  }, [pollIntervalMs]);
 
   /**
    * Map provider payloads onto the detail page's `Match` shape.

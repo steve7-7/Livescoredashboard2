@@ -322,7 +322,7 @@ export default function HighlightsPage() {
           <h1 className="text-4xl font-black text-white tracking-tight sm:text-5xl">
             Finished Matches
           </h1>
-          <p className="mt-2 max-w-2xl text-gray-300 sm:text-lg">
+          <p className="mt-2 max-w-2xl text-white sm:text-lg">
             Recaps, goals and key moments from recently concluded fixtures across every league we
             cover. Highlights appear within minutes of full time.
           </p>
@@ -385,7 +385,7 @@ export default function HighlightsPage() {
             <h2 id="espn-videos-heading" className="text-xl font-bold text-white">
               Latest video clips
             </h2>
-            <p className="text-sm text-gray-400">
+            <p className="text-sm text-white">
               Highlights and reaction pulled live from ESPN across Europe, MLS, Liga MX and Brasileirão.
             </p>
           </div>
@@ -418,7 +418,7 @@ export default function HighlightsPage() {
             Couldn't reach ESPN video feed: {espnError}
           </div>
         ) : espnVideos.length === 0 ? (
-          <div className="rounded-xl border border-border bg-surface p-6 text-sm text-gray-400">
+          <div className="rounded-xl border border-border bg-surface p-6 text-sm text-white">
             No ESPN clips available right now.
           </div>
         ) : (
@@ -443,13 +443,13 @@ export default function HighlightsPage() {
       {loading ? (
         <div className="flex min-h-[50vh] flex-col items-center justify-center">
           <Loader2 className="h-12 w-12 animate-spin text-accent" />
-          <p className="mt-4 text-gray-300">Loading finished matches and highlights…</p>
+          <p className="mt-4 text-white">Loading finished matches and highlights…</p>
         </div>
       ) : groups.length === 0 ? (
         <Card className="border-border bg-surface p-12 text-center">
-          <Film className="mx-auto mb-4 h-12 w-12 text-gray-400" />
+          <Film className="mx-auto mb-4 h-12 w-12 text-white" />
           <h3 className="text-xl font-semibold text-white">No highlights right now</h3>
-          <p className="mt-2 text-gray-300">
+          <p className="mt-2 text-white">
             Highlights are usually published a few minutes after the final whistle. Check back
             shortly.
           </p>
@@ -461,7 +461,7 @@ export default function HighlightsPage() {
               <div className="mb-4 flex items-center gap-3">
                 <span className="h-1 w-6 rounded-full bg-accent" />
                 <h2 className="section-title text-xl text-white">{league}</h2>
-                <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+                <span className="text-xs font-semibold uppercase tracking-wider text-white">
                   {items.length} {items.length === 1 ? 'match' : 'matches'}
                 </span>
               </div>
@@ -530,7 +530,7 @@ function FilterTab({
     <button
       onClick={onClick}
       className={`rounded-md px-4 py-1.5 text-sm font-semibold transition ${
-        active ? 'bg-accent text-background' : 'text-gray-300 hover:text-white'
+        active ? 'bg-accent text-background' : 'text-white hover:text-white'
       }`}
     >
       {children}
@@ -582,7 +582,7 @@ function HighlightCard({
         className="relative block aspect-video w-full overflow-hidden bg-gradient-to-br from-slate-800 to-slate-950 text-left disabled:cursor-not-allowed"
       >
         {primary?.thumbnail ? (
-          <img
+          <img decoding="async"
             src={primary.thumbnail}
             alt=""
             className="h-full w-full object-cover transition group-hover:scale-105"
@@ -640,9 +640,9 @@ function HighlightCard({
         <div className="mb-3 flex items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-bold text-white">
-              {match.homeTeam} <span className="text-gray-400">vs</span> {match.awayTeam}
+              {match.homeTeam} <span className="text-white">vs</span> {match.awayTeam}
             </div>
-            <div className="mt-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+            <div className="mt-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-white">
               <Calendar className="h-3 w-3" />
               {formatFinishedAt(match.finishedAt)}
             </div>
@@ -662,12 +662,12 @@ function HighlightCard({
                 disabled={!v.url}
                 className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                <Play className={`h-3.5 w-3.5 flex-shrink-0 ${v.url ? 'text-emerald-400' : 'text-gray-500'}`} />
-                <span className={`flex-1 truncate ${v.url ? 'text-gray-200' : 'text-gray-400'}`}>
+                <Play className={`h-3.5 w-3.5 flex-shrink-0 ${v.url ? 'text-emerald-400' : 'text-white'}`} />
+                <span className={`flex-1 truncate ${v.url ? 'text-gray-200' : 'text-white'}`}>
                   {v.title}
                 </span>
                 {v.duration && (
-                  <span className="font-mono text-[11px] text-gray-400">
+                  <span className="font-mono text-[11px] text-white">
                     <Clock className="mr-0.5 inline h-3 w-3" />
                     {v.duration}
                   </span>
@@ -676,7 +676,7 @@ function HighlightCard({
             ))}
           </div>
         ) : unavailable ? (
-          <p className="rounded-md bg-white/5 p-2 text-xs text-gray-400">
+          <p className="rounded-md bg-white/5 p-2 text-xs text-white">
             No highlights found for this match yet — check back later.
           </p>
         ) : (
@@ -725,15 +725,15 @@ function VideoPlayerModal({
         <div className="flex items-center justify-between gap-4 border-b border-border p-4">
           <div className="min-w-0">
             <h2 className="truncate text-lg font-bold text-white">{video.title}</h2>
-            <p className="truncate text-sm text-gray-300">
+            <p className="truncate text-sm text-white">
               {match.homeTeam} {match.homeScore ?? ''} - {match.awayScore ?? ''} {match.awayTeam}{' '}
-              <span className="text-gray-400">· {match.league}</span>
+              <span className="text-white">· {match.league}</span>
             </p>
           </div>
           <button
             onClick={onClose}
             aria-label="Close highlights player"
-            className="rounded-lg p-2 text-gray-300 hover:bg-white/10 hover:text-white"
+            className="rounded-lg p-2 text-white hover:bg-white/10 hover:text-white"
           >
             <X className="h-5 w-5" />
           </button>
@@ -749,7 +749,7 @@ function VideoPlayerModal({
             />
           ) : video.url ? (
             <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
-              <Film className="h-12 w-12 text-gray-400" />
+              <Film className="h-12 w-12 text-white" />
               <p className="text-white">This clip can't be embedded here.</p>
               <a
                 href={video.url}
@@ -762,9 +762,9 @@ function VideoPlayerModal({
             </div>
           ) : (
             <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
-              <Film className="h-12 w-12 text-gray-400" />
+              <Film className="h-12 w-12 text-white" />
               <p className="text-white">Demo clip — no video URL available.</p>
-              <p className="text-sm text-gray-400">
+              <p className="text-sm text-white">
                 Real highlight embeds will render here once the upstream publishes them.
               </p>
             </div>

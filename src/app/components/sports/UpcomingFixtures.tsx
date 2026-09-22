@@ -105,7 +105,7 @@ const UpcomingFixtures: React.FC<UpcomingFixturesProps> = ({ activeSport, search
                         ].map((team, index) => (
                           <div key={`${team.abbr}-${index}`} className="flex items-center gap-3">
                             {team.logo ? (
-                              <img
+                              <img decoding="async"
                                 src={team.logo}
                                 alt=""
                                 className="h-7 w-7 shrink-0 rounded-full object-contain"

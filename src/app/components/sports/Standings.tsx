@@ -45,7 +45,7 @@ function ZoneLegend({ rows }: { rows: TableRow[] }) {
   }, [rows]);
   if (zones.length === 0) return null;
   return (
-    <div className="flex flex-wrap gap-x-4 gap-y-1 px-6 py-3 text-xs text-gray-400">
+    <div className="flex flex-wrap gap-x-4 gap-y-1 px-6 py-3 text-xs text-white">
       {zones.map(([zone, color]) => (
         <span key={zone} className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: color }} />
@@ -91,7 +91,7 @@ const Standings: React.FC<StandingsProps> = ({ standings }) => {
             <BarChart3 className="w-6 h-6 text-accent" />
             Standings
           </h2>
-          <p className="text-gray-500 text-sm">League tables and rankings, live from ESPN</p>
+          <p className="text-white text-sm">League tables and rankings, live from ESPN</p>
         </div>
 
         <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="League tables">
@@ -115,7 +115,7 @@ const Standings: React.FC<StandingsProps> = ({ standings }) => {
         <div className="bg-surface border border-white/5 rounded-xl overflow-hidden">
           <div className="px-6 py-4 bg-white/5 border-b border-white/5 flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-white font-bold text-lg">{league.label}</h3>
-            <span className="text-xs text-gray-400">
+            <span className="text-xs text-white">
               {loading ? (
                 <span className="inline-flex items-center gap-1.5">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading table…
@@ -136,16 +136,16 @@ const Standings: React.FC<StandingsProps> = ({ standings }) => {
                 <table className="w-full">
                   <thead>
                     <tr className="border-b border-white/5 bg-white/[2%]">
-                      <th className="px-6 py-3 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Pos</th>
-                      <th className="px-6 py-3 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Team</th>
-                      <th className="px-6 py-3 text-center text-xs font-semibold text-gray-400 uppercase tracking-wider">P</th>
-                      <th className="px-6 py-3 text-center text-xs font-semibold text-gray-400 uppercase tracking-wider">W</th>
-                      <th className="px-6 py-3 text-center text-xs font-semibold text-gray-400 uppercase tracking-wider">D</th>
-                      <th className="px-6 py-3 text-center text-xs font-semibold text-gray-400 uppercase tracking-wider">L</th>
-                      <th className="px-6 py-3 text-center text-xs font-semibold text-gray-400 uppercase tracking-wider">GF</th>
-                      <th className="px-6 py-3 text-center text-xs font-semibold text-gray-400 uppercase tracking-wider">GA</th>
-                      <th className="px-6 py-3 text-center text-xs font-semibold text-gray-400 uppercase tracking-wider">GD</th>
-                      <th className="px-6 py-3 text-center text-xs font-semibold text-gray-400 uppercase tracking-wider">Pts</th>
+                      <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Pos</th>
+                      <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Team</th>
+                      <th className="px-6 py-3 text-center text-xs font-semibold text-white uppercase tracking-wider">P</th>
+                      <th className="px-6 py-3 text-center text-xs font-semibold text-white uppercase tracking-wider">W</th>
+                      <th className="px-6 py-3 text-center text-xs font-semibold text-white uppercase tracking-wider">D</th>
+                      <th className="px-6 py-3 text-center text-xs font-semibold text-white uppercase tracking-wider">L</th>
+                      <th className="px-6 py-3 text-center text-xs font-semibold text-white uppercase tracking-wider">GF</th>
+                      <th className="px-6 py-3 text-center text-xs font-semibold text-white uppercase tracking-wider">GA</th>
+                      <th className="px-6 py-3 text-center text-xs font-semibold text-white uppercase tracking-wider">GD</th>
+                      <th className="px-6 py-3 text-center text-xs font-semibold text-white uppercase tracking-wider">Pts</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -168,7 +168,7 @@ const Standings: React.FC<StandingsProps> = ({ standings }) => {
                         <td className="px-6 py-3">
                           <div className="flex items-center gap-2">
                             {row.logo ? (
-                              <img
+                              <img decoding="async"
                                 src={row.logo}
                                 alt=""
                                 loading="lazy"
@@ -183,14 +183,14 @@ const Standings: React.FC<StandingsProps> = ({ standings }) => {
                             <p className="text-white font-semibold text-sm">{row.team}</p>
                           </div>
                         </td>
-                        <td className="px-6 py-3 text-center text-gray-400 text-sm">{row.played}</td>
-                        <td className="px-6 py-3 text-center text-gray-400 text-sm">{row.won}</td>
-                        <td className="px-6 py-3 text-center text-gray-400 text-sm">{row.drawn}</td>
-                        <td className="px-6 py-3 text-center text-gray-400 text-sm">{row.lost}</td>
-                        <td className="px-6 py-3 text-center text-gray-400 text-sm">{row.gf}</td>
-                        <td className="px-6 py-3 text-center text-gray-400 text-sm">{row.gf}</td>
+                        <td className="px-6 py-3 text-center text-white text-sm">{row.played}</td>
+                        <td className="px-6 py-3 text-center text-white text-sm">{row.won}</td>
+                        <td className="px-6 py-3 text-center text-white text-sm">{row.drawn}</td>
+                        <td className="px-6 py-3 text-center text-white text-sm">{row.lost}</td>
+                        <td className="px-6 py-3 text-center text-white text-sm">{row.gf}</td>
+                        <td className="px-6 py-3 text-center text-white text-sm">{row.gf}</td>
                         <td className="px-6 py-3 text-center text-sm font-semibold">
-                          <span className={row.gd > 0 ? 'text-green-400' : row.gd < 0 ? 'text-red-400' : 'text-gray-400'}>
+                          <span className={row.gd > 0 ? 'text-green-400' : row.gd < 0 ? 'text-red-400' : 'text-white'}>
                             {row.gd > 0 ? '+' : ''}{row.gd}
                           </span>
                         </td>
@@ -207,7 +207,7 @@ const Standings: React.FC<StandingsProps> = ({ standings }) => {
               <ZoneLegend rows={rows} />
             </>
           ) : !loading ? (
-            <p className="px-6 py-8 text-center text-sm text-gray-400">
+            <p className="px-6 py-8 text-center text-sm text-white">
               Couldn't load the {league.label} table. Try another league or check back later.
             </p>
           ) : (

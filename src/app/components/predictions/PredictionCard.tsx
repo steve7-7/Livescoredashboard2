@@ -63,7 +63,7 @@ export function PredictionCard({
           <div className="min-w-0">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               {prediction.leagueLogo ? (
-                <img
+                <img decoding="async"
                   src={prediction.leagueLogo}
                   alt=""
                   loading="lazy"
@@ -74,7 +74,7 @@ export function PredictionCard({
                 />
               ) : null}
               {prediction.leagueFlag ? (
-                <img
+                <img decoding="async"
                   src={prediction.leagueFlag}
                   alt=""
                   loading="lazy"
@@ -121,7 +121,7 @@ export function PredictionCard({
         <div className="mb-6 flex items-center justify-between gap-3">
           <div className="flex flex-1 flex-col items-center">
             {prediction.homeLogo ? (
-              <img
+              <img loading="lazy" decoding="async"
                 src={prediction.homeLogo}
                 alt=""
                 className="mb-2 h-12 w-12 object-contain"
@@ -141,7 +141,7 @@ export function PredictionCard({
           <div className="font-display text-sm font-semibold text-muted-foreground">VS</div>
           <div className="flex flex-1 flex-col items-center">
             {prediction.awayLogo ? (
-              <img
+              <img loading="lazy" decoding="async"
                 src={prediction.awayLogo}
                 alt=""
                 className="mb-2 h-12 w-12 object-contain"

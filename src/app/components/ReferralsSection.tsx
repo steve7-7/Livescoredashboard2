@@ -47,12 +47,12 @@ export function ReferralsSection() {
         )}
       </div>
 
-      <p className="text-xs text-slate-400 mb-4">
+      <p className="text-xs text-white mb-4">
         Invite friends to ScoreHub. When they sign up with your link, <span className="text-slate-200">you both get 24 hours of Premium</span> — free. Rewards stack with every friend who joins.
       </p>
 
       {loading ? (
-        <div className="flex items-center gap-2 text-slate-400 text-sm py-4">
+        <div className="flex items-center gap-2 text-white text-sm py-4">
           <Loader2 className="w-4 h-4 animate-spin" /> Loading your referral code...
         </div>
       ) : (
@@ -120,34 +120,34 @@ export function ReferralsSection() {
           <div className="grid grid-cols-3 gap-3 mb-2">
             <div className="rounded-lg bg-slate-900/50 border border-slate-700 p-3 text-center">
               <p className="text-xl font-black text-white">{stats.total}</p>
-              <p className="text-[11px] uppercase tracking-wider text-slate-500">Friends joined</p>
+              <p className="text-[11px] uppercase tracking-wider text-white">Friends joined</p>
             </div>
             <div className="rounded-lg bg-slate-900/50 border border-slate-700 p-3 text-center">
               <p className="text-xl font-black text-emerald-300">{stats.rewarded}</p>
-              <p className="text-[11px] uppercase tracking-wider text-slate-500">Rewards earned</p>
+              <p className="text-[11px] uppercase tracking-wider text-white">Rewards earned</p>
             </div>
             <div className="rounded-lg bg-slate-900/50 border border-slate-700 p-3 text-center">
               <p className="text-xl font-black text-blue-300">{stats.hoursEarned}h</p>
-              <p className="text-[11px] uppercase tracking-wider text-slate-500">Premium time</p>
+              <p className="text-[11px] uppercase tracking-wider text-white">Premium time</p>
             </div>
           </div>
 
           {referrals.length > 0 && (
             <div className="mt-4">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2 flex items-center gap-1.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-white mb-2 flex items-center gap-1.5">
                 <Users className="w-3.5 h-3.5" /> Recent referrals
               </p>
               <ul className="divide-y divide-slate-700/60">
                 {referrals.slice(0, 5).map((r) => (
                   <li key={r.id} className="py-2 flex items-center justify-between text-sm">
-                    <span className="text-slate-400">
+                    <span className="text-white">
                       {new Date(r.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
                     </span>
                     <span
                       className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${
                         r.status === 'rewarded'
                           ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                          : 'bg-slate-700/60 border-slate-600 text-slate-300'
+                          : 'bg-slate-700/60 border-slate-600 text-white'
                       }`}
                     >
                       {r.status === 'rewarded' ? `+${r.reward_hours}h premium` : r.status}

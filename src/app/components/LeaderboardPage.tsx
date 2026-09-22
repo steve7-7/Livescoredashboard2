@@ -36,7 +36,7 @@ export function LeaderboardPage() {
     return (
       <div className="flex flex-col items-center justify-center py-20">
         <Loader2 className="w-12 h-12 text-accent animate-spin mb-4" />
-        <p className="text-slate-400">Loading leaderboard...</p>
+        <p className="text-white">Loading leaderboard...</p>
       </div>
     );
   }
@@ -54,11 +54,11 @@ export function LeaderboardPage() {
             <h1 className="section-title text-3xl text-foreground sm:text-4xl">Accuracy Leaderboard</h1>
           </div>
           <div className="text-right">
-            <p className="text-sm text-gray-400">Total Predictors</p>
+            <p className="text-sm text-white">Total Predictors</p>
             <p className="text-3xl font-black text-accent">{leaderboard.length}</p>
           </div>
         </div>
-        <p className="text-gray-300">Top predictions ranked by accuracy and consistency</p>
+        <p className="text-white">Top predictions ranked by accuracy and consistency</p>
       </div>
 
       {/* Time Range Selector */}
@@ -68,7 +68,7 @@ export function LeaderboardPage() {
           className={`px-4 py-2 rounded-lg font-semibold transition-all ${
             timeRange === 'week'
               ? 'bg-accent text-black'
-              : 'bg-white/5 text-gray-300 hover:bg-white/10'
+              : 'bg-white/5 text-white hover:bg-white/10'
           }`}
         >
           This Week
@@ -78,7 +78,7 @@ export function LeaderboardPage() {
           className={`px-4 py-2 rounded-lg font-semibold transition-all ${
             timeRange === 'month'
               ? 'bg-accent text-black'
-              : 'bg-white/5 text-gray-300 hover:bg-white/10'
+              : 'bg-white/5 text-white hover:bg-white/10'
           }`}
         >
           This Month
@@ -88,7 +88,7 @@ export function LeaderboardPage() {
           className={`px-4 py-2 rounded-lg font-semibold transition-all ${
             timeRange === 'allTime'
               ? 'bg-accent text-black'
-              : 'bg-white/5 text-gray-300 hover:bg-white/10'
+              : 'bg-white/5 text-white hover:bg-white/10'
           }`}
         >
           All Time
@@ -114,7 +114,7 @@ export function LeaderboardPage() {
       {others.length > 0 && (
         <div className="space-y-2">
           <h2 className="text-lg font-bold text-white flex items-center gap-2">
-            <Users className="w-5 h-5 text-gray-400" />
+            <Users className="w-5 h-5 text-white" />
             Rest of Rankings
           </h2>
           <Card className="bg-surface border border-white/5">
@@ -134,7 +134,7 @@ export function LeaderboardPage() {
 
       {leaderboard.length === 0 && !loading && (
         <div className="text-center py-12">
-          <p className="text-gray-400">No leaderboard data available</p>
+          <p className="text-white">No leaderboard data available</p>
         </div>
       )}
     </div>
@@ -166,7 +166,7 @@ function PodiumCard({ entry, onSelect }: PodiumCardProps) {
 
           {/* Avatar */}
           <div className="flex justify-center mb-4">
-            <img
+            <img loading="lazy" decoding="async"
               src={entry.predictorAvatar}
               alt={entry.predictorName}
               className="w-16 h-16 rounded-full border-2 border-white/20"
@@ -179,11 +179,11 @@ function PodiumCard({ entry, onSelect }: PodiumCardProps) {
           {/* Stats */}
           <div className="space-y-2 text-sm">
             <div className="flex items-center justify-between">
-              <span className="text-gray-400">Accuracy</span>
+              <span className="text-white">Accuracy</span>
               <span className="font-bold text-lg text-accent">{entry.accuracy.toFixed(1)}%</span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-gray-400">Predictions</span>
+              <span className="text-white">Predictions</span>
               <span className="font-semibold text-white">{entry.totalPredictions}</span>
             </div>
             {entry.streak > 0 && (
@@ -223,14 +223,14 @@ function LeaderboardRow({ entry, isLast, onSelect }: LeaderboardRowProps) {
 
         {/* Avatar & Name */}
         <div className="flex items-center gap-3 flex-1">
-          <img
+          <img loading="lazy" decoding="async"
             src={entry.predictorAvatar}
             alt={entry.predictorName}
             className="w-10 h-10 rounded-full border border-white/10"
           />
           <div>
             <p className="font-semibold text-white">{entry.predictorName}</p>
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-white">
               {entry.totalPredictions} predictions
             </p>
           </div>
@@ -240,20 +240,20 @@ function LeaderboardRow({ entry, isLast, onSelect }: LeaderboardRowProps) {
       <div className="flex items-center gap-6 flex-shrink-0">
         {/* Accuracy */}
         <div className="text-right">
-          <p className="text-xs text-gray-400 uppercase tracking-wider">Accuracy</p>
+          <p className="text-xs text-white uppercase tracking-wider">Accuracy</p>
           <p className="text-xl font-black text-accent">{entry.accuracy.toFixed(1)}%</p>
         </div>
 
         {/* Correct */}
         <div className="text-right">
-          <p className="text-xs text-gray-400 uppercase tracking-wider">Correct</p>
+          <p className="text-xs text-white uppercase tracking-wider">Correct</p>
           <p className="text-lg font-bold text-green-400">{entry.correctPredictions}</p>
         </div>
 
         {/* Streak */}
         {entry.streak > 0 && (
           <div className="text-right">
-            <p className="text-xs text-gray-400 uppercase tracking-wider flex items-center gap-1">
+            <p className="text-xs text-white uppercase tracking-wider flex items-center gap-1">
               <Flame className="w-3 h-3" /> Streak
             </p>
             <p className="text-lg font-bold text-yellow-400">{entry.streak}</p>

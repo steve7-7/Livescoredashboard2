@@ -1,0 +1,241 @@
+import React from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import type { LiveMatch, Sport, UpcomingMatch } from '@/app/data/sportsData';
+import { fetchEspnMatches } from '@/app/services/espnMatches';
+import {
+  matchJoinKey,
+  mergeFixtures,
+  upcomingToLiveMatch,
+  useSportPageMatches,
+  type LeagueTest,
+} from './useSportPageMatches';
+
+vi.mock('@/app/services/espnMatches', () => ({
+  fetchEspnMatches: vi.fn(),
+}));
+
+const fetchEspnMock = vi.mocked(fetchEspnMatches);
+
+function live(overrides: Partial<LiveMatch> = {}): LiveMatch {
+  return {
+    id: 7001,
+    sport: 'soccer',
+    league: 'Premier League',
+    homeTeam: 'Manchester City',
+    awayTeam: 'Liverpool',
+    homeScore: 2,
+    awayScore: 2,
+    time: "72'",
+    minute: "72'",
+    status: 'live',
+    kickoffAt: '2026-09-20T16:30:00.000Z',
+    homeColor: '#6CABDD',
+    awayColor: '#C8102E',
+    homeAbbr: 'MCI',
+    awayAbbr: 'LIV',
+    ...overrides,
+  };
+}
+
+function Probe({ sport, leagueTest }: { sport: Exclude<Sport, 'all'>; leagueTest?: LeagueTest }) {
+  const { matches, source, loading } = useSportPageMatches(sport, leagueTest);
+  return (
+    <div data-testid="probe" data-source={source} data-loading={String(loading)}>
+      {matches.map((m) => (
+        <span key={m.id} data-testid={`match-${m.id}`}>
+          {m.homeTeam} v {m.awayTeam} ({m.league}, {m.status})
+        </span>
+      ))}
+    </div>
+  );
+}
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+describe('matchJoinKey', () => {
+  it('normalizes case, punctuation and spacing', () => {
+    expect(matchJoinKey('Manchester City', 'Liverpool')).toBe(
+      matchJoinKey('manchester  city!', 'LIVERPOOL.'),
+    );
+  });
+});
+
+describe('upcomingToLiveMatch', () => {
+  it('adapts a fixture without a kickoff instant', () => {
+    const fixture: UpcomingMatch = {
+      id: 3,
+      sport: 'soccer',
+      league: 'Champions League',
+      homeTeam: 'PSG',
+      awayTeam: 'Arsenal',
+      date: 'Mar 9',
+      time: '3:00 PM',
+      homeAbbr: 'PSG',
+      awayAbbr: 'ARS',
+      odds: { home: '+120', draw: '+240', away: '+180' },
+    };
+    const match = upcomingToLiveMatch(fixture);
+    expect(match.status).toBe('scheduled');
+    expect(match.homeScore).toBe(0);
+    expect(match.awayScore).toBe(0);
+    expect(match.scheduleDate).toBe('Mar 9');
+    expect(match.time).toBe('3:00 PM');
+    expect(match.odds).toEqual(fixture.odds);
+    // Negative ids can never collide with a live-feed or seed id.
+    expect(match.id).toBeLessThan(0);
+  });
+});
+
+describe('mergeFixtures', () => {
+  it('drops fixtures that duplicate a base match by team pair', () => {
+    const base = [live({ homeTeam: 'PSG', awayTeam: 'Arsenal', status: 'scheduled' })];
+    const fixture: UpcomingMatch = {
+      id: 3,
+      sport: 'soccer',
+      league: 'Champions League',
+      homeTeam: 'psg',
+      awayTeam: 'arsenal!',
+      date: 'Mar 9',
+      time: '3:00 PM',
+      homeAbbr: 'PSG',
+      awayAbbr: 'ARS',
+    };
+    expect(mergeFixtures(base, [fixture])).toHaveLength(1);
+  });
+
+  it('drops fixtures that duplicate a base match by ESPN event id', () => {
+    const base = [live({ espnEventId: '401879300', espnLeagueSlug: 'soccer/eng.1' })];
+    const fixture: UpcomingMatch = {
+      id: 9,
+      sport: 'soccer',
+      league: 'Premier League',
+      homeTeam: 'Totally Different',
+      awayTeam: 'Teams Here',
+      date: 'Mar 9',
+      time: '3:00 PM',
+      homeAbbr: 'TOT',
+      awayAbbr: 'TEA',
+      espnEventId: '401879300',
+      espnLeagueSlug: 'soccer/eng.1',
+    };
+    expect(mergeFixtures(base, [fixture])).toHaveLength(1);
+  });
+
+  it('keeps fixtures that match nothing', () => {
+    const merged = mergeFixtures([live()], [
+      {
+        id: 6,
+        sport: 'soccer',
+        league: 'Premier League',
+        homeTeam: 'Chelsea',
+        awayTeam: 'Tottenham',
+        date: 'Mar 8',
+        time: '12:30 PM',
+        homeAbbr: 'CHE',
+        awayAbbr: 'TOT',
+      },
+    ]);
+    expect(merged).toHaveLength(2);
+    expect(merged[1].status).toBe('scheduled');
+  });
+});
+
+describe('useSportPageMatches', () => {
+  it('renders this sport’s seed instantly while the live feed resolves', () => {
+    let resolveFeed!: (value: { matches: LiveMatch[]; leaguesServed: number }) => void;
+    fetchEspnMock.mockReturnValue(
+      new Promise((resolve) => {
+        resolveFeed = resolve;
+      }),
+    );
+    render(<Probe sport="hockey" />);
+
+    const probe = screen.getByTestId('probe');
+    expect(probe.dataset.source).toBe('loading');
+    expect(probe.dataset.loading).toBe('true');
+    expect(probe.textContent).toContain('Edmonton Oilers v Colorado Avalanche');
+    // …and nothing from another sport.
+    expect(probe.textContent).not.toContain('Manchester City');
+
+    resolveFeed({ matches: [], leaguesServed: 0 });
+  });
+
+  it('replaces the seed with the live feed filtered to the sport', async () => {
+    fetchEspnMock.mockResolvedValue({
+      matches: [
+        live({
+          id: 9001,
+          sport: 'hockey',
+          league: 'NHL',
+          homeTeam: 'Edmonton Oilers',
+          awayTeam: 'Colorado Avalanche',
+          homeAbbr: 'EDM',
+          awayAbbr: 'COL',
+        }),
+        live({ id: 9002, homeTeam: 'Manchester City', awayTeam: 'Liverpool' }),
+      ],
+      leaguesServed: 2,
+    });
+    render(<Probe sport="hockey" />);
+
+    const probe = await screen.findByTestId('probe');
+    await waitFor(() => expect(probe.dataset.source).toBe('espn-live'));
+    expect(probe.textContent).toContain('Edmonton Oilers v Colorado Avalanche');
+    expect(probe.textContent).not.toContain('Manchester City');
+  });
+
+  it('keeps this sport’s seed when the live feed has nothing for it', async () => {
+    fetchEspnMock.mockResolvedValue({
+      matches: [live({ homeTeam: 'Manchester City', awayTeam: 'Liverpool' })],
+      leaguesServed: 1,
+    });
+    render(<Probe sport="tennis" />);
+
+    const probe = await screen.findByTestId('probe');
+    await waitFor(() => expect(probe.dataset.source).toBe('fallback-demo'));
+    // ESPN carries no tennis — the seeded tennis list stays put.
+    expect(probe.textContent).toContain('C. Alcaraz v N. Djokovic');
+    expect(probe.textContent).not.toContain('Manchester City');
+  });
+
+  it('merges seed fixtures into a fallback list but never into a live one', async () => {
+    fetchEspnMock.mockResolvedValue({ matches: [], leaguesServed: 0 });
+    const { unmount } = render(<Probe sport="soccer" />);
+    const probe = await screen.findByTestId('probe');
+    await waitFor(() => expect(probe.dataset.source).toBe('fallback-demo'));
+    // Seed fixtures have no name overlap with the seed matches, so both merge.
+    expect(probe.textContent).toContain('PSG v Arsenal (Champions League, scheduled)');
+    unmount();
+
+    fetchEspnMock.mockResolvedValue({
+      matches: [live({ homeTeam: 'Manchester City', awayTeam: 'Liverpool' })],
+      leaguesServed: 1,
+    });
+    render(<Probe sport="soccer" />);
+    const liveProbe = await screen.findByTestId('probe');
+    await waitFor(() => expect(liveProbe.dataset.source).toBe('espn-live'));
+    // A live list is never padded with fabricated fixtures.
+    expect(liveProbe.textContent).not.toContain('PSG v Arsenal');
+  });
+
+  it('applies a league predicate for competition-scoped pages', async () => {
+    fetchEspnMock.mockResolvedValue({
+      matches: [
+        live({ id: 9010, sport: 'football', league: 'NFL', homeTeam: 'Kansas City Chiefs', awayTeam: 'Buffalo Bills' }),
+        live({ id: 9011, sport: 'football', league: 'College Football', homeTeam: 'Georgia Bulldogs', awayTeam: 'Alabama Crimson Tide' }),
+      ],
+      leaguesServed: 2,
+    });
+    const nflOnly: LeagueTest = (league) => league === 'NFL';
+    render(<Probe sport="football" leagueTest={nflOnly} />);
+
+    const probe = await screen.findByTestId('probe');
+    await waitFor(() => expect(probe.dataset.source).toBe('espn-live'));
+    expect(probe.textContent).toContain('Kansas City Chiefs');
+    expect(probe.textContent).not.toContain('Georgia Bulldogs');
+  });
+});

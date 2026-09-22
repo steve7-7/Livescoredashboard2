@@ -40,7 +40,7 @@ const NotificationsPanel: React.FC = () => {
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="relative rounded-xl bg-white/5 p-2.5 text-gray-400 transition-all hover:bg-white/10 hover:text-white"
+        className="relative min-h-11 min-w-11 rounded-xl bg-white/5 p-2.5 text-white transition-all hover:bg-white/10 hover:text-white"
         aria-label={`Notifications${unread > 0 ? ` (${unread} unread)` : ''}`}
         aria-expanded={open}
       >
@@ -53,7 +53,7 @@ const NotificationsPanel: React.FC = () => {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full z-30 mt-2 w-80 overflow-hidden rounded-xl border border-white/10 bg-surface shadow-2xl sm:w-96">
+        <div className="fixed inset-x-4 top-16 z-30 mt-2 max-h-[calc(100dvh-5rem)] overflow-y-auto sm:absolute sm:inset-x-auto sm:right-0 sm:top-full rounded-xl border border-white/10 bg-surface shadow-2xl sm:w-96">
           <div className="flex items-center justify-between border-b border-white/5 px-4 py-3">
             <p className="text-sm font-semibold text-white">Notifications</p>
             <div className="flex items-center gap-1">
@@ -62,7 +62,7 @@ const NotificationsPanel: React.FC = () => {
                   <button
                     type="button"
                     onClick={markAllRead}
-                    className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-gray-400 transition-colors hover:bg-white/10 hover:text-white"
+                    className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-white transition-colors hover:bg-white/10 hover:text-white"
                     aria-label="Mark all as read"
                   >
                     <CheckCheck className="h-3.5 w-3.5" /> Read all
@@ -70,7 +70,7 @@ const NotificationsPanel: React.FC = () => {
                   <button
                     type="button"
                     onClick={clearAlerts}
-                    className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-gray-400 transition-colors hover:bg-white/10 hover:text-red-400"
+                    className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-white transition-colors hover:bg-white/10 hover:text-red-400"
                     aria-label="Clear all notifications"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -82,12 +82,12 @@ const NotificationsPanel: React.FC = () => {
 
           {push.supported && (
             <div className="flex items-center justify-between gap-3 border-b border-white/5 px-4 py-2.5">
-              <span className="flex items-center gap-2 text-xs text-gray-400">
+              <span className="flex items-center gap-2 text-xs text-white">
                 <BellRing className="h-3.5 w-3.5" />
                 Background alerts
               </span>
               {push.permission === 'denied' ? (
-                <span className="text-[11px] text-gray-500">Blocked in browser settings</span>
+                <span className="text-[11px] text-white">Blocked in browser settings</span>
               ) : (
                 <button
                   type="button"
@@ -111,9 +111,9 @@ const NotificationsPanel: React.FC = () => {
 
           {alerts.length === 0 ? (
             <div className="px-5 py-10 text-center">
-              <Bell className="mx-auto mb-3 h-6 w-6 text-gray-600" />
-              <p className="text-sm font-medium text-gray-300">No alerts yet</p>
-              <p className="mx-auto mt-1 max-w-[240px] text-xs leading-relaxed text-gray-500">
+              <Bell className="mx-auto mb-3 h-6 w-6 text-white" />
+              <p className="text-sm font-medium text-white">No alerts yet</p>
+              <p className="mx-auto mt-1 max-w-[240px] text-xs leading-relaxed text-white">
                 Tap the <Star className="inline h-3 w-3 text-yellow-400" /> on any match to follow the
                 teams — you&apos;ll be notified when they go live, score, or finish.
               </p>
@@ -128,7 +128,7 @@ const NotificationsPanel: React.FC = () => {
                   <span className="mt-0.5 shrink-0">{TYPE_ICON[alert.type]}</span>
                   <div className="min-w-0">
                     <p className="text-sm font-medium leading-snug text-white">{alert.title}</p>
-                    <p className="mt-0.5 text-xs text-gray-500">
+                    <p className="mt-0.5 text-xs text-white">
                       {alert.detail} · {formatAlertTime(alert.timestamp)}
                     </p>
                   </div>

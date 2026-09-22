@@ -13,7 +13,7 @@ const TransfersFeed: React.FC = () => {
               <ArrowRightLeft className="h-6 w-6 text-accent" />
               Latest Transfers
             </h2>
-            <p className="mt-2 text-sm text-gray-500">Transfer news from clubs around the world, via ESPN</p>
+            <p className="mt-2 text-sm text-white">Transfer news from clubs around the world, via ESPN</p>
           </div>
           <span className="flex shrink-0 items-center gap-1.5 rounded-full border border-accent/20 bg-accent/10 px-2.5 py-1 text-xs text-accent">
             {loading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Wifi className="h-3 w-3" />}
@@ -33,9 +33,9 @@ const TransfersFeed: React.FC = () => {
           </div>
         ) : stories.length === 0 ? (
           <div className="rounded-xl border border-border bg-surface p-8 text-center">
-            <Newspaper className="mx-auto mb-3 h-8 w-8 text-gray-500" />
+            <Newspaper className="mx-auto mb-3 h-8 w-8 text-white" />
             <p className="font-semibold text-white">No transfer stories right now</p>
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-white">
               The wire is quiet — check back during the transfer window.
             </p>
           </div>
@@ -48,7 +48,7 @@ const TransfersFeed: React.FC = () => {
               >
                 {story.image ? (
                   <div className="h-32 overflow-hidden bg-gradient-to-br from-accent/20 to-accent-deep/20">
-                    <img
+                    <img decoding="async"
                       src={story.image}
                       alt=""
                       loading="lazy"
@@ -62,11 +62,11 @@ const TransfersFeed: React.FC = () => {
                 <div className="flex flex-1 flex-col p-4">
                   <div className="mb-2 flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wider">
                     <span className="truncate text-accent">{story.league || 'Transfers'}</span>
-                    <span className="shrink-0 text-gray-500">{story.timeLabel}</span>
+                    <span className="shrink-0 text-white">{story.timeLabel}</span>
                   </div>
                   <h3 className="line-clamp-2 font-semibold leading-snug text-white">{story.headline}</h3>
                   {story.summary && story.summary !== story.headline ? (
-                    <p className="mt-2 line-clamp-2 text-sm text-gray-400">{story.summary}</p>
+                    <p className="mt-2 line-clamp-2 text-sm text-white">{story.summary}</p>
                   ) : null}
                   {story.link ? (
                     <a

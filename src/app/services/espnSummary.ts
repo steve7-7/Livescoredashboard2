@@ -1,3 +1,6 @@
+import { espnTeamStatistics, espnStatRows, espnLineups, type EspnStatRow } from "./espnMatchData";
+import type { MatchLineups } from "./matchLineups";
+
 // ESPN public match-summary client.
 //
 // Hits the keyless, CORS-open endpoint:
@@ -14,13 +17,13 @@
 // (football-highlights-api) doesn't hand us an ESPN event id directly.
 
 export interface EspnTeamStats {
-  possession: number;
-  shots: number;
-  shotsOnTarget: number;
-  corners: number;
-  fouls: number;
-  yellowCards: number;
-  redCards: number;
+  possession: number | null;
+  shots: number | null;
+  shotsOnTarget: number | null;
+  corners: number | null;
+  fouls: number | null;
+  yellowCards: number | null;
+  redCards: number | null;
 }
 
 export interface EspnTopScorer {
@@ -112,6 +115,8 @@ export interface EspnSummary {
   commentary: EspnCommentaryItem[];
   /** Whether the boxscore looked like a soccer stat set (possessionPct/totalShots present). */
   hasSoccerStats: boolean;
+  teamStatistics?: EspnStatRow[];
+  lineups?: MatchLineups | null;
 }
 
 // ─── In-memory TTL cache (per browser tab) so MatchDetail ↔ tab switches don't
@@ -297,14 +302,15 @@ function extractTopScorer(competitor: Record<string, unknown>): EspnTopScorer | 
 
 // ─── Stat extraction ────────────────────────────────────────────────────────
 
-function statNumber(team: Record<string, unknown>, name: string): number {
+function statNumber(team: Record<string, unknown>, name: string): number | null {
   const stats = asArray(team.statistics) as Array<Record<string, unknown>>;
   const found = stats.find((s) => s && s.name === name);
-  if (!found) return 0;
+  if (!found) return null;
   const raw = found.displayValue ?? found.value;
-  if (typeof raw === 'number') return Math.round(raw);
-  const n = parseFloat(String(raw ?? '').replace('%', '').trim());
-  return Number.isFinite(n) ? Math.round(n) : 0;
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
+  const value = String(raw ?? '').replace('%', '').trim();
+  const n = value === '' ? NaN : Number(value);
+  return Number.isFinite(n) ? n : null;
 }
 
 function extractTeamStats(team: Record<string, unknown>): EspnTeamStats {
@@ -358,7 +364,7 @@ export function classifyEvent(minute: string, text: string, typeText: string, sc
 
 // ─── Top-level summary parser ──────────────────────────────────────────────
 
-function parseSummary(raw: unknown, eventId: string, sportSlug: string): EspnSummary | null {
+export function parseSummary(raw: unknown, eventId: string, sportSlug: string): EspnSummary | null {
   if (!isRecord(raw)) return null;
   const header = isRecord(raw.header) ? (raw.header as Record<string, unknown>) : null;
   const boxscore = isRecord(raw.boxscore) ? (raw.boxscore as Record<string, unknown>) : null;
@@ -376,6 +382,9 @@ function parseSummary(raw: unknown, eventId: string, sportSlug: string): EspnSum
   const awayRaw = findTeam('away');
   if (!homeRaw || !awayRaw) return null;
 
+  const homeStatistics = espnTeamStatistics(boxscore?.teams, homeRaw, 'home');
+  const awayStatistics = espnTeamStatistics(boxscore?.teams, awayRaw, 'away');
+
   const readTeam = (t: Record<string, unknown>, ha: 'home' | 'away'): EspnTeamInfo => {
     const teamRec = isRecord(t.team) ? (t.team as Record<string, unknown>) : {};
     return {
@@ -386,7 +395,7 @@ function parseSummary(raw: unknown, eventId: string, sportSlug: string): EspnSum
       homeAway: ha,
       logo: teamLogoOf(teamRec),
       color: typeof teamRec.color === 'string' ? `#${teamRec.color}` : undefined,
-      stats: extractTeamStats(t),
+      stats: extractTeamStats({ statistics: ha === 'home' ? homeStatistics : awayStatistics }),
       topScorer: extractTopScorer(t),
     };
   };
@@ -396,9 +405,9 @@ function parseSummary(raw: unknown, eventId: string, sportSlug: string): EspnSum
 
   // Soccer sanity check: presence of possessionPct or totalShots on a team's
   // stat table is what distinguishes a soccer boxscore from (say) an NBA one.
-  const stats = [...asArray(homeRaw.statistics), ...asArray(awayRaw.statistics)] as Array<Record<string, unknown>>;
+  const stats = [...homeStatistics, ...awayStatistics];
   const statNames = new Set(stats.map((s) => String(s?.name ?? '')));
-  const hasSoccerStats = statNames.has('possessionPct') || statNames.has('totalShots');
+  const hasSoccerStats = sportSlug.startsWith('soccer/') && (statNames.has('possessionPct') || statNames.has('totalShots'));
 
   // Commentary: ESPN exposes it either as `commentary` or `plays` depending on
   // the resource. We read both and de-dupe by text+minute.
@@ -473,6 +482,8 @@ function parseSummary(raw: unknown, eventId: string, sportSlug: string): EspnSum
     timeline,
     commentary: commentary.slice(0, 30),
     hasSoccerStats,
+    teamStatistics: espnStatRows(homeStatistics, awayStatistics),
+    lineups: espnLineups(raw, home, away),
   };
 }
 

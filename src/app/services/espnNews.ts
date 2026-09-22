@@ -5,11 +5,13 @@
 // slugs, dedupe by ESPN's numeric article id, sort newest first, and normalize into the app's
 // NewsArticle shape.
 
-import { NewsArticle } from '@/app/data/sportsData';
+import { NewsArticle, Sport } from '@/app/data/sportsData';
 import { normalizeNewsArticle, ApiNewsItem } from '@/app/services/normalizers';
 
 export interface EspnNewsLeague {
-  /** Slug used in the ESPN URL path, e.g. "eng.1". */
+  /** Full sport path + slug used in the ESPN URL, e.g. "soccer/eng.1". */
+  path: string;
+  /** Slug within the sport, e.g. "eng.1". */
   slug: string;
   /** Stable code used for the filter chips, e.g. "EPL". */
   code: string;
@@ -19,15 +21,30 @@ export interface EspnNewsLeague {
 
 /** Leagues we poll for football news. Mirrors the league set the UI offers. */
 export const ESPN_NEWS_LEAGUES: EspnNewsLeague[] = [
-  { slug: 'eng.1', code: 'EPL', label: 'Premier League' },
-  { slug: 'esp.1', code: 'LaLiga', label: 'La Liga' },
-  { slug: 'ger.1', code: 'Bundesliga', label: 'Bundesliga' },
-  { slug: 'ita.1', code: 'SerieA', label: 'Serie A' },
-  { slug: 'fra.1', code: 'Ligue1', label: 'Ligue 1' },
-  { slug: 'uefa.champions', code: 'UCL', label: 'Champions League' },
+  { path: 'soccer/eng.1', slug: 'eng.1', code: 'EPL', label: 'Premier League' },
+  { path: 'soccer/esp.1', slug: 'esp.1', code: 'LaLiga', label: 'La Liga' },
+  { path: 'soccer/ger.1', slug: 'ger.1', code: 'Bundesliga', label: 'Bundesliga' },
+  { path: 'soccer/ita.1', slug: 'ita.1', code: 'SerieA', label: 'Serie A' },
+  { path: 'soccer/fra.1', slug: 'fra.1', code: 'Ligue1', label: 'Ligue 1' },
+  { path: 'soccer/uefa.champions', slug: 'uefa.champions', code: 'UCL', label: 'Champions League' },
 ];
 
-const ESPN_BASE = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
+/**
+ * News leagues per sport, backing the per-sport news sections. Soccer keeps
+ * the six-league set above; the US leagues answer a single top-flight feed
+ * each. Tennis has no verified ESPN news endpoint, so tennis pages fall back
+ * to the seeded demo articles without ever hitting the network.
+ */
+export const ESPN_NEWS_LEAGUES_BY_SPORT: Record<Exclude<Sport, 'all'>, EspnNewsLeague[]> = {
+  soccer: ESPN_NEWS_LEAGUES,
+  basketball: [{ path: 'basketball/nba', slug: 'nba', code: 'NBA', label: 'NBA' }],
+  football: [{ path: 'football/nfl', slug: 'nfl', code: 'NFL', label: 'NFL' }],
+  baseball: [{ path: 'baseball/mlb', slug: 'mlb', code: 'MLB', label: 'MLB' }],
+  hockey: [{ path: 'hockey/nhl', slug: 'nhl', code: 'NHL', label: 'NHL' }],
+  tennis: [],
+};
+
+const ESPN_BASE = 'https://site.api.espn.com/apis/site/v2/sports';
 const PER_LEAGUE_LIMIT = 10;
 const TOTAL_LIMIT = 24;
 
@@ -77,7 +94,7 @@ function estimateReadTime(text: string): string {
 
 /** Fetch news for a single ESPN league, resilient to individual failures. */
 async function fetchLeague(league: EspnNewsLeague): Promise<NewsArticle[]> {
-  const url = `${ESPN_BASE}/${league.slug}/news?limit=${PER_LEAGUE_LIMIT}`;
+  const url = `${ESPN_BASE}/${league.path}/news?limit=${PER_LEAGUE_LIMIT}`;
   const res = await fetch(url, {
     method: 'GET',
     headers: { Accept: 'application/json' },
@@ -138,15 +155,20 @@ export interface FetchEspnNewsResult {
 }
 
 /**
- * Pull news from all configured ESPN leagues concurrently, flatten, dedupe by
- * id, sort newest-first, and cap to TOTAL_LIMIT. Never throws — returns the
- * articles we managed to get (possibly an empty array, signalling "use fallback").
+ * Pull news from the given ESPN leagues concurrently, flatten, dedupe by id,
+ * sort newest-first, and cap to TOTAL_LIMIT. Defaults to the soccer set; pass
+ * `ESPN_NEWS_LEAGUES_BY_SPORT[sport]` for a single sport's headlines. Never
+ * throws — returns the articles we managed to get (possibly an empty array,
+ * signalling "use fallback").
  */
-export async function fetchEspnNews(signal?: AbortSignal): Promise<FetchEspnNewsResult> {
+export async function fetchEspnNews(
+  signal?: AbortSignal,
+  leagues: EspnNewsLeague[] = ESPN_NEWS_LEAGUES,
+): Promise<FetchEspnNewsResult> {
   let leaguesServed = 0;
 
   const results = await Promise.all(
-    ESPN_NEWS_LEAGUES.map(async (league) => {
+    leagues.map(async (league) => {
       if (signal?.aborted) return [];
       try {
         const items = await fetchLeague(league);

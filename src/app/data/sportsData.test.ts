@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { liveMatches, upcomingMatches } from './sportsData';
+import {
+  articleReaderPath,
+  articleSport,
+  liveMatches,
+  matchPath,
+  newsArticles,
+  seedArticleBody,
+  upcomingMatches,
+} from './sportsData';
 
 /**
  * Integrity of the demo fallback.
@@ -71,6 +79,35 @@ describe('demo live matches', () => {
     for (const match of liveMatches.filter((m) => m.status === 'final')) {
       expect(new Date(match.kickoffAt!).getTime(), match.homeTeam).toBeLessThan(Date.now());
     }
+  });
+
+  it('gives every demo article a full on-site body', () => {
+    for (const article of newsArticles) {
+      const body = article.body ?? seedArticleBody(article.id);
+      expect(body, article.title).toBeTruthy();
+      expect(body!.length, article.title).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('classifies articles into sports for the reader', () => {
+    expect(articleSport({ leagueCode: 'NBA' } as never)).toBe('basketball');
+    expect(articleSport({ leagueCode: 'EPL' } as never)).toBe('soccer');
+    expect(articleSport({ category: 'NHL' } as never)).toBe('hockey');
+    expect(articleSport({ category: 'Something Else' } as never)).toBeNull();
+  });
+
+  it('builds reader URLs with a sport hint for scoped fetching', () => {
+    expect(articleReaderPath({ id: 5, category: 'Tennis' } as never)).toBe(
+      '/sports-news/5?sport=tennis',
+    );
+    expect(articleReaderPath({ id: 99, category: 'Something Else' } as never)).toBe(
+      '/sports-news/99',
+    );
+  });
+
+  it('builds match-centre URLs from numeric or string ids', () => {
+    expect(matchPath(3)).toBe('/match/3');
+    expect(matchPath('740000')).toBe('/match/740000');
   });
 
   it('keeps the upcoming-fixtures seed free of scores', () => {

@@ -33,7 +33,7 @@ const TabLink: React.FC<Tab> = ({ path, label, icon, end }) => {
       end={end}
       role="tab"
       aria-selected={isActive}
-      className={`flex items-center gap-2 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+      className={`flex min-h-11 items-center gap-2 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
         isActive ? 'bg-accent text-background' : 'text-text-secondary hover:bg-surface-raised hover:text-foreground'
       }`}
     >

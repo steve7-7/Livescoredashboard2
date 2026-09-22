@@ -115,7 +115,7 @@ export function SubscriptionManagement() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className={`w-11 h-11 rounded-2xl flex items-center justify-center ${isPremium ? 'bg-emerald-900' : 'bg-slate-800'}`}>
-                <Crown className={`w-6 h-6 ${isPremium ? 'text-emerald-600' : 'text-slate-400'}`} />
+                <Crown className={`w-6 h-6 ${isPremium ? 'text-emerald-600' : 'text-white'}`} />
               </div>
               <div>
                 <CardTitle className="text-xl">{isPremium ? 'Premium Pass Active' : 'No Active Pass'}</CardTitle>
@@ -184,7 +184,7 @@ export function SubscriptionManagement() {
 
         {!isPremium && (
           <CardContent className="p-6 text-center">
-            <p className="text-slate-500 mb-4">You don't have an active premium pass.</p>
+            <p className="text-white mb-4">You don't have an active premium pass.</p>
             <Button variant="premium" onClick={renewSubscription}>
               <Crown className="w-4 h-4 mr-2" /> Get Premium for KSh 100
             </Button>
@@ -200,14 +200,14 @@ export function SubscriptionManagement() {
         <CardContent>
           <div className="space-y-3">
             {loadingHistory ? (
-              <p className="text-sm text-slate-500 text-center py-6">Loading payment history...</p>
+              <p className="text-sm text-white text-center py-6">Loading payment history...</p>
             ) : historyError ? (
               <div className="flex items-center gap-2 text-sm text-amber-400 py-6">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{historyError}</span>
               </div>
             ) : subscriptionHistory.length === 0 ? (
-              <p className="text-sm text-slate-500 text-center py-6">No payment history yet.</p>
+              <p className="text-sm text-white text-center py-6">No payment history yet.</p>
             ) : (
               subscriptionHistory.map((payment) => (
                 <div key={payment.id} className="flex items-center justify-between border-b border-slate-800 pb-4 last:border-0 last:pb-0">
@@ -217,12 +217,12 @@ export function SubscriptionManagement() {
                     </div>
                     <div>
                       <div className="font-medium">Premium Daily Pass</div>
-                      <div className="text-xs text-slate-500">{format(payment.date, 'MMM dd, yyyy • hh:mm a')}</div>
+                      <div className="text-xs text-white">{format(payment.date, 'MMM dd, yyyy • hh:mm a')}</div>
                     </div>
                   </div>
                   <div className="text-right">
                     <div className="font-semibold text-emerald-600">KSh {payment.amount}</div>
-                    <div className="text-xs text-slate-400 font-mono">Ref: {payment.reference}</div>
+                    <div className="text-xs text-white font-mono">Ref: {payment.reference}</div>
                   </div>
                 </div>
               ))
@@ -239,7 +239,7 @@ export function SubscriptionManagement() {
               <AlertCircle className="w-12 h-12 text-red-500 mx-auto" />
               <div>
                 <h3 className="text-xl font-bold mb-2">End Premium Pass Early?</h3>
-                <p className="text-slate-400 text-sm">
+                <p className="text-white text-sm">
                   Your 24-hour premium access will stop immediately. You can always purchase a new pass later.
                 </p>
               </div>
@@ -270,7 +270,7 @@ export function SubscriptionManagement() {
         </div>
       )}
 
-      <div className="text-center text-xs text-slate-400">
+      <div className="text-center text-xs text-white">
         Payments are securely processed by Paystack. Daily passes are non-refundable. You will be notified before expiry.
       </div>
     </div>

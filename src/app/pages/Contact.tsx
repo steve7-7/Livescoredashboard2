@@ -63,25 +63,25 @@ const Contact: React.FC = () => {
                 <Mail className="w-6 h-6 text-accent flex-shrink-0 mt-1" />
                 <div>
                   <h3 className="text-white font-semibold mb-1">Email</h3>
-                  <p className="text-gray-400 text-sm">support@scorehub.com</p>
-                  <p className="text-gray-400 text-sm">partnerships@scorehub.com</p>
+                  <p className="text-white text-sm">support@scorehub.com</p>
+                  <p className="text-white text-sm">partnerships@scorehub.com</p>
                 </div>
               </div>
               <div className="flex gap-4">
                 <Phone className="w-6 h-6 text-accent flex-shrink-0 mt-1" />
                 <div>
                   <h3 className="text-white font-semibold mb-1">Phone</h3>
-                  <p className="text-gray-400 text-sm">+1 (555) 123-4567</p>
-                  <p className="text-gray-400 text-sm">Monday - Friday, 9 AM - 6 PM EST</p>
+                  <p className="text-white text-sm">+1 (555) 123-4567</p>
+                  <p className="text-white text-sm">Monday - Friday, 9 AM - 6 PM EST</p>
                 </div>
               </div>
               <div className="flex gap-4">
                 <MapPin className="w-6 h-6 text-accent flex-shrink-0 mt-1" />
                 <div>
                   <h3 className="text-white font-semibold mb-1">Address</h3>
-                  <p className="text-gray-400 text-sm">ScoreHub Inc.</p>
-                  <p className="text-gray-400 text-sm">123 Sports Avenue</p>
-                  <p className="text-gray-400 text-sm">New York, NY 10001</p>
+                  <p className="text-white text-sm">ScoreHub Inc.</p>
+                  <p className="text-white text-sm">123 Sports Avenue</p>
+                  <p className="text-white text-sm">New York, NY 10001</p>
                 </div>
               </div>
             </div>
@@ -93,7 +93,7 @@ const Contact: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => navigate('/help')}
-                    className="text-gray-400 hover:text-accent transition-colors text-sm"
+                    className="text-white hover:text-accent transition-colors text-sm"
                   >
                     Help Center
                   </button>
@@ -102,7 +102,7 @@ const Contact: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => navigate('/careers')}
-                    className="text-gray-400 hover:text-accent transition-colors text-sm"
+                    className="text-white hover:text-accent transition-colors text-sm"
                   >
                     Careers
                   </button>
@@ -111,7 +111,7 @@ const Contact: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => navigate('/press')}
-                    className="text-gray-400 hover:text-accent transition-colors text-sm"
+                    className="text-white hover:text-accent transition-colors text-sm"
                   >
                     Press Center
                   </button>
@@ -131,7 +131,7 @@ const Contact: React.FC = () => {
                   value={formData.name}
                   onChange={handleInputChange}
                   required
-                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-accent/50 transition-colors"
+                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-white/80 focus:outline-none focus:border-accent/50 transition-colors"
                   placeholder="Your name"
                 />
               </div>
@@ -144,7 +144,7 @@ const Contact: React.FC = () => {
                   value={formData.email}
                   onChange={handleInputChange}
                   required
-                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-accent/50 transition-colors"
+                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-white/80 focus:outline-none focus:border-accent/50 transition-colors"
                   placeholder="your@email.com"
                 />
               </div>
@@ -175,7 +175,7 @@ const Contact: React.FC = () => {
                   onChange={handleInputChange}
                   required
                   rows={6}
-                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-accent/50 transition-colors resize-none"
+                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-white/80 focus:outline-none focus:border-accent/50 transition-colors resize-none"
                   placeholder="Your message..."
                 />
               </div>

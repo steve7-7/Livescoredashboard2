@@ -42,7 +42,7 @@ export function PredictorProfile({
           onClick={onBack}
           className="p-2 hover:bg-white/10 rounded-lg transition-colors"
         >
-          <ArrowLeft className="w-5 h-5 text-gray-400" />
+          <ArrowLeft className="w-5 h-5 text-white" />
         </button>
         <h1 className="text-3xl font-bold text-white flex items-center gap-3">
           {predictor.rank <= 3 && <span>{['🥇', '🥈', '🥉'][predictor.rank - 1]}</span>}
@@ -56,7 +56,7 @@ export function PredictorProfile({
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
             {/* Avatar */}
             <div className="flex flex-col items-center gap-4">
-              <img
+              <img loading="lazy" decoding="async"
                 src={predictor.predictorAvatar}
                 alt={predictor.predictorName}
                 className="w-24 h-24 rounded-full border-2 border-accent"
@@ -127,7 +127,7 @@ export function PredictorProfile({
             <div className="space-y-2">
               {accuracyTrend.map((day, idx) => (
                 <div key={idx} className="flex items-center gap-3">
-                  <span className="text-xs text-gray-400 w-8">Day {day.day}</span>
+                  <span className="text-xs text-white w-8">Day {day.day}</span>
                   <div className="flex-1 h-2 bg-white/5 rounded-full overflow-hidden">
                     <div
                       className="h-full bg-gradient-to-r from-accent to-accent-deep"
@@ -150,7 +150,7 @@ export function PredictorProfile({
             </h3>
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-gray-400">Win Rate</span>
+                <span className="text-white">Win Rate</span>
                 <span className="text-lg font-bold text-green-400">
                   {((predictor.correctPredictions / predictor.totalPredictions) * 100).toFixed(1)}%
                 </span>
@@ -163,15 +163,15 @@ export function PredictorProfile({
                   }}
                 />
               </div>
-              <div className="pt-3 border-t border-white/10 text-sm text-gray-400 space-y-2">
+              <div className="pt-3 border-t border-white/10 text-sm text-white space-y-2">
                 <p>
-                  <span className="text-gray-300 font-semibold">{predictor.totalPredictions}</span> total predictions
+                  <span className="text-white font-semibold">{predictor.totalPredictions}</span> total predictions
                 </p>
                 <p>
                   <span className="text-green-400 font-semibold">{predictor.correctPredictions}</span> correct picks
                 </p>
                 <p>
-                  <span className="text-gray-300 font-semibold">
+                  <span className="text-white font-semibold">
                     {predictor.totalPredictions - predictor.correctPredictions}
                   </span> missed
                 </p>
@@ -188,7 +188,7 @@ export function PredictorProfile({
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-lg font-bold text-white mb-1">Copy This Expert's Picks</h3>
-                <p className="text-sm text-gray-300">
+                <p className="text-sm text-white">
                   Upgrade to Premium to get alerts when {predictor.predictorName} makes a new prediction.
                 </p>
               </div>

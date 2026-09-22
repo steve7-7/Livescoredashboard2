@@ -42,7 +42,7 @@ const QuickLinks: React.FC<QuickLinksProps> = ({ onSportChange }) => {
                 {league.name.length > 4 ? league.name.slice(0, 3) : league.name}
               </div>
               <span className="text-white text-xs font-medium text-center leading-tight">{league.name}</span>
-              <span className="text-gray-500 text-[10px]">{league.matches} live</span>
+              <span className="text-white text-[10px]">{league.matches} live</span>
             </Link>
           ))}
         </div>

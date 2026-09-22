@@ -12,6 +12,17 @@ export type Sport = 'all' | 'football' | 'basketball' | 'soccer' | 'baseball' | 
  */
 export type MatchStatus = 'scheduled' | 'live' | 'halftime' | 'final';
 
+/**
+ * Pre-match odds triple, shared by live matches and upcoming fixtures.
+ * `draw` is present for three-way markets (soccer, hockey) and omitted for
+ * two-way markets (NBA spreads, tennis/MLB moneylines, …).
+ */
+export interface MatchOddsTriple {
+  home: string;
+  draw?: string;
+  away: string;
+}
+
 export interface LiveMatch {
   id: number;
   sport: Sport;
@@ -42,6 +53,14 @@ export interface LiveMatch {
   awayLogo?: string;
   leagueLogo?: string;
   countryLogo?: string;
+  /** Pre-match odds, when the provider (or the demo seed) supplies them. */
+  odds?: MatchOddsTriple;
+  /**
+   * Display-date label for a fixture whose kickoff instant is unknown
+   * (e.g. seed fixtures carry "Mar 8", not an ISO timestamp). Matches with a
+   * `kickoffAt` derive their day from that instead.
+   */
+  scheduleDate?: string;
   /** ESPN event id — when present, the MatchCentre can pull live commentary,
    *  key-events timeline, and boxscore stats from ESPN's public summary API. */
   espnEventId?: string | number;
@@ -65,7 +84,7 @@ export interface UpcomingMatch {
   venue?: string;
   homeAbbr: string;
   awayAbbr: string;
-  odds?: { home: string; draw?: string; away: string };
+  odds?: MatchOddsTriple;
   homeLogo?: string;
   awayLogo?: string;
   leagueLogo?: string;
@@ -109,6 +128,12 @@ export interface NewsArticle {
   league?: string;
   /** Raw ISO publish time for sort stability. */
   publishedAt?: string;
+  /**
+   * Full article paragraphs, newest-first reading order. Seed (demo) articles
+   * carry complete on-site text; live ESPN items only ever have a headline +
+   * summary, with the full story on ESPN.
+   */
+  body?: string[];
 }
 
 // API Sports Widget Configuration (commented out - not valid TypeScript)
@@ -152,6 +177,8 @@ export const liveMatches: LiveMatch[] = [
   { id: 11, sport: 'baseball', league: 'MLB', homeTeam: 'LA Dodgers', awayTeam: 'SF Giants', homeScore: 2, awayScore: 4, time: 'Bot 5th', status: 'live', kickoffAt: minutesAgo(96), homeColor: '#005A9C', awayColor: '#FD5A1E', homeAbbr: 'LAD', awayAbbr: 'SF' },
   { id: 5, sport: 'tennis', league: 'ATP Finals', homeTeam: 'C. Alcaraz', awayTeam: 'N. Djokovic', homeScore: 6, awayScore: 4, time: 'Set 2', status: 'live', kickoffAt: minutesAgo(78), homeColor: '#FFD700', awayColor: '#1E90FF', homeAbbr: 'ALC', awayAbbr: 'DJO' },
   { id: 12, sport: 'tennis', league: 'WTA Finals', homeTeam: 'I. Swiatek', awayTeam: 'A. Sabalenka', homeScore: 3, awayScore: 6, time: 'Set 1', status: 'live', kickoffAt: minutesAgo(41), homeColor: '#FF69B4', awayColor: '#8B0000', homeAbbr: 'SWI', awayAbbr: 'SAB' },
+  { id: 23, sport: 'hockey', league: 'NHL', homeTeam: 'Edmonton Oilers', awayTeam: 'Colorado Avalanche', homeScore: 3, awayScore: 2, time: 'P3 12:00', status: 'live', kickoffAt: minutesAgo(100), homeColor: '#FF4C00', awayColor: '#6F263D', homeAbbr: 'EDM', awayAbbr: 'COL' },
+  { id: 24, sport: 'hockey', league: 'NHL', homeTeam: 'Toronto Maple Leafs', awayTeam: 'Boston Bruins', homeScore: 1, awayScore: 1, time: 'P2 05:24', status: 'live', kickoffAt: minutesAgo(55), homeColor: '#00205B', awayColor: '#FFB81C', homeAbbr: 'TOR', awayAbbr: 'BOS' },
 
   // ── Half time ─────────────────────────────────────────────────────────────
   { id: 7, sport: 'soccer', league: 'La Liga', homeTeam: 'Real Madrid', awayTeam: 'Barcelona', homeScore: 1, awayScore: 0, time: 'HT', status: 'halftime', kickoffAt: minutesAgo(55), homeColor: '#FEBE10', awayColor: '#A50044', homeAbbr: 'RMA', awayAbbr: 'BAR' },
@@ -162,12 +189,20 @@ export const liveMatches: LiveMatch[] = [
   { id: 16, sport: 'soccer', league: 'Premier League', homeTeam: 'Arsenal', awayTeam: 'Chelsea', homeScore: 2, awayScore: 0, time: 'FT', status: 'final', kickoffAt: minutesAgo(300), homeColor: '#EF0107', awayColor: '#034694', homeAbbr: 'ARS', awayAbbr: 'CHE' },
   { id: 17, sport: 'soccer', league: 'Ligue 1', homeTeam: 'PSG', awayTeam: 'Marseille', homeScore: 3, awayScore: 1, time: 'FT', status: 'final', kickoffAt: minutesAgo(340), homeColor: '#004170', awayColor: '#2FAEE0', homeAbbr: 'PSG', awayAbbr: 'OM' },
   { id: 18, sport: 'tennis', league: 'ATP Finals', homeTeam: 'J. Sinner', awayTeam: 'D. Medvedev', homeScore: 2, awayScore: 0, time: 'FT', status: 'final', kickoffAt: minutesAgo(400), homeColor: '#E4332A', awayColor: '#1E90FF', homeAbbr: 'SIN', awayAbbr: 'MED' },
+  { id: 25, sport: 'hockey', league: 'NHL', homeTeam: 'New York Rangers', awayTeam: 'Pittsburgh Penguins', homeScore: 4, awayScore: 3, time: 'FT', status: 'final', kickoffAt: minutesAgo(280), homeColor: '#0038A8', awayColor: '#FCB514', homeAbbr: 'NYR', awayAbbr: 'PIT' },
 
   // ── Still to kick off ─────────────────────────────────────────────────────
   { id: 19, sport: 'soccer', league: 'Premier League', homeTeam: 'Manchester United', awayTeam: 'Newcastle', homeScore: 0, awayScore: 0, time: formatKickoffTime(kickoffIn(45)), status: 'scheduled', kickoffAt: kickoffIn(45), homeColor: '#DA291C', awayColor: '#241F20', homeAbbr: 'MUN', awayAbbr: 'NEW' },
   { id: 20, sport: 'basketball', league: 'NBA', homeTeam: 'New York Knicks', awayTeam: 'Brooklyn Nets', homeScore: 0, awayScore: 0, time: formatKickoffTime(kickoffIn(150)), status: 'scheduled', kickoffAt: kickoffIn(150), homeColor: '#006BB6', awayColor: '#C4CED4', homeAbbr: 'NYK', awayAbbr: 'BKN' },
   { id: 21, sport: 'soccer', league: 'Champions League', homeTeam: 'Real Madrid', awayTeam: 'Bayern Munich', homeScore: 0, awayScore: 0, time: formatKickoffTime(kickoffIn(1500)), status: 'scheduled', kickoffAt: kickoffIn(1500), homeColor: '#FEBE10', awayColor: '#DC052D', homeAbbr: 'RMA', awayAbbr: 'BAY' },
   { id: 22, sport: 'football', league: 'NFL', homeTeam: 'Detroit Lions', awayTeam: 'Green Bay Packers', homeScore: 0, awayScore: 0, time: formatKickoffTime(kickoffIn(2880)), status: 'scheduled', kickoffAt: kickoffIn(2880), homeColor: '#0076B6', awayColor: '#203731', homeAbbr: 'DET', awayAbbr: 'GB' },
+  { id: 26, sport: 'hockey', league: 'NHL', homeTeam: 'Vegas Golden Knights', awayTeam: 'Dallas Stars', homeScore: 0, awayScore: 0, time: formatKickoffTime(kickoffIn(180)), status: 'scheduled', kickoffAt: kickoffIn(180), homeColor: '#B4975A', awayColor: '#006847', homeAbbr: 'VGK', awayAbbr: 'DAL' },
+  { id: 27, sport: 'hockey', league: 'NHL', homeTeam: 'Winnipeg Jets', awayTeam: 'Calgary Flames', homeScore: 0, awayScore: 0, time: formatKickoffTime(kickoffIn(3000)), status: 'scheduled', kickoffAt: kickoffIn(3000), homeColor: '#041E42', awayColor: '#C8102E', homeAbbr: 'WPG', awayAbbr: 'CGY' },
+  { id: 28, sport: 'soccer', league: 'Champions League', homeTeam: 'Inter Milan', awayTeam: 'Barcelona', homeScore: 0, awayScore: 0, time: formatKickoffTime(kickoffIn(4300)), status: 'scheduled', kickoffAt: kickoffIn(4300), homeColor: '#0068A8', awayColor: '#A50044', homeAbbr: 'INT', awayAbbr: 'BAR' },
+  { id: 29, sport: 'tennis', league: 'ATP Finals', homeTeam: 'C. Alcaraz', awayTeam: 'J. Sinner', homeScore: 0, awayScore: 0, time: formatKickoffTime(kickoffIn(700)), status: 'scheduled', kickoffAt: kickoffIn(700), homeColor: '#FFD700', awayColor: '#E4332A', homeAbbr: 'ALC', awayAbbr: 'SIN' },
+  { id: 30, sport: 'basketball', league: 'NBA', homeTeam: 'Boston Celtics', awayTeam: 'Philadelphia 76ers', homeScore: 0, awayScore: 0, time: formatKickoffTime(kickoffIn(2000)), status: 'scheduled', kickoffAt: kickoffIn(2000), homeColor: '#007A33', awayColor: '#006BB6', homeAbbr: 'BOS', awayAbbr: 'PHI' },
+  { id: 31, sport: 'baseball', league: 'MLB', homeTeam: 'Chicago Cubs', awayTeam: 'St. Louis Cardinals', homeScore: 0, awayScore: 0, time: formatKickoffTime(kickoffIn(3200)), status: 'scheduled', kickoffAt: kickoffIn(3200), homeColor: '#0E3386', awayColor: '#C41E3A', homeAbbr: 'CHC', awayAbbr: 'STL' },
+  { id: 32, sport: 'football', league: 'NFL', homeTeam: 'Buffalo Bills', awayTeam: 'Miami Dolphins', homeScore: 0, awayScore: 0, time: formatKickoffTime(kickoffIn(5000)), status: 'scheduled', kickoffAt: kickoffIn(5000), homeColor: '#00338D', awayColor: '#008E97', homeAbbr: 'BUF', awayAbbr: 'MIA' },
 ];
 
 export const upcomingMatches: UpcomingMatch[] = [
@@ -179,6 +214,9 @@ export const upcomingMatches: UpcomingMatch[] = [
   { id: 6, sport: 'soccer', league: 'Premier League', homeTeam: 'Chelsea', awayTeam: 'Tottenham', date: 'Mar 8', time: '12:30 PM', venue: 'Stamford Bridge', homeAbbr: 'CHE', awayAbbr: 'TOT', odds: { home: '+110', draw: '+220', away: '+200' } },
   { id: 7, sport: 'basketball', league: 'NBA', homeTeam: 'Chicago Bulls', awayTeam: 'Cleveland Cavaliers', date: 'Mar 7', time: '8:00 PM', venue: 'United Center', homeAbbr: 'CHI', awayAbbr: 'CLE', odds: { home: '+4.5', away: '-4.5' } },
   { id: 8, sport: 'football', league: 'NFL', homeTeam: 'Baltimore Ravens', awayTeam: 'Cincinnati Bengals', date: 'Mar 9', time: '4:25 PM', venue: 'M&T Bank Stadium', homeAbbr: 'BAL', awayAbbr: 'CIN', odds: { home: '-6.5', away: '+6.5' } },
+  { id: 9, sport: 'hockey', league: 'NHL', homeTeam: 'Edmonton Oilers', awayTeam: 'Toronto Maple Leafs', date: 'Mar 8', time: '7:00 PM', venue: 'Rogers Place', homeAbbr: 'EDM', awayAbbr: 'TOR', odds: { home: '2.10', away: '1.80' } },
+  { id: 10, sport: 'basketball', league: 'NBA', homeTeam: 'Los Angeles Lakers', awayTeam: 'Denver Nuggets', date: 'Mar 8', time: '9:30 PM', venue: 'Crypto.com Arena', homeAbbr: 'LAL', awayAbbr: 'DEN', odds: { home: '-2.5', away: '+2.5' } },
+  { id: 11, sport: 'tennis', league: 'Indian Wells', homeTeam: 'C. Alcaraz', awayTeam: 'J. Sinner', date: 'Mar 11', time: '2:00 PM', venue: 'Indian Wells Tennis Garden', homeAbbr: 'ALC', awayAbbr: 'SIN', odds: { home: '-150', away: '+130' } },
 ];
 
 export const standings: Standing[] = [
@@ -275,6 +313,56 @@ export const newsArticles: NewsArticle[] = [
     time: '8 hours ago',
     readTime: '5 min read',
   },
+  {
+    id: 9,
+    title: 'Oilers and Avalanche Set for Western Conference Showdown',
+    excerpt: 'McDavid and MacKinnon renew their rivalry as Edmonton hosts Colorado in a battle of Stanley Cup contenders.',
+    image: '',
+    category: 'NHL',
+    author: 'Emily Carter',
+    time: '3 hours ago',
+    readTime: '4 min read',
+  },
+  {
+    id: 10,
+    title: 'Maple Leafs Power Play Stays Red-Hot in Win Over Bruins',
+    excerpt: 'Toronto scored three times with the man advantage to extend its winning streak to five games.',
+    image: '',
+    category: 'NHL',
+    author: 'Daniel Kim',
+    time: '6 hours ago',
+    readTime: '3 min read',
+  },
+  {
+    id: 11,
+    title: 'Bills and Dolphins Battle for AFC East Supremacy',
+    excerpt: 'Buffalo travels to Miami with first place on the line in a divisional clash that never disappoints.',
+    image: '',
+    category: 'NFL',
+    author: 'Mike Johnson',
+    time: '5 hours ago',
+    readTime: '5 min read',
+  },
+  {
+    id: 12,
+    title: 'Cubs Walk Off Cardinals in Ninth-Inning Thriller',
+    excerpt: 'A bases-loaded single in the bottom of the ninth sealed a dramatic comeback win at Wrigley Field.',
+    image: '',
+    category: 'MLB',
+    author: 'Tom Martinez',
+    time: '4 hours ago',
+    readTime: '4 min read',
+  },
+  {
+    id: 13,
+    title: 'Swiatek Cruises Into Indian Wells Semifinals',
+    excerpt: 'The world No. 1 dropped just three games in a commanding straight-sets victory.',
+    image: '',
+    category: 'Tennis',
+    author: 'Elena Rodriguez',
+    time: '7 hours ago',
+    readTime: '3 min read',
+  },
 ];
 
 export const sportIcons: Record<string, string> = {
@@ -345,4 +433,135 @@ export function getKnownTeams(): string[] {
     teams.add(scorer.team);
   }
   return Array.from(teams).sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * Complete on-site text for the seeded demo articles, keyed by article id.
+ * These are the only stories ScoreHub hosts in full: live ESPN items carry a
+ * headline + summary, with the complete article on ESPN.
+ */
+export const SEED_ARTICLE_BODIES: Record<number, string[]> = {
+  1: [
+    'Patrick Mahomes threw for 340 yards and 3 touchdowns as the Kansas City Chiefs rallied in the fourth quarter to secure a dramatic victory over the Buffalo Bills at Arrowhead Stadium.',
+    'Buffalo controlled the tempo for three quarters behind a punishing ground game, but two fourth-quarter turnovers swung the momentum. Kansas City scored on three straight possessions to erase a 10-point deficit.',
+    'The win keeps the Chiefs top of the AFC standings. The Bills, meanwhile, face questions about their closing record in one-score games as the playoff race tightens.',
+  ],
+  2: [
+    'A back-and-forth battle between the NBA\u2019s most storied franchises delivered everything fans hoped for, with 18 lead changes and neither team leading by more than eight points.',
+    'The Lakers\u2019 bench proved decisive, outscoring Boston\u2019s reserves 42\u201318, while the Celtics dominated the paint behind another double-double from their starting center.',
+    'Both teams stay locked in the top three of their conferences. They meet again next month in Boston, where the Celtics have won nine straight.',
+  ],
+  3: [
+    'A dramatic 2-2 draw at the Etihad keeps the Premier League title race alive with just 10 matches remaining, after Liverpool twice came from behind.',
+    'City dominated possession but were punished on the counter, with both Liverpool goals arriving within five minutes of falling behind. The champions hit the woodwork twice in a frantic finale.',
+    'One point separates the sides at the summit. City\u2019s kinder run-in makes them narrow favourites, but Liverpool\u2019s game in hand could yet prove decisive.',
+  ],
+  4: [
+    'The young Spaniard takes on the Serbian legend in what promises to be the match of the tournament, with the year-end No. 1 ranking potentially on the line.',
+    'Alcaraz has dropped just one set all week, while Djokovic needed back-to-back third-set tiebreaks to reach the final. Their head-to-head is level at three wins apiece.',
+    'The final starts under the lights on Sunday. Djokovic is chasing a record-extending eighth title at the event; Alcaraz is bidding for his first.',
+  ],
+  5: [
+    'Aaron Judge launched two home runs as the Yankees dominated the Red Sox in a lopsided affair at Yankee Stadium, backed by seven shutout innings from their ace.',
+    'Boston\u2019s starter lasted just three innings, and the visitors never recovered from an early five-run deficit despite a late rally that brought the tying run to the plate.',
+    'The Yankees extend their division lead to four games. The series continues tomorrow with Boston needing a win to avoid a sweep.',
+  ],
+  6: [
+    'The biggest match in club football returns as Real Madrid and Barcelona face off at the Santiago Bernabeu, with top spot in La Liga at stake.',
+    'Madrid are unbeaten at home this season, but Barcelona arrive with the league\u2019s most prolific attack and a fully fit front three for the first time since autumn.',
+    'Kickoff is on Sunday evening. A Madrid win would open a five-point gap; anything else keeps the title race wide open heading into the run-in.',
+  ],
+  7: [
+    'Kevin Durant and the Suns continue their hot streak while Golden State searches for answers on both ends of the floor.',
+    'Phoenix closed the game on a 22\u20136 run after the Warriors\u2019 offense stalled in the fourth quarter, managing just two field goals in the final six minutes.',
+    'The Suns move within a game of the sixth seed. Golden State\u2019s January schedule offers little relief, with eight of their next ten on the road.',
+  ],
+  8: [
+    'AC Milan put on a masterclass performance in the Milan derby, winning 3-1 to close the gap in Serie A.',
+    'Inter struck first against the run of play, but Milan\u2019s press overwhelmed the visitors after the break, with all three goals arriving in a devastating 25-minute spell.',
+    'The gap at the top is down to two points. Inter still hold a game in hand, but the momentum in this title race has emphatically shifted.',
+  ],
+  9: [
+    'McDavid and MacKinnon renew their rivalry as Edmonton hosts Colorado in a battle of Stanley Cup contenders.',
+    'Both teams arrive on winning streaks, and the matchup features four of the league\u2019s top ten scorers. Special teams could decide it: Edmonton\u2019s power play leads the league, while Colorado\u2019s penalty kill has not conceded in six games.',
+    'Puck drop is at 7 PM local time. The winner takes sole possession of first place in the Western Conference.',
+  ],
+  10: [
+    'Toronto scored three times with the man advantage to extend its winning streak to five games.',
+    'Boston actually outshot the Leafs at even strength, but parade to the penalty box proved costly — all three Toronto power-play goals came from the same faceoff formation.',
+    'The Leafs now sit two points clear in the Atlantic. These teams meet twice more this season, including the regular-season finale.',
+  ],
+  11: [
+    'Buffalo travels to Miami with first place on the line in a divisional clash that never disappoints.',
+    'The Bills\u2019 defense has allowed the fewest points in the league over the last month, while Miami\u2019s offense continues to lead the NFL in explosive plays. Something has to give.',
+    'Kickoff is Sunday afternoon. The winner takes control of the AFC East with four weeks left to play.',
+  ],
+  12: [
+    'A bases-loaded single in the bottom of the ninth sealed a dramatic comeback win at Wrigley Field.',
+    'St. Louis carried a three-run lead into the eighth before Chicago\u2019s bullpen slammed the door and the lineup rallied for four unanswered runs.',
+    'The Cubs pull within a game of the division lead. The series continues tomorrow afternoon.',
+  ],
+  13: [
+    'The world No. 1 dropped just three games in a commanding straight-sets victory.',
+    'Swiatek won 88% of first-serve points and never faced a break point in a performance her coach called \u201cclose to perfect\u201d.',
+    'She meets the fourth seed in Friday\u2019s semifinal, having won their last four encounters without dropping a set.',
+  ],
+};
+
+/** Full on-site paragraphs for a seeded demo article, if it has any. */
+export function seedArticleBody(id: number): string[] | undefined {
+  return SEED_ARTICLE_BODIES[id];
+}
+
+const LEAGUE_CODE_SPORTS: Record<string, Exclude<Sport, 'all'>> = {
+  EPL: 'soccer',
+  LaLiga: 'soccer',
+  Bundesliga: 'soccer',
+  SerieA: 'soccer',
+  Ligue1: 'soccer',
+  UCL: 'soccer',
+  NBA: 'basketball',
+  NFL: 'football',
+  MLB: 'baseball',
+  NHL: 'hockey',
+};
+
+/**
+ * Which sport an article belongs to, from its league code (live ESPN items)
+ * or its sport-level category (seed items). Null when it cannot be told.
+ */
+export function articleSport(article: NewsArticle): Exclude<Sport, 'all'> | null {
+  if (article.leagueCode && LEAGUE_CODE_SPORTS[article.leagueCode]) {
+    return LEAGUE_CODE_SPORTS[article.leagueCode];
+  }
+  switch ((article.category || '').toLowerCase()) {
+    case 'nfl':
+      return 'football';
+    case 'nba':
+      return 'basketball';
+    case 'soccer':
+      return 'soccer';
+    case 'mlb':
+      return 'baseball';
+    case 'tennis':
+      return 'tennis';
+    case 'nhl':
+      return 'hockey';
+    default:
+      return null;
+  }
+}
+
+/**
+ * On-site reader URL for an article. The sport hint lets the reader fetch just
+ * that sport's feed instead of every league ScoreHub follows.
+ */
+export function articleReaderPath(article: NewsArticle): string {
+  const sport = articleSport(article);
+  return sport ? `/sports-news/${article.id}?sport=${sport}` : `/sports-news/${article.id}`;
+}
+
+/** Canonical path of the Match Centre page for a match id. */
+export function matchPath(id: number | string): string {
+  return `/match/${id}`;
 }
