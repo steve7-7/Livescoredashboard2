@@ -1,6 +1,14 @@
-import { useEffect, useState } from 'react';
-import { Loader2, Play, Radio, RefreshCw, Tv, Zap, ChevronRight } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { BadgeCheck, Loader2, Play, Radio, RefreshCw, Tv, Zap, ChevronRight } from 'lucide-react';
 import { useLiveStreams, findMatchingStreamMatch } from '../hooks/useLiveStreams';
+import { useStreamLeagueIdentity } from '../hooks/useStreamLeagueIdentity';
+import {
+  leagueCrestUrl,
+  leagueDisplayName,
+  leagueFlagUrl,
+  normalizeStreamLeagueLabel,
+  type StreamLeagueIdentity,
+} from '../services/streamLeagueIdentity';
 import { LiveStreams } from '../components/LiveStreams';
 import { Match } from '../data/mockData';
 import { Button } from '../components/ui/button';
@@ -8,7 +16,70 @@ import { Badge } from '../components/ui/badge';
 import { Card } from '../components/ui/card';
 import { TeamCrest, teamColor } from '../components/livestreams/teamCrest';
 
-function HeroFeaturedMatch({ match, onWatch }: { match: Match; onWatch: () => void }) {
+/**
+ * One league/tournament chip for the "Leagues & tournaments live now" strip.
+ * Identified competitions show the ESPN crest (or country flag for leagues
+ * whose core-API entry carries one) and ESPN's official display name; leagues
+ * the provider reports but ESPN doesn't carry stay text-only on purpose.
+ */
+function LeagueChip({ identity }: { identity: StreamLeagueIdentity }) {
+  const crest = leagueCrestUrl(identity);
+  const flag = leagueFlagUrl(identity);
+  const img = crest || flag;
+  return (
+    <div
+      className={
+        'inline-flex items-center gap-2 rounded-full border px-3 py-1.5 ' +
+        (identity.identified
+          ? 'border-emerald-500/25 bg-emerald-500/10'
+          : 'border-slate-700/60 bg-slate-800/40')
+      }
+    >
+      {img && (
+        <img
+          decoding="async"
+          src={img}
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+          onError={(e) => {
+            e.currentTarget.style.display = 'none';
+          }}
+          className={
+            crest
+              ? 'h-4 w-4 shrink-0 object-contain'
+              : 'h-3 w-4 shrink-0 rounded-[2px] object-cover ring-1 ring-white/20'
+          }
+        />
+      )}
+      <span
+        className={
+          'max-w-[180px] truncate text-xs font-semibold sm:max-w-[220px] ' +
+          (identity.identified ? 'text-emerald-100' : 'text-white')
+        }
+      >
+        {leagueDisplayName(identity)}
+      </span>
+      <span className="shrink-0 text-[10px] font-bold text-white/70 tabular-nums">
+        {identity.matchCount}
+      </span>
+      {identity.identified && (
+        <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
+      )}
+    </div>
+  );
+}
+
+function HeroFeaturedMatch({
+  match,
+  onWatch,
+  leagueLabel,
+}: {
+  match: Match;
+  onWatch: () => void;
+  /** Official competition name when the page identified the league via ESPN. */
+  leagueLabel?: string;
+}) {
   const streamReady = Boolean(match.streamId && !match.streamUnavailable);
   const homeColor = teamColor(match.homeTeam);
   const awayColor = teamColor(match.awayTeam);
@@ -55,7 +126,7 @@ function HeroFeaturedMatch({ match, onWatch }: { match: Match; onWatch: () => vo
             </span>
           </div>
           <p className="text-xs font-medium uppercase tracking-widest text-white">
-            {match.league}
+            {leagueLabel ?? match.league}
           </p>
           <Button
             onClick={onWatch}
@@ -118,6 +189,21 @@ export function StreamsPage() {
     (m) => m.status === 'live' && m.sport === 'football',
   );
   const upcomingCount = matches.filter((m) => m.status !== 'live').length;
+
+  // Pin every distinct league label in the listing to an ESPN competition
+  // (name/crest/flag) — the providers give us raw strings only.
+  const leagueIdentity = useStreamLeagueIdentity(matches);
+  const leagueLabelByRaw = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const identity of leagueIdentity.identified) {
+      map.set(normalizeStreamLeagueLabel(identity.raw), leagueDisplayName(identity));
+    }
+    return map;
+  }, [leagueIdentity.identified]);
+  const competitionLabels = useMemo(
+    () => (raw: string) => leagueLabelByRaw.get(normalizeStreamLeagueLabel(raw)),
+    [leagueLabelByRaw],
+  );
   const readyCount = liveFootballMatches.filter(
     (m) => m.streamId && !m.streamUnavailable,
   ).length;
@@ -253,11 +339,36 @@ export function StreamsPage() {
           </div>
         </div>
 
+        {/* Leagues & tournaments currently on air, verified against ESPN. */}
+        {matches.length > 0 && (
+          <div className="mb-8" aria-label="Leagues and tournaments live now">
+            <div className="mb-3 flex items-center gap-2">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white">
+                Leagues &amp; tournaments live now
+              </p>
+              {leagueIdentity.loadingMeta ? (
+                <Loader2 className="h-3 w-3 animate-spin text-white/50" aria-hidden="true" />
+              ) : (
+                <Badge className="border border-emerald-500/30 bg-emerald-500/10 text-emerald-300">
+                  <BadgeCheck className="mr-1 h-3 w-3" />
+                  {leagueIdentity.identified.length} verified on ESPN
+                </Badge>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {leagueIdentity.leagues.map((identity) => (
+                <LeagueChip key={normalizeStreamLeagueLabel(identity.raw)} identity={identity} />
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Featured match hero card */}
         {heroMatch ? (
           <div className="mb-10">
             <HeroFeaturedMatch
               match={heroMatch}
+              leagueLabel={competitionLabels(heroMatch.league)}
               onWatch={() => {
                 // Jump to the stream viewer via LiveStreams by clicking its
                 // featured card. Simpler to re-render LiveStreams with the
@@ -291,6 +402,7 @@ export function StreamsPage() {
             streamLinksAvailable={streamLinksAvailable}
             onRetry={refetch}
             heroMatchId={heroMatch?.id}
+            leagueLabels={leagueLabelByRaw}
           />
         </section>
       </div>

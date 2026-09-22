@@ -19,8 +19,11 @@ import { setPageMeta } from '@/utils/seoMeta';
 import { fetchEspnVideoHighlights, type EspnVideoHighlight } from '@/app/services/espnVideos';
 import {
   fetchEspnFinishedMatches,
+  fetchMatchEspnVideos,
   fetchMatchHighlightVideos,
+  isDirectMediaUrl,
   mergeFinishedMatches,
+  youtubeSearchUrl,
   type FinishedMatch,
   type HighlightVideo,
 } from '@/app/services/matchHighlights';
@@ -69,17 +72,19 @@ function isEmbeddable(url: string): boolean {
   try {
     const u = new URL(url);
     const host = u.hostname.replace(/^www\./, '');
-    // Common hosts that allow iframe embeds. Anything HTTP or "?" flagged is
-    // dropped by default; player UI will surface an "Open external" button.
+    if (u.protocol !== 'https:') return false;
+    // YouTube search/channel pages refuse to be iframed (X-Frame-Options).
+    // Only the actual players (watch/shorts/embed) may go in the iframe.
+    if (host.endsWith('youtube.com')) {
+      return u.pathname === '/watch' || u.pathname.startsWith('/shorts/') || u.pathname.startsWith('/embed/');
+    }
     return (
-      u.protocol === 'https:' &&
-      (host.endsWith('youtube.com') ||
-        host.endsWith('youtu.be') ||
-        host.endsWith('dailymotion.com') ||
-        host.endsWith('streamable.com') ||
-        host.endsWith('streamff.com') ||
-        host.endsWith('highlightly.net') ||
-        host.endsWith('footballia.eu'))
+      host.endsWith('youtu.be') ||
+      host.endsWith('dailymotion.com') ||
+      host.endsWith('streamable.com') ||
+      host.endsWith('streamff.com') ||
+      host.endsWith('highlightly.net') ||
+      host.endsWith('footballia.eu')
     );
   } catch {
     return false;
@@ -92,6 +97,9 @@ function toEmbedUrl(url: string): string {
     const host = u.hostname.replace(/^www\./, '');
     if (host === 'youtube.com' && u.pathname === '/watch') {
       return `https://www.youtube.com/embed/${u.searchParams.get('v') ?? ''}`;
+    }
+    if (host === 'youtube.com' && u.pathname.startsWith('/shorts/')) {
+      return `https://www.youtube.com/embed/${u.pathname.split('/')[2]}`;
     }
     if (host === 'youtu.be') {
       return `https://www.youtube.com/embed/${u.pathname.slice(1)}`;
@@ -136,7 +144,6 @@ export default function HighlightsPage() {
   const [error, setError] = useState<string | null>(null);
   const [demo, setDemo] = useState(false);
   const [resolvingId, setResolvingId] = useState<string | null>(null);
-  const [unavailable, setUnavailable] = useState<Record<string, true>>({});
   const [selected, setSelected] = useState<{ match: FinishedMatch; video: HighlightVideo } | null>(null);
   const [activeFilter, setActiveFilter] = useState<'all' | 'with-video'>('all');
 
@@ -219,22 +226,30 @@ export default function HighlightsPage() {
 
   // Play a card's video — or, for video-less cards (ESPN finals, not-yet-
   // published), resolve highlights on demand and open the same player.
+  // Provider edge first, then the match's own ESPN summary clips (ESPN-hosted
+  // MP4/HLS), then a YouTube-search modal so the card is never a dead end.
+  // The search fallback is NOT attached to the match's videos — it isn't a
+  // real clip, so the "with video" stats/filter must stay honest.
   const resolveAndPlay = async (m: FinishedMatch) => {
     const direct = m.videos.find((v) => v.url);
     if (direct) {
       setSelected({ match: m, video: direct });
       return;
     }
-    if (resolvingId || unavailable[m.id]) return;
+    if (resolvingId) return;
     setResolvingId(m.id);
     try {
-      const videos = await fetchMatchHighlightVideos(m);
+      let videos = await fetchMatchHighlightVideos(m);
+      if (videos.length === 0) videos = await fetchMatchEspnVideos(m);
       if (videos.length > 0) {
         const updated = { ...m, videos };
         setMatches((prev) => prev.map((x) => (x.id === m.id ? updated : x)));
         setSelected({ match: updated, video: videos[0] });
       } else {
-        setUnavailable((prev) => ({ ...prev, [m.id]: true }));
+        setSelected({
+          match: m,
+          video: { title: 'Search highlights on YouTube', url: youtubeSearchUrl(m), category: 'search' },
+        });
       }
     } finally {
       setResolvingId((cur) => (cur === m.id ? null : cur));
@@ -471,7 +486,6 @@ export default function HighlightsPage() {
                     key={`${m.id}-${m.homeTeam}-${m.awayTeam}`}
                     match={m}
                     resolving={resolvingId === m.id}
-                    unavailable={Boolean(unavailable[m.id])}
                     onPlay={(video) => setSelected({ match: m, video })}
                     onResolve={() => resolveAndPlay(m)}
                   />
@@ -541,19 +555,17 @@ function FilterTab({
 function HighlightCard({
   match,
   resolving,
-  unavailable,
   onPlay,
   onResolve,
 }: {
   match: FinishedMatch;
   resolving?: boolean;
-  unavailable?: boolean;
   onPlay: (v: HighlightVideo) => void;
   onResolve: () => void;
 }) {
   const primary = match.videos.find((v) => v.url) ?? match.videos[0];
   const hasVideo = Boolean(primary?.url);
-  const canResolve = !hasVideo && !unavailable && !resolving;
+  const canResolve = !hasVideo && !resolving;
   const clickable = hasVideo || canResolve;
   const score =
     match.homeScore != null && match.awayScore != null
@@ -575,9 +587,7 @@ function HighlightCard({
             ? `Play ${primary.title} for ${match.homeTeam} versus ${match.awayTeam}`
             : resolving
               ? `Finding highlights for ${match.homeTeam} versus ${match.awayTeam}`
-              : unavailable
-                ? `${match.homeTeam} versus ${match.awayTeam} highlights unavailable`
-                : `Find highlights for ${match.homeTeam} versus ${match.awayTeam}`
+              : `Find highlights for ${match.homeTeam} versus ${match.awayTeam}`
         }
         className="relative block aspect-video w-full overflow-hidden bg-gradient-to-br from-slate-800 to-slate-950 text-left disabled:cursor-not-allowed"
       >
@@ -608,8 +618,6 @@ function HighlightCard({
               <Loader2 className="mr-1 h-3 w-3 animate-spin" />
               Finding…
             </Badge>
-          ) : unavailable ? (
-            <Badge className="bg-slate-600/80 text-slate-100">No video yet</Badge>
           ) : (
             <Badge className="bg-emerald-500/90 text-white">
               <Play className="mr-1 h-3 w-3 fill-current" />
@@ -675,10 +683,6 @@ function HighlightCard({
               </button>
             ))}
           </div>
-        ) : unavailable ? (
-          <p className="rounded-md bg-white/5 p-2 text-xs text-white">
-            No highlights found for this match yet — check back later.
-          </p>
         ) : (
           <button
             type="button"
@@ -707,7 +711,8 @@ function VideoPlayerModal({
   onClose: () => void;
 }) {
   const { match, video } = state;
-  const embeddable = isEmbeddable(video.url);
+  const directMedia = isDirectMediaUrl(video.url);
+  const embeddable = !directMedia && isEmbeddable(video.url);
   const embedUrl = embeddable ? toEmbedUrl(video.url) : '';
 
   return (
@@ -739,7 +744,22 @@ function VideoPlayerModal({
           </button>
         </div>
         <div className="aspect-video w-full bg-black">
-          {embeddable ? (
+          {directMedia ? (
+            <video
+              key={video.url}
+              className="h-full w-full"
+              src={video.url}
+              controls
+              autoPlay
+              playsInline
+              poster={video.thumbnail}
+            >
+              Your browser can't play this video.{' '}
+              <a href={video.url} target="_blank" rel="noreferrer noopener">
+                Open it directly instead.
+              </a>
+            </video>
+          ) : embeddable ? (
             <iframe
               src={embedUrl}
               title={video.title}
@@ -750,14 +770,18 @@ function VideoPlayerModal({
           ) : video.url ? (
             <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
               <Film className="h-12 w-12 text-white" />
-              <p className="text-white">This clip can't be embedded here.</p>
+              <p className="text-white">
+                {video.category === 'search'
+                  ? 'No embeddable clip yet — search the fixture on YouTube instead.'
+                  : "This clip can't be embedded here."}
+              </p>
               <a
                 href={video.url}
                 target="_blank"
                 rel="noreferrer noopener"
                 className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-background hover:bg-accent/90"
               >
-                Open in new tab
+                {video.category === 'search' ? 'Search on YouTube' : 'Open in new tab'}
               </a>
             </div>
           ) : (

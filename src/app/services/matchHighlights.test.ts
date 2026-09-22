@@ -3,10 +3,15 @@ import { LiveMatch } from '@/app/data/sportsData';
 import { fetchEspnMatches } from '@/app/services/espnMatches';
 import {
   clipsToVideos,
+  espnRefFromId,
   fetchEspnFinishedMatches,
+  fetchMatchEspnVideos,
   fetchMatchHighlightVideos,
+  isDirectMediaUrl,
   liveMatchToFinished,
   mergeFinishedMatches,
+  parseEspnVideoEntries,
+  youtubeSearchUrl,
   type FinishedMatch,
 } from './matchHighlights';
 
@@ -203,5 +208,121 @@ describe('fetchMatchHighlightVideos', () => {
       ),
     );
     expect(await fetchMatchHighlightVideos(finished())).toEqual([]);
+  });
+});
+
+describe('espnRefFromId', () => {
+  it('recovers sportSlug + eventId from an ESPN finals card id', () => {
+    expect(espnRefFromId('espn-soccer/eng.1-401879276')).toEqual({
+      sportSlug: 'soccer/eng.1',
+      eventId: '401879276',
+    });
+  });
+
+  it('returns null for provider ids and ids without a sport path', () => {
+    expect(espnRefFromId('p1')).toBeNull();
+    expect(espnRefFromId('demo-1')).toBeNull();
+    expect(espnRefFromId('espn-401879276')).toBeNull(); // no league slug
+  });
+});
+
+describe('parseEspnVideoEntries', () => {
+  it('parses summary videos, putting the media stream ahead of the clip page', () => {
+    const videos = parseEspnVideoEntries({
+      videos: [
+        {
+          headline: 'Full Match Highlights',
+          thumbnail: 'https://a.espncdn.com/motion/thumb.jpg',
+          duration: 372,
+          links: {
+            web: { href: 'https://www.espn.com/video/clip/_/id/12345' },
+            source: { href: 'https://media.video-cdn.espn.com/motion/clip.mp4' },
+          },
+        },
+      ],
+    });
+    expect(videos).toHaveLength(2);
+    expect(videos[0]).toMatchObject({
+      title: 'Full Match Highlights',
+      url: 'https://media.video-cdn.espn.com/motion/clip.mp4',
+      thumbnail: 'https://a.espncdn.com/motion/thumb.jpg',
+      duration: '6:12',
+    });
+    expect(videos[1].url).toContain('espn.com/video/clip');
+    expect(videos[1].title).toContain('ESPN clip page');
+  });
+
+  it('falls back to the clip page when no media stream is offered', () => {
+    const videos = parseEspnVideoEntries({
+      videos: [{ headline: 'Recap', links: { web: { href: 'https://www.espn.com/video/clip/_/id/9' } } }],
+    });
+    expect(videos).toHaveLength(1);
+    expect(videos[0].url).toContain('espn.com');
+    expect(videos[0].duration).toBeUndefined();
+  });
+
+  it('drops entries without any URL and non-array payloads', () => {
+    expect(parseEspnVideoEntries({ videos: [{ headline: 'No links' }, null] })).toEqual([]);
+    expect(parseEspnVideoEntries(null)).toEqual([]);
+    expect(parseEspnVideoEntries({})).toEqual([]);
+  });
+});
+
+describe('isDirectMediaUrl', () => {
+  it('flags media files and CDN hosts, not web pages', () => {
+    expect(isDirectMediaUrl('https://a.com/clip.mp4')).toBe(true);
+    expect(isDirectMediaUrl('https://a.com/master.m3u8')).toBe(true);
+    expect(isDirectMediaUrl('https://media.video-cdn.espn.com/motion/abc')).toBe(true);
+    expect(isDirectMediaUrl('https://www.youtube.com/watch?v=x')).toBe(false);
+    expect(isDirectMediaUrl('not a url')).toBe(false);
+  });
+});
+
+describe('fetchMatchEspnVideos', () => {
+  it('looks up the summary endpoint for ESPN-minted card ids', async () => {
+    let seenUrl = '';
+    vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
+      seenUrl = String(input);
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            videos: [
+              {
+                headline: 'Highlights',
+                links: { source: { href: 'https://media.video-cdn.espn.com/motion/h.mp4' } },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      );
+    });
+
+    const videos = await fetchMatchEspnVideos(
+      finished({ id: 'espn-soccer/eng.1-401879276' }),
+    );
+    expect(seenUrl).toContain('/apis/site/v2/sports/soccer/eng.1/summary?event=401879276');
+    expect(videos).toHaveLength(1);
+    expect(videos[0].url).toContain('.mp4');
+  });
+
+  it('skips the network call for provider ids and resolves [] on failure', async () => {
+    let called = false;
+    vi.stubGlobal('fetch', () => {
+      called = true;
+      return Promise.resolve(new Response('err', { status: 500 }));
+    });
+    expect(await fetchMatchEspnVideos(finished({ id: 'p1' }))).toEqual([]);
+    expect(called).toBe(false);
+    expect(await fetchMatchEspnVideos(finished({ id: 'espn-soccer/eng.1-1' }))).toEqual([]);
+    expect(called).toBe(true);
+  });
+});
+
+describe('youtubeSearchUrl', () => {
+  it('builds a video-search URL from both teams and the league', () => {
+    const url = youtubeSearchUrl(finished({ awayTeam: 'Real Madrid CF' }));
+    expect(url).toMatch(/^https:\/\/www\.youtube\.com\/results\?search_query=/);
+    expect(decodeURIComponent(url)).toContain('Arsenal Real Madrid CF highlights Premier League');
   });
 });

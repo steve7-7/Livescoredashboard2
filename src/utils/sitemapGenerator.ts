@@ -19,6 +19,7 @@ const PRIORITY: Record<string, { changefreq: SitemapEntry['changefreq']; priorit
   '/nba-scores': { changefreq: 'hourly', priority: 0.8 },
   '/mlb-scores': { changefreq: 'hourly', priority: 0.7 },
   '/nfl-scores': { changefreq: 'hourly', priority: 0.8 },
+  '/nhl-scores': { changefreq: 'hourly', priority: 0.7 },
   '/tennis-scores': { changefreq: 'hourly', priority: 0.7 },
   '/predictions': { changefreq: 'daily', priority: 0.9 },
   '/results': { changefreq: 'daily', priority: 0.8 },
@@ -26,6 +27,9 @@ const PRIORITY: Record<string, { changefreq: SitemapEntry['changefreq']; priorit
   '/sure-bets': { changefreq: 'daily', priority: 0.7 },
   '/streams': { changefreq: 'hourly', priority: 0.7 },
   '/leaderboard': { changefreq: 'daily', priority: 0.6 },
+  // News hub — refreshed continuously as providers publish, so it ranks with
+  // the other daily pages rather than falling back to DEFAULT_PRIORITY.
+  '/sports-news': { changefreq: 'daily', priority: 0.6 },
   '/premium': { changefreq: 'weekly', priority: 0.6 },
   '/about': { changefreq: 'monthly', priority: 0.4 },
   '/help': { changefreq: 'monthly', priority: 0.4 },

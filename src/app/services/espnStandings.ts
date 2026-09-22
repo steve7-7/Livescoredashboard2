@@ -31,13 +31,35 @@ export interface LeagueTable {
 }
 
 /** Leagues offered by the standings tabs. Single-group tables only — cup
- *  group stages (UCL etc.) need a group picker the UI doesn't have yet. */
+ *  group stages (UCL etc.) and conference-style leagues (MLS, USL, Liga MX)
+ *  need a group picker the UI doesn't have yet, so they're left out. */
 export const TABLE_LEAGUES: EspnLeagueRef[] = [
   { sportPath: 'soccer', slug: 'eng.1', label: 'Premier League' },
   { sportPath: 'soccer', slug: 'esp.1', label: 'La Liga' },
   { sportPath: 'soccer', slug: 'ger.1', label: 'Bundesliga' },
   { sportPath: 'soccer', slug: 'ita.1', label: 'Serie A' },
   { sportPath: 'soccer', slug: 'fra.1', label: 'Ligue 1' },
+  { sportPath: 'soccer', slug: 'eng.2', label: 'Championship' },
+  { sportPath: 'soccer', slug: 'esp.2', label: 'La Liga 2' },
+  { sportPath: 'soccer', slug: 'ger.2', label: '2. Bundesliga' },
+  { sportPath: 'soccer', slug: 'ita.2', label: 'Serie B' },
+  { sportPath: 'soccer', slug: 'fra.2', label: 'Ligue 2' },
+  { sportPath: 'soccer', slug: 'ned.1', label: 'Eredivisie' },
+  { sportPath: 'soccer', slug: 'por.1', label: 'Primeira Liga' },
+  { sportPath: 'soccer', slug: 'bel.1', label: 'Belgian Pro League' },
+  { sportPath: 'soccer', slug: 'tur.1', label: 'Süper Lig' },
+  { sportPath: 'soccer', slug: 'aut.1', label: 'Austrian Bundesliga' },
+  { sportPath: 'soccer', slug: 'sco.1', label: 'Scottish Premiership' },
+  { sportPath: 'soccer', slug: 'den.1', label: 'Danish Superliga' },
+  { sportPath: 'soccer', slug: 'nor.1', label: 'Eliteserien' },
+  { sportPath: 'soccer', slug: 'swe.1', label: 'Allsvenskan' },
+  { sportPath: 'soccer', slug: 'gre.1', label: 'Greek Super League' },
+  { sportPath: 'soccer', slug: 'bra.1', label: 'Brasileirão' },
+  { sportPath: 'soccer', slug: 'arg.1', label: 'Liga Profesional' },
+  { sportPath: 'soccer', slug: 'jpn.1', label: 'J.League' },
+  { sportPath: 'soccer', slug: 'ksa.1', label: 'Saudi Pro League' },
+  { sportPath: 'soccer', slug: 'aus.1', label: 'A-League' },
+  { sportPath: 'soccer', slug: 'mex.1', label: 'Liga MX' },
 ];
 
 function text(value: unknown): string {

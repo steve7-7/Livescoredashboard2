@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { LiveStreamViewer } from "./LiveStreamViewer";
 import { Match } from "../data/mockData";
+import { normalizeStreamLeagueLabel } from "../services/streamLeagueIdentity";
 import { motion } from "motion/react";
 import { TeamCrest, teamColor } from "./livestreams/teamCrest";
 import "./livestreams/shimmer.css";
@@ -28,6 +29,12 @@ interface LiveStreamsProps {
   onRetry?: () => void;
   /** Optional match id that the page hero asked us to open. */
   heroMatchId?: string;
+  /**
+   * Provider league label → official competition name (ESPN-verified).
+   * Cards show the official name when the label is known, else the raw
+   * provider text.
+   */
+  leagueLabels?: ReadonlyMap<string, string>;
 }
 
 function TeamBadge({ name, size = "sm" }: { name: string; size?: "xs" | "sm" }) {
@@ -41,6 +48,7 @@ export function LiveStreams({
   streamLinksAvailable = true,
   onRetry,
   heroMatchId,
+  leagueLabels,
 }: LiveStreamsProps) {
   const [selectedMatch, setSelectedMatch] = useState<Match | null>(null);
 
@@ -168,7 +176,7 @@ export function LiveStreams({
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.25, delay: Math.min(index * 0.04, 0.4) }}
             >
-              <StreamCard match={match} onWatch={() => setSelectedMatch(match)} />
+              <StreamCard match={match} leagueLabels={leagueLabels} onWatch={() => setSelectedMatch(match)} />
             </motion.div>
           ))}
         </div>
@@ -179,10 +187,11 @@ export function LiveStreams({
 
 interface StreamCardProps {
   match: Match;
+  leagueLabels?: ReadonlyMap<string, string>;
   onWatch: () => void;
 }
 
-function StreamCard({ match, onWatch }: StreamCardProps) {
+function StreamCard({ match, leagueLabels, onWatch }: StreamCardProps) {
   const streamReady = Boolean(match.streamId && !match.streamUnavailable);
   const homeCol = teamColor(match.homeTeam);
   const awayCol = teamColor(match.awayTeam);
@@ -315,7 +324,8 @@ function StreamCard({ match, onWatch }: StreamCardProps) {
             className="truncate text-[10px] font-semibold uppercase tracking-wider sm:text-xs"
             style={{ color: accentBg === "emerald" ? "rgb(110 231 183 / 0.9)" : "rgb(147 197 253 / 0.9)" }}
           >
-            {match.league}
+            {(match.league && leagueLabels?.get(normalizeStreamLeagueLabel(match.league))) ||
+              match.league}
           </p>
         </div>
         <div className="flex items-center justify-between text-[10px] sm:text-xs">

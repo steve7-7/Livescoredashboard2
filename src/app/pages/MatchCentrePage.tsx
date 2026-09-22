@@ -262,7 +262,7 @@ export function MatchCentrePage() {
           />
         )}
         {tab === 'odds' && (demo ? <p className="text-sm text-white">Live odds are unavailable for demo fixtures.</p> : (
-          <OddsPanel matchId={match.id} homeTeam={match.homeTeam} awayTeam={match.awayTeam} />
+          <OddsPanel matchId={match.id} homeTeam={match.homeTeam} awayTeam={match.awayTeam} sport={match.sport} />
         ))}
       </div>
     </div>
