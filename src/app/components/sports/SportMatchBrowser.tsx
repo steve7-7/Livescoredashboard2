@@ -1,0 +1,565 @@
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router';
+import { CalendarClock, ChevronRight, Radio } from 'lucide-react';
+import type { LiveMatch, MatchStatus, Sport } from '@/app/data/sportsData';
+import { matchPath } from '@/app/data/sportsData';
+import { formatKickoffTime, formatMatchDay } from '@/app/services/matchTime';
+import { flagUrl, getLeagueMeta } from '@/app/services/leagueMeta';
+import { useMatchOdds, type ResolvedOdds } from '@/app/hooks/useMatchOdds';
+import { matchJoinKey } from '@/app/hooks/useSportPageMatches';
+import type { SportPageSource } from '@/app/hooks/useSportPageMatches';
+import { Crest } from '@/app/components/ui/Crest';
+
+type BrowserTab = 'all' | 'live' | 'halftime' | 'final' | 'scheduled' | 'schedule';
+
+const TABS: { key: BrowserTab; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'live', label: 'Live' },
+  { key: 'halftime', label: 'Half-time' },
+  { key: 'final', label: 'Finished' },
+  { key: 'scheduled', label: 'Upcoming' },
+  { key: 'schedule', label: 'Schedule' },
+];
+
+const TAB_STATUS: Partial<Record<BrowserTab, MatchStatus>> = {
+  live: 'live',
+  halftime: 'halftime',
+  final: 'final',
+  scheduled: 'scheduled',
+};
+
+const SPORT_LABELS: Record<Exclude<Sport, 'all'>, string> = {
+  football: 'Football',
+  basketball: 'Basketball',
+  soccer: 'Soccer',
+  baseball: 'Baseball',
+  tennis: 'Tennis',
+  hockey: 'Hockey',
+};
+
+function statusLabel(status: MatchStatus): string {
+  switch (status) {
+    case 'live':
+      return 'Live';
+    case 'halftime':
+      return 'Half-time';
+    case 'final':
+      return 'Final';
+    case 'scheduled':
+      return 'Upcoming';
+  }
+}
+
+/** Day label for grouping: kickoff-derived when known, else the fixture's date. */
+function scheduleDay(match: LiveMatch): string {
+  return formatMatchDay(match.kickoffAt) ?? match.scheduleDate ?? 'Date TBD';
+}
+
+function kickoffMs(match: LiveMatch): number {
+  const ms = match.kickoffAt ? new Date(match.kickoffAt).getTime() : NaN;
+  return Number.isNaN(ms) ? Number.POSITIVE_INFINITY : ms;
+}
+
+const STATUS_RANK: Record<MatchStatus, number> = {
+  live: 0,
+  halftime: 1,
+  scheduled: 2,
+  final: 3,
+};
+
+/** Live-first within a competition; fixtures by kickoff, finals most-recent. */
+function compareForLeague(a: LiveMatch, b: LiveMatch): number {
+  const rank = STATUS_RANK[a.status] - STATUS_RANK[b.status];
+  if (rank !== 0) return rank;
+  if (a.status === 'scheduled') return kickoffMs(a) - kickoffMs(b);
+  if (a.status === 'final') return kickoffMs(b) - kickoffMs(a);
+  return 0;
+}
+
+function groupBy<T>(items: T[], keyOf: (item: T) => string): [string, T[]][] {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    const key = keyOf(item);
+    const bucket = groups.get(key);
+    if (bucket) bucket.push(item);
+    else groups.set(key, [item]);
+  }
+  return Array.from(groups.entries());
+}
+
+function initialsOf(league: string): string {
+  const initials = league
+    .split(/\s+/)
+    .map((word) => word[0])
+    .filter(Boolean)
+    .slice(0, 3)
+    .join('')
+    .toUpperCase();
+  return initials || '•';
+}
+
+function Flag({ code, country, small }: { code: string; country: string; small?: boolean }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+  return (
+    <img decoding="async"
+      src={flagUrl(code)}
+      alt={`${country} flag`}
+      title={country}
+      loading="lazy"
+      onError={() => setFailed(true)}
+      className={`shrink-0 rounded-[3px] object-cover ring-1 ring-border ${
+        small ? 'h-3 w-4' : 'h-4 w-6'
+      }`}
+    />
+  );
+}
+
+function LeagueMark({ src, league, small }: { src?: string; league: string; small?: boolean }) {
+  const [failed, setFailed] = useState(false);
+  if (src && !failed) {
+    return (
+      <img decoding="async"
+        src={src}
+        alt=""
+        aria-hidden="true"
+        loading="lazy"
+        onError={() => setFailed(true)}
+        className={`shrink-0 object-contain ${small ? 'h-4 w-4' : 'h-6 w-6'}`}
+      />
+    );
+  }
+  return (
+    <span
+      aria-hidden="true"
+      className={`flex shrink-0 items-center justify-center rounded-md bg-accent/15 font-black text-accent ${
+        small ? 'h-4 w-4 text-[7px]' : 'h-6 w-6 text-[9px]'
+      }`}
+    >
+      {initialsOf(league)}
+    </span>
+  );
+}
+
+function StatusCell({ match }: { match: LiveMatch }) {
+  if (match.status === 'live') {
+    return (
+      <span className="flex shrink-0 items-center gap-1.5 text-xs font-bold text-accent-success">
+        <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-accent-success" />
+        <span className="tabular-nums">{match.minute ?? match.time}</span>
+      </span>
+    );
+  }
+  if (match.status === 'halftime') {
+    return (
+      <span className="inline-flex shrink-0 items-center rounded-full border border-yellow-500/30 bg-yellow-500/10 px-2 py-0.5 text-[10px] font-bold uppercase text-yellow-300">
+        HT
+      </span>
+    );
+  }
+  if (match.status === 'final') {
+    return (
+      <span className="shrink-0 text-xs font-bold uppercase text-text-tertiary">FT</span>
+    );
+  }
+  const kickoff = formatKickoffTime(match.kickoffAt) ?? match.time;
+  return (
+    <span className="flex shrink-0 flex-col leading-tight">
+      <span className="text-xs font-bold tabular-nums text-foreground">{kickoff}</span>
+      <span className="mt-0.5 text-[11px] text-text-tertiary">{scheduleDay(match)}</span>
+    </span>
+  );
+}
+
+function TeamsCell({ match, showLeague }: { match: LiveMatch; showLeague?: boolean }) {
+  const showScore = match.status !== 'scheduled';
+  const meta = showLeague ? getLeagueMeta(match.league) : null;
+  const rows = [
+    {
+      name: match.homeTeam,
+      abbr: match.homeAbbr,
+      logo: match.homeLogo,
+      color: match.homeColor,
+      score: match.homeScore,
+      won: showScore && match.homeScore > match.awayScore,
+    },
+    {
+      name: match.awayTeam,
+      abbr: match.awayAbbr,
+      logo: match.awayLogo,
+      color: match.awayColor,
+      score: match.awayScore,
+      won: showScore && match.awayScore > match.homeScore,
+    },
+  ];
+  return (
+    <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+      {showLeague && (
+        <span className="flex min-w-0 items-center gap-1.5 text-[11px] font-semibold text-text-tertiary">
+          {meta?.flagCodes.map((code) => (
+            <Flag key={code} code={code} country={meta.country ?? match.league} small />
+          ))}
+          <LeagueMark
+            src={match.leagueLogo}
+            league={match.league}
+            small
+          />
+          <span className="truncate">{match.league}</span>
+        </span>
+      )}
+      {rows.map((row) => (
+        <span key={row.abbr} className="flex min-w-0 items-center gap-2.5">
+          <Crest src={row.logo} alt={row.name} fallback={row.abbr} bgColor={row.color} size={26} />
+          <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+            {row.name}
+          </span>
+          <span
+            className={`shrink-0 text-base font-bold tabular-nums ${
+              !showScore ? 'text-text-tertiary' : row.won ? 'text-foreground' : 'text-text-secondary'
+            }`}
+          >
+            {showScore ? row.score : '–'}
+          </span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function OddsCell({ odds }: { odds?: ResolvedOdds }) {
+  if (!odds) {
+    return (
+      <span className="hidden shrink-0 text-[11px] text-text-tertiary sm:block">Odds soon</span>
+    );
+  }
+  const boxes = [
+    { label: '1', value: odds.home },
+    ...(odds.draw != null ? [{ label: 'X', value: odds.draw }] : []),
+    { label: '2', value: odds.away },
+  ];
+  return (
+    <span className="flex shrink-0 items-center gap-1" aria-label={`Odds: ${boxes.map((b) => `${b.label} ${b.value}`).join(', ')}`}>
+      {boxes.map((box) => (
+        <span
+          key={box.label}
+          className="flex min-w-9 flex-col items-center rounded-md border border-border bg-surface-raised px-1.5 py-1"
+        >
+          <span className="text-[9px] font-bold uppercase text-text-tertiary">{box.label}</span>
+          <span className="text-xs font-bold tabular-nums text-foreground">{box.value}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * One match row. A real link to the Match Centre page (`/match/:id`) with
+ * the "View match centre for X versus Y" accessible name.
+ */
+function MatchRow({
+  match,
+  odds,
+  showLeague,
+  demo,
+}: {
+  match: LiveMatch;
+  odds?: ResolvedOdds;
+  showLeague?: boolean;
+  demo?: boolean;
+}) {
+  return (
+    <Link
+      to={matchPath(match.id)}
+      state={{ selectedMatch: match, demo: Boolean(demo) }}
+      aria-label={`View match centre for ${match.homeTeam} versus ${match.awayTeam}`}
+      className="group flex w-full items-center gap-3 px-3 py-3 text-left transition-colors hover:bg-surface-raised sm:gap-4 sm:px-4"
+    >
+      <span className="sr-only">{statusLabel(match.status)}</span>
+      <span className="w-14 shrink-0 sm:w-[72px]">
+        <StatusCell match={match} />
+      </span>
+      <TeamsCell match={match} showLeague={showLeague} />
+      {match.status === 'scheduled' && <OddsCell odds={odds} />}
+      <ChevronRight className="hidden h-4 w-4 shrink-0 text-text-tertiary transition-all group-hover:translate-x-0.5 group-hover:text-accent sm:block" />
+    </Link>
+  );
+}
+
+function CompetitionGroup({
+  league,
+  matches,
+  oddsByKey,
+  demo,
+}: {
+  league: string;
+  matches: LiveMatch[];
+  oddsByKey: Map<string, ResolvedOdds>;
+  demo?: boolean;
+}) {
+  const meta = getLeagueMeta(league);
+  const logo = matches.find((m) => m.leagueLogo)?.leagueLogo;
+  const countryLogo = matches.find((m) => m.countryLogo)?.countryLogo;
+  return (
+    <div>
+      <div className="mb-2 flex items-center gap-2 px-1">
+        {meta.flagCodes.map((code) => (
+          <Flag key={code} code={code} country={meta.country ?? league} />
+        ))}
+        {meta.flagCodes.length === 0 && countryLogo && (
+          <img decoding="async"
+            src={countryLogo}
+            alt=""
+            aria-hidden="true"
+            loading="lazy"
+            onError={(e) => {
+              e.currentTarget.style.display = 'none';
+            }}
+            className="h-4 w-6 shrink-0 rounded-[3px] object-cover ring-1 ring-border"
+          />
+        )}
+        <LeagueMark src={logo} league={league} />
+        <h3 className="truncate text-sm font-bold text-foreground">{league}</h3>
+        {meta.country && (
+          <span className="hidden shrink-0 text-xs text-text-tertiary sm:inline">{meta.country}</span>
+        )}
+        <span className="ml-auto shrink-0 text-xs text-text-tertiary">
+          {matches.length} {matches.length === 1 ? 'match' : 'matches'}
+        </span>
+      </div>
+      <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
+        {matches.map((match) => (
+          <MatchRow
+            key={match.id}
+            match={match}
+            demo={demo}
+            odds={oddsByKey.get(matchJoinKey(match.homeTeam, match.awayTeam))}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ScheduleGroup({
+  day,
+  matches,
+  oddsByKey,
+  demo,
+}: {
+  day: string;
+  matches: LiveMatch[];
+  oddsByKey: Map<string, ResolvedOdds>;
+  demo?: boolean;
+}) {
+  return (
+    <div>
+      <div className="mb-2 flex items-center gap-2 px-1">
+        <CalendarClock className="h-4 w-4 shrink-0 text-accent" />
+        <h3 className="text-sm font-bold uppercase tracking-wide text-foreground">{day}</h3>
+        <span className="ml-auto shrink-0 text-xs text-text-tertiary">
+          {matches.length} {matches.length === 1 ? 'match' : 'matches'}
+        </span>
+      </div>
+      <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
+        {matches.map((match) => (
+          <MatchRow
+            key={match.id}
+            match={match}
+            demo={demo}
+            showLeague
+            odds={oddsByKey.get(matchJoinKey(match.homeTeam, match.awayTeam))}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export interface SportMatchBrowserProps {
+  sport: Exclude<Sport, 'all'>;
+  matches: LiveMatch[];
+  source: SportPageSource;
+  /** Global search query (?q=) — narrows the browser like the dashboard. */
+  searchQuery?: string;
+}
+
+/**
+ * Full match browser for a single sport: status tabs (live, half-time,
+ * finished, upcoming) plus a date-grouped schedule. Competitions render with
+ * their country flag and crest; fixtures carry kickoff date, time and odds.
+ */
+export function SportMatchBrowser({
+  sport,
+  matches,
+  source,
+  searchQuery = '',
+}: SportMatchBrowserProps) {
+  const [tab, setTab] = useState<BrowserTab>('all');
+  const { oddsByKey, bookmaker, isDemoOdds } = useMatchOdds(matches, source !== 'espn-live');
+
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return matches;
+    return matches.filter(
+      (m) =>
+        m.homeTeam.toLowerCase().includes(q) ||
+        m.awayTeam.toLowerCase().includes(q) ||
+        m.league.toLowerCase().includes(q),
+    );
+  }, [matches, searchQuery]);
+
+  const counts = useMemo(() => {
+    const by: Record<BrowserTab, number> = {
+      all: filtered.length,
+      live: 0,
+      halftime: 0,
+      final: 0,
+      scheduled: 0,
+      schedule: 0,
+    };
+    for (const m of filtered) {
+      by[m.status] += 1;
+    }
+    by.schedule = by.scheduled;
+    return by;
+  }, [filtered]);
+
+  const groups = useMemo(() => {
+    if (tab === 'schedule') {
+      const fixtures = filtered
+        .filter((m) => m.status === 'scheduled')
+        .sort((a, b) => kickoffMs(a) - kickoffMs(b) || a.league.localeCompare(b.league));
+      return {
+        kind: 'schedule' as const,
+        groups: groupBy(fixtures, scheduleDay).sort(([dayA, a], [dayB, b]) => {
+          const byKickoff =
+            Math.min(...a.map(kickoffMs)) - Math.min(...b.map(kickoffMs));
+          return byKickoff !== 0 ? byKickoff : dayA.localeCompare(dayB);
+        }),
+      };
+    }
+    const status = TAB_STATUS[tab];
+    const visible = (status ? filtered.filter((m) => m.status === status) : [...filtered]).sort(
+      compareForLeague,
+    );
+    return { kind: 'league' as const, groups: groupBy(visible, (m) => m.league) };
+  }, [filtered, tab]);
+
+  const activeLabel = TABS.find((t) => t.key === tab)?.label ?? 'All';
+  const anyOdds = useMemo(() => {
+    if (oddsByKey.size === 0) return false;
+    return filtered.some(
+      (m) => m.status === 'scheduled' && oddsByKey.has(matchJoinKey(m.homeTeam, m.awayTeam)),
+    );
+  }, [filtered, oddsByKey]);
+
+  return (
+    <section aria-label={`${SPORT_LABELS[sport]} matches`} className="space-y-6">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <p className="section-title text-xs text-accent">Full coverage</p>
+          <h2 className="mt-1 text-2xl font-semibold text-foreground">
+            {SPORT_LABELS[sport]} matches
+          </h2>
+          <p className="mt-1 text-sm text-text-secondary">
+            {filtered.length} {filtered.length === 1 ? 'match' : 'matches'} found
+          </p>
+          {source === 'espn-live' && (
+            <p
+              role="status"
+              className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-accent/30 bg-accent/10 px-3 py-1 text-xs font-semibold text-accent"
+            >
+              <Radio className="h-3 w-3 shrink-0" />
+              Live via ESPN
+            </p>
+          )}
+          {source === 'loading' && (
+            <p
+              role="status"
+              className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1 text-xs font-semibold text-text-secondary"
+            >
+              <Radio className="h-3 w-3 shrink-0 animate-pulse" />
+              Updating live data…
+            </p>
+          )}
+          {source === 'fallback-demo' && (
+            <p
+              role="status"
+              className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-yellow-500/30 bg-yellow-500/10 px-3 py-1 text-xs font-semibold text-yellow-400"
+            >
+              <Radio className="h-3 w-3 shrink-0" />
+              Demo data — live feed unavailable
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by match status">
+          {TABS.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => setTab(t.key)}
+              aria-pressed={tab === t.key}
+              className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all ${
+                tab === t.key
+                  ? 'border-accent/30 bg-accent/20 text-accent'
+                  : 'border-transparent bg-white/5 text-white hover:bg-white/10'
+              }`}
+            >
+              {t.label} · {counts[t.key]}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {groups.groups.length > 0 ? (
+        <div className="space-y-8">
+          {groups.kind === 'league'
+            ? groups.groups.map(([league, leagueMatches]) => (
+                <CompetitionGroup
+                  key={league}
+                  league={league}
+                  matches={leagueMatches}
+                  oddsByKey={oddsByKey}
+                  demo={source === 'fallback-demo'}
+                />
+              ))
+            : groups.groups.map(([day, dayMatches]) => (
+                <ScheduleGroup
+                  key={day}
+                  day={day}
+                  matches={dayMatches}
+                  oddsByKey={oddsByKey}
+                  demo={source === 'fallback-demo'}
+                />
+              ))}
+        </div>
+      ) : (
+        <div className="rounded-xl border border-border bg-surface px-4 py-16 text-center">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-white/5">
+            <CalendarClock className="h-8 w-8 text-text-tertiary" />
+          </div>
+          <p className="font-medium text-foreground">No {activeLabel.toLowerCase()} matches</p>
+          <p className="mt-1 text-sm text-text-tertiary">
+            {searchQuery
+              ? 'Try a different search query'
+              : 'Check another tab — coverage follows the competition calendar'}
+          </p>
+        </div>
+      )}
+
+      {anyOdds && (
+        <p className="text-[11px] leading-relaxed text-text-tertiary">
+          {isDemoOdds ? (
+            <>Odds shown are illustrative demo values, not live prices.</>
+          ) : (
+            <>Odds via {bookmaker ?? 'our odds feed'} and may shift before kick-off.</>
+          )}{' '}
+          18+. Please gamble responsibly.
+        </p>
+      )}
+    </section>
+  );
+}
+
+export default SportMatchBrowser;

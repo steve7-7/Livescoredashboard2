@@ -53,12 +53,6 @@ function fetchLiveMatchesOnce(): Promise<LiveMatchesResponse> {
   return inFlight;
 }
 
-/**
- * Map a normalized LiveMatch onto the detail page's `Match` shape. Shared by
- * the ESPN and edge paths so both carry status, clocks, kickoff and — when
- * the source supplies them — the ESPN ids the commentary panel needs.
- */
-
 export function useMatches({ pollIntervalMs = 0 }: { pollIntervalMs?: number } = {}) {
   const fetching = useRef(false);
   const [matches, setMatches] = useState<Match[]>([]);

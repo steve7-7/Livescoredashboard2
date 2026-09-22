@@ -29,6 +29,8 @@ export interface OddsOptions {
   bookmakerName?: string;
   matchId?: string | number;
   timezone?: string;
+  /** Abort the request after this many ms (default 10000). */
+  timeoutMs?: number;
 }
 
 export function buildOddsUrl(opts: OddsOptions = {}): string {
@@ -50,9 +52,12 @@ export async function fetchOdds(opts: OddsOptions = {}): Promise<OddsResponse> {
   if (existing) return existing;
 
   const promise = (async (): Promise<OddsResponse> => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 10000);
     try {
       const res = await fetch(url, {
         headers: { Authorization: `Bearer ${publicAnonKey}` },
+        signal: controller.signal,
       });
       const text = await res.text();
       let payload: any = null;
@@ -69,8 +74,10 @@ export async function fetchOdds(opts: OddsOptions = {}): Promise<OddsResponse> {
         matches: Array.isArray(payload.matches) ? payload.matches : [],
       };
     } catch (e) {
-      return { success: false, bookmaker: '', oddsType: opts.oddsType ?? 'prematch', matches: [], error: e instanceof Error ? e.message : 'Network error' };
+      const timedOut = e instanceof Error && e.name === 'AbortError';
+      return { success: false, bookmaker: '', oddsType: opts.oddsType ?? 'prematch', matches: [], error: timedOut ? 'Request timed out' : e instanceof Error ? e.message : 'Network error' };
     } finally {
+      clearTimeout(timer);
       inflight.delete(key);
     }
   })();

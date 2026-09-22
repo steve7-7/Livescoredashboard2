@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
-import { fetchEspnNews, ESPN_NEWS_LEAGUES } from './espnNews';
+import { fetchEspnNews, ESPN_NEWS_LEAGUES, ESPN_NEWS_LEAGUES_BY_SPORT } from './espnNews';
 
 function mockLeagueResponse(slug: string, articles: unknown[]) {
   return JSON.stringify({
@@ -88,5 +88,49 @@ describe('fetchEspnNews', () => {
     const { articles, leaguesServed } = await fetchEspnNews();
     expect(articles).toEqual([]);
     expect(leaguesServed).toBe(0);
+  });
+});
+
+describe('fetchEspnNews per-sport leagues', () => {
+  it('polls one sport’s feeds when given a league subset', async () => {
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
+      calls.push(String(input));
+      return Promise.resolve(
+        new Response(mockLeagueResponse('nba', [makeArticle(1, 'Story', new Date().toISOString())]), {
+          headers: { 'Content-Type': 'application/json' },
+        })
+      );
+    });
+
+    const { articles, leaguesServed } = await fetchEspnNews(
+      undefined,
+      ESPN_NEWS_LEAGUES_BY_SPORT.basketball,
+    );
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain('/basketball/nba/news');
+    expect(leaguesServed).toBe(1);
+    expect(articles[0].league).toBe('NBA');
+  });
+
+  it('makes no requests for an empty league set', async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    const { articles, leaguesServed } = await fetchEspnNews(undefined, []);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(articles).toEqual([]);
+    expect(leaguesServed).toBe(0);
+  });
+
+  it('covers every sport except tennis, which has no ESPN news feed', () => {
+    for (const [sport, leagues] of Object.entries(ESPN_NEWS_LEAGUES_BY_SPORT)) {
+      if (sport === 'tennis') {
+        expect(leagues).toEqual([]);
+      } else {
+        expect(leagues.length, sport).toBeGreaterThan(0);
+      }
+    }
+    // The default set is still the soccer set the dashboard relies on.
+    expect(ESPN_NEWS_LEAGUES_BY_SPORT.soccer).toBe(ESPN_NEWS_LEAGUES);
   });
 });

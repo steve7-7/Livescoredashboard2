@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router';
 import { Newspaper, ArrowRight, Loader2, Wifi, Radio, ExternalLink } from 'lucide-react';
 import { useNews } from './useNewsHook';
+import { articleReaderPath } from '@/app/data/sportsData';
 
 const NewsFeed: React.FC = () => {
   const { articles, source, loading } = useNews();
@@ -42,9 +43,10 @@ const NewsFeed: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {articles.map((article) => {
             const hasExternal = Boolean(article.url);
-            const readMoreTarget = hasExternal
-              ? article.url!
-              : `/sports-news#article-${article.id}`;
+            // Every story opens in the on-site reader: full text for demo
+            // stories, the complete summary plus related stories for ESPN
+            // items — the reader links out only for ESPN's full text.
+            const readMoreTarget = articleReaderPath(article);
 
             const cardContent = (
               <>
@@ -109,19 +111,13 @@ const NewsFeed: React.FC = () => {
             const baseClass =
               'group block bg-surface border border-white/5 rounded-xl overflow-hidden hover:border-accent/20 hover:bg-surface-raised transition-all';
 
-            return hasExternal ? (
-              <a
+            return (
+              <Link
                 key={article.id}
-                href={readMoreTarget}
-                target="_blank"
-                rel="noopener noreferrer"
+                to={readMoreTarget}
                 className={baseClass}
-                aria-label={`Read "${article.title}" on ESPN`}
+                aria-label={`Read "${article.title}"`}
               >
-                {cardContent}
-              </a>
-            ) : (
-              <Link key={article.id} to={readMoreTarget} className={baseClass}>
                 {cardContent}
               </Link>
             );

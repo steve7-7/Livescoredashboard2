@@ -1,186 +1,136 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
-import { ArrowRight, BarChart3, CalendarDays, Radio, ShieldCheck } from 'lucide-react';
+import { ArrowRight, BarChart3, CalendarDays, ShieldCheck } from 'lucide-react';
 import { PageContainer } from '../components/ui/PageContainer';
-import { useMatchModal } from '../components/sports/AppLayout';
-import { liveMatches, type LiveMatch } from '../data/sportsData';
-import { fetchEspnMatches } from '@/app/services/espnMatches';
+import SportMatchBrowser from '../components/sports/SportMatchBrowser';
+import SportNewsSection from '../components/sports/SportNewsSection';
+import { useSportPageMatches, type LeagueTest } from '@/app/hooks/useSportPageMatches';
+import { useSportFilter } from '@/app/hooks/useSportFilter';
+import type { Sport } from '../data/sportsData';
 import { premierLeagueStandings } from '../data/mockData';
 import { getSeoPageDefinition, type SeoPageDefinition } from '@/utils/seoPages';
 import { setPageMeta } from '@/utils/seoMeta';
 
-function matchFilterForPage(page: SeoPageDefinition, matches: LiveMatch[]) {
-  switch (page.key) {
-    case 'footballScores':
-      return matches.filter((match) => match.sport === 'soccer');
-    case 'premierLeagueScores':
-      return matches.filter(
-        (match) => match.sport === 'soccer' && match.league.toLowerCase().includes('premier league'),
-      );
-    case 'nbaScores':
-      return matches.filter((match) => match.league === 'NBA' || match.sport === 'basketball');
-    case 'mlbScores':
-      return matches.filter((match) => match.league === 'MLB' || match.sport === 'baseball');
-    case 'tennisScores':
-      return matches.filter((match) => match.sport === 'tennis');
-    case 'nhlScores':
-      return matches.filter((match) => match.league === 'NHL' || match.sport === 'hockey');
-    case 'nflScores':
-      return matches.filter((match) => match.league === 'NFL');
-    default:
-      return [];
-  }
+/** Module-level predicates stay referentially stable for the matches hook. */
+const isPremierLeague: LeagueTest = (league) => league.toLowerCase().includes('premier league');
+const isNfl: LeagueTest = (league) => league === 'NFL';
+
+interface LandingFilter {
+  sport: Exclude<Sport, 'all'>;
+  leagueTest?: LeagueTest;
+  newsTitle: string;
 }
 
-// Live feed mixes in-progress, scheduled, and finished matches — in-progress
-// first so the snapshot earns its "Live feed" heading.
-function liveFirst(matches: LiveMatch[]): LiveMatch[] {
-  const rank = (status: string) =>
-    status === 'live' ? 0 : status === 'halftime' ? 1 : status === 'scheduled' ? 2 : 3;
-  return [...matches].sort((a, b) => rank(a.status) - rank(b.status));
+/**
+ * Which slice of the feed each landing page shows. Competition pages narrow
+ * to their league (the NFL page excludes college football; the Premier League
+ * page excludes the rest of soccer); sport pages take the whole sport. Each
+ * page also gets a matching news section below its matches.
+ */
+const LANDING_FILTERS: Record<string, LandingFilter> = {
+  footballScores: { sport: 'soccer', newsTitle: 'Football News' },
+  premierLeagueScores: { sport: 'soccer', leagueTest: isPremierLeague, newsTitle: 'Premier League News' },
+  nbaScores: { sport: 'basketball', newsTitle: 'NBA News' },
+  mlbScores: { sport: 'baseball', newsTitle: 'MLB News' },
+  tennisScores: { sport: 'tennis', newsTitle: 'Tennis News' },
+  nhlScores: { sport: 'hockey', newsTitle: 'NHL News' },
+  nflScores: { sport: 'football', leagueTest: isNfl, newsTitle: 'NFL News' },
+};
+
+function FilteredBrowser({ filter }: { filter: LandingFilter }) {
+  const { matches, source } = useSportPageMatches(filter.sport, filter.leagueTest);
+  const { searchQuery } = useSportFilter();
+  return (
+    <SportMatchBrowser
+      sport={filter.sport}
+      matches={matches}
+      source={source}
+      searchQuery={searchQuery}
+    />
+  );
 }
 
-function formatStatus(status: string) {
-  if (status === 'halftime') return 'Half-time';
-  if (status === 'final') return 'Final';
-  if (status === 'scheduled') return 'Upcoming';
-  return 'Live';
-}
-
-function DataSnapshot({
-  page,
-  onMatchClick,
-}: {
-  page: SeoPageDefinition;
-  onMatchClick: (match: (typeof liveMatches)[number]) => void;
-}) {
-  // Seed renders instantly; the live feed replaces it when it resolves. When
-  // the live feed has nothing for this sport (or fails), the seed stays.
-  const [liveFeed, setLiveFeed] = useState<LiveMatch[] | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetchEspnMatches()
-      .then(({ matches }) => {
-        if (!cancelled) setLiveFeed(matches);
-      })
-      .catch(() => {
-        if (!cancelled) setLiveFeed([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const matches = useMemo(() => {
-    if (liveFeed === null) return liveFirst(matchFilterForPage(page, liveMatches));
-    const filtered = matchFilterForPage(page, liveFeed);
-    return liveFirst(filtered.length > 0 ? filtered : matchFilterForPage(page, liveMatches));
-  }, [page, liveFeed]);
+function DataSnapshot({ page }: { page: SeoPageDefinition }) {
+  const filter = LANDING_FILTERS[page.key];
 
   if (page.key === 'premierLeagueTable') {
     return (
-      <section aria-labelledby="landing-table-heading" className="space-y-4">
-        <div>
-          <p className="section-title text-xs text-accent">Competition snapshot</p>
-          <h2 id="landing-table-heading" className="mt-1 text-2xl font-semibold text-foreground">
-            Premier League standings
-          </h2>
-          <p className="mt-2 text-sm text-text-secondary">
-            Compare position, points, results and goal difference. Always check the live feed for the latest update.
-          </p>
-        </div>
-        <div className="overflow-x-auto rounded-xl border border-border bg-card">
-          <table className="w-full min-w-[620px] text-left text-sm">
-            <caption className="sr-only">Premier League standings snapshot</caption>
-            <thead className="border-b border-border bg-surface text-xs uppercase tracking-wider text-muted-foreground">
-              <tr>
-                <th className="px-4 py-3">Pos</th>
-                <th className="px-4 py-3">Team</th>
-                <th className="px-4 py-3 text-center">P</th>
-                <th className="px-4 py-3 text-center">W</th>
-                <th className="px-4 py-3 text-center">D</th>
-                <th className="px-4 py-3 text-center">L</th>
-                <th className="px-4 py-3 text-center">GD</th>
-                <th className="px-4 py-3 text-center">Pts</th>
-              </tr>
-            </thead>
-            <tbody>
-              {premierLeagueStandings.map((standing) => (
-                <tr key={standing.team} className="border-b border-border/60 last:border-0 hover:bg-surface-raised">
-                  <td className="px-4 py-3 font-semibold text-accent">{standing.position}</td>
-                  <td className="px-4 py-3 font-semibold text-foreground">{standing.team}</td>
-                  <td className="px-4 py-3 text-center text-text-secondary">{standing.played}</td>
-                  <td className="px-4 py-3 text-center text-text-secondary">{standing.won}</td>
-                  <td className="px-4 py-3 text-center text-text-secondary">{standing.drawn}</td>
-                  <td className="px-4 py-3 text-center text-text-secondary">{standing.lost}</td>
-                  <td className="px-4 py-3 text-center text-text-secondary">
-                    {standing.goalDifference > 0 ? '+' : ''}{standing.goalDifference}
-                  </td>
-                  <td className="px-4 py-3 text-center font-bold text-foreground">{standing.points}</td>
+      <div className="space-y-10">
+        <section aria-labelledby="landing-table-heading" className="space-y-4">
+          <div>
+            <p className="section-title text-xs text-accent">Competition snapshot</p>
+            <h2 id="landing-table-heading" className="mt-1 text-2xl font-semibold text-foreground">
+              Premier League standings
+            </h2>
+            <p className="mt-2 text-sm text-text-secondary">
+              Compare position, points, results and goal difference. Always check the live feed for the latest update.
+            </p>
+          </div>
+          <div className="overflow-x-auto rounded-xl border border-border bg-card">
+            <table className="w-full min-w-[620px] text-left text-sm">
+              <caption className="sr-only">Premier League standings snapshot</caption>
+              <thead className="border-b border-border bg-surface text-xs uppercase tracking-wider text-muted-foreground">
+                <tr>
+                  <th className="px-4 py-3">Pos</th>
+                  <th className="px-4 py-3">Team</th>
+                  <th className="px-4 py-3 text-center">P</th>
+                  <th className="px-4 py-3 text-center">W</th>
+                  <th className="px-4 py-3 text-center">D</th>
+                  <th className="px-4 py-3 text-center">L</th>
+                  <th className="px-4 py-3 text-center">GD</th>
+                  <th className="px-4 py-3 text-center">Pts</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+              </thead>
+              <tbody>
+                {premierLeagueStandings.map((standing) => (
+                  <tr key={standing.team} className="border-b border-border/60 last:border-0 hover:bg-surface-raised">
+                    <td className="px-4 py-3 font-semibold text-accent">{standing.position}</td>
+                    <td className="px-4 py-3 font-semibold text-foreground">{standing.team}</td>
+                    <td className="px-4 py-3 text-center text-text-secondary">{standing.played}</td>
+                    <td className="px-4 py-3 text-center text-text-secondary">{standing.won}</td>
+                    <td className="px-4 py-3 text-center text-text-secondary">{standing.drawn}</td>
+                    <td className="px-4 py-3 text-center text-text-secondary">{standing.lost}</td>
+                    <td className="px-4 py-3 text-center text-text-secondary">
+                      {standing.goalDifference > 0 ? '+' : ''}{standing.goalDifference}
+                    </td>
+                    <td className="px-4 py-3 text-center font-bold text-foreground">{standing.points}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <FilteredBrowser
+          filter={{ sport: 'soccer', leagueTest: isPremierLeague, newsTitle: 'Premier League News' }}
+        />
+        <SportNewsSection
+          sport="soccer"
+          leagueTest={isPremierLeague}
+          title="Premier League News"
+        />
+      </div>
     );
   }
 
-  if (matches.length === 0) return null;
+  if (!filter) return null;
 
   return (
-    <section aria-labelledby="landing-snapshot-heading" className="space-y-4">
-      <div>
-        <p className="section-title text-xs text-accent">Live feed snapshot</p>
-        <h2 id="landing-snapshot-heading" className="mt-1 text-2xl font-semibold text-foreground">
-          Matches currently listed
-        </h2>
-        <p className="mt-2 text-sm text-text-secondary">
-          Match availability changes with competition schedules and the connected sports data providers.
-        </p>
-      </div>
-      <div className="grid gap-3 md:grid-cols-2">
-        {matches.slice(0, 6).map((match) => (
-          <button
-            key={match.id}
-            type="button"
-            onClick={() => onMatchClick(match)}
-            aria-haspopup="dialog"
-            aria-label={`View details for ${match.homeTeam} versus ${match.awayTeam}`}
-            className="group w-full rounded-xl border border-border bg-card p-4 text-left transition-colors hover:border-accent/50 hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          >
-            <div className="mb-3 flex items-center justify-between gap-3 text-xs text-muted-foreground">
-              <span className="truncate">{match.league}</span>
-              <span className="inline-flex items-center gap-1.5 text-accent-success">
-                <Radio className="h-3.5 w-3.5" /> {formatStatus(match.status)}
-              </span>
-            </div>
-            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-              <span className="truncate text-sm font-semibold text-foreground">{match.homeTeam}</span>
-              <span className="font-display text-lg font-bold tabular-nums text-foreground">
-                {match.homeScore} – {match.awayScore}
-              </span>
-              <span className="truncate text-right text-sm font-semibold text-foreground">{match.awayTeam}</span>
-            </div>
-            <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
-              <span>{match.time}</span>
-              <span className="inline-flex items-center gap-1 text-accent opacity-0 transition-opacity group-hover:opacity-100">
-                Match details <ArrowRight className="h-3.5 w-3.5" />
-              </span>
-            </div>
-          </button>
-        ))}
-      </div>
-    </section>
+    <div className="space-y-10">
+      <FilteredBrowser filter={filter} />
+      <SportNewsSection
+        sport={filter.sport}
+        leagueTest={filter.leagueTest}
+        title={filter.newsTitle}
+      />
+    </div>
   );
 }
 
 export function SportsLandingPage() {
   const location = useLocation();
   const page = getSeoPageDefinition(location.pathname) || getSeoPageDefinition('/');
-  const matchModal = useMatchModal();
-  const onMatchClick = matchModal?.onMatchClick ?? (() => undefined);
+
 
   useEffect(() => {
     if (page) setPageMeta(page.key as Parameters<typeof setPageMeta>[0]);
@@ -207,7 +157,7 @@ export function SportsLandingPage() {
           </div>
         </header>
 
-        <DataSnapshot page={page} onMatchClick={onMatchClick} />
+        <DataSnapshot page={page} />
 
         <section aria-labelledby="landing-links-heading" className="space-y-4">
           <div>

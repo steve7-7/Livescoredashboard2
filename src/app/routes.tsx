@@ -33,7 +33,7 @@ const SportsNewsPage = lazy(() => import("./pages/SportsNewsPage"));
  *   /settings         → account settings
  *   /subscription     → subscription management
  *   /webhook          → webhook simulator (dev tool, under Settings)
- *   /match/:id        → match detail
+ *   /match/:id        → match centre page
  *   /about, /careers, … → informational pages
  *
  * Secondary pages are code-split with React.lazy and loading boundaries.
@@ -44,10 +44,12 @@ const SlideResults = lazy(() => import("./components/SlideResults").then((m) => 
 const SureBets = lazy(() => import("./components/sports/SureBets").then((m) => ({ default: m.SureBets })));
 const LeaderboardPage = lazy(() => import("./components/LeaderboardPage").then((m) => ({ default: m.LeaderboardPage })));
 const PremiumUpgrade = lazy(() => import("./pages/PremiumUpgrade").then((m) => ({ default: m.PremiumUpgrade })));
-const MatchDetail = lazy(() => import("./components/MatchDetail").then((m) => ({ default: m.MatchDetail })));
+const MatchCentrePage = lazy(() => import("./pages/MatchCentrePage").then((m) => ({ default: m.MatchCentrePage })));
 const MatchCenter = lazy(() => import("./pages/MatchCenter").then((m) => ({ default: m.MatchCenter })));
 const StreamsPage = lazy(() => import("./pages/StreamsPage").then((m) => ({ default: m.StreamsPage })));
 const HighlightsPage = lazy(() => import("./pages/HighlightsPage"));
+const SportPage = lazy(() => import("./pages/SportPage").then((m) => ({ default: m.SportPage })));
+const ArticleReaderPage = lazy(() => import("./pages/ArticleReaderPage").then((m) => ({ default: m.ArticleReaderPage })));
 
 function LazyPage({ children }: { children: React.ReactNode }) {
   return (
@@ -73,7 +75,7 @@ export const router = createBrowserRouter([
         path: "match/:id",
         element: (
           <LazyPage>
-            <MatchDetail />
+            <MatchCentrePage />
           </LazyPage>
         ),
       },
@@ -189,7 +191,8 @@ export const router = createBrowserRouter([
       // Legacy aliases render the dashboard directly; useSportFilter picks
       // up the sport from these paths as well as from ?sport=.
       { path: "live-scores", Component: Dashboard },
-      { path: "sport/:sport", Component: Dashboard },
+      { path: "sport/:sport", element: <LazyPage><SportPage /></LazyPage> },
+      { path: "sports-news/:id", element: <LazyPage><ArticleReaderPage /></LazyPage> },
       { path: "terms", element: <LazyPage><TermsOfService /></LazyPage> },
       { path: "privacy", element: <LazyPage><PrivacyPolicy /></LazyPage> },
       { path: "cookies", element: <LazyPage><CookiePolicy /></LazyPage> },

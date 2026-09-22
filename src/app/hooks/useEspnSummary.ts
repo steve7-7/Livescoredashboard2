@@ -30,6 +30,13 @@ export interface UseEspnSummaryOptions {
   poll?: boolean;
   /** Poll interval in ms. Defaults to 30s. */
   pollIntervalMs?: number;
+  /**
+   * Resolve scheduled/upcoming matches against the ESPN scoreboard too.
+   * Defaults to false (there is usually no summary before kickoff), but the
+   * Match Centre opts in: pre-match summaries still carry venue, odds and
+   * the team ids the form/H2H sections need.
+   */
+  resolveScheduled?: boolean;
 }
 
 export interface UseEspnSummaryResult {
@@ -53,7 +60,7 @@ export function useEspnSummary(
   match: EspnMatchLike | null | undefined,
   opts: UseEspnSummaryOptions = {},
 ): UseEspnSummaryResult {
-  const { disabled = false, poll = true, pollIntervalMs = 30_000 } = opts;
+  const { disabled = false, poll = true, pollIntervalMs = 30_000, resolveScheduled = false } = opts;
   const [state, setState] = useState<EspnSummaryLoadState>('idle');
   const [error, setError] = useState<string | null>(null);
   const [summary, setSummary] = useState<EspnSummary | null>(null);
@@ -86,11 +93,12 @@ export function useEspnSummary(
     const run = async () => {
       // Matches from the ESPN scoreboard feed carry their event ids and fetch
       // directly; everything else fuzzy-matches (scheduled fixtures skip —
-      // there is no summary to fetch before kickoff).
+      // there is usually no summary to fetch before kickoff — unless the
+      // caller opts into `resolveScheduled` for pre-match venue/odds/ids).
       let target: { eventId: string; sportSlug: string } | null = null;
       if (match.espnEventId && match.espnLeagueSlug) {
         target = { eventId: String(match.espnEventId), sportSlug: match.espnLeagueSlug };
-      } else if (match.status !== 'upcoming' && match.status !== 'scheduled') {
+      } else if (resolveScheduled || (match.status !== 'upcoming' && match.status !== 'scheduled')) {
         setState('loading');
         target = await resolveEspnEvent({
           homeTeam: match.homeTeam,
@@ -130,7 +138,7 @@ export function useEspnSummary(
     // Individual fields, not the match object: parents often rebuild the
     // object every render, which would refetch in a loop.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, homeTeam, awayTeam, kickoffAt, status, espnEventId, espnLeagueSlug, disabled]);
+  }, [id, homeTeam, awayTeam, kickoffAt, status, espnEventId, espnLeagueSlug, disabled, resolveScheduled]);
 
   const refresh = useCallback(async () => {
     if (!resolved) return;

@@ -13,6 +13,7 @@ import {
   Wifi,
 } from 'lucide-react';
 import { PageContainer } from '../components/ui/PageContainer';
+import { articleReaderPath } from '../data/sportsData';
 import { useNews } from '../components/sports/useNewsHook';
 import { ESPN_NEWS_LEAGUES } from '../services/espnNews';
 import { setPageMeta } from '@/utils/seoMeta';
@@ -157,7 +158,10 @@ export function SportsNewsPage() {
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
               {filtered.map((article) => {
                 const external = Boolean(article.url);
-                const href = external ? article.url! : `/sports-news#article-${article.id}`;
+                // Every story opens in the on-site reader instead of bouncing
+                // to ESPN: full text for demo stories, the complete summary
+                // plus related stories for live items.
+                const href = articleReaderPath(article);
                 const body = (
                   <>
                     <div className="h-44 overflow-hidden bg-surface">
@@ -203,37 +207,22 @@ export function SportsNewsPage() {
                         </span>
                         <span>{article.time}</span>
                       </div>
-                      {external ? (
-                        <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-accent hover:underline">
-                          Read on ESPN <ArrowRight className="h-3.5 w-3.5" />
-                        </span>
-                      ) : (
-                        <Link to="/matches" className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-accent hover:underline">
-                          Check related scores <ArrowRight className="h-3.5 w-3.5" />
-                        </Link>
-                      )}
+                      <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-accent">
+                        Read story <ArrowRight className="h-3.5 w-3.5" />
+                      </span>
                     </div>
                   </>
                 );
-                return external ? (
-                  <a
+                return (
+                  <Link
                     id={`article-${article.id}`}
                     key={article.id}
-                    href={href}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    to={href}
+                    aria-label={`Read "${article.title}"`}
                     className="overflow-hidden rounded-xl border border-border bg-card transition-colors hover:border-accent/40"
                   >
                     {body}
-                  </a>
-                ) : (
-                  <article
-                    id={`article-${article.id}`}
-                    key={article.id}
-                    className="overflow-hidden rounded-xl border border-border bg-card"
-                  >
-                    {body}
-                  </article>
+                  </Link>
                 );
               })}
             </div>

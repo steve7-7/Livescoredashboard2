@@ -1,0 +1,150 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  liveMatches as seedLive,
+  upcomingMatches as seedUpcoming,
+  type LiveMatch,
+  type Sport,
+  type UpcomingMatch,
+} from '@/app/data/sportsData';
+import { fetchEspnMatches } from '@/app/services/espnMatches';
+
+/** League predicate for competition-scoped pages (e.g. the NFL page). */
+export type LeagueTest = (league: string) => boolean;
+
+export type SportPageSource = 'espn-live' | 'fallback-demo' | 'loading';
+
+/** Normalized "home|away" key for joining/deduping matches across feeds. */
+export function matchJoinKey(homeTeam: string, awayTeam: string): string {
+  const norm = (s: string) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  return `${norm(homeTeam)}|${norm(awayTeam)}`;
+}
+
+/**
+ * Adapt an upcoming fixture to the live-match shape so the sport browser can
+ * render one unified list. Converted fixtures keep their display date
+ * (`scheduleDate`) because fixtures carry no kickoff instant, and take a
+ * negative id that can never collide with a live-feed or seed id.
+ */
+export function upcomingToLiveMatch(fixture: UpcomingMatch): LiveMatch {
+  return {
+    id: -Math.abs(fixture.id),
+    sport: fixture.sport,
+    league: fixture.league,
+    homeTeam: fixture.homeTeam,
+    awayTeam: fixture.awayTeam,
+    homeScore: 0,
+    awayScore: 0,
+    time: fixture.time,
+    status: 'scheduled',
+    homeColor: fixture.homeColor ?? '#64748B',
+    awayColor: fixture.awayColor ?? '#64748B',
+    homeAbbr: fixture.homeAbbr,
+    awayAbbr: fixture.awayAbbr,
+    homeLogo: fixture.homeLogo,
+    awayLogo: fixture.awayLogo,
+    leagueLogo: fixture.leagueLogo,
+    countryLogo: fixture.countryLogo,
+    odds: fixture.odds,
+    scheduleDate: fixture.date,
+    espnEventId: fixture.espnEventId,
+    espnLeagueSlug: fixture.espnLeagueSlug,
+  };
+}
+
+/**
+ * Append fixtures that are not already in the base list — matched by ESPN
+ * event id when both sides carry one, otherwise by normalized team pair.
+ */
+export function mergeFixtures(base: LiveMatch[], fixtures: UpcomingMatch[]): LiveMatch[] {
+  const teamKeys = new Set(base.map((m) => matchJoinKey(m.homeTeam, m.awayTeam)));
+  const espnKeys = new Set(
+    base
+      .filter((m) => m.espnLeagueSlug && m.espnEventId != null)
+      .map((m) => `${m.espnLeagueSlug}:${m.espnEventId}`),
+  );
+  const out = [...base];
+  for (const fixture of fixtures) {
+    const teamKey = matchJoinKey(fixture.homeTeam, fixture.awayTeam);
+    const espnKey =
+      fixture.espnLeagueSlug && fixture.espnEventId != null
+        ? `${fixture.espnLeagueSlug}:${fixture.espnEventId}`
+        : '';
+    if (teamKeys.has(teamKey)) continue;
+    if (espnKey && espnKeys.has(espnKey)) continue;
+    teamKeys.add(teamKey);
+    if (espnKey) espnKeys.add(espnKey);
+    out.push(upcomingToLiveMatch(fixture));
+  }
+  return out;
+}
+
+export interface SportPageMatches {
+  /** Live feed filtered to the sport, or the seed fallback when it has none. */
+  matches: LiveMatch[];
+  source: SportPageSource;
+  loading: boolean;
+}
+
+/**
+ * One sport's full match list for the sport pages (`/sport/:sport` and the
+ * `/nba-scores`-style landing pages).
+ *
+ * The seed renders instantly; ESPN's scoreboards replace it when they resolve
+ * (refreshed every 60s — ESPN answers from its own minute-TTL cache, so the
+ * poll is cheap). When the live feed has nothing for this sport — an
+ * off-season league, a tennis page (ESPN has no tennis scoreboard), or an
+ * outage — the seed for *this sport* stays, and seed fixtures are merged in so
+ * the schedule tabs are never bare. Seed fixtures are never mixed into a live
+ * list: fabricated rows must not sit next to real scores.
+ */
+export function useSportPageMatches(
+  sport: Exclude<Sport, 'all'>,
+  leagueTest?: LeagueTest,
+): SportPageMatches {
+  const [liveFeed, setLiveFeed] = useState<LiveMatch[] | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const { matches } = await fetchEspnMatches();
+        if (!cancelled) setLiveFeed(matches);
+      } catch {
+        if (!cancelled) setLiveFeed([]);
+      }
+    };
+    load();
+    const timer = setInterval(load, 60_000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, []);
+
+  return useMemo(() => {
+    const inScope = (m: { sport: Sport; league: string }) =>
+      m.sport === sport && (leagueTest ? leagueTest(m.league) : true);
+
+    // Still resolving: show this sport's seed immediately.
+    if (liveFeed === null) {
+      return {
+        matches: mergeFixtures(seedLive.filter(inScope), seedUpcoming.filter(inScope)),
+        source: 'loading' as SportPageSource,
+        loading: true,
+      };
+    }
+
+    const live = liveFeed.filter(inScope);
+    if (live.length > 0) {
+      return { matches: live, source: 'espn-live' as SportPageSource, loading: false };
+    }
+
+    // The live feed has nothing for this sport: fall back to this sport's
+    // seed matches plus its seed fixtures.
+    return {
+      matches: mergeFixtures(seedLive.filter(inScope), seedUpcoming.filter(inScope)),
+      source: 'fallback-demo' as SportPageSource,
+      loading: false,
+    };
+  }, [liveFeed, sport, leagueTest]);
+}
