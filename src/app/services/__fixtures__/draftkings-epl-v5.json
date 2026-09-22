@@ -1,0 +1,100 @@
+{
+  "eventGroupsResp": {
+    "eventGroup": {
+      "eventId": 40253,
+      "categoryId": 40253,
+      "name": "English Premier League",
+      "isLive": false,
+      "events": [
+        {
+          "eventId": 33990011,
+          "name": "Arsenal v Chelsea",
+          "teamName1": "Arsenal",
+          "teamName2": "Chelsea",
+          "startDate": "2026-09-26T16:30:00Z",
+          "state": "NOT_STARTED",
+          "venue": "Emirates Stadium"
+        },
+        {
+          "eventId": 33990012,
+          "name": "Liverpool v Manchester City",
+          "teamName1": "Liverpool",
+          "teamName2": "Manchester City",
+          "startDate": "2026-09-27T15:00:00Z",
+          "state": "NOT_STARTED",
+          "venue": "Anfield"
+        },
+        {
+          "eventId": 33990013,
+          "name": "Everton v Brighton",
+          "teamName1": "Everton",
+          "teamName2": "Brighton",
+          "startDate": "2026-09-20T14:00:00Z",
+          "state": "ENDED",
+          "venue": "Hill Dickinson Stadium"
+        }
+      ],
+      "offerCategories": [
+        {
+          "offerCategoryId": 487,
+          "name": "Game Lines",
+          "offers": [
+            {
+              "offerId": 38220010001,
+              "eventId": 33990011,
+              "label": "Moneyline",
+              "isOpen": true,
+              "outcomes": [
+                { "label": "Arsenal", "participant": "Arsenal", "oddsAmerican": "+105", "oddsDecimal": 2.05 },
+                { "label": "Chelsea", "participant": "Chelsea", "oddsAmerican": "+290", "oddsDecimal": 3.9 },
+                { "label": "Draw", "participant": "Draw", "oddsAmerican": "+240", "oddsDecimal": 3.4 }
+              ]
+            },
+            {
+              "offerId": 38220010002,
+              "eventId": 33990011,
+              "label": "Total Goals",
+              "isOpen": true,
+              "outcomes": [
+                { "label": "Over 2.5", "participant": "Over", "oddsAmerican": "-115", "oddsDecimal": 1.87, "line": 2.5 },
+                { "label": "Under 2.5", "participant": "Under", "oddsAmerican": "-105", "oddsDecimal": 1.952, "line": 2.5 }
+              ]
+            },
+            {
+              "offerId": 38220010003,
+              "eventId": 33990012,
+              "label": "Moneyline",
+              "isOpen": true,
+              "outcomes": [
+                { "label": "Liverpool", "participant": "Liverpool", "oddsAmerican": "+165" },
+                { "label": "Man City", "participant": "Man City", "oddsDecimal": 1.8 },
+                { "label": "Draw", "participant": "Draw", "oddsAmerican": "+275" }
+              ]
+            },
+            {
+              "offerId": 38220010004,
+              "eventId": 33990013,
+              "label": "Moneyline",
+              "isOpen": true,
+              "outcomes": [
+                { "label": "Everton", "participant": "Everton", "oddsAmerican": "+150", "oddsDecimal": 2.5 },
+                { "label": "Brighton", "participant": "Brighton", "oddsAmerican": "+180", "oddsDecimal": 2.8 },
+                { "label": "Draw", "participant": "Draw", "oddsAmerican": "+230", "oddsDecimal": 3.3 }
+              ]
+            },
+            {
+              "offerId": 38220010005,
+              "eventId": 33990099,
+              "label": "Moneyline",
+              "isOpen": true,
+              "outcomes": [
+                { "label": "Ghost Home", "oddsAmerican": "-150", "oddsDecimal": 1.667 },
+                { "label": "Ghost Away", "oddsAmerican": "+130", "oddsDecimal": 2.3 }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

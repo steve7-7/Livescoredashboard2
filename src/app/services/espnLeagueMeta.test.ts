@@ -30,8 +30,31 @@ describe('guessLeagueRef', () => {
   });
 
   it('prefers specific competitions over generic substrings', () => {
-    expect(guessLeagueRef('Austrian Bundesliga')).toMatchObject({ slug: 'aus.1' });
+    // aut.1 — aus.1 is the Australian A-League Men, not Austria.
+    expect(guessLeagueRef('Austrian Bundesliga')).toMatchObject({ slug: 'aut.1' });
     expect(guessLeagueRef('Championship')).toMatchObject({ slug: 'eng.2' });
+  });
+
+  it('disambiguates names that share words with bigger competitions', () => {
+    expect(guessLeagueRef('AFC Champions League Elite')).toMatchObject({ slug: 'afc.champions' });
+    expect(guessLeagueRef('UEFA Champions League')).toMatchObject({ slug: 'uefa.champions' });
+    expect(guessLeagueRef('UEFA Europa Conference League')).toMatchObject({ slug: 'uefa.europa.conf' });
+    expect(guessLeagueRef('Europa League')).toMatchObject({ slug: 'uefa.europa' });
+    expect(guessLeagueRef('FIFA Club World Cup')).toMatchObject({ slug: 'fifa.cwc' });
+    expect(guessLeagueRef('World Cup')).toMatchObject({ slug: 'fifa.world' });
+    expect(guessLeagueRef('Scottish Championship')).toMatchObject({ slug: 'sco.2' });
+    expect(guessLeagueRef('Scottish Cup')).toMatchObject({ slug: 'sco.tennents' });
+    expect(guessLeagueRef('Copa del Rey')).toMatchObject({ slug: 'esp.copa_del_rey' });
+    expect(guessLeagueRef('Liga Profesional · Argentina')).toMatchObject({ slug: 'arg.1' });
+    expect(guessLeagueRef('Saudi Pro League')).toMatchObject({ slug: 'ksa.1' });
+    expect(guessLeagueRef('Liga MX')).toMatchObject({ slug: 'mex.1' });
+    expect(guessLeagueRef('Betway Premiership')).toMatchObject({ slug: 'rsa.1' });
+  });
+
+  it('blocks leagues ESPN has no surface for instead of guessing a prefix match', () => {
+    expect(guessLeagueRef('Kenyan Premier League')).toBeNull();
+    expect(guessLeagueRef('Egyptian Premier League')).toBeNull();
+    expect(guessLeagueRef('Tunisia Ligue 1')).toBeNull();
   });
 
   it('returns null for unknown competitions', () => {

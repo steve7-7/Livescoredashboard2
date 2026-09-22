@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { LiveMatch, MatchOddsTriple, Sport } from '@/app/data/sportsData';
-import { fetchOdds, type MatchOdds } from '@/app/services/matchOdds';
+import { fetchOdds, type MatchOdds, type OddsProvider } from '@/app/services/matchOdds';
+import { fuzzyFindOdds } from '@/app/services/draftKingsOdds';
 import { matchJoinKey } from './useSportPageMatches';
 
 export type OddsOrigin = 'fixture' | 'remote' | 'demo';
@@ -16,6 +17,8 @@ export interface MatchOddsResult {
   bookmaker: string | null;
   /** True when the shown odds are illustrative demo values, not a real feed. */
   isDemoOdds: boolean;
+  /** Providers that actually contributed a price, for source attribution. */
+  providers: OddsProvider[];
 }
 
 function hashSeed(value: string): number {
@@ -74,22 +77,37 @@ function remoteToTriple(m: MatchOdds): MatchOddsTriple | null {
  *
  * Resolution per scheduled match, in order: odds already on the match (seed
  * fixtures carry their own) → the remote odds feed joined by normalized team
- * pair → deterministic demo odds, but only when the page itself is showing
+ * pair (then by fuzzy team name, because DraftKings abbreviates sides its own
+ * way) → deterministic demo odds, but only when the page itself is showing
  * demo data. Live and finished matches resolve nothing: pre-match odds are
  * meaningless once a match has started.
+ *
+ * Which remote providers are queried is decided in services/matchOdds.ts from
+ * VITE_ENABLE_DRAFTKINGS_ODDS; this hook stays provider-agnostic.
  */
 export function useMatchOdds(matches: LiveMatch[], demoMode: boolean): MatchOddsResult {
   const [remote, setRemote] = useState<Map<string, MatchOddsTriple> | null>(null);
+  const [remoteRows, setRemoteRows] = useState<MatchOdds[]>([]);
   const [bookmaker, setBookmaker] = useState<string | null>(null);
+  const [providers, setProviders] = useState<OddsProvider[]>([]);
+
+  // Narrow the DraftKings slate to the sport being viewed: one league instead
+  // of six upstream requests. 'all' keeps the default slate.
+  const sportHint = useMemo(() => {
+    const found = matches.find((m) => m.sport && m.sport !== 'all');
+    return found?.sport ?? 'all';
+  }, [matches]);
 
   useEffect(() => {
     if (demoMode) {
       setRemote(null);
+      setRemoteRows([]);
       setBookmaker(null);
+      setProviders([]);
       return;
     }
     let cancelled = false;
-    fetchOdds({ limit: 100, oddsType: 'prematch', bookmakerName: 'Stake.com', bookmakerId: 1 })
+    fetchOdds({ limit: 100, oddsType: 'prematch', sport: sportHint })
       .then((res) => {
         if (cancelled || !res.success) return;
         const joined = new Map<string, MatchOddsTriple>();
@@ -98,7 +116,9 @@ export function useMatchOdds(matches: LiveMatch[], demoMode: boolean): MatchOdds
           if (triple) joined.set(matchJoinKey(m.homeTeam, m.awayTeam), triple);
         }
         setRemote(joined);
+        setRemoteRows(res.matches);
         setBookmaker(res.bookmaker || null);
+        setProviders(res.providersUsed ?? []);
       })
       .catch(() => {
         // Odds are decorative on these pages — a failed feed just leaves the
@@ -107,7 +127,7 @@ export function useMatchOdds(matches: LiveMatch[], demoMode: boolean): MatchOdds
     return () => {
       cancelled = true;
     };
-  }, [demoMode]);
+  }, [demoMode, sportHint]);
 
   return useMemo(() => {
     const oddsByKey = new Map<string, ResolvedOdds>();
@@ -118,7 +138,14 @@ export function useMatchOdds(matches: LiveMatch[], demoMode: boolean): MatchOdds
         oddsByKey.set(key, { ...m.odds, origin: 'fixture' });
         continue;
       }
-      const remoteTriple = remote?.get(key);
+      // Exact normalized-pair hit first; the fuzzy pass only runs when that
+      // missed, so the cheap path stays cheap and a fuzzy join can never
+      // override an exact one.
+      let remoteTriple = remote?.get(key) ?? null;
+      if (!remoteTriple && remoteRows.length) {
+        const row = fuzzyFindOdds(remoteRows, m.homeTeam, m.awayTeam);
+        if (row) remoteTriple = remoteToTriple(row);
+      }
       if (remoteTriple) {
         oddsByKey.set(key, { ...remoteTriple, origin: 'remote' });
         continue;
@@ -133,6 +160,7 @@ export function useMatchOdds(matches: LiveMatch[], demoMode: boolean): MatchOdds
       oddsByKey,
       bookmaker: bookmaker ?? (oddsByKey.size > 0 ? 'Demo' : null),
       isDemoOdds,
+      providers,
     };
-  }, [matches, remote, bookmaker, demoMode]);
+  }, [matches, remote, remoteRows, bookmaker, providers, demoMode]);
 }

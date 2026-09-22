@@ -1,0 +1,153 @@
+{
+  "eventGroup": {
+    "eventId": 88808,
+    "categoryId": 88808,
+    "name": "NFL",
+    "isLive": false,
+    "events": [
+      {
+        "eventId": 34118042,
+        "name": "New England Patriots at Seattle Seahawks",
+        "teamName1": "New England Patriots",
+        "teamName2": "Seattle Seahawks",
+        "startDate": "2026-09-25T00:15:00Z",
+        "state": "NOT_STARTED",
+        "venue": "Lumen Field"
+      },
+      {
+        "eventId": 34118043,
+        "name": "Washington Commanders at Buffalo Bills",
+        "teamName1": "Washington Commanders",
+        "teamName2": "Buffalo Bills",
+        "startDate": "2026-09-26T17:00:00Z",
+        "state": "NOT_STARTED",
+        "venue": "Highmark Stadium"
+      },
+      {
+        "eventId": 34118044,
+        "name": "Dallas Cowboys at New York Giants",
+        "teamName1": "Dallas Cowboys",
+        "teamName2": "New York Giants",
+        "startDate": "2026-09-21T23:40:00Z",
+        "state": "STARTED",
+        "venue": "MetLife Stadium"
+      }
+    ],
+    "offerCategories": [
+      {
+        "offerCategoryId": 487,
+        "name": "Game Lines",
+        "offerCategory": "Game Lines",
+        "offerSubcategoryDescriptors": [
+          {
+            "subcategoryId": 9884,
+            "name": "Game Lines",
+            "offerSubcategory": {
+              "offers": [
+                [
+                  {
+                    "offerId": 39311980001,
+                    "label": "Moneyline",
+                    "isSuspended": true,
+                    "isOpen": true,
+                    "outcomes": [
+                      { "label": "NE Patriots", "participant": "NE Patriots", "oddsAmerican": "+900", "oddsDecimal": 10.0 },
+                      { "label": "SEA Seahawks", "participant": "SEA Seahawks", "oddsAmerican": "-2000", "oddsDecimal": 1.05 }
+                    ]
+                  },
+                  {
+                    "offerId": 39311980002,
+                    "label": "Moneyline",
+                    "isSuspended": false,
+                    "isOpen": true,
+                    "lastUpdate": "2026-09-22T09:14:02Z",
+                    "outcomes": [
+                      { "label": "NE Patriots", "participant": "NE Patriots", "oddsAmerican": "+145", "oddsDecimal": 2.45 },
+                      { "label": "SEA Seahawks", "participant": "SEA Seahawks", "oddsAmerican": "-175", "oddsDecimal": 1.571 }
+                    ]
+                  },
+                  {
+                    "offerId": 39311980003,
+                    "label": "Point Spread",
+                    "isSuspended": false,
+                    "isOpen": true,
+                    "outcomes": [
+                      { "label": "NE Patriots", "participant": "NE Patriots", "oddsAmerican": "-102", "oddsDecimal": 1.98, "line": 3.5 },
+                      { "label": "SEA Seahawks", "participant": "SEA Seahawks", "oddsAmerican": "-118", "oddsDecimal": 1.847, "line": -3.5 }
+                    ]
+                  },
+                  {
+                    "offerId": 39311980004,
+                    "label": "Game Total",
+                    "isSuspended": false,
+                    "isOpen": true,
+                    "outcomes": [
+                      { "label": "Over", "participant": "Over", "oddsAmerican": "-110", "oddsDecimal": 1.909, "line": 44.5 },
+                      { "label": "Under", "participant": "Under", "oddsAmerican": "-110", "oddsDecimal": 1.909, "line": 44.5 }
+                    ]
+                  }
+                ],
+                [
+                  {
+                    "offerId": 39311980005,
+                    "label": "Moneyline",
+                    "isOpen": true,
+                    "outcomes": [
+                      { "label": "WAS Commanders", "participant": "WAS Commanders", "oddsAmerican": "+210" },
+                      { "label": "BUF Bills", "participant": "BUF Bills", "oddsAmerican": "-260" }
+                    ]
+                  }
+                ],
+                [
+                  {
+                    "offerId": 39311980006,
+                    "label": "Moneyline",
+                    "isOpen": true,
+                    "outcomes": [
+                      { "label": "DAL Cowboys", "participant": "DAL Cowboys", "oddsAmerican": "-130", "oddsDecimal": 1.769 },
+                      { "label": "NYG Giants", "participant": "NYG Giants", "oddsAmerican": "+110", "oddsDecimal": 2.1 }
+                    ]
+                  }
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "offerCategoryId": 492,
+        "name": "Player Props",
+        "offerCategory": "Player Props",
+        "offerSubcategoryDescriptors": [
+          {
+            "subcategoryId": 4518,
+            "name": "Passing",
+            "offerSubcategory": {
+              "offers": [
+                [
+                  {
+                    "offerId": 39311990001,
+                    "label": "Passing Yards",
+                    "isOpen": true,
+                    "outcomes": [
+                      { "label": "Over 274.5", "participant": "Sam Darnold", "oddsAmerican": "-115", "oddsDecimal": 1.87, "line": 274.5 },
+                      { "label": "Under 274.5", "participant": "Sam Darnold", "oddsAmerican": "-105", "oddsDecimal": 1.952, "line": 274.5 }
+                    ]
+                  },
+                  {
+                    "offerId": 39311990002,
+                    "label": "Player Total Points",
+                    "isOpen": true,
+                    "outcomes": [
+                      { "label": "Over 18.5", "participant": "Josh Allen", "oddsAmerican": "-110", "oddsDecimal": 1.909, "line": 18.5 }
+                    ]
+                  }
+                ]
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
