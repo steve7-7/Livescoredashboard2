@@ -163,14 +163,28 @@ describe('HighlightsPage ESPN finals', () => {
     expect(lookup!).toContain('away=Liverpool');
   });
 
-  it('marks the card when the provider has no clips yet', async () => {
+  it('falls back to ESPN summary clips when the provider has none', async () => {
     fetchEspnMock.mockResolvedValue({ matches: [live()], leaguesServed: 1 });
+    const seen: string[] = [];
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);
+        seen.push(url);
         if (url.includes('/highlights/finished')) {
           return jsonResponse({ success: true, matches: [] });
+        }
+        if (url.includes('/summary?event=')) {
+          return jsonResponse({
+            videos: [
+              {
+                headline: 'Arsenal 2-1 Chelsea Highlights',
+                thumbnail: 'https://a.espncdn.com/motion/thumb.jpg',
+                duration: 300,
+                links: { source: { href: 'https://media.video-cdn.espn.com/motion/ars-che.mp4' } },
+              },
+            ],
+          });
         }
         return jsonResponse({ success: true, highlights: [] });
       }),
@@ -179,8 +193,38 @@ describe('HighlightsPage ESPN finals', () => {
     render(<HighlightsPage />);
 
     fireEvent.click(await screen.findByRole('button', { name: /Find match highlights/i }));
-    expect(
-      await screen.findByText(/No highlights found for this match yet/i),
-    ).toBeTruthy();
+
+    const dialog = await screen.findByRole('dialog');
+    const player = dialog.querySelector('video') as HTMLVideoElement;
+    expect(player).toBeTruthy();
+    expect(player.getAttribute('src')).toBe('https://media.video-cdn.espn.com/motion/ars-che.mp4');
+    expect(seen.some((u) => u.includes('/apis/site/v2/sports/soccer/eng.1/summary?event=401879276'))).toBe(true);
+  });
+
+  it('offers a YouTube search deep link when neither source has clips', async () => {
+    fetchEspnMock.mockResolvedValue({ matches: [live()], leaguesServed: 1 });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('/highlights/finished')) {
+          return jsonResponse({ success: true, matches: [] });
+        }
+        if (url.includes('/summary?event=')) {
+          return jsonResponse({ videos: [] });
+        }
+        return jsonResponse({ success: true, highlights: [] });
+      }),
+    );
+
+    render(<HighlightsPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Find match highlights/i }));
+
+    const dialog = await screen.findByRole('dialog');
+    const searchLink = within(dialog).getByRole('link', { name: /Search on YouTube/i }) as HTMLAnchorElement;
+    expect(searchLink.href).toContain('youtube.com/results?search_query=');
+    expect(decodeURIComponent(searchLink.href)).toContain('Arsenal Chelsea highlights Premier League');
+    expect(searchLink.target).toBe('_blank');
   });
 });

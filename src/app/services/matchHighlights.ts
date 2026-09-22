@@ -135,6 +135,123 @@ export function clipsToVideos(clips: unknown): HighlightVideo[] {
   return out;
 }
 
+// ─── ESPN summary highlight clips ───────────────────────────────────────────
+//
+// The provider edge is the primary clip source, but it only covers a few
+// leagues — the long tail of finals cards would otherwise have no link at
+// all. ESPN's public per-event summary carries a `videos` array for matches
+// it produced clips for, with a direct CDN media URL (`links.source.href`,
+// MP4/HLS) and the canonical clip page (`links.web.href`). Every finals card
+// already remembers the ESPN event it came from (`espn-{leagueSlug}-{eventId}`),
+// so a card can resolve its own clips on demand without provider involvement.
+
+/**
+ * Recover `{ sportSlug, eventId }` from a card id minted by
+ * `liveMatchToFinished` (`espn-soccer/eng.1-401879276`). Returns null for
+ * provider ids — those can't be looked up against ESPN.
+ */
+export function espnRefFromId(id: string): { sportSlug: string; eventId: string } | null {
+  const m = id.match(/^espn-(.+)-([^-]+)$/);
+  if (!m || !m[1].includes('/')) return null;
+  return { sportSlug: m[1], eventId: m[2] };
+}
+
+/** Direct-media URLs (MP4/WebM/HLS) play in a <video> tag, not an iframe. */
+export function isDirectMediaUrl(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return /\.(mp4|m3u8|webm|mov)$/i.test(u.pathname) || u.hostname.includes('video-cdn');
+  } catch {
+    return false;
+  }
+}
+
+function formatDuration(totalSeconds: number): string | undefined {
+  const s = Math.round(totalSeconds);
+  if (!Number.isFinite(s) || s <= 0) return undefined;
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+interface RawVideoLink {
+  href?: unknown;
+  self?: { href?: unknown };
+}
+
+interface RawVideoEntry {
+  headline?: unknown;
+  title?: unknown;
+  thumbnail?: unknown;
+  duration?: unknown;
+  links?: { web?: RawVideoLink; source?: RawVideoLink };
+}
+
+/**
+ * Parse the summary's `videos` array into playable clips. The direct media
+ * stream becomes the card's first choice; the ESPN clip page follows as an
+ * external fallback the player can offer when the stream won't play (HLS
+ * outside Safari, geofenced CDN, etc.).
+ */
+export function parseEspnVideoEntries(raw: unknown): HighlightVideo[] {
+  if (!raw || typeof raw !== 'object') return [];
+  const list = (raw as { videos?: unknown }).videos;
+  if (!Array.isArray(list)) return [];
+
+  const out: HighlightVideo[] = [];
+  for (const v of list as RawVideoEntry[]) {
+    if (!v || typeof v !== 'object') continue;
+    const page = text(v.links?.web?.href);
+    const stream = text(v.links?.source?.href);
+    const url = stream || page;
+    if (!url) continue;
+    const base: HighlightVideo = {
+      title: text(v.headline) || text(v.title) || 'Match Highlights',
+      url,
+      thumbnail: text(v.thumbnail) || undefined,
+      duration:
+        typeof v.duration === 'number' ? formatDuration(v.duration) : undefined,
+      category: 'match-highlights',
+    };
+    out.push(base);
+    if (stream && page && stream !== page) {
+      out.push({ ...base, title: `${base.title} · ESPN clip page`, url: page });
+    }
+  }
+  return out;
+}
+
+/**
+ * Fetch this match's own highlight clips straight from ESPN's public summary.
+ * Never throws — resolves [] when ESPN published no clip for the event.
+ */
+export async function fetchMatchEspnVideos(match: FinishedMatch): Promise<HighlightVideo[]> {
+  const ref = espnRefFromId(match.id);
+  if (!ref) return [];
+  try {
+    const res = await fetch(
+      `https://site.api.espn.com/apis/site/v2/sports/${ref.sportSlug}/summary?event=${encodeURIComponent(ref.eventId)}`,
+      { headers: { Accept: 'application/json' }, credentials: 'omit' },
+    );
+    if (!res.ok) return [];
+    return parseEspnVideoEntries(await res.json());
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Guaranteed-actionable fallback: a YouTube search URL for the fixture.
+ * Never a playable embed (YouTube refuses to iframe search results) — the
+ * page offers it as an external link so no card is ever a dead end.
+ */
+export function youtubeSearchUrl(match: {
+  homeTeam: string;
+  awayTeam: string;
+  league: string;
+}): string {
+  const query = `${match.homeTeam} ${match.awayTeam} highlights ${match.league}`.trim();
+  return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
+}
+
 /**
  * On-demand lookup for one finished match. The edge fuzzy-matches by team
  * names (the provider ignores unknown match ids), so ESPN-sourced cards
