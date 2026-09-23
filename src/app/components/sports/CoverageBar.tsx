@@ -7,14 +7,15 @@ import { ESPN_MATCH_LEAGUES } from '@/app/services/espnMatches';
 /**
  * The dashboard's coverage band — the one place the app plainly states what
  * it follows, in numbers it can back up. Everything is derived, never typed:
- * sport chips count the live feed, the board total comes from the ESPN
+ * the live total counts the feed, the board total comes from the ESPN
  * registry itself, and the "all competitions" directory is the registry
  * grouped by sport. Wiring a new sport (boards + landing route) makes it
  * appear here with no edits to this file.
  *
- * The chips filter the dashboard in place (?sport=), toggling the active one
- * off again, and nudge the view down to the scoreboard. A first-visit ribbon
- * explains the model in one breath; dismissing it persists.
+ * Sits under the SportTiles grid (which owns the per-sport chips now); this
+ * band keeps the summary line, the active-filter readout, the directory and
+ * the first-visit ribbon explaining the model in one breath — dismissing it
+ * persists.
  */
 
 interface CoverageBarProps {
@@ -33,26 +34,9 @@ function readRibbonDismissed(): boolean {
   }
 }
 
-/** Status chips light up with the count of in-play rows per sport. */
-function useSportCounts(matches: LiveMatch[]) {
-  return useMemo(() => {
-    const live = new Map<Sport, number>();
-    const scheduled = new Map<Sport, number>();
-    for (const m of matches) {
-      if (m.status === 'live' || m.status === 'halftime') {
-        live.set(m.sport, (live.get(m.sport) ?? 0) + 1);
-      } else if (m.status === 'scheduled') {
-        scheduled.set(m.sport, (scheduled.get(m.sport) ?? 0) + 1);
-      }
-    }
-    return { live, scheduled };
-  }, [matches]);
-}
-
 export function CoverageBar({ matches, sport, onSportChange }: CoverageBarProps) {
   const [directoryOpen, setDirectoryOpen] = useState(false);
   const [ribbonDismissed, setRibbonDismissed] = useState(readRibbonDismissed);
-  const { live, scheduled } = useSportCounts(matches);
 
   // Registry grouped once per mount — it's static config, not user data.
   const boardsBySport = useMemo(() => {
@@ -77,11 +61,6 @@ export function CoverageBar({ matches, sport, onSportChange }: CoverageBarProps)
     } catch {
       /* storage may be unavailable (private mode); the ribbon just returns later */
     }
-  };
-
-  const selectSport = (key: Exclude<Sport, 'all'>) => {
-    onSportChange(sport === key ? 'all' : key);
-    document.getElementById('live-scores')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   return (
@@ -142,54 +121,23 @@ export function CoverageBar({ matches, sport, onSportChange }: CoverageBarProps)
           </button>
         </div>
 
-        <div
-          className="mt-3 flex flex-wrap gap-1.5"
-          role="group"
-          aria-label="Filter by sport"
-        >
-          <button
-            type="button"
-            onClick={() => onSportChange('all')}
-            aria-pressed={sport === 'all'}
-            className={`min-h-9 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-              sport === 'all'
-                ? 'bg-accent text-background'
-                : 'border border-border bg-surface text-text-secondary hover:border-accent/50 hover:text-accent'
-            }`}
-          >
-            All sports
-          </button>
-          {SPORT_LANDINGS.map((entry) => {
-            const n = live.get(entry.key) ?? 0;
-            const upNext = scheduled.get(entry.key) ?? 0;
-            const active = sport === entry.key;
-            return (
-              <button
-                key={entry.key}
-                type="button"
-                onClick={() => selectSport(entry.key)}
-                aria-pressed={active}
-                title={`${upNext} upcoming on the board`}
-                className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  active
-                    ? 'bg-accent text-background'
-                    : 'border border-border bg-surface text-text-secondary hover:border-accent/50 hover:text-accent'
-                }`}
-              >
-                {n > 0 && (
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      active ? 'bg-background' : 'bg-accent-success'
-                    }`}
-                    aria-hidden
-                  />
-                )}
-                {entry.label}
-                {n > 0 && <span className="tabular-nums">{n}</span>}
-              </button>
-            );
-          })}
-        </div>
+        {sport !== 'all' && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+            <span className="text-text-secondary">
+              Board filtered to{' '}
+              <span className="font-semibold text-foreground">
+                {SPORT_LANDINGS.find((e) => e.key === sport)?.label ?? sport}
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={() => onSportChange('all')}
+              className="rounded-lg border border-border bg-surface px-2.5 py-1 font-semibold text-text-secondary transition-colors hover:border-accent/50 hover:text-accent"
+            >
+              Show all sports
+            </button>
+          </div>
+        )}
 
         {directoryOpen && (
           <div id="coverage-directory" className="mt-4 border-t border-border pt-4">

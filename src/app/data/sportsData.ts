@@ -466,25 +466,27 @@ export const sportIcons: Record<string, string> = {
 /**
  * The single source of truth for "where does this sport live in the app":
  * every entry is a sport with its own landing page (the /…-scores routes in
- * routes.tsx) and its own ESPN boards in espnMatches. The dashboard coverage
- * band, sport chips and quick links all render from this list, so a newly
- * wired sport appears in the UI without touching any component. Order is
- * editorial — biggest audiences first.
+ * routes.tsx) and its own ESPN boards in espnMatches. The dashboard tiles,
+ * coverage band and quick links all render from this list, so a newly wired
+ * sport appears in the UI without touching any component. Order is
+ * editorial — biggest audiences first. `color` tints the tile crest where no
+ * league logo is on hand.
  */
 export const SPORT_LANDINGS: {
   key: Exclude<Sport, 'all'>;
   label: string;
   href: string;
+  color: string;
 }[] = [
-  { key: 'soccer', label: 'Soccer', href: '/football-live-scores' },
-  { key: 'basketball', label: 'NBA', href: '/nba-scores' },
-  { key: 'football', label: 'NFL', href: '/nfl-scores' },
-  { key: 'baseball', label: 'MLB', href: '/mlb-scores' },
-  { key: 'hockey', label: 'NHL', href: '/nhl-scores' },
-  { key: 'tennis', label: 'Tennis', href: '/tennis-scores' },
-  { key: 'golf', label: 'Golf', href: '/golf-scores' },
-  { key: 'mma', label: 'UFC / MMA', href: '/mma-scores' },
-  { key: 'motorsport', label: 'F1', href: '/f1-scores' },
+  { key: 'soccer', label: 'Soccer', href: '/football-live-scores', color: '#3D195B' },
+  { key: 'basketball', label: 'NBA', href: '/nba-scores', color: '#1D428A' },
+  { key: 'football', label: 'NFL', href: '/nfl-scores', color: '#013369' },
+  { key: 'baseball', label: 'MLB', href: '/mlb-scores', color: '#002D72' },
+  { key: 'hockey', label: 'NHL', href: '/nhl-scores', color: '#041E42' },
+  { key: 'tennis', label: 'Tennis', href: '/tennis-scores', color: '#00774B' },
+  { key: 'golf', label: 'Golf', href: '/golf-scores', color: '#00563F' },
+  { key: 'mma', label: 'UFC / MMA', href: '/mma-scores', color: '#B22234' },
+  { key: 'motorsport', label: 'F1', href: '/f1-scores', color: '#E10600' },
 ];
 
 export interface TopScorer {

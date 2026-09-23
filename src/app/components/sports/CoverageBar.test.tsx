@@ -58,28 +58,17 @@ describe('CoverageBar', () => {
     expect(screen.getByText('Nothing in play')).toBeTruthy();
   });
 
-  it('shows live counts per sport and only lights chips that have games', () => {
-    renderBar([
-      m({ status: 'live' }),
-      m({ id: 2, status: 'halftime' }),
-      m({ id: 3, sport: 'mma', league: 'UFC', status: 'scheduled', time: '' }),
-    ]);
-    const soccer = screen.getByRole('button', { name: /^Soccer/ });
-    expect(soccer.textContent).toContain('2');
-    // A scheduled-only sport gets no live dot/count on its chip.
-    const mma = screen.getByRole('button', { name: /^UFC/ });
-    expect(mma.textContent).not.toMatch(/\d/);
+  it('shows the idle line when nothing is on the feed', () => {
+    renderBar();
+    expect(screen.getByText('Nothing in play')).toBeTruthy();
+    expect(screen.getByTestId('coverage-bar').textContent).not.toContain('filtered');
   });
 
-  it('filters in place from the All view', () => {
-    const { onSportChange } = renderBar();
-    fireEvent.click(screen.getByRole('button', { name: /^Soccer/ }));
-    expect(onSportChange).toHaveBeenCalledWith('soccer');
-  });
-
-  it('toggles back to all when the active sport chip is clicked again', () => {
-    const { onSportChange } = renderBar([], { sport: 'soccer' });
-    fireEvent.click(screen.getByRole('button', { name: /^Soccer/ }));
+  it('reports an active sport filter and can clear it', () => {
+    const { onSportChange } = renderBar([m({ status: 'final' })], { sport: 'soccer' });
+    expect(screen.getByText(/Board filtered to/)).toBeTruthy();
+    expect(screen.getByText(/Board filtered to/).textContent).toContain('Soccer');
+    fireEvent.click(screen.getByRole('button', { name: 'Show all sports' }));
     expect(onSportChange).toHaveBeenCalledWith('all');
   });
 
