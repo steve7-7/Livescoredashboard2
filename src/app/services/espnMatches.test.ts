@@ -3,7 +3,9 @@ import {
   ESPN_MATCH_LEAGUES,
   clearEspnMatchesCache,
   espnEventToLiveMatch,
+  espnEventToLiveMatches,
   espnEventToUpcomingMatch,
+  espnEventToUpcomingMatches,
   fetchEspnMatches,
   fetchEspnUpcomingMatches,
   type EspnMatchLeague,
@@ -12,6 +14,7 @@ import {
 const SOCCER: EspnMatchLeague = { slug: 'soccer/eng.1', sport: 'soccer', label: 'Premier League' };
 const NBA: EspnMatchLeague = { slug: 'basketball/nba', sport: 'basketball', label: 'NBA' };
 const NHL: EspnMatchLeague = { slug: 'hockey/nhl', sport: 'hockey', label: 'NHL' };
+const ATP: EspnMatchLeague = { slug: 'tennis/atp', sport: 'tennis', label: 'ATP' };
 
 /** Fixture dates stay relative so the horizon guards can't age them out. */
 const isoFromNow = (ms: number) => new Date(Date.now() + ms).toISOString();
@@ -258,10 +261,12 @@ describe('fetchEspnMatches', () => {
     expect(calls).toBe(1);
   });
 
-  it('covers every app sport except tennis', () => {
+  it('covers every app sport, tennis included', () => {
     const sports = new Set(ESPN_MATCH_LEAGUES.map((l) => l.sport));
-    expect(sports).toEqual(new Set(['soccer', 'basketball', 'football', 'baseball', 'hockey']));
-    expect(ESPN_MATCH_LEAGUES.length).toBe(176);
+    expect(sports).toEqual(
+      new Set(['soccer', 'basketball', 'football', 'baseball', 'hockey', 'tennis']),
+    );
+    expect(ESPN_MATCH_LEAGUES.length).toBe(178);
   });
 
   it('includes the expanded league set', () => {
@@ -302,6 +307,8 @@ describe('fetchEspnMatches', () => {
       'soccer/conmebol.sudamericana',
       'football/college-football',
       'basketball/mens-college-basketball',
+      'tennis/atp',
+      'tennis/wta',
       // Cups
       'soccer/eng.fa',
       'soccer/eng.league_cup',
@@ -502,6 +509,137 @@ describe('espnEventToUpcomingMatch', () => {
     const dateless = structuredClone(scheduledEvent) as Record<string, unknown>;
     delete dateless.date;
     expect(espnEventToUpcomingMatch(dateless, SOCCER)).toBeNull();
+  });
+});
+
+describe('tennis tournament-shaped events', () => {
+  /** ATP/WTA shape: competitors are `athlete`s, score = sets won. */
+  function athleteCompetitor(
+    homeAway: 'home' | 'away',
+    sets: string,
+    fullName: string,
+    flag: string,
+    winner = false,
+  ) {
+    const parts = fullName.split(' ');
+    return {
+      homeAway,
+      winner,
+      score: sets,
+      athlete: {
+        displayName: fullName,
+        shortName: `${parts[0][0]}. ${parts.slice(1).join(' ')}`,
+        fullName,
+        flag: { href: `https://a.espn.com/countries/${flag}.png` },
+      },
+    };
+  }
+
+  // A whole tournament as one event: no top-level competitions, the day's
+  // matches under groupings[0].competitions[], and the event date is the
+  // tournament's FIRST day — four days before the live match.
+  const tournamentEvent = {
+    id: '811-2026',
+    date: isoFromNow(-4 * 86_400_000),
+    name: 'Korea Open',
+    groupings: [
+      {
+        competitions: [
+          {
+            id: '186127',
+            date: isoFromNow(-30 * 60_000),
+            status: {
+              period: 2,
+              displayClock: '',
+              type: { state: 'in', detail: 'In Progress', shortDetail: 'In Progress' },
+            },
+            competitors: [
+              athleteCompetitor('home', '1', 'Gaeul Jang', 'kor', true),
+              athleteCompetitor('away', '0', 'Mirra Andreeva', 'fra'),
+            ],
+          },
+          {
+            id: '186128',
+            date: isoFromNow(3 * 3_600_000),
+            status: {
+              period: 0,
+              displayClock: '0:00',
+              type: { state: 'pre', detail: 'Scheduled', shortDetail: 'Scheduled' },
+            },
+            competitors: [
+              athleteCompetitor('home', '0', 'Qinwen Zheng', 'chn'),
+              athleteCompetitor('away', '0', 'Coco Gauff', 'usa'),
+            ],
+          },
+        ],
+      },
+    ],
+  };
+
+  it('flattens each match into its own live row with athlete names and flags', () => {
+    const rows = espnEventToLiveMatches(
+      tournamentEvent,
+      ATP,
+      'ATP',
+      'https://example.com/atp.png',
+    );
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({
+      sport: 'tennis',
+      league: 'ATP',
+      homeTeam: 'Gaeul Jang',
+      awayTeam: 'Mirra Andreeva',
+      homeScore: 1,
+      awayScore: 0,
+      homeAbbr: 'JAN',
+      status: 'live',
+      // Tennis has no clock — the current set stands in.
+      time: 'Set 2',
+      // No per-match ESPN event id: the tournament id would mix fixtures in
+      // the MatchCentre summary, so the panel skips itself for these rows.
+      espnEventId: undefined,
+      espnLeagueSlug: 'tennis/atp',
+    });
+    expect(rows[0].homeLogo).toBe('https://a.espn.com/countries/kor.png');
+    expect(rows[0].awayLogo).toBe('https://a.espn.com/countries/fra.png');
+    expect(Number.isInteger(rows[0].id)).toBe(true);
+    expect(rows[1].id).not.toBe(rows[0].id);
+    // Scheduled rows carry the kickoff clock, not the tournament date.
+    expect(rows[1].status).toBe('scheduled');
+    expect(rows[1].time).toMatch(/^\d{1,2}:\d{2} (AM|PM)$/);
+  });
+
+  it('keeps the single-row wrapper pointed at the first match', () => {
+    const row = espnEventToLiveMatch(tournamentEvent, ATP, 'ATP');
+    expect(row?.homeTeam).toBe('Gaeul Jang');
+    expect(row?.espnEventId).toBeUndefined();
+  });
+
+  it('upcoming sees only the unstarted match and its own kickoff date', () => {
+    const fixtures = espnEventToUpcomingMatches(tournamentEvent, ATP, 'ATP');
+    expect(fixtures).toHaveLength(1);
+    expect(fixtures[0]).toMatchObject({
+      homeTeam: 'Qinwen Zheng',
+      awayTeam: 'Coco Gauff',
+      venue: undefined,
+      espnEventId: undefined,
+      espnLeagueSlug: 'tennis/atp',
+    });
+    expect(fixtures[0].time).toMatch(/^\d{1,2}:\d{2} (AM|PM)$/);
+    // Grouping-less or competitor-less tournaments stay safely empty.
+    expect(espnEventToUpcomingMatches({ id: 'x' }, ATP)).toEqual([]);
+  });
+
+  it('live and upcoming fetches keep sibling matches of one tournament separate', async () => {
+    stubFetch(() => ({ body: scoreboard([tournamentEvent], 'ATP') }));
+    const live = await fetchEspnMatches({ leagues: [ATP] });
+    expect(live.matches).toHaveLength(2);
+
+    stubFetch(() => ({ body: scoreboard([tournamentEvent], 'ATP') }));
+    clearEspnMatchesCache();
+    const up = await fetchEspnUpcomingMatches({ leagues: [ATP], daysAhead: 1 });
+    expect(up.fixtures).toHaveLength(1);
+    expect(up.fixtures[0].homeTeam).toBe('Qinwen Zheng');
   });
 });
 

@@ -198,8 +198,7 @@ export function useScoreSimulator() {
       }
       // The backoff only gates the quota-limited primary — ESPN is free, so
       // it is still worth one attempt (its own TTL cache absorbs the polls).
-      // Tennis has no ESPN scoreboard, so a tennis-only view skips it.
-      if (sportKey !== 'tennis' && (await applyEspnLive())) {
+      if (await applyEspnLive()) {
         setLoading(false);
         return;
       }
@@ -224,10 +223,10 @@ export function useScoreSimulator() {
         setError(null);
       }
 
-      // ESPN first: keyless and quota-free. The edge feed below is the backup.
-      // (Tennis has no ESPN scoreboard, so a tennis-only view skips straight
-      // to the legacy chain.)
-      if (sportKey !== 'tennis' && (await applyEspnLive())) {
+      // ESPN first: keyless and quota-free, all sports — including tennis,
+      // whose boards the feed flattens out of tournament-shaped events.
+      // The edge feed below is the backup.
+      if (await applyEspnLive()) {
         setLoading(false);
         return;
       }

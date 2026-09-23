@@ -13,11 +13,14 @@
 // Coverage: 169 soccer competitions — domestic leagues, national cups,
 // continental tournaments, UEFA/FIFA qualifying rounds, youth & Olympic
 // slates, women's leagues/cups and growth-market boards — plus the NFL,
-// NCAA football, NBA, WNBA, NCAA basketball, MLB and NHL (176 scoreboards).
-// Slugs come from the live core league registry crossed with the
-// Public-ESPN-API docs, so the odd dormant slug may answer 404 — that is
-// absorbed by the per-league failure handling below. Tennis deliberately
-// stays out of this list (see the ScoreSimulator tennis notes).
+// NCAA football, NBA, WNBA, NCAA basketball, MLB, NHL and the ATP/WTA
+// tours (178 scoreboards). Slugs come from the live core league registry
+// crossed with the Public-ESPN-API docs, so the odd dormant slug may
+// answer 404 — that is absorbed by the per-league failure handling below.
+// Tennis is the odd shape on the wire: an event is a whole tournament whose
+// daily matches nest under groupings[].competitions[] and whose competitors
+// are athletes, not teams — competitionsOf flattens the matches and readSide
+// resolves the athlete side, so every board normalizes into the same rows.
 //
 // `fetchEspnMatches` serves the live-scores feed (live + imminent + recent).
 // `fetchEspnUpcomingMatches` serves the Upcoming Fixtures section: it replays
@@ -264,6 +267,13 @@ export const ESPN_MATCH_LEAGUES: EspnMatchLeague[] = [
   { slug: 'football/college-football', sport: 'football', label: 'College Football' },
   { slug: 'baseball/mlb', sport: 'baseball', label: 'MLB' },
   { slug: 'hockey/nhl', sport: 'hockey', label: 'NHL' },
+
+  // ── Tennis — tournament-shaped events (matches nested under
+  //    groupings[].competitions[]) flattened by competitionsOf, athlete
+  //    competitors handled by readSide. ATP/WTA boards carry a full day of
+  //    matches at once; off-season boards answer empty.
+  { slug: 'tennis/atp', sport: 'tennis', label: 'ATP' },
+  { slug: 'tennis/wta', sport: 'tennis', label: 'WTA' },
 ];
 
 const ESPN_BASE = 'https://site.api.espn.com/apis/site/v2/sports';
@@ -326,18 +336,71 @@ interface SideInfo {
 }
 
 function readSide(raw: Record<string, unknown>, fallbackName: string): SideInfo {
-  const team = isRecord(raw.team) ? raw.team : {};
+  // Team competitors carry a `team` object; individual-sport competitors
+  // (tennis athletes on ATP/WTA boards) carry an `athlete` instead — name
+  // from the athlete, last name abbreviated, and the country flag as badge.
+  const team = isRecord(raw.team) ? raw.team : null;
+  const athlete = team ? null : isRecord(raw.athlete) ? raw.athlete : null;
   const name =
-    asText(team.displayName ?? team.shortDisplayName ?? team.name) || fallbackName;
+    asText(
+      team?.displayName ??
+        team?.shortDisplayName ??
+        team?.name ??
+        athlete?.displayName ??
+        athlete?.shortName,
+    ) || fallbackName;
   const parsed = parseInt(asText(raw.score ?? '0'), 10);
-  const colorValue = asText(team.color);
+  const colorValue = asText(team?.color);
+  const lastName = asText(athlete?.fullName).trim().split(/\s+/).pop() ?? '';
+  const flag = athlete && isRecord(athlete.flag) ? asText(athlete.flag.href) : '';
   return {
     name,
-    abbr: asText(team.abbreviation) || name.slice(0, 3).toUpperCase(),
+    abbr:
+      asText(team?.abbreviation) ||
+      (lastName || name).slice(0, 3).toUpperCase() ||
+      'N/A',
     score: Number.isFinite(parsed) ? parsed : 0,
     color: colorValue ? `#${colorValue}` : '#64748B',
-    logo: teamLogoOf(team),
+    logo: team ? teamLogoOf(team) : flag || undefined,
   };
+}
+
+interface CompetitionView {
+  /** The competition (single match) object the row is built from. */
+  comp: Record<string, unknown>;
+  /**
+   * ESPN event id for MatchCentre summary lookups. Team sports use the
+   * event itself; matches nested inside a tournament event pass null so the
+   * summary panel skips a tournament-level payload that would mix fixtures.
+   */
+  espnEventId: string | null;
+  /** Identity seed — tournament event id or `eventId:competitionId`. */
+  rowKey: string;
+}
+
+/**
+ * Competition (match) views of a scoreboard event. Team sports answer with a
+ * flat `competitions[]` and only the first entry is rendered. Tennis events
+ * are whole tournaments: each day's matches nest under
+ * `groupings[].competitions[]`, so every one becomes its own row.
+ */
+function competitionsOf(rawEvent: Record<string, unknown>): CompetitionView[] {
+  const eventId = rawEvent.id != null ? String(rawEvent.id) : '';
+  const direct = asArray(rawEvent.competitions).filter(isRecord);
+  if (eventId && direct.length > 0) {
+    return [{ comp: direct[0], espnEventId: eventId, rowKey: eventId }];
+  }
+  const out: CompetitionView[] = [];
+  for (const grouping of asArray(rawEvent.groupings)) {
+    if (!isRecord(grouping)) continue;
+    for (const comp of asArray(grouping.competitions)) {
+      if (!isRecord(comp)) continue;
+      const compId = comp.id != null ? String(comp.id) : '';
+      if (!compId) continue;
+      out.push({ comp, espnEventId: null, rowKey: `${eventId}:${compId}` });
+    }
+  }
+  return out;
 }
 
 /**
@@ -351,12 +414,36 @@ export function espnEventToLiveMatch(
   leagueName?: string,
   leagueLogo?: string,
 ): LiveMatch | null {
-  if (!isRecord(rawEvent)) return null;
-  const eventId = rawEvent.id != null ? String(rawEvent.id) : '';
-  if (!eventId) return null;
+  return espnEventToLiveMatches(rawEvent, league, leagueName, leagueLogo)[0] ?? null;
+}
 
-  const compRaw = asArray(rawEvent.competitions)[0];
-  if (!isRecord(compRaw)) return null;
+/**
+ * All LiveMatches an event yields: one for team sports, one per daily match
+ * for tournament-shaped events (see competitionsOf).
+ */
+export function espnEventToLiveMatches(
+  rawEvent: unknown,
+  league: EspnMatchLeague,
+  leagueName?: string,
+  leagueLogo?: string,
+): LiveMatch[] {
+  if (!isRecord(rawEvent)) return [];
+  const out: LiveMatch[] = [];
+  for (const view of competitionsOf(rawEvent)) {
+    const match = buildLiveMatch(rawEvent, view, league, leagueName, leagueLogo);
+    if (match) out.push(match);
+  }
+  return out;
+}
+
+function buildLiveMatch(
+  rawEvent: Record<string, unknown>,
+  view: CompetitionView,
+  league: EspnMatchLeague,
+  leagueName?: string,
+  leagueLogo?: string,
+): LiveMatch | null {
+  const compRaw = view.comp;
 
   const competitors = asArray(compRaw.competitors).filter(isRecord);
   const homeRaw =
@@ -385,7 +472,10 @@ export function espnEventToLiveMatch(
     status = 'halftime';
   }
 
-  const kickoffAt = typeof rawEvent.date === 'string' ? rawEvent.date : undefined;
+  const kickoffAt =
+    asText(compRaw.date) ||
+    (typeof rawEvent.date === 'string' ? rawEvent.date : undefined) ||
+    undefined;
 
   let time: string;
   let minute: string | undefined;
@@ -410,15 +500,19 @@ export function espnEventToLiveMatch(
       period != null && displayClock
         ? `P${period} ${displayClock}`
         : shortDetail || displayClock || detail || '';
+  } else if (league.sport === 'tennis') {
+    // In-progress tennis rows carry no clock — surface the current set
+    // ("Set 2"); finals show FT and scheduled rows their kickoff time above.
+    time = period != null && period > 0 ? `Set ${period}` : shortDetail || displayClock || '';
   } else {
     // Baseball: ESPN puts "Top 7th" / "Final/10" style labels in shortDetail.
     time = shortDetail || displayClock || detail || '';
   }
 
-  const numericId = Number(eventId);
+  const numericId = Number(view.rowKey);
 
   return {
-    id: Number.isFinite(numericId) ? numericId : hashId(eventId),
+    id: Number.isFinite(numericId) ? numericId : hashId(view.rowKey),
     sport: league.sport,
     league: leagueName || league.label,
     homeTeam: home.name,
@@ -436,7 +530,7 @@ export function espnEventToLiveMatch(
     homeLogo: home.logo,
     awayLogo: away.logo,
     leagueLogo,
-    espnEventId: eventId,
+    espnEventId: view.espnEventId ?? undefined,
     espnLeagueSlug: league.slug,
   };
 }
@@ -475,18 +569,55 @@ export function espnEventToUpcomingMatch(
   leagueName?: string,
   leagueLogo?: string,
 ): UpcomingMatch | null {
-  if (!isRecord(rawEvent)) return null;
-  const eventId = rawEvent.id != null ? String(rawEvent.id) : '';
-  if (!eventId) return null;
+  return espnEventToUpcomingMatches(rawEvent, league, leagueName, leagueLogo)[0] ?? null;
+}
 
-  const compRaw = asArray(rawEvent.competitions)[0];
-  if (!isRecord(compRaw)) return null;
+/** All scheduled fixtures an event yields (one per match for tournaments). */
+export function espnEventToUpcomingMatches(
+  rawEvent: unknown,
+  league: EspnMatchLeague,
+  leagueName?: string,
+  leagueLogo?: string,
+): UpcomingMatch[] {
+  return espnUpcomingFixtureViews(rawEvent, league, leagueName, leagueLogo).map(
+    (v) => v.fixture,
+  );
+}
+
+/** @internal Fixtures plus their kickoff sort key (cross-day ordering). */
+export function espnUpcomingFixtureViews(
+  rawEvent: unknown,
+  league: EspnMatchLeague,
+  leagueName?: string,
+  leagueLogo?: string,
+): Array<{ fixture: UpcomingMatch; kickoffMs: number }> {
+  if (!isRecord(rawEvent)) return [];
+  const out: Array<{ fixture: UpcomingMatch; kickoffMs: number }> = [];
+  for (const view of competitionsOf(rawEvent)) {
+    const item = buildUpcomingMatch(rawEvent, view, league, leagueName, leagueLogo);
+    if (item) out.push(item);
+  }
+  return out;
+}
+
+function buildUpcomingMatch(
+  rawEvent: Record<string, unknown>,
+  view: CompetitionView,
+  league: EspnMatchLeague,
+  leagueName?: string,
+  leagueLogo?: string,
+): { fixture: UpcomingMatch; kickoffMs: number } | null {
+  const compRaw = view.comp;
 
   const statusRec = isRecord(compRaw.status) ? compRaw.status : {};
   const typeRec = isRecord(statusRec.type) ? statusRec.type : {};
   if (asText(typeRec.state) !== 'pre') return null;
 
-  const kickoffAt = typeof rawEvent.date === 'string' ? rawEvent.date : undefined;
+  // Tournament events span a whole week; the per-match date is authoritative.
+  const kickoffAt =
+    asText(compRaw.date) ||
+    (typeof rawEvent.date === 'string' ? rawEvent.date : undefined) ||
+    undefined;
   if (!kickoffAt || Number.isNaN(new Date(kickoffAt).getTime())) return null;
 
   const competitors = asArray(compRaw.competitors).filter(isRecord);
@@ -504,10 +635,10 @@ export function espnEventToUpcomingMatch(
 
   const date = formatFixtureDate(kickoffAt);
   const time = formatKickoffTime(kickoffAt) ?? '';
-  const numericId = Number(eventId);
+  const numericId = Number(view.rowKey);
 
-  return {
-    id: Number.isFinite(numericId) ? numericId : hashId(eventId),
+  const fixture: UpcomingMatch = {
+    id: Number.isFinite(numericId) ? numericId : hashId(view.rowKey),
     sport: league.sport,
     league: leagueName || league.label,
     homeTeam: home.name,
@@ -523,9 +654,10 @@ export function espnEventToUpcomingMatch(
     leagueLogo,
     homeColor: home.color,
     awayColor: away.color,
-    espnEventId: eventId,
+    espnEventId: view.espnEventId ?? undefined,
     espnLeagueSlug: league.slug,
   };
+  return { fixture, kickoffMs: new Date(kickoffAt).getTime() };
 }
 
 interface ScoreboardPayload {
@@ -573,9 +705,9 @@ async function fetchLeague(
 ): Promise<LiveMatch[]> {
   const sb = await fetchScoreboard(league, dates, signal);
   if (!sb) return [];
-  return sb.events
-    .map((ev) => espnEventToLiveMatch(ev, league, sb.leagueName, sb.leagueLogo))
-    .filter((m): m is LiveMatch => m !== null);
+  return sb.events.flatMap((ev) =>
+    espnEventToLiveMatches(ev, league, sb.leagueName, sb.leagueLogo),
+  );
 }
 
 /** Fetch + normalize one league-day's scoreboard into upcoming fixtures. */
@@ -586,17 +718,11 @@ async function fetchLeagueUpcoming(
 ): Promise<Array<{ fixture: UpcomingMatch; kickoffMs: number }>> {
   const sb = await fetchScoreboard(league, dates, signal);
   if (!sb) return [];
-  const out: Array<{ fixture: UpcomingMatch; kickoffMs: number }> = [];
-  for (const ev of sb.events) {
-    const fixture = espnEventToUpcomingMatch(ev, league, sb.leagueName, sb.leagueLogo);
-    if (!fixture) continue;
-    // The converter already validated the kickoff; this re-read only feeds
-    // the cross-day sort below.
-    const kickoffMs =
-      isRecord(ev) && typeof ev.date === 'string' ? new Date(ev.date).getTime() : NaN;
-    out.push({ fixture, kickoffMs: Number.isNaN(kickoffMs) ? 0 : kickoffMs });
-  }
-  return out;
+  // kickoffMs comes from the converter (the per-match date) so tournament
+  // events sort by their actual match time, not the tournament start.
+  return sb.events.flatMap((ev) =>
+    espnUpcomingFixtureViews(ev, league, sb.leagueName, sb.leagueLogo),
+  );
 }
 
 export interface FetchEspnMatchesOptions {
@@ -692,7 +818,12 @@ export async function fetchEspnMatches(
     const finalsFloorMs =
       Date.now() - (opts.finalsHorizonDays ?? FINALS_HORIZON_DAYS) * 86_400_000;
     for (const m of perLeague.flat()) {
-      const dedupeKey = `${m.espnLeagueSlug}:${m.espnEventId}`;
+      // Tournament-derived rows (tennis matches) carry no per-match ESPN
+      // event id; they dedupe on their own row id instead.
+      const dedupeKey =
+        m.espnEventId != null
+          ? `${m.espnLeagueSlug}:${m.espnEventId}`
+          : `${m.espnLeagueSlug}:#${m.id}`;
       if (seen.has(dedupeKey)) continue;
       seen.add(dedupeKey);
       // Off-season/list-calendar slates answer with fixtures weeks out — those
@@ -771,7 +902,7 @@ function localYyyyMmDd(offsetDays: number): string {
  * first. Never throws — resolves an empty fixture list when ESPN is
  * unreachable so the caller's fallback chain proceeds.
  *
- * Request budget: leagues × daysAhead per refresh (176 × 3 = 528 by
+ * Request budget: leagues × daysAhead per refresh (178 × 3 = 534 by
  * default), absorbed by the 10-minute cache — roughly 1 request/second
  * amortized, and each scoreboard call with an explicit `dates` answers
  * tiny (single-day event list) so the wall-clock cost stays low.
@@ -816,7 +947,10 @@ export async function fetchEspnUpcomingMatches(
     const seen = new Set<string>();
     const scored: Array<{ fixture: UpcomingMatch; kickoffMs: number }> = [];
     for (const { fixture, kickoffMs } of perDayLeague.flat()) {
-      const dedupeKey = `${fixture.espnLeagueSlug}:${fixture.espnEventId}`;
+      const dedupeKey =
+        fixture.espnEventId != null
+          ? `${fixture.espnLeagueSlug}:${fixture.espnEventId}`
+          : `${fixture.espnLeagueSlug}:#${fixture.id}`;
       if (seen.has(dedupeKey)) continue;
       seen.add(dedupeKey);
       scored.push({ fixture, kickoffMs });

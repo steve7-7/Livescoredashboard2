@@ -92,9 +92,8 @@ export interface SportPageMatches {
  * The seed renders instantly; ESPN's scoreboards replace it when they resolve
  * (refreshed every 60s — ESPN answers from its own minute-TTL cache, so the
  * poll is cheap). When the live feed has nothing for this sport — an
- * off-season league, a tennis page (ESPN has no tennis scoreboard), or an
- * outage — the seed for *this sport* stays, and seed fixtures are merged in so
- * the schedule tabs are never bare. Seed fixtures are never mixed into a live
+ * off-season league or an outage — the seed for *this sport* stays, and seed
+ * fixtures are merged in so the schedule tabs are never bare. Seed fixtures are never mixed into a live
  * list: fabricated rows must not sit next to real scores.
  */
 export function useSportPageMatches(

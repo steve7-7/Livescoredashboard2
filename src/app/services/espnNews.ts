@@ -32,8 +32,9 @@ export const ESPN_NEWS_LEAGUES: EspnNewsLeague[] = [
 /**
  * News leagues per sport, backing the per-sport news sections. Soccer keeps
  * the six-league set above; the US leagues answer a single top-flight feed
- * each. Tennis has no verified ESPN news endpoint, so tennis pages fall back
- * to the seeded demo articles without ever hitting the network.
+ * each; tennis covers both tours (verified live: `tennis/atp/news` and
+ * `tennis/wta/news`). A sport with no entry here never hits the network —
+ * its section renders the seeded demo articles instead.
  */
 export const ESPN_NEWS_LEAGUES_BY_SPORT: Record<Exclude<Sport, 'all'>, EspnNewsLeague[]> = {
   soccer: ESPN_NEWS_LEAGUES,
@@ -41,7 +42,10 @@ export const ESPN_NEWS_LEAGUES_BY_SPORT: Record<Exclude<Sport, 'all'>, EspnNewsL
   football: [{ path: 'football/nfl', slug: 'nfl', code: 'NFL', label: 'NFL' }],
   baseball: [{ path: 'baseball/mlb', slug: 'mlb', code: 'MLB', label: 'MLB' }],
   hockey: [{ path: 'hockey/nhl', slug: 'nhl', code: 'NHL', label: 'NHL' }],
-  tennis: [],
+  tennis: [
+    { path: 'tennis/atp', slug: 'atp', code: 'ATP', label: 'ATP' },
+    { path: 'tennis/wta', slug: 'wta', code: 'WTA', label: 'WTA' },
+  ],
 };
 
 const ESPN_BASE = 'https://site.api.espn.com/apis/site/v2/sports';

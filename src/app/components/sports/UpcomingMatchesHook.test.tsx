@@ -1,7 +1,7 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
-import { Sport, upcomingMatches } from '@/app/data/sportsData';
+import { upcomingMatches } from '@/app/data/sportsData';
 import { useUpcomingMatches } from './UpcomingMatchesHook';
 import { clearEspnMatchesCache } from '@/app/services/espnMatches';
 
@@ -10,8 +10,8 @@ import { clearEspnMatchesCache } from '@/app/services/espnMatches';
  *
  * ESPN's scoreboards (queried per day for today + the next two days) are the
  * primary source; the `matches/upcoming` edge function is the backup; seeded
- * demo fixtures are the last resort. Tennis views skip ESPN, which has no
- * tennis scoreboard.
+ * demo fixtures are the last resort. Every configured board rides the ESPN
+ * path — the ATP/WTA tours included — so the hook takes no sport filter.
  */
 
 const ESPN = 'site.api.espn.com';
@@ -73,8 +73,8 @@ function stubRoutes(routes: Record<string, { body: string; status?: number }>) {
   });
 }
 
-function Probe({ sport = 'all' }: { sport?: Sport }) {
-  const { matches, source, loading, error } = useUpcomingMatches(sport);
+function Probe() {
+  const { matches, source, loading, error } = useUpcomingMatches();
   return (
     <div>
       <span data-testid="source">{source}</span>
@@ -144,15 +144,17 @@ describe('useUpcomingMatches chain', () => {
     expect(screen.getByTestId('teams').textContent).toContain('Green Bay Packers');
   });
 
-  it('skips ESPN for tennis views, which it cannot serve', async () => {
+  it('no longer skips ESPN for tennis — the tours ride the same path', async () => {
     stubRoutes({
       [ESPN]: { body: espnPayload },
       [EDGE]: { body: edgePayload('ATP Tour', 'Edge Home', 'Edge Away') },
     });
-    render(<Probe sport="tennis" />);
+    render(<Probe />);
 
-    await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('api-upcoming'));
-    expect(screen.getByTestId('teams').textContent).toBe('Edge Home');
-    expect(callsTo(ESPN)).toBe(0);
+    // The old behavior skipped ESPN on tennis views (no tennis scoreboard
+    // existed to skip); every board is queried now, so ESPN wins the chain.
+    await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('espn-live'));
+    expect(callsTo(ESPN)).toBeGreaterThan(0);
+    expect(callsTo(EDGE)).toBe(0);
   });
 });

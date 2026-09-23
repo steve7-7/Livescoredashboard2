@@ -308,6 +308,8 @@ const SLUG_RULES: SlugRule[] = [
   { match: /\bnfl\b/i, ref: { sportPath: 'football', slug: 'nfl', label: 'NFL' } },
   { match: /\bnhl\b/i, ref: { sportPath: 'hockey', slug: 'nhl', label: 'NHL' } },
   { match: /\bmlb\b/i, ref: { sportPath: 'baseball', slug: 'mlb', label: 'MLB' } },
+  { match: /\bwta\b/i, ref: { sportPath: 'tennis', slug: 'wta', label: 'WTA' } },
+  { match: /\batp\b/i, ref: { sportPath: 'tennis', slug: 'atp', label: 'ATP' } },
 ];
 
 /**

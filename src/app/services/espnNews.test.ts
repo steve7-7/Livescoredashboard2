@@ -122,14 +122,14 @@ describe('fetchEspnNews per-sport leagues', () => {
     expect(leaguesServed).toBe(0);
   });
 
-  it('covers every sport except tennis, which has no ESPN news feed', () => {
+  it('covers every sport, tennis tours included', () => {
     for (const [sport, leagues] of Object.entries(ESPN_NEWS_LEAGUES_BY_SPORT)) {
-      if (sport === 'tennis') {
-        expect(leagues).toEqual([]);
-      } else {
-        expect(leagues.length, sport).toBeGreaterThan(0);
-      }
+      expect(leagues.length, sport).toBeGreaterThan(0);
     }
+    expect(ESPN_NEWS_LEAGUES_BY_SPORT.tennis.map((l) => l.path)).toEqual([
+      'tennis/atp',
+      'tennis/wta',
+    ]);
     // The default set is still the soccer set the dashboard relies on.
     expect(ESPN_NEWS_LEAGUES_BY_SPORT.soccer).toBe(ESPN_NEWS_LEAGUES);
   });
