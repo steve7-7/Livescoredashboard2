@@ -261,7 +261,7 @@ describe('fetchEspnMatches', () => {
   it('covers every app sport except tennis', () => {
     const sports = new Set(ESPN_MATCH_LEAGUES.map((l) => l.sport));
     expect(sports).toEqual(new Set(['soccer', 'basketball', 'football', 'baseball', 'hockey']));
-    expect(ESPN_MATCH_LEAGUES.length).toBe(102);
+    expect(ESPN_MATCH_LEAGUES.length).toBe(176);
   });
 
   it('includes the expanded league set', () => {
@@ -357,6 +357,35 @@ describe('fetchEspnMatches', () => {
       'soccer/concacaf.gold',
       'soccer/caf.nations',
       'soccer/afc.asian.cup',
+      // Qualifying rounds, youth/Olympic and confederation WCQ boards
+      'soccer/uefa.champions_qual',
+      'soccer/uefa.europa_qual',
+      'soccer/uefa.europa.conf_qual',
+      'soccer/fifa.worldq.uefa',
+      'soccer/fifa.worldq.caf',
+      'soccer/fifa.world.u20',
+      'soccer/fifa.olympics',
+      'soccer/fifa.intercontinental_cup',
+      // Women's leagues, cups & international boards
+      'soccer/esp.w.1',
+      'soccer/fra.w.1',
+      'soccer/ned.w.1',
+      'soccer/eng.w.fa',
+      'soccer/usa.w.usl.1',
+      'soccer/aus.w.1',
+      'soccer/uefa.w.nations',
+      'soccer/conmebol.america.femenina',
+      // Lower tiers, cups & growth markets added with the 74-league expansion
+      'soccer/swe.1',
+      'soccer/nga.1',
+      'soccer/gha.1',
+      'soccer/sco.2',
+      'soccer/sco.tennents',
+      'soccer/eng.trophy',
+      'soccer/conmebol.recopa',
+      'soccer/caf.nations_qual',
+      'soccer/usa.ncaa.m.1',
+      'soccer/nonfifa',
     ]) {
       expect(slugs.has(slug)).toBe(true);
     }

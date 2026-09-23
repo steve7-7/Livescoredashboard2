@@ -51,6 +51,32 @@ describe('guessLeagueRef', () => {
     expect(guessLeagueRef('Betway Premiership')).toMatchObject({ slug: 'rsa.1' });
   });
 
+  it('maps the 74-league expansion without stealing parent competitions', () => {
+    // Qualifying boards before their parent tournaments.
+    expect(guessLeagueRef('UEFA Champions League Qualifying')).toMatchObject({ slug: 'uefa.champions_qual' });
+    expect(guessLeagueRef('UEFA Europa League Qualifying')).toMatchObject({ slug: 'uefa.europa_qual' });
+    expect(guessLeagueRef('UEFA Conference League Qualifying')).toMatchObject({ slug: 'uefa.europa.conf_qual' });
+    expect(guessLeagueRef("Women's World Cup Qualifying - UEFA")).toMatchObject({ slug: 'fifa.wworldq.uefa' });
+    expect(guessLeagueRef('World Cup Qualifying - CONMEBOL')).toMatchObject({ slug: 'fifa.worldq.conmebol' });
+    expect(guessLeagueRef('AFCON Qualifying')).toMatchObject({ slug: 'caf.nations_qual' });
+    // Women's/youth before the men's boards they are substrings of.
+    expect(guessLeagueRef("Women's FA Cup")).toMatchObject({ slug: 'eng.w.fa' });
+    expect(guessLeagueRef('FA Cup')).toMatchObject({ slug: 'eng.fa' });
+    expect(guessLeagueRef('Liga F')).toMatchObject({ slug: 'esp.w.1' });
+    expect(guessLeagueRef('Vrouwen Eredivisie')).toMatchObject({ slug: 'ned.w.1' });
+    expect(guessLeagueRef('Eredivisie')).toMatchObject({ slug: 'ned.1' });
+    expect(guessLeagueRef('A-League Women')).toMatchObject({ slug: 'aus.w.1' });
+    expect(guessLeagueRef('U-20 World Cup')).toMatchObject({ slug: 'fifa.world.u20' });
+    // Cross-country word thieves.
+    expect(guessLeagueRef('USL League One')).toMatchObject({ slug: 'usa.usl.l1' });
+    expect(guessLeagueRef('USL Super League')).toMatchObject({ slug: 'usa.w.usl.1' });
+    expect(guessLeagueRef('League One')).toMatchObject({ slug: 'eng.3' });
+    expect(guessLeagueRef('Concacaf Champions Cup')).toMatchObject({ slug: 'concacaf.champions' });
+    expect(guessLeagueRef('CONCACAF W Champions Cup')).toMatchObject({ slug: 'concacaf.w.champions_cup' });
+    // Curly apostrophes are folded to ASCII before matching.
+    expect(guessLeagueRef('Women’s FA Community Shield')).toMatchObject({ slug: 'eng.w.charity' });
+  });
+
   it('blocks leagues ESPN has no surface for instead of guessing a prefix match', () => {
     expect(guessLeagueRef('Kenyan Premier League')).toBeNull();
     expect(guessLeagueRef('Egyptian Premier League')).toBeNull();

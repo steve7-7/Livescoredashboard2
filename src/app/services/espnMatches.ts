@@ -10,13 +10,14 @@
 // sits FIRST in the ScoreSimulator/useMatches chains and the edge feeds are
 // the backup, not the other way round.
 //
-// Coverage: 95 soccer competitions — domestic leagues, national cups,
-// continental tournaments and FIFA/UEFA/CAF/CONCACAF/CONMEBOL/AFC events —
-// plus the NFL, NCAA football, NBA, WNBA, NCAA basketball, MLB and NHL (102
-// scoreboards). ESPN's
-// public site API has no tennis scoreboard, so tennis views keep flowing
-// through the legacy chain (the hooks skip ESPN when the active filter is
-// tennis-only).
+// Coverage: 169 soccer competitions — domestic leagues, national cups,
+// continental tournaments, UEFA/FIFA qualifying rounds, youth & Olympic
+// slates, women's leagues/cups and growth-market boards — plus the NFL,
+// NCAA football, NBA, WNBA, NCAA basketball, MLB and NHL (176 scoreboards).
+// Slugs come from the live core league registry crossed with the
+// Public-ESPN-API docs, so the odd dormant slug may answer 404 — that is
+// absorbed by the per-league failure handling below. Tennis deliberately
+// stays out of this list (see the ScoreSimulator tennis notes).
 //
 // `fetchEspnMatches` serves the live-scores feed (live + imminent + recent).
 // `fetchEspnUpcomingMatches` serves the Upcoming Fixtures section: it replays
@@ -154,6 +155,105 @@ export const ESPN_MATCH_LEAGUES: EspnMatchLeague[] = [
   { slug: 'soccer/caf.nations', sport: 'soccer', label: 'Africa Cup of Nations' },
   { slug: 'soccer/afc.asian.cup', sport: 'soccer', label: 'AFC Asian Cup' },
   { slug: 'soccer/usa.usl.1', sport: 'soccer', label: 'USL Championship' },
+
+  // ── UEFA qualifying rounds, youth & women's tournaments ─────────────────
+  // The qualifying slugs fill the Jul/Aug gap when the main UCL/UEL/UECL
+  // boards are empty but hundreds of first-round ties are being played.
+  { slug: 'soccer/uefa.champions_qual', sport: 'soccer', label: 'UEFA Champions League Qualifying' },
+  { slug: 'soccer/uefa.europa_qual', sport: 'soccer', label: 'UEFA Europa League Qualifying' },
+  { slug: 'soccer/uefa.europa.conf_qual', sport: 'soccer', label: 'UEFA Conference League Qualifying' },
+  { slug: 'soccer/uefa.euroq', sport: 'soccer', label: 'Euro Qualifying' },
+  { slug: 'soccer/uefa.weuro', sport: 'soccer', label: "UEFA Women's European Championship" },
+  { slug: 'soccer/uefa.w.nations', sport: 'soccer', label: "UEFA Women's Nations League" },
+  { slug: 'soccer/uefa.euro_u21', sport: 'soccer', label: 'UEFA European Under-21 Championship' },
+  { slug: 'soccer/uefa.euro_u21_qual', sport: 'soccer', label: 'UEFA European Under-21 Championship Qualifying' },
+  { slug: 'soccer/uefa.euro.u19', sport: 'soccer', label: 'UEFA European Under-19 Championship' },
+
+  // ── FIFA global: age-group, Olympic, intercontinental & women's ──────────
+  { slug: 'soccer/fifa.world.u20', sport: 'soccer', label: 'FIFA U-20 World Cup' },
+  { slug: 'soccer/fifa.world.u17', sport: 'soccer', label: 'FIFA U-17 World Cup' },
+  { slug: 'soccer/fifa.wworld.u17', sport: 'soccer', label: "FIFA U-17 Women's World Cup" },
+  { slug: 'soccer/fifa.olympics', sport: 'soccer', label: "Men's Olympic Football Tournament" },
+  { slug: 'soccer/fifa.w.olympics', sport: 'soccer', label: "Women's Olympic Football Tournament" },
+  { slug: 'soccer/fifa.intercontinental_cup', sport: 'soccer', label: 'FIFA Intercontinental Cup' },
+  { slug: 'soccer/fifa.w.champions_cup', sport: 'soccer', label: "FIFA Women's Champions Cup" },
+  { slug: 'soccer/fifa.shebelieves', sport: 'soccer', label: 'SheBelieves Cup' },
+  { slug: 'soccer/fifa.friendly.w', sport: 'soccer', label: "Women's International Friendly" },
+  { slug: 'soccer/fifa.friendly_u21', sport: 'soccer', label: 'Under-21 International Friendly' },
+  { slug: 'soccer/fifa.u20.friendly', sport: 'soccer', label: 'International U20 Friendly' },
+  // Confederation-specific World Cup qualifying boards — the generic
+  // fifa.worldq aggregate misses rows in some windows, so each zone is
+  // polled separately.
+  { slug: 'soccer/fifa.worldq.uefa', sport: 'soccer', label: 'WC Qualifying UEFA' },
+  { slug: 'soccer/fifa.worldq.caf', sport: 'soccer', label: 'WC Qualifying CAF' },
+  { slug: 'soccer/fifa.worldq.afc', sport: 'soccer', label: 'WC Qualifying AFC' },
+  { slug: 'soccer/fifa.worldq.concacaf', sport: 'soccer', label: 'WC Qualifying Concacaf' },
+  { slug: 'soccer/fifa.worldq.conmebol', sport: 'soccer', label: 'WC Qualifying CONMEBOL' },
+  { slug: 'soccer/fifa.worldq.ofc', sport: 'soccer', label: 'WC Qualifying OFC' },
+  { slug: 'soccer/fifa.wwcq.ply', sport: 'soccer', label: "Women's WC Qualifying Playoff" },
+  { slug: 'soccer/fifa.wworldq.uefa', sport: 'soccer', label: "Women's WC Qualifying UEFA" },
+
+  // ── England: EFL & women's cups ───────────────────────────────────────────
+  { slug: 'soccer/eng.trophy', sport: 'soccer', label: 'EFL Trophy' },
+  { slug: 'soccer/eng.asia_trophy', sport: 'soccer', label: 'Premier League Asia Trophy' },
+  { slug: 'soccer/eng.w.fa', sport: 'soccer', label: "Women's FA Cup" },
+  { slug: 'soccer/eng.w.charity', sport: 'soccer', label: "Women's FA Community Shield" },
+
+  // ── Iberia & France: women's leagues & trophies ──────────────────────────
+  { slug: 'soccer/esp.w.1', sport: 'soccer', label: 'Liga F' },
+  { slug: 'soccer/esp.copa_de_la_reina', sport: 'soccer', label: 'Copa de la Reina' },
+  { slug: 'soccer/esp.joan_gamper', sport: 'soccer', label: 'Trofeo Joan Gamper' },
+  { slug: 'soccer/fra.w.1', sport: 'soccer', label: 'French Première Ligue' },
+
+  // ── Netherlands & Scotland: lower tiers & domestic cups ──────────────────
+  { slug: 'soccer/ned.3', sport: 'soccer', label: 'Dutch Tweede Divisie' },
+  { slug: 'soccer/ned.supercup', sport: 'soccer', label: 'Johan Cruyff Schaal' },
+  { slug: 'soccer/ned.w.1', sport: 'soccer', label: 'Dutch Vrouwen Eredivisie' },
+  { slug: 'soccer/ned.w.knvb_cup', sport: 'soccer', label: "Dutch Women's KNVB Beker" },
+  { slug: 'soccer/sco.2', sport: 'soccer', label: 'Scottish Championship' },
+  { slug: 'soccer/sco.3', sport: 'soccer', label: 'Scottish League One' },
+  { slug: 'soccer/sco.4', sport: 'soccer', label: 'Scottish League Two' },
+  { slug: 'soccer/sco.tennents', sport: 'soccer', label: 'Scottish Cup' },
+  { slug: 'soccer/sco.cis', sport: 'soccer', label: 'Scottish League Cup' },
+  { slug: 'soccer/sco.challenge', sport: 'soccer', label: 'Scottish League Challenge Cup' },
+
+  // ── CONMEBOL & CONCACAF depth ─────────────────────────────────────────────
+  { slug: 'soccer/conmebol.recopa', sport: 'soccer', label: 'CONMEBOL Recopa' },
+  { slug: 'soccer/conmebol.america_qual', sport: 'soccer', label: 'Copa América Qualifying' },
+  { slug: 'soccer/conmebol.america.femenina', sport: 'soccer', label: 'Copa América Femenina' },
+  { slug: 'soccer/global.finalissima', sport: 'soccer', label: 'Finalissima' },
+  { slug: 'soccer/concacaf.nations.league', sport: 'soccer', label: 'CONCACAF Nations League' },
+  { slug: 'soccer/concacaf.w.gold', sport: 'soccer', label: 'CONCACAF W Gold Cup' },
+  { slug: 'soccer/concacaf.w.champions_cup', sport: 'soccer', label: 'CONCACAF W Champions Cup' },
+  { slug: 'soccer/campeones.cup', sport: 'soccer', label: 'Campeones Cup' },
+  { slug: 'soccer/mex.campeon', sport: 'soccer', label: 'Campeón de Campeones' },
+
+  // ── USA & Canada: lower tiers, college, women's cups ──────────────────────
+  { slug: 'soccer/usa.usl.l1', sport: 'soccer', label: 'USL League One' },
+  { slug: 'soccer/usa.w.usl.1', sport: 'soccer', label: 'USL Super League' },
+  { slug: 'soccer/usa.ncaa.m.1', sport: 'soccer', label: "NCAA Men's Soccer" },
+  { slug: 'soccer/usa.ncaa.w.1', sport: 'soccer', label: "NCAA Women's Soccer" },
+  { slug: 'soccer/usa.nwsl.cup', sport: 'soccer', label: 'NWSL Challenge Cup' },
+  { slug: 'soccer/usa.nwsl.summer.cup', sport: 'soccer', label: 'NWSL Summer Cup' },
+  { slug: 'soccer/can.w.nsl', sport: 'soccer', label: 'Northern Super League (Canada)' },
+
+  // ── Growth markets & Africa ───────────────────────────────────────────────
+  { slug: 'soccer/swe.1', sport: 'soccer', label: 'Swedish Allsvenskan' },
+  { slug: 'soccer/nga.1', sport: 'soccer', label: 'Nigerian Professional League' },
+  { slug: 'soccer/gha.1', sport: 'soccer', label: 'Ghanaian Premier League' },
+  { slug: 'soccer/idn.1', sport: 'soccer', label: 'Indonesian Super League' },
+  { slug: 'soccer/aus.w.1', sport: 'soccer', label: 'A-League Women' },
+  { slug: 'soccer/caf.nations_qual', sport: 'soccer', label: 'Africa Cup of Nations Qualifying' },
+
+  // ── German promotion/relegation playoffs & misc friendly slates ──────────
+  // The playoff slugs only light up in May; the friendly slugs sit empty
+  // outside pre-season, like every other dormant board on this list.
+  { slug: 'soccer/ger.playoff.relegation', sport: 'soccer', label: 'Bundesliga Relegation' },
+  { slug: 'soccer/ger.2.promotion.relegation', sport: 'soccer', label: '2. Bundesliga Relegation' },
+  { slug: 'soccer/nonfifa', sport: 'soccer', label: 'Non-FIFA Friendly' },
+  { slug: 'soccer/friendly.emirates_cup', sport: 'soccer', label: 'Emirates Cup' },
+  { slug: 'soccer/global.champs_cup', sport: 'soccer', label: 'International Champions Cup' },
+  { slug: 'soccer/generic.ussf', sport: 'soccer', label: 'U.S. Soccer Games' },
 
   { slug: 'basketball/nba', sport: 'basketball', label: 'NBA' },
   { slug: 'basketball/wnba', sport: 'basketball', label: 'WNBA' },
@@ -671,8 +771,10 @@ function localYyyyMmDd(offsetDays: number): string {
  * first. Never throws — resolves an empty fixture list when ESPN is
  * unreachable so the caller's fallback chain proceeds.
  *
- * Request budget: leagues × daysAhead per refresh (24 × 3 = 72 by default),
- * absorbed by the 10-minute cache — roughly 7 requests/minute amortized.
+ * Request budget: leagues × daysAhead per refresh (176 × 3 = 528 by
+ * default), absorbed by the 10-minute cache — roughly 1 request/second
+ * amortized, and each scoreboard call with an explicit `dates` answers
+ * tiny (single-day event list) so the wall-clock cost stays low.
  */
 export async function fetchEspnUpcomingMatches(
   opts: FetchEspnUpcomingOptions = {},
