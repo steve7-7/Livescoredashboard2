@@ -14,7 +14,8 @@
 // continental tournaments, UEFA/FIFA qualifying rounds, youth & Olympic
 // slates, women's leagues/cups and growth-market boards — plus the NFL,
 // NCAA football, NBA, WNBA, NCAA basketball, MLB, the NHL with its two NCAA
-// hockey boards, and the ATP/WTA tours (180 scoreboards). Slugs come from
+// hockey boards, the ATP/WTA tours, PGA/LPGA golf, UFC and Formula 1
+// (184 scoreboards). Slugs come from
 // the live core league registry
 // crossed with the Public-ESPN-API docs, so the odd dormant slug may
 // answer 404 — that is absorbed by the per-league failure handling below.
@@ -22,6 +23,9 @@
 // daily matches nest under groupings[].competitions[] and whose competitors
 // are athletes, not teams — competitionsOf flattens the matches and readSide
 // resolves the athlete side, so every board normalizes into the same rows.
+// Golf/MMA/F1 are flatter variants of the same trick: one event, several
+// direct competitions[] (sessions, fights, rounds) flattened by
+// competitionsOf into one row each.
 //
 // `fetchEspnMatches` serves the live-scores feed (live + imminent + recent).
 // `fetchEspnUpcomingMatches` serves the Upcoming Fixtures section: it replays
@@ -283,6 +287,20 @@ export const ESPN_MATCH_LEAGUES: EspnMatchLeague[] = [
   //    matches at once; off-season boards answer empty.
   { slug: 'tennis/atp', sport: 'tennis', label: 'ATP' },
   { slug: 'tennis/wta', sport: 'tennis', label: 'WTA' },
+
+  // ── Golf, MMA and F1 — one event, many competitions. A golf event is a
+  //    tournament (team sessions like the Presidents Cup carry scored team
+  //    competitors; individual rounds often answer without competitors and
+  //    surface as "tournament · Leaderboard" rows), a UFC event is a whole
+  //    card of athlete-vs-athlete fights scored by winner flags, and an F1
+  //    event is a race weekend whose competitions are the sessions. All
+  //    three are flattened by competitionsOf; see the converter comments.
+  //    Boards probed live 2026-09-24; list-calendar, so off-season days
+  //    answer empty.
+  { slug: 'golf/pga', sport: 'golf', label: 'PGA Tour' },
+  { slug: 'golf/lpga', sport: 'golf', label: 'LPGA Tour' },
+  { slug: 'mma/ufc', sport: 'mma', label: 'UFC' },
+  { slug: 'racing/f1', sport: 'motorsport', label: 'Formula 1' },
 ];
 
 const ESPN_BASE = 'https://site.api.espn.com/apis/site/v2/sports';
@@ -391,12 +409,24 @@ interface CompetitionView {
  * Competition (match) views of a scoreboard event. Team sports answer with a
  * flat `competitions[]` and only the first entry is rendered. Tennis events
  * are whole tournaments: each day's matches nest under
- * `groupings[].competitions[]`, so every one becomes its own row.
+ * `groupings[].competitions[]`, so every one becomes its own row. Golf, MMA
+ * and F1 keep their many competitions on the event directly (fights,
+ * sessions, rounds) — for those every entry becomes a row too, still labelled
+ * with the parent event id so MatchCentre can pull the card/weekend summary.
  */
-function competitionsOf(rawEvent: Record<string, unknown>): CompetitionView[] {
+function competitionsOf(
+  rawEvent: Record<string, unknown>,
+  sport: Exclude<Sport, 'all'>,
+): CompetitionView[] {
   const eventId = rawEvent.id != null ? String(rawEvent.id) : '';
   const direct = asArray(rawEvent.competitions).filter(isRecord);
   if (eventId && direct.length > 0) {
+    if (sport === 'golf' || sport === 'mma' || sport === 'motorsport') {
+      return direct.map((comp, i) => {
+        const compId = comp.id != null ? String(comp.id) : String(i);
+        return { comp, espnEventId: eventId, rowKey: `${eventId}:${compId}` };
+      });
+    }
     return [{ comp: direct[0], espnEventId: eventId, rowKey: eventId }];
   }
   const out: CompetitionView[] = [];
@@ -410,6 +440,64 @@ function competitionsOf(rawEvent: Record<string, unknown>): CompetitionView[] {
     }
   }
   return out;
+}
+
+/**
+ * Both sides of a row from one competition. Match-shaped competitions carry
+ * two team/athlete competitors, handled by readSide. Session-shaped ones —
+ * an F1 running segment, a golf round the board lists without embedded
+ * matchups — carry none: the event name becomes the "home" side and the
+ * session or round label plays the "away" role, so the row still reads as
+ * "Bahrain Grand Prix · Qualifying". Returns null only when neither shape
+ * applies (team boards with malformed payloads).
+ */
+function resolveSides(
+  compRaw: Record<string, unknown>,
+  rawEvent: Record<string, unknown>,
+  league: EspnMatchLeague,
+): { home: SideInfo; away: SideInfo } | null {
+  const competitors = asArray(compRaw.competitors).filter(isRecord);
+  const homeRaw =
+    competitors.find((c) => c.homeAway === 'home') ?? competitors[0];
+  const awayRaw =
+    competitors.find((c) => c.homeAway === 'away') ?? competitors[1];
+  if (homeRaw && awayRaw) {
+    const home = readSide(homeRaw, 'Home');
+    const away = readSide(awayRaw, 'Away');
+    if (league.sport === 'mma') {
+      // Fights end with a winner flag, never a running score: render the
+      // verdict as 1–0 (both 0 for the rare no-winner draw).
+      home.score = homeRaw.winner === true ? 1 : 0;
+      away.score = awayRaw.winner === true ? 1 : 0;
+    }
+    return { home, away };
+  }
+  if (league.sport === 'golf' || league.sport === 'motorsport') {
+    const name =
+      asText(rawEvent.name) ||
+      asText(rawEvent.shortName) ||
+      league.label;
+    const typeRec = isRecord(compRaw.type) ? compRaw.type : {};
+    const phase =
+      asText(typeRec.abbreviation) ||
+      asText(typeRec.description) ||
+      (league.sport === 'golf' ? 'Leaderboard' : 'Session');
+    return {
+      home: {
+        name,
+        abbr: name.slice(0, 3).toUpperCase() || 'N/A',
+        score: 0,
+        color: '#64748B',
+      },
+      away: {
+        name: phase,
+        abbr: phase.slice(0, 4).toUpperCase(),
+        score: 0,
+        color: '#94A3B8',
+      },
+    };
+  }
+  return null;
 }
 
 /**
@@ -438,7 +526,7 @@ export function espnEventToLiveMatches(
 ): LiveMatch[] {
   if (!isRecord(rawEvent)) return [];
   const out: LiveMatch[] = [];
-  for (const view of competitionsOf(rawEvent)) {
+  for (const view of competitionsOf(rawEvent, league.sport)) {
     const match = buildLiveMatch(rawEvent, view, league, leagueName, leagueLogo);
     if (match) out.push(match);
   }
@@ -454,15 +542,9 @@ function buildLiveMatch(
 ): LiveMatch | null {
   const compRaw = view.comp;
 
-  const competitors = asArray(compRaw.competitors).filter(isRecord);
-  const homeRaw =
-    competitors.find((c) => c.homeAway === 'home') ?? competitors[0];
-  const awayRaw =
-    competitors.find((c) => c.homeAway === 'away') ?? competitors[1];
-  if (!homeRaw || !awayRaw) return null;
-
-  const home = readSide(homeRaw, 'Home');
-  const away = readSide(awayRaw, 'Away');
+  const sides = resolveSides(compRaw, rawEvent, league);
+  if (!sides) return null;
+  const { home, away } = sides;
 
   const statusRec = isRecord(compRaw.status) ? compRaw.status : {};
   const typeRec = isRecord(statusRec.type) ? statusRec.type : {};
@@ -508,6 +590,13 @@ function buildLiveMatch(
     time =
       period != null && displayClock
         ? `P${period} ${displayClock}`
+        : shortDetail || displayClock || detail || '';
+  } else if (league.sport === 'mma') {
+    // Fights run by round with a countdown clock ("R3 1:57"); ESPN's own
+    // shortDetail ("Round 3 of 5") covers rows missing either part.
+    time =
+      period != null && displayClock
+        ? `R${period} ${displayClock}`
         : shortDetail || displayClock || detail || '';
   } else if (league.sport === 'tennis') {
     // In-progress tennis rows carry no clock — surface the current set
@@ -602,7 +691,7 @@ export function espnUpcomingFixtureViews(
 ): Array<{ fixture: UpcomingMatch; kickoffMs: number }> {
   if (!isRecord(rawEvent)) return [];
   const out: Array<{ fixture: UpcomingMatch; kickoffMs: number }> = [];
-  for (const view of competitionsOf(rawEvent)) {
+  for (const view of competitionsOf(rawEvent, league.sport)) {
     const item = buildUpcomingMatch(rawEvent, view, league, leagueName, leagueLogo);
     if (item) out.push(item);
   }
@@ -629,15 +718,9 @@ function buildUpcomingMatch(
     undefined;
   if (!kickoffAt || Number.isNaN(new Date(kickoffAt).getTime())) return null;
 
-  const competitors = asArray(compRaw.competitors).filter(isRecord);
-  const homeRaw =
-    competitors.find((c) => c.homeAway === 'home') ?? competitors[0];
-  const awayRaw =
-    competitors.find((c) => c.homeAway === 'away') ?? competitors[1];
-  if (!homeRaw || !awayRaw) return null;
-
-  const home = readSide(homeRaw, 'Home');
-  const away = readSide(awayRaw, 'Away');
+  const sides = resolveSides(compRaw, rawEvent, league);
+  if (!sides) return null;
+  const { home, away } = sides;
 
   const venueRec = isRecord(compRaw.venue) ? compRaw.venue : {};
   const venue = asText(venueRec.fullName) || undefined;
@@ -828,11 +911,10 @@ export async function fetchEspnMatches(
       Date.now() - (opts.finalsHorizonDays ?? FINALS_HORIZON_DAYS) * 86_400_000;
     for (const m of perLeague.flat()) {
       // Tournament-derived rows (tennis matches) carry no per-match ESPN
-      // event id; they dedupe on their own row id instead.
-      const dedupeKey =
-        m.espnEventId != null
-          ? `${m.espnLeagueSlug}:${m.espnEventId}`
-          : `${m.espnLeagueSlug}:#${m.id}`;
+      // event id; they dedupe on their own row id instead. Card/weekend rows
+      // (MMA fights, F1 sessions) share the parent event id, so the row id
+      // joins the key for those too.
+      const dedupeKey = `${m.espnLeagueSlug}:${m.espnEventId ?? ''}#${m.id}`;
       if (seen.has(dedupeKey)) continue;
       seen.add(dedupeKey);
       // Off-season/list-calendar slates answer with fixtures weeks out — those
@@ -911,7 +993,7 @@ function localYyyyMmDd(offsetDays: number): string {
  * first. Never throws — resolves an empty fixture list when ESPN is
  * unreachable so the caller's fallback chain proceeds.
  *
- * Request budget: leagues × daysAhead per refresh (180 × 3 = 540 by
+ * Request budget: leagues × daysAhead per refresh (184 × 3 = 552 by
  * default), absorbed by the 10-minute cache — roughly 1 request/second
  * amortized, and each scoreboard call with an explicit `dates` answers
  * tiny (single-day event list) so the wall-clock cost stays low.
@@ -956,10 +1038,8 @@ export async function fetchEspnUpcomingMatches(
     const seen = new Set<string>();
     const scored: Array<{ fixture: UpcomingMatch; kickoffMs: number }> = [];
     for (const { fixture, kickoffMs } of perDayLeague.flat()) {
-      const dedupeKey =
-        fixture.espnEventId != null
-          ? `${fixture.espnLeagueSlug}:${fixture.espnEventId}`
-          : `${fixture.espnLeagueSlug}:#${fixture.id}`;
+      // Row id in every key: flattened card/weekend rows share one event id.
+      const dedupeKey = `${fixture.espnLeagueSlug}:${fixture.espnEventId ?? ''}#${fixture.id}`;
       if (seen.has(dedupeKey)) continue;
       seen.add(dedupeKey);
       scored.push({ fixture, kickoffMs });

@@ -312,6 +312,11 @@ const SLUG_RULES: SlugRule[] = [
   { match: /\bmlb\b/i, ref: { sportPath: 'baseball', slug: 'mlb', label: 'MLB' } },
   { match: /\bwta\b/i, ref: { sportPath: 'tennis', slug: 'wta', label: 'WTA' } },
   { match: /\batp\b/i, ref: { sportPath: 'tennis', slug: 'atp', label: 'ATP' } },
+  // Golf/MMA/F1 boards (first rule wins: LPGA before the bare-PGA rule).
+  { match: /\blpga\b|ladies pro golf/i, ref: { sportPath: 'golf', slug: 'lpga', label: 'LPGA Tour' } },
+  { match: /\bpga\b|presidents cup|ryder cup|tour championship|fedex cup/i, ref: { sportPath: 'golf', slug: 'pga', label: 'PGA Tour' } },
+  { match: /\bufc\b|\bmma\b|fight night/i, ref: { sportPath: 'mma', slug: 'ufc', label: 'UFC' } },
+  { match: /\bf1\b|formula 1|grand prix/i, ref: { sportPath: 'racing', slug: 'f1', label: 'Formula 1' } },
 ];
 
 /**

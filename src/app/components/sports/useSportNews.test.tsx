@@ -57,7 +57,17 @@ afterEach(() => {
 
 describe('seedNewsForSport', () => {
   it('covers every sport with at least two fallback articles', () => {
-    for (const sport of ['football', 'basketball', 'soccer', 'baseball', 'tennis', 'hockey'] as const) {
+    for (const sport of [
+      'football',
+      'basketball',
+      'soccer',
+      'baseball',
+      'tennis',
+      'hockey',
+      'golf',
+      'mma',
+      'motorsport',
+    ] as const) {
       expect(seedNewsForSport(sport).length, sport).toBeGreaterThanOrEqual(2);
     }
   });

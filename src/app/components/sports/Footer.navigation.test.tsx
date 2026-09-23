@@ -61,6 +61,28 @@ describe('Footer sports links', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Premier League' }));
     expect(screen.queryByText('premier-league-page')).toBeTruthy();
   });
+
+  it('routes the golf, MMA and F1 sport links to their scoreboards', () => {
+    for (const [label, page] of [
+      ['Golf', 'golf-page'],
+      ['MMA', 'mma-page'],
+      ['F1', 'f1-page'],
+    ] as const) {
+      const { unmount } = render(
+        <MemoryRouter initialEntries={['/']}>
+          <Routes>
+            <Route path="/" element={<Footer />} />
+            <Route path="/golf-scores" element={<div>golf-page</div>} />
+            <Route path="/mma-scores" element={<div>mma-page</div>} />
+            <Route path="/f1-scores" element={<div>f1-page</div>} />
+          </Routes>
+        </MemoryRouter>
+      );
+      fireEvent.click(screen.getByRole('button', { name: label }));
+      expect(screen.queryByText(page), label).toBeTruthy();
+      unmount();
+    }
+  });
 });
 
 describe('Footer social links', () => {

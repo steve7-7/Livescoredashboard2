@@ -38,10 +38,10 @@ export const ESPN_NEWS_LEAGUES: EspnNewsLeague[] = [
 /**
  * News leagues per sport, backing the per-sport news sections. Soccer keeps
  * the six-league set above; the US leagues answer a single top-flight feed
- * (hockey three: NHL + both NCAA boards), tennis both tours, and all of it
- * is verified live against `site.api.espn.com`. A sport with no entry here
- * never hits the network — its section renders the seeded demo articles
- * instead.
+ * (hockey three: NHL + both NCAA boards), tennis both tours, golf its two
+ * tours, MMA and F1 their single boards — and all of it is verified live
+ * against `site.api.espn.com`. A sport with no entry here never hits the
+ * network — its section renders the seeded demo articles instead.
  */
 export const ESPN_NEWS_LEAGUES_BY_SPORT: Record<Exclude<Sport, 'all'>, EspnNewsLeague[]> = {
   soccer: ESPN_NEWS_LEAGUES,
@@ -60,16 +60,23 @@ export const ESPN_NEWS_LEAGUES_BY_SPORT: Record<Exclude<Sport, 'all'>, EspnNewsL
     { path: 'tennis/atp', slug: 'atp', code: 'ATP', label: 'ATP' },
     { path: 'tennis/wta', slug: 'wta', code: 'WTA', label: 'WTA' },
   ],
+  // The three news-only boards became full app sports (probed live
+  // 2026-09-24); the /sports-news chooser chips below read these same
+  // arrays, so chip and sport page can never disagree.
+  golf: [
+    { path: 'golf/pga', slug: 'pga', code: 'PGA', label: 'PGA Tour' },
+    { path: 'golf/lpga', slug: 'lpga', code: 'LPGA', label: 'LPGA Tour' },
+  ],
+  mma: [{ path: 'mma/ufc', slug: 'ufc', code: 'UFC', label: 'UFC' }],
+  motorsport: [{ path: 'racing/f1', slug: 'f1', code: 'F1', label: 'Formula 1' }],
 };
 
 /**
  * Sport-level grouping behind the `/sports-news` chooser: each group is one
- * selectable chip backed by its own ESPN feeds. The six app sports reuse the
- * feeds powering the per-sport news sections, so a chip and the sport's own
- * page can never disagree about what "NBA news" means. The remaining groups
- * cover sports ESPN publishes news for but the app doesn't score — probed
- * live 2026-09-23: `golf/pga`, `golf/lpga`, `mma/ufc` and `racing/f1` all
- * answer with the same article schema this parser reads.
+ * selectable chip backed by its own ESPN feeds. Every chip is the exact feed
+ * set powering that sport's own page (all nine app sports are in
+ * ESPN_NEWS_LEAGUES_BY_SPORT now), so a chip and the page can never disagree
+ * about what "NBA news" — or "UFC news" — means.
  */
 export interface EspnNewsSportGroup {
   /** Filter key, e.g. "mma". */
@@ -87,24 +94,9 @@ export const ESPN_NEWS_SPORT_GROUPS: EspnNewsSportGroup[] = [
   { key: 'baseball', label: 'MLB', leagues: ESPN_NEWS_LEAGUES_BY_SPORT.baseball },
   { key: 'hockey', label: 'NHL', leagues: ESPN_NEWS_LEAGUES_BY_SPORT.hockey },
   { key: 'tennis', label: 'Tennis', leagues: ESPN_NEWS_LEAGUES_BY_SPORT.tennis },
-  {
-    key: 'golf',
-    label: 'Golf',
-    leagues: [
-      { path: 'golf/pga', slug: 'pga', code: 'PGA', label: 'PGA Tour' },
-      { path: 'golf/lpga', slug: 'lpga', code: 'LPGA', label: 'LPGA Tour' },
-    ],
-  },
-  {
-    key: 'mma',
-    label: 'MMA',
-    leagues: [{ path: 'mma/ufc', slug: 'ufc', code: 'UFC', label: 'UFC' }],
-  },
-  {
-    key: 'motorsport',
-    label: 'F1',
-    leagues: [{ path: 'racing/f1', slug: 'f1', code: 'F1', label: 'Formula 1' }],
-  },
+  { key: 'golf', label: 'Golf', leagues: ESPN_NEWS_LEAGUES_BY_SPORT.golf },
+  { key: 'mma', label: 'MMA', leagues: ESPN_NEWS_LEAGUES_BY_SPORT.mma },
+  { key: 'motorsport', label: 'F1', leagues: ESPN_NEWS_LEAGUES_BY_SPORT.motorsport },
 ];
 
 /** Every group feed, each tagged with its group key — what the news page polls. */

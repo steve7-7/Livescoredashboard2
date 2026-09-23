@@ -16,6 +16,9 @@ const sports: { key: Sport; label: string; href: string; exactPathOnly?: boolean
   { key: 'baseball', label: 'Baseball', href: '/mlb-scores' },
   { key: 'tennis', label: 'Tennis', href: '/tennis-scores' },
   { key: 'hockey', label: 'Hockey', href: '/nhl-scores' },
+  { key: 'golf', label: 'Golf', href: '/golf-scores' },
+  { key: 'mma', label: 'MMA', href: '/mma-scores' },
+  { key: 'motorsport', label: 'F1', href: '/f1-scores' },
 ];
 
 const Header: React.FC = () => {

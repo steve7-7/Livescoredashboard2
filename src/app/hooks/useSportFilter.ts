@@ -1,7 +1,7 @@
 import { useLocation, useSearchParams } from 'react-router';
 import { Sport } from '@/app/data/sportsData';
 
-const PATH_SPORTS = ['football', 'basketball', 'soccer', 'baseball', 'tennis', 'hockey'] as const;
+const PATH_SPORTS = ['football', 'basketball', 'soccer', 'baseball', 'tennis', 'hockey', 'golf', 'mma', 'motorsport'] as const;
 
 /**
  * URL-driven sport filter + search (e.g. /?sport=football&q=arsenal or the

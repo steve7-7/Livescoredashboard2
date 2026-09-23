@@ -62,6 +62,18 @@
       "destination": "/tennis-scores/index.html"
     },
     {
+      "source": "/golf-scores",
+      "destination": "/golf-scores/index.html"
+    },
+    {
+      "source": "/mma-scores",
+      "destination": "/mma-scores/index.html"
+    },
+    {
+      "source": "/f1-scores",
+      "destination": "/f1-scores/index.html"
+    },
+    {
       "source": "/sports-news",
       "destination": "/sports-news/index.html"
     },

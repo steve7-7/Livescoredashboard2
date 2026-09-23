@@ -10,7 +10,7 @@ import NotFound from './NotFound';
 
 type SportKey = Exclude<Sport, 'all'>;
 
-const SPORT_KEYS: SportKey[] = ['football', 'basketball', 'soccer', 'baseball', 'tennis', 'hockey'];
+const SPORT_KEYS: SportKey[] = ['football', 'basketball', 'soccer', 'baseball', 'tennis', 'hockey', 'golf', 'mma', 'motorsport'];
 
 const SPORT_META: Record<SportKey, { eyebrow: string; title: string; blurb: string }> = {
   football: {
@@ -49,6 +49,24 @@ const SPORT_META: Record<SportKey, { eyebrow: string; title: string; blurb: stri
     blurb:
       'Live hockey scores with the period clock, final results and upcoming games with puck-drop times and odds.',
   },
+  golf: {
+    eyebrow: 'Golf coverage',
+    title: 'Golf scores & schedule',
+    blurb:
+      'Team-event sessions with live points, completed rounds and upcoming tournaments with start times from the PGA Tour and LPGA boards.',
+  },
+  mma: {
+    eyebrow: 'MMA coverage',
+    title: 'UFC fight scores & schedule',
+    blurb:
+      'Every fight on the card — live round clocks, decision and finish results, and upcoming main events with start times.',
+  },
+  motorsport: {
+    eyebrow: 'Formula 1 coverage',
+    title: 'F1 session times & results',
+    blurb:
+      'Race weekends at a glance: practice, qualifying and grand prix sessions with local start times, broadcast notes and completed results.',
+  },
 };
 
 const SPORT_NEWS_TITLES: Record<SportKey, string> = {
@@ -58,6 +76,9 @@ const SPORT_NEWS_TITLES: Record<SportKey, string> = {
   baseball: 'Baseball News',
   tennis: 'Tennis News',
   hockey: 'Hockey News',
+  golf: 'Golf News',
+  mma: 'MMA News',
+  motorsport: 'Racing News',
 };
 
 const RELATED_LINKS = [

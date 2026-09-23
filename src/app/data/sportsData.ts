@@ -1,6 +1,6 @@
 import { formatKickoffTime } from '@/app/services/matchTime';
 
-export type Sport = 'all' | 'football' | 'basketball' | 'soccer' | 'baseball' | 'tennis' | 'hockey';
+export type Sport = 'all' | 'football' | 'basketball' | 'soccer' | 'baseball' | 'tennis' | 'hockey' | 'golf' | 'mma' | 'motorsport';
 
 /**
  * Where a match sits in its lifecycle.
@@ -210,6 +210,16 @@ export const liveMatches: LiveMatch[] = [
   { id: 30, sport: 'basketball', league: 'NBA', homeTeam: 'Boston Celtics', awayTeam: 'Philadelphia 76ers', homeScore: 0, awayScore: 0, time: formatKickoffTime(kickoffIn(2000)), status: 'scheduled', kickoffAt: kickoffIn(2000), homeColor: '#007A33', awayColor: '#006BB6', homeAbbr: 'BOS', awayAbbr: 'PHI' },
   { id: 31, sport: 'baseball', league: 'MLB', homeTeam: 'Chicago Cubs', awayTeam: 'St. Louis Cardinals', homeScore: 0, awayScore: 0, time: formatKickoffTime(kickoffIn(3200)), status: 'scheduled', kickoffAt: kickoffIn(3200), homeColor: '#0E3386', awayColor: '#C41E3A', homeAbbr: 'CHC', awayAbbr: 'STL' },
   { id: 32, sport: 'football', league: 'NFL', homeTeam: 'Buffalo Bills', awayTeam: 'Miami Dolphins', homeScore: 0, awayScore: 0, time: formatKickoffTime(kickoffIn(5000)), status: 'scheduled', kickoffAt: kickoffIn(5000), homeColor: '#00338D', awayColor: '#008E97', homeAbbr: 'BUF', awayAbbr: 'MIA' },
+
+  // ── Golf, MMA and F1: shaped like the ESPN converters emit them —
+  //    team-vs-team sessions for golf, winner-not-score fights, race
+  //    weekends whose "away" side is the session. ──────────────────────────
+  { id: 33, sport: 'golf', league: 'Presidents Cup', homeTeam: 'USA', awayTeam: 'INTL', homeScore: 4, awayScore: 3, time: 'Day 1', status: 'live', kickoffAt: minutesAgo(120), homeColor: '#0A3161', awayColor: '#1B7F5C', homeAbbr: 'USA', awayAbbr: 'INTL' },
+  { id: 34, sport: 'mma', league: 'UFC', homeTeam: 'D. Pantoja', awayTeam: 'A. Pereira', homeScore: 1, awayScore: 0, time: 'FT', status: 'final', kickoffAt: minutesAgo(150), homeColor: '#B22234', awayColor: '#1C3D73', homeAbbr: 'PAN', awayAbbr: 'PER' },
+  { id: 35, sport: 'mma', league: 'UFC', homeTeam: 'M. Topuria', awayTeam: 'D. Oliveira', homeScore: 0, awayScore: 0, time: 'R2 3:14', status: 'live', kickoffAt: minutesAgo(35), homeColor: '#C8102E', awayColor: '#00205B', homeAbbr: 'TOP', awayAbbr: 'OLI' },
+  { id: 36, sport: 'motorsport', league: 'Formula 1', homeTeam: 'Bahrain Grand Prix', awayTeam: 'Race', homeScore: 0, awayScore: 0, time: 'FT', status: 'final', kickoffAt: minutesAgo(300), homeColor: '#E10600', awayColor: '#64748B', homeAbbr: 'BHR', awayAbbr: 'RAC' },
+  { id: 37, sport: 'mma', league: 'UFC', homeTeam: 'Z. Makhachev', awayTeam: 'A. Tsarukyan', homeScore: 0, awayScore: 0, time: formatKickoffTime(kickoffIn(2600)), status: 'scheduled', kickoffAt: kickoffIn(2600), homeColor: '#0E6A3B', awayColor: '#B31942', homeAbbr: 'MAK', awayAbbr: 'TSA' },
+  { id: 38, sport: 'motorsport', league: 'Formula 1', homeTeam: 'Monaco Grand Prix', awayTeam: 'Qualifying', homeScore: 0, awayScore: 0, time: formatKickoffTime(kickoffIn(900)), status: 'scheduled', kickoffAt: kickoffIn(900), homeColor: '#E10600', awayColor: '#1F40FF', homeAbbr: 'MON', awayAbbr: 'QUAL' },
 ];
 
 export const upcomingMatches: UpcomingMatch[] = [
@@ -224,6 +234,9 @@ export const upcomingMatches: UpcomingMatch[] = [
   { id: 9, sport: 'hockey', league: 'NHL', homeTeam: 'Edmonton Oilers', awayTeam: 'Toronto Maple Leafs', date: 'Mar 8', time: '7:00 PM', venue: 'Rogers Place', homeAbbr: 'EDM', awayAbbr: 'TOR', odds: { home: '2.10', away: '1.80' } },
   { id: 10, sport: 'basketball', league: 'NBA', homeTeam: 'Los Angeles Lakers', awayTeam: 'Denver Nuggets', date: 'Mar 8', time: '9:30 PM', venue: 'Crypto.com Arena', homeAbbr: 'LAL', awayAbbr: 'DEN', odds: { home: '-2.5', away: '+2.5' } },
   { id: 11, sport: 'tennis', league: 'Indian Wells', homeTeam: 'C. Alcaraz', awayTeam: 'J. Sinner', date: 'Mar 11', time: '2:00 PM', venue: 'Indian Wells Tennis Garden', homeAbbr: 'ALC', awayAbbr: 'SIN', odds: { home: '-150', away: '+130' } },
+  { id: 12, sport: 'mma', league: 'UFC', homeTeam: 'M. Pereira', awayTeam: 'J. Volkov', date: 'Oct 3', time: '7:00 PM', venue: 'Fight Island Arena', homeAbbr: 'PER', awayAbbr: 'VOL', odds: { home: '-200', away: '+170' } },
+  { id: 13, sport: 'golf', league: 'Presidents Cup', homeTeam: 'USA', awayTeam: 'INTL', date: 'Sep 25', time: '1:30 PM', venue: 'Medinah Country Club', homeAbbr: 'USA', awayAbbr: 'INTL' },
+  { id: 14, sport: 'motorsport', league: 'Formula 1', homeTeam: 'Monaco Grand Prix', awayTeam: 'Race', date: 'May 24', time: '3:00 PM', venue: 'Circuit de Monaco', homeAbbr: 'MON', awayAbbr: 'RAC' },
 ];
 
 export const standings: Standing[] = [
@@ -403,6 +416,39 @@ export const newsArticles: NewsArticle[] = [
     time: '1 hour ago',
     readTime: '4 min read',
   },
+  {
+    id: 17,
+    title: 'Medinah Matchplay: Presidents Cup Pairings Put Home Side on the Clock',
+    excerpt: 'Day-one sessions open with the majors up first, and the United States team needs early points to shake a captain bent on damage.',
+    image: '',
+    category: 'Golf',
+    sport: 'golf',
+    author: 'ScoreHub Desk',
+    time: '3 hours ago',
+    readTime: '4 min read',
+  },
+  {
+    id: 18,
+    title: 'Title Fight, Cold Camp: UFC Week Weighs the Championship Reminder',
+    excerpt: 'A five-round main event, a challenger arriving off a stoppage, and a division suddenly rearranging itself around one Saturday.',
+    image: '',
+    category: 'UFC',
+    sport: 'mma',
+    author: 'ScoreHub Desk',
+    time: '5 hours ago',
+    readTime: '6 min read',
+  },
+  {
+    id: 19,
+    title: 'Baku Braking Zones: Why the Circuit Punishes Fresh Brake Pads',
+    excerpt: 'Wall-lined straights into heavy-turn-in corners make practice mileage precious; Friday running decides Sunday more than here than anywhere.',
+    image: '',
+    category: 'F1',
+    sport: 'motorsport',
+    author: 'ScoreHub Desk',
+    time: '8 hours ago',
+    readTime: '5 min read',
+  },
 ];
 
 export const sportIcons: Record<string, string> = {
@@ -412,6 +458,9 @@ export const sportIcons: Record<string, string> = {
   baseball: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z',
   tennis: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z',
   hockey: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z',
+  golf: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z',
+  mma: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z',
+  motorsport: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z',
 };
 
 export interface TopScorer {
@@ -561,6 +610,21 @@ export const SEED_ARTICLE_BODIES: Record<number, string[]> = {
     'Hamilton was blunt about the proposal, saying shortening races \u201cmakes absolutely no sense\u201d while the calendar keeps expanding.',
     'Teams have until the next Commission meeting to formally respond; any change still needs a supermajority to pass.',
   ],
+  17: [
+    'The Presidents Cup opens at Medinah with the marquee pairings up first, a scheduling choice that hands the United States team an early chance to set the tone in front of a home crowd.',
+    'Four sessions in a day leave captains juggling rest and rhythm: the top of the order is expected to play twice before the weekend, while the lower boards carry the load on Thursday and Friday.',
+    'The international side has drawn well in morning foursomes at this venue before, and its captain has been blunt that a squared first day turns the week into a grandstand finish.',
+  ],
+  18: [
+    'A five-round main event headline card arrives after a fortnight of camp drama, with the challenger arriving off a first-round stoppage and the champion answering questions about a shoulder that never fully healed.',
+    'The co-main puts two of the division\u2019s best grapplers against each other in a bout that could redraw the title picture regardless of weight class politics.',
+    'Prelims start early on the app feed: every bout carries its scheduled round count, and ScoreHub tracks the round clock and the official scorecards through to decision.',
+  ],
+  19: [
+    'Baku\u2019s wall-lined straights funnel into a 1.9-second braking zone at the castle section, so drivers who miss Friday\u2019s practice runs arrive on Sunday with no map of the limit.',
+    'Teams have learned the hard way that fresh brake pads over the kerbs at turn 15 are how laps end early; mileage in FP1 is worth more here than outright pace.',
+    'The session times are posted on the race-weekend feed \u2014 practice, qualifying and the grand prix \u2014 with local start times and broadcast notes.',
+  ],
 };
 
 /** Full on-site paragraphs for a seeded demo article, if it has any. */
@@ -579,6 +643,10 @@ const LEAGUE_CODE_SPORTS: Record<string, Exclude<Sport, 'all'>> = {
   NFL: 'football',
   MLB: 'baseball',
   NHL: 'hockey',
+  PGA: 'golf',
+  LPGA: 'golf',
+  UFC: 'mma',
+  F1: 'motorsport',
 };
 
 /**
@@ -602,6 +670,17 @@ export function articleSport(article: NewsArticle): Exclude<Sport, 'all'> | null
       return 'tennis';
     case 'nhl':
       return 'hockey';
+    case 'golf':
+    case 'pga':
+    case 'lpga':
+      return 'golf';
+    case 'mma':
+    case 'ufc':
+      return 'mma';
+    case 'f1':
+    case 'racing':
+    case 'formula 1':
+      return 'motorsport';
     default:
       return null;
   }

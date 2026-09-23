@@ -35,6 +35,9 @@ const SPORT_LABELS: Record<Exclude<Sport, 'all'>, string> = {
   baseball: 'Baseball',
   tennis: 'Tennis',
   hockey: 'Hockey',
+  golf: 'Golf',
+  mma: 'MMA',
+  motorsport: 'Formula 1',
 };
 
 function statusLabel(status: MatchStatus): string {

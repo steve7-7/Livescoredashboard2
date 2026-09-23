@@ -9,6 +9,9 @@ type SportKey = Exclude<Sport, 'all'>;
 
 /** Seed categories are sport-level ('NFL', 'NBA', 'Soccer', …). */
 function seedSportOf(article: NewsArticle): SportKey | null {
+  // Seeds that carry an explicit sport group (the /sports-news chooser's
+  // tagging) win over category sniffing — it's the same key the chips use.
+  if (article.sport) return article.sport as SportKey;
   switch ((article.category || '').toLowerCase()) {
     case 'nfl':
       return 'football';
