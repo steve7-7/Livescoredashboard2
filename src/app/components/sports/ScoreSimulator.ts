@@ -370,5 +370,12 @@ export function useScoreSimulator() {
     };
   }, [fetchLiveScores]);
 
-  return { matches, source, loading, error };
+  // Any change to the board's rows counts as a refresh — the timestamp the
+  // stats bar surfaces, so "Last refresh" is when these exact rows last moved.
+  const [lastUpdated, setLastUpdated] = useState<number | null>(null);
+  useEffect(() => {
+    setLastUpdated(Date.now());
+  }, [matches]);
+
+  return { matches, source, loading, error, lastUpdated };
 }

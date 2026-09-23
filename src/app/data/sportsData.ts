@@ -463,6 +463,30 @@ export const sportIcons: Record<string, string> = {
   motorsport: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z',
 };
 
+/**
+ * The single source of truth for "where does this sport live in the app":
+ * every entry is a sport with its own landing page (the /…-scores routes in
+ * routes.tsx) and its own ESPN boards in espnMatches. The dashboard coverage
+ * band, sport chips and quick links all render from this list, so a newly
+ * wired sport appears in the UI without touching any component. Order is
+ * editorial — biggest audiences first.
+ */
+export const SPORT_LANDINGS: {
+  key: Exclude<Sport, 'all'>;
+  label: string;
+  href: string;
+}[] = [
+  { key: 'soccer', label: 'Soccer', href: '/football-live-scores' },
+  { key: 'basketball', label: 'NBA', href: '/nba-scores' },
+  { key: 'football', label: 'NFL', href: '/nfl-scores' },
+  { key: 'baseball', label: 'MLB', href: '/mlb-scores' },
+  { key: 'hockey', label: 'NHL', href: '/nhl-scores' },
+  { key: 'tennis', label: 'Tennis', href: '/tennis-scores' },
+  { key: 'golf', label: 'Golf', href: '/golf-scores' },
+  { key: 'mma', label: 'UFC / MMA', href: '/mma-scores' },
+  { key: 'motorsport', label: 'F1', href: '/f1-scores' },
+];
+
 export interface TopScorer {
   id: number;
   name: string;

@@ -40,7 +40,9 @@ const MyMatches: React.FC<MyMatchesProps> = ({ matches, onMatchClick }) => {
         {myLive.length === 0 && myUpcoming.length === 0 && (
           <div className="rounded-xl border border-border bg-surface p-6 text-center">
             <p className="text-sm text-text-secondary">
-              None of your teams are playing right now. Follow more teams to build your feed.
+              {favorites.length === 0
+                ? 'Tap ★ on any match card to follow a team — their games get pinned here and goal alerts start firing.'
+                : 'None of your teams are playing right now. Follow more teams to build your feed.'}
             </p>
           </div>
         )}

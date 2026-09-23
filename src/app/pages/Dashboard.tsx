@@ -1,10 +1,11 @@
 import React, { lazy, Suspense, useEffect } from 'react';
 import { Link } from 'react-router';
 import { Database, Loader2, Radio, Wifi, WifiOff } from 'lucide-react';
-import { standings } from '@/app/data/sportsData';
+import { SPORT_LANDINGS, standings } from '@/app/data/sportsData';
 import { useScoreSimulator } from '@/app/components/sports/ScoreSimulator';
 import { useSportFilter } from '@/app/hooks/useSportFilter';
 import HeroSection from '@/app/components/sports/HeroSection';
+import CoverageBar from '@/app/components/sports/CoverageBar';
 import StatsBar from '@/app/components/sports/StatsBar';
 import QuickLinks from '@/app/components/sports/QuickLinks';
 import LiveScores from '@/app/components/sports/LiveScores';
@@ -24,7 +25,7 @@ import { useMatchModal } from '@/app/components/sports/AppLayout';
  * detail modal is triggered through the layout-level match modal context.
  */
 export function Dashboard() {
-  const { matches, source, loading, error } = useScoreSimulator();
+  const { matches, source, loading, error, lastUpdated } = useScoreSimulator();
   const { sport, searchQuery, setSport } = useSportFilter();
   const { onMatchClick: openMatch } = useMatchModal();
   const onMatchClick = (match: import("../data/sportsData").LiveMatch) => openMatch(match, { demo: source === "fallback-demo" });
@@ -79,28 +80,40 @@ export function Dashboard() {
       )}
 
       <HeroSection featuredMatches={matches} onMatchClick={onMatchClick} />
+      <CoverageBar matches={matches} sport={sport} onSportChange={setSport} />
+      <StatsBar matches={matches} lastUpdated={lastUpdated} />
+      <LiveScores matches={matches} activeSport={sport} searchQuery={searchQuery} onMatchClick={onMatchClick} source={source} sourceError={error} />
       <ScoreUpdates matches={matches} onMatchClick={onMatchClick} />
       <MyMatches matches={matches} onMatchClick={onMatchClick} />
-      <StatsBar />
-      <QuickLinks onSportChange={setSport} />
+      <QuickLinks matches={matches} onSportChange={setSport} />
       <section aria-labelledby="popular-score-pages" className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
         <div className="rounded-xl border border-border bg-card p-5 sm:p-6">
           <p className="section-title text-xs text-accent">Popular pages</p>
           <h2 id="popular-score-pages" className="mt-1 text-xl font-semibold text-foreground">Find a competition faster</h2>
+          {/* Derived from the shared landing config — a newly wired sport
+              shows up here without touching this file. */}
           <div className="mt-4 flex flex-wrap gap-2">
-            <Link to="/football-live-scores" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent">Football scores</Link>
-            <Link to="/premier-league-live-scores" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent">Premier League scores</Link>
-            <Link to="/premier-league-table" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent">Premier League table</Link>
-            <Link to="/nba-scores" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent">NBA scores</Link>
-            <Link to="/mlb-scores" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent">MLB scores</Link>
-            <Link to="/tennis-scores" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent">Tennis scores</Link>
-            <Link to="/nfl-scores" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent">NFL scores</Link>
-            <Link to="/streams" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent">Live streams</Link>
-            <Link to="/sports-news" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent">Sports news</Link>
+            {SPORT_LANDINGS.map((landing) => (
+              <Link
+                key={landing.href}
+                to={landing.href}
+                className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent"
+              >
+                {landing.label} scores
+              </Link>
+            ))}
+            <Link to="/premier-league-table" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent">
+              Premier League table
+            </Link>
+            <Link to="/streams" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent">
+              Live streams
+            </Link>
+            <Link to="/sports-news" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent">
+              Sports news
+            </Link>
           </div>
         </div>
       </section>
-      <LiveScores matches={matches} activeSport={sport} searchQuery={searchQuery} onMatchClick={onMatchClick} source={source} sourceError={error} />
       <Suspense
         fallback={
           <div className="mx-auto max-w-7xl space-y-4 px-4 py-12 sm:px-6" aria-label="Loading more sports coverage">
