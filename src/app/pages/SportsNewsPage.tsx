@@ -15,12 +15,24 @@ import {
 import { PageContainer } from '../components/ui/PageContainer';
 import { articleReaderPath } from '../data/sportsData';
 import { useNews } from '../components/sports/useNewsHook';
-import { ESPN_NEWS_LEAGUES } from '../services/espnNews';
+import { articleSportKey, ESPN_NEWS_SPORT_GROUPS } from '../services/espnNews';
 import { setPageMeta } from '@/utils/seoMeta';
 
 type Chip = { code: string; label: string };
 
-const ALL_CHIP: Chip = { code: 'All', label: 'All leagues' };
+/** "All sports" is a filter state, not a group key. */
+const SPORT_ALL = 'all';
+/** Sentinel for "this sport, every league". */
+const LEAGUE_ALL = 'All';
+
+function chipClass(active: boolean): string {
+  return (
+    'rounded-full border px-3 py-1 text-xs font-semibold transition-colors ' +
+    (active
+      ? 'border-accent bg-accent text-background'
+      : 'border-border bg-surface text-muted-foreground hover:border-accent/40 hover:text-foreground')
+  );
+}
 
 export function SportsNewsPage() {
   useEffect(() => {
@@ -29,18 +41,39 @@ export function SportsNewsPage() {
 
   const { articles, source, loading, refresh } = useNews();
   const [query, setQuery] = useState('');
-  const [activeCode, setActiveCode] = useState<string>('All');
+  const [activeSport, setActiveSport] = useState<string>(SPORT_ALL);
+  const [activeCode, setActiveCode] = useState<string>(LEAGUE_ALL);
 
-  const chips: Chip[] = useMemo(
-    () => [ALL_CHIP, ...ESPN_NEWS_LEAGUES.map((l) => ({ code: l.code, label: l.label }))],
-    []
-  );
+  // Selecting a sport resets the league drill-down — an "EPL" chip from
+  // soccer would silently empty an NBA view otherwise.
+  const pickSport = (key: string) => {
+    setActiveSport(key);
+    setActiveCode(LEAGUE_ALL);
+  };
+
+  const group =
+    activeSport === SPORT_ALL
+      ? null
+      : ESPN_NEWS_SPORT_GROUPS.find((g) => g.key === activeSport) ?? null;
+
+  // The league row only earns its place when the sport hides >1 feed behind
+  // the chip (six soccer leagues, two tennis tours, two golf tours).
+  const leagueChips: Chip[] = useMemo(() => {
+    if (!group || group.leagues.length < 2) return [];
+    return [
+      { code: LEAGUE_ALL, label: `All ${group.label}` },
+      ...group.leagues.map((l) => ({ code: l.code, label: l.label })),
+    ];
+  }, [group]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return articles.filter((a) => {
-      if (activeCode !== 'All' && a.leagueCode && a.leagueCode !== activeCode) {
-        // Fallback articles don't carry leagueCode — show them under "All".
+      if (activeSport !== SPORT_ALL && articleSportKey(a) !== activeSport) {
+        return false;
+      }
+      if (leagueChips.length > 0 && activeCode !== LEAGUE_ALL && a.leagueCode !== activeCode) {
+        // Fallback articles don't carry leagueCode — they stay under "All".
         return false;
       }
       if (!q) return true;
@@ -50,7 +83,7 @@ export function SportsNewsPage() {
         (a.league ?? a.category).toLowerCase().includes(q)
       );
     });
-  }, [articles, query, activeCode]);
+  }, [articles, query, activeSport, activeCode, leagueChips]);
 
   const live = source === 'espn-live';
 
@@ -63,7 +96,7 @@ export function SportsNewsPage() {
             Sports News &amp; Match Analysis
           </h1>
           <p className="mt-4 text-base leading-7 text-text-secondary sm:text-lg">
-            Catch up on match context, rivalry storylines, player performances and competition updates, then use the ScoreHub match center to check the score behind the story.
+            Catch up on match context, rivalry storylines, player performances and competition updates — across soccer, the four US leagues, tennis, golf, MMA and F1 — then use the ScoreHub match center to check the score behind the story.
           </p>
           <div className="mt-5 flex flex-wrap gap-3 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5">
@@ -108,30 +141,62 @@ export function SportsNewsPage() {
             </div>
           </div>
 
-          {/* Filters */}
-          <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-wrap gap-2" id="news-chips" role="tablist" aria-label="Filter by league">
-              {chips.map((chip) => {
-                const active = activeCode === chip.code;
-                return (
-                  <button
-                    key={chip.code}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    data-league={chip.code}
-                    onClick={() => setActiveCode(chip.code)}
-                    className={
-                      'rounded-full border px-3 py-1 text-xs font-semibold transition-colors ' +
-                      (active
-                        ? 'border-accent bg-accent text-background'
-                        : 'border-border bg-surface text-muted-foreground hover:border-accent/40 hover:text-foreground')
-                    }
-                  >
-                    {chip.label}
-                  </button>
-                );
-              })}
+          {/* Filters: which sport's news, then which league inside it. */}
+          <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="space-y-2">
+              <div className="flex flex-wrap gap-2" id="news-sports" role="tablist" aria-label="Filter by sport">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeSport === SPORT_ALL}
+                  data-sport={SPORT_ALL}
+                  onClick={() => pickSport(SPORT_ALL)}
+                  className={chipClass(activeSport === SPORT_ALL)}
+                >
+                  All sports
+                </button>
+                {ESPN_NEWS_SPORT_GROUPS.map((g) => {
+                  const active = activeSport === g.key;
+                  return (
+                    <button
+                      key={g.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      data-sport={g.key}
+                      onClick={() => pickSport(g.key)}
+                      className={chipClass(active)}
+                    >
+                      {g.label}
+                    </button>
+                  );
+                })}
+              </div>
+              {leagueChips.length > 0 && (
+                <div
+                  className="flex flex-wrap gap-2"
+                  id="news-chips"
+                  role="tablist"
+                  aria-label={`Filter by league (${group?.label ?? ''})`}
+                >
+                  {leagueChips.map((chip) => {
+                    const active = activeCode === chip.code;
+                    return (
+                      <button
+                        key={chip.code}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        data-league={chip.code}
+                        onClick={() => setActiveCode(chip.code)}
+                        className={chipClass(active)}
+                      >
+                        {chip.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
             <label className="relative inline-flex items-center sm:w-64">
               <Search className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-muted-foreground" />

@@ -126,6 +126,13 @@ export interface NewsArticle {
   leagueCode?: string;
   /** Human-readable league label, e.g. "Premier League". */
   league?: string;
+  /**
+   * News sport-group key for cross-sport filtering on the news page —
+   * "soccer", "mma", "golf", … (see ESPN_NEWS_SPORT_GROUPS). Live items get
+   * it from the feed they arrived on; seed articles fall back to their
+   * category label via articleSportKey().
+   */
+  sport?: string;
   /** Raw ISO publish time for sort stability. */
   publishedAt?: string;
   /**
@@ -363,6 +370,39 @@ export const newsArticles: NewsArticle[] = [
     time: '7 hours ago',
     readTime: '3 min read',
   },
+  {
+    id: 14,
+    title: 'UFC 333 Preview: Dvalishvili–Yan III Settles the Bantamweight Crown',
+    excerpt: 'Two rivals meet for a third time with the belt on the line — and the divisional pecking order behind it.',
+    image: '',
+    category: 'UFC',
+    sport: 'mma',
+    author: 'Marcelo Russo',
+    time: '5 hours ago',
+    readTime: '6 min read',
+  },
+  {
+    id: 15,
+    title: 'Presidents Cup: What the Field Looks Like Going Into the First Tee',
+    excerpt: 'The biennial team showdown pits twelve Americans against an International side — here is how the rosters stack up.',
+    image: '',
+    category: 'Golf',
+    sport: 'golf',
+    author: 'Avery Chen',
+    time: '9 hours ago',
+    readTime: '5 min read',
+  },
+  {
+    id: 16,
+    title: 'Baku Weekend: Hamilton Slams Plan to Shorten Grands Prix',
+    excerpt: "The seven-time champion says cutting 15 kilometres from races \"makes absolutely no sense\" as F1 looks at a 2027 shake-up.",
+    image: '',
+    category: 'F1',
+    sport: 'motorsport',
+    author: 'Laurence Edmondson',
+    time: '1 hour ago',
+    readTime: '4 min read',
+  },
 ];
 
 export const sportIcons: Record<string, string> = {
@@ -505,6 +545,21 @@ export const SEED_ARTICLE_BODIES: Record<number, string[]> = {
     'The world No. 1 dropped just three games in a commanding straight-sets victory.',
     'Swiatek won 88% of first-serve points and never faced a break point in a performance her coach called \u201cclose to perfect\u201d.',
     'She meets the fourth seed in Friday\u2019s semifinal, having won their last four encounters without dropping a set.',
+  ],
+  14: [
+    'Two rivals meet for a third time with the bantamweight belt on the line, and little left to separate them on paper.',
+    'Dvalishvili\u2019s grappling pressure carried him through their first two fights, but Yan has spent the intervening months rebuilding his cardio to survive the surge.',
+    'Whoever wins inherits the division\u2019s clear number one \u2014 and a mandatory defence against the top contender by year\u2019s end.',
+  ],
+  15: [
+    'The biennial team showdown pits twelve Americans against a twelve-man International side across four days of match play.',
+    'Home-course advantage has decided the last three editions, and the U.S. roster leans on three players inside the world\u2019s top five to keep that streak alive.',
+    'The Internationals counter with the deepest unit in the event\u2019s history, boasting four players who have won on tour this season alone.',
+  ],
+  16: [
+    'Formula 1\u2019s sporting working group is weighing a 15-kilometre reduction to grand prix distance from the 2027 season.',
+    'Hamilton was blunt about the proposal, saying shortening races \u201cmakes absolutely no sense\u201d while the calendar keeps expanding.',
+    'Teams have until the next Commission meeting to formally respond; any change still needs a supermajority to pass.',
   ],
 };
 
