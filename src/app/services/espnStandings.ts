@@ -17,6 +17,8 @@ export interface StandingRow {
   won: number;
   drawn: number;
   lost: number;
+  /** Overtime/shootout losses — hockey boards only; absent elsewhere. */
+  otl?: number;
   gf: number;
   ga: number;
   gd: number;
@@ -31,8 +33,13 @@ export interface LeagueTable {
 }
 
 /** Leagues offered by the standings tabs. Single-group tables only — cup
- *  group stages (UCL etc.) and conference-style leagues (MLS, USL, Liga MX)
- *  need a group picker the UI doesn't have yet, so they're left out. */
+ *  group stages (UCL etc.) and conference-style leagues (MLS, USL, Liga MX,
+ *  and the NHL, whose API splits the table by conference) need a group
+ *  picker the UI doesn't have yet, so they're left out. The NCAA hockey
+ *  boards answer with a single at-large table at the payload root, on the
+ *  same generic standingStats names as soccer (pointsFor/Against = goals,
+ *  OTLosses = overtime losses). An offseason board parses to null and the UI
+ *  shows its honest "table unavailable" note. */
 export const TABLE_LEAGUES: EspnLeagueRef[] = [
   { sportPath: 'soccer', slug: 'eng.1', label: 'Premier League' },
   { sportPath: 'soccer', slug: 'esp.1', label: 'La Liga' },
@@ -60,6 +67,8 @@ export const TABLE_LEAGUES: EspnLeagueRef[] = [
   { sportPath: 'soccer', slug: 'ksa.1', label: 'Saudi Pro League' },
   { sportPath: 'soccer', slug: 'aus.1', label: 'A-League' },
   { sportPath: 'soccer', slug: 'mex.1', label: 'Liga MX' },
+  { sportPath: 'hockey', slug: 'mens-college-hockey', label: 'NCAA M Hockey' },
+  { sportPath: 'hockey', slug: 'womens-college-hockey', label: 'NCAA W Hockey' },
 ];
 
 function text(value: unknown): string {
@@ -87,23 +96,27 @@ interface RawEntry {
 }
 
 function statMap(stats: RawStat[] | undefined): Map<string, number> {
+  // Key case isn't stable across sports — NHL says `otLosses`, college
+  // hockey `OTLosses` — so everything is looked up case-insensitively.
   const map = new Map<string, number>();
   for (const s of stats ?? []) {
-    const name = text(s?.name);
+    const name = text(s?.name).toLowerCase();
     if (name) map.set(name, num(s?.value));
   }
   return map;
 }
 
+interface RawGroup {
+  abbreviation?: unknown;
+  name?: unknown;
+  standings?: { entries?: RawEntry[]; seasonDisplayName?: unknown };
+}
+
 export function parseTable(data: unknown, fallbackLabel: string): LeagueTable | null {
-  const root = data as {
-    children?: Array<{
-      abbreviation?: unknown;
-      name?: unknown;
-      standings?: { entries?: RawEntry[] };
-    }>;
-  };
-  const child = root?.children?.[0];
+  const root = data as (RawGroup & { children?: RawGroup[] }) | null;
+  // Soccer answers with one child per group stage; college hockey answers
+  // with the table at the ROOT (no children[]), so accept either shape.
+  const child = root?.children?.[0] ?? root;
   const entries = child?.standings?.entries;
   if (!Array.isArray(entries) || entries.length === 0) return null;
 
@@ -120,13 +133,16 @@ export function parseTable(data: unknown, fallbackLabel: string): LeagueTable | 
       shortName: text(entry?.team?.shortDisplayName) || team,
       abbr: text(entry?.team?.abbreviation),
       logo: logo || undefined,
-      played: stats.get('gamesPlayed') ?? 0,
+      played: stats.get('gamesplayed') ?? 0,
       won: stats.get('wins') ?? 0,
       drawn: stats.get('ties') ?? 0,
       lost: stats.get('losses') ?? 0,
-      gf: stats.get('pointsFor') ?? 0,
-      ga: stats.get('pointsAgainst') ?? 0,
-      gd: stats.get('pointDifferential') ?? 0,
+      // Hockey standings add `otLosses` (capitalised differently by sport);
+      // the UI renders the D column as 'OT' for hockey refs.
+      otl: stats.has('otlosses') ? stats.get('otlosses') : undefined,
+      gf: stats.get('pointsfor') ?? 0,
+      ga: stats.get('pointsagainst') ?? 0,
+      gd: stats.get('pointdifferential') ?? 0,
       points: stats.get('points') ?? 0,
       zone: text(entry?.note?.description) || undefined,
       zoneColor: text(entry?.note?.color) || undefined,
@@ -135,7 +151,11 @@ export function parseTable(data: unknown, fallbackLabel: string): LeagueTable | 
   if (rows.length === 0) return null;
   rows.sort((a, b) => a.rank - b.rank);
   return {
-    seasonLabel: text(child?.abbreviation) || text(child?.name) || fallbackLabel,
+    seasonLabel:
+      text(child?.standings?.seasonDisplayName) ||
+      text(child?.abbreviation) ||
+      text(child?.name) ||
+      fallbackLabel,
     rows,
   };
 }

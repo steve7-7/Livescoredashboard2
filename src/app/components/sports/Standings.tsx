@@ -15,7 +15,7 @@ interface StandingsProps {
 
 type TableRow = Pick<
   StandingRow,
-  'rank' | 'team' | 'abbr' | 'logo' | 'played' | 'won' | 'drawn' | 'lost' | 'gf' | 'ga' | 'gd' | 'points' | 'zone' | 'zoneColor'
+  'rank' | 'team' | 'abbr' | 'logo' | 'played' | 'won' | 'drawn' | 'lost' | 'otl' | 'gf' | 'ga' | 'gd' | 'points' | 'zone' | 'zoneColor'
 > & { color?: string };
 
 function fallbackRows(standings: Standing[]): TableRow[] {
@@ -77,6 +77,9 @@ const Standings: React.FC<StandingsProps> = ({ standings }) => {
   }, [leagueSlug]);
 
   const league = TABLE_LEAGUES.find((l) => l.slug === leagueSlug) ?? TABLE_LEAGUES[0];
+  // Hockey tables have no draws — the D slot shows overtime losses instead
+  // (the parser fills `otl` from OTLosses/otLosses for those boards).
+  const isHockey = league.sportPath === 'hockey';
   const live = table && table.rows.length > 0;
   // The cached snapshot only covers the Premier League — other leagues with
   // no live table show an honest unavailable note instead of wrong data.
@@ -140,7 +143,7 @@ const Standings: React.FC<StandingsProps> = ({ standings }) => {
                       <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Team</th>
                       <th className="px-6 py-3 text-center text-xs font-semibold text-white uppercase tracking-wider">P</th>
                       <th className="px-6 py-3 text-center text-xs font-semibold text-white uppercase tracking-wider">W</th>
-                      <th className="px-6 py-3 text-center text-xs font-semibold text-white uppercase tracking-wider">D</th>
+                      <th className="px-6 py-3 text-center text-xs font-semibold text-white uppercase tracking-wider">{isHockey ? 'OT' : 'D'}</th>
                       <th className="px-6 py-3 text-center text-xs font-semibold text-white uppercase tracking-wider">L</th>
                       <th className="px-6 py-3 text-center text-xs font-semibold text-white uppercase tracking-wider">GF</th>
                       <th className="px-6 py-3 text-center text-xs font-semibold text-white uppercase tracking-wider">GA</th>
@@ -185,10 +188,10 @@ const Standings: React.FC<StandingsProps> = ({ standings }) => {
                         </td>
                         <td className="px-6 py-3 text-center text-white text-sm">{row.played}</td>
                         <td className="px-6 py-3 text-center text-white text-sm">{row.won}</td>
-                        <td className="px-6 py-3 text-center text-white text-sm">{row.drawn}</td>
+                        <td className="px-6 py-3 text-center text-white text-sm">{isHockey ? row.otl ?? 0 : row.drawn}</td>
                         <td className="px-6 py-3 text-center text-white text-sm">{row.lost}</td>
                         <td className="px-6 py-3 text-center text-white text-sm">{row.gf}</td>
-                        <td className="px-6 py-3 text-center text-white text-sm">{row.gf}</td>
+                        <td className="px-6 py-3 text-center text-white text-sm">{row.ga}</td>
                         <td className="px-6 py-3 text-center text-sm font-semibold">
                           <span className={row.gd > 0 ? 'text-green-400' : row.gd < 0 ? 'text-red-400' : 'text-white'}>
                             {row.gd > 0 ? '+' : ''}{row.gd}

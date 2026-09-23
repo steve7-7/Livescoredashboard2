@@ -121,6 +121,62 @@ describe('parseTable', () => {
     expect(parseTable({ children: [] }, 'X')).toBeNull();
     expect(parseTable({ children: [{ standings: { entries: [] } }] }, 'X')).toBeNull();
   });
+
+  it('parses the root-level college hockey shape with OT losses', () => {
+    // NCAA boards answer WITHOUT children[] — the table sits at the root,
+    // stat names vary in case (`OTLosses` here, `otLosses` on the NHL), and
+    // there is no rank stat, so entry order stands.
+    const table = parseTable(
+      {
+        name: "NCAA Women's Hockey",
+        abbreviation: 'CWHOC',
+        standings: {
+          seasonDisplayName: '2024-25',
+          entries: [
+            {
+              team: {
+                displayName: 'Cornell Big Red',
+                shortDisplayName: 'Cornell',
+                abbreviation: 'COR',
+                logos: [{ href: 'https://a.espncdn.com/i/teamlogos/ncaa/500/172.png' }],
+              },
+              stats: [
+                { name: 'OTLosses', value: 1 },
+                { name: 'gamesPlayed', value: 33 },
+                { name: 'wins', value: 24 },
+                { name: 'ties', value: 5 },
+                { name: 'losses', value: 4 },
+                { name: 'pointsFor', value: 90 },
+                { name: 'pointsAgainst', value: 40 },
+                { name: 'pointDifferential', value: 50 },
+                { name: 'points', value: 53 },
+              ],
+            },
+          ],
+        },
+      },
+      'NCAA W Hockey',
+    );
+    expect(table?.seasonLabel).toBe('2024-25');
+    expect(table?.rows[0]).toMatchObject({
+      rank: 1,
+      team: 'Cornell Big Red',
+      played: 33,
+      won: 24,
+      drawn: 5,
+      lost: 4,
+      otl: 1,
+      gf: 90,
+      ga: 40,
+      gd: 50,
+      points: 53,
+    });
+  });
+
+  it('leaves otl undefined for leagues without the stat (soccer)', () => {
+    const table = parseTable(PAYLOAD, 'Premier League');
+    expect(table?.rows[0].otl).toBeUndefined();
+  });
 });
 
 describe('fetchLeagueTable', () => {

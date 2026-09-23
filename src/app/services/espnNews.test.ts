@@ -159,11 +159,19 @@ describe('sport groups (news-page chooser)', () => {
     // The app-sport groups reuse the per-sport section feeds, so a chip and
     // the sport's own page can never disagree about their sources.
     expect(ESPN_NEWS_SPORT_GROUPS[0].leagues).toBe(ESPN_NEWS_LEAGUES);
-    // 6 soccer + NBA + NFL + MLB + NHL + 2 tennis + 2 golf + UFC + F1.
-    expect(ESPN_NEWS_ALL_FEEDS).toHaveLength(16);
+    // 6 soccer + NBA + NFL + MLB + 3 hockey + 2 tennis + 2 golf + UFC + F1.
+    expect(ESPN_NEWS_ALL_FEEDS).toHaveLength(18);
     expect(ESPN_NEWS_ALL_FEEDS.every((f) => typeof f.sport === 'string')).toBe(true);
     const paths = new Set(ESPN_NEWS_ALL_FEEDS.map((f) => f.path));
-    for (const p of ['golf/pga', 'golf/lpga', 'mma/ufc', 'racing/f1', 'tennis/atp']) {
+    for (const p of [
+      'golf/pga',
+      'golf/lpga',
+      'mma/ufc',
+      'racing/f1',
+      'tennis/atp',
+      'hockey/mens-college-hockey',
+      'hockey/womens-college-hockey',
+    ]) {
       expect(paths.has(p)).toBe(true);
     }
   });

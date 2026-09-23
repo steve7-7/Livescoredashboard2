@@ -13,8 +13,9 @@
 // Coverage: 169 soccer competitions — domestic leagues, national cups,
 // continental tournaments, UEFA/FIFA qualifying rounds, youth & Olympic
 // slates, women's leagues/cups and growth-market boards — plus the NFL,
-// NCAA football, NBA, WNBA, NCAA basketball, MLB, NHL and the ATP/WTA
-// tours (178 scoreboards). Slugs come from the live core league registry
+// NCAA football, NBA, WNBA, NCAA basketball, MLB, the NHL with its two NCAA
+// hockey boards, and the ATP/WTA tours (180 scoreboards). Slugs come from
+// the live core league registry
 // crossed with the Public-ESPN-API docs, so the odd dormant slug may
 // answer 404 — that is absorbed by the per-league failure handling below.
 // Tennis is the odd shape on the wire: an event is a whole tournament whose
@@ -267,6 +268,14 @@ export const ESPN_MATCH_LEAGUES: EspnMatchLeague[] = [
   { slug: 'football/college-football', sport: 'football', label: 'College Football' },
   { slug: 'baseball/mlb', sport: 'baseball', label: 'MLB' },
   { slug: 'hockey/nhl', sport: 'hockey', label: 'NHL' },
+
+  // ── NCAA ice hockey — same site-api shape as the NHL (periods/clock).
+  //    Boards probed live 2026-09-24; the women's season already plays in
+  //    September, the men's opens in October, so the off-season stretch
+  //    simply answers empty until then. AHL/KHL/SHL/ECHL are dead slugs on
+  //    this API (400) and stay out.
+  { slug: 'hockey/mens-college-hockey', sport: 'hockey', label: "NCAA Men's Hockey" },
+  { slug: 'hockey/womens-college-hockey', sport: 'hockey', label: "NCAA Women's Hockey" },
 
   // ── Tennis — tournament-shaped events (matches nested under
   //    groupings[].competitions[]) flattened by competitionsOf, athlete
@@ -902,7 +911,7 @@ function localYyyyMmDd(offsetDays: number): string {
  * first. Never throws — resolves an empty fixture list when ESPN is
  * unreachable so the caller's fallback chain proceeds.
  *
- * Request budget: leagues × daysAhead per refresh (178 × 3 = 534 by
+ * Request budget: leagues × daysAhead per refresh (180 × 3 = 540 by
  * default), absorbed by the 10-minute cache — roughly 1 request/second
  * amortized, and each scoreboard call with an explicit `dates` answers
  * tiny (single-day event list) so the wall-clock cost stays low.

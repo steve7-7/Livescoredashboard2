@@ -307,6 +307,8 @@ const SLUG_RULES: SlugRule[] = [
   { match: /\bnba\b/i, ref: { sportPath: 'basketball', slug: 'nba', label: 'NBA' } },
   { match: /\bnfl\b/i, ref: { sportPath: 'football', slug: 'nfl', label: 'NFL' } },
   { match: /\bnhl\b/i, ref: { sportPath: 'hockey', slug: 'nhl', label: 'NHL' } },
+  { match: /\bcwhoc\b|ncaa women'?s? hockey|women'?s? college hockey/i, ref: { sportPath: 'hockey', slug: 'womens-college-hockey', label: "NCAA Women's Hockey" } },
+  { match: /\bncaah\b|ncaa (men'?s? )?(ice )?hockey|college hockey/i, ref: { sportPath: 'hockey', slug: 'mens-college-hockey', label: "NCAA Men's Hockey" } },
   { match: /\bmlb\b/i, ref: { sportPath: 'baseball', slug: 'mlb', label: 'MLB' } },
   { match: /\bwta\b/i, ref: { sportPath: 'tennis', slug: 'wta', label: 'WTA' } },
   { match: /\batp\b/i, ref: { sportPath: 'tennis', slug: 'atp', label: 'ATP' } },

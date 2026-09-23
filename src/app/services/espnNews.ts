@@ -38,16 +38,24 @@ export const ESPN_NEWS_LEAGUES: EspnNewsLeague[] = [
 /**
  * News leagues per sport, backing the per-sport news sections. Soccer keeps
  * the six-league set above; the US leagues answer a single top-flight feed
- * each; tennis covers both tours (verified live: `tennis/atp/news` and
- * `tennis/wta/news`). A sport with no entry here never hits the network —
- * its section renders the seeded demo articles instead.
+ * (hockey three: NHL + both NCAA boards), tennis both tours, and all of it
+ * is verified live against `site.api.espn.com`. A sport with no entry here
+ * never hits the network — its section renders the seeded demo articles
+ * instead.
  */
 export const ESPN_NEWS_LEAGUES_BY_SPORT: Record<Exclude<Sport, 'all'>, EspnNewsLeague[]> = {
   soccer: ESPN_NEWS_LEAGUES,
   basketball: [{ path: 'basketball/nba', slug: 'nba', code: 'NBA', label: 'NBA' }],
   football: [{ path: 'football/nfl', slug: 'nfl', code: 'NFL', label: 'NFL' }],
   baseball: [{ path: 'baseball/mlb', slug: 'mlb', code: 'MLB', label: 'MLB' }],
-  hockey: [{ path: 'hockey/nhl', slug: 'nhl', code: 'NHL', label: 'NHL' }],
+  hockey: [
+    { path: 'hockey/nhl', slug: 'nhl', code: 'NHL', label: 'NHL' },
+    // ESPN's college hockey news (both boards probed live 2026-09-24). The
+    // feeds mix some cross-league stories; the parser keeps them labelled by
+    // their feed so the news page can still split NHL from the college slates.
+    { path: 'hockey/mens-college-hockey', slug: 'mens-college-hockey', code: 'NCAAH', label: "NCAA Men's Hockey" },
+    { path: 'hockey/womens-college-hockey', slug: 'womens-college-hockey', code: 'CWHOC', label: "NCAA Women's Hockey" },
+  ],
   tennis: [
     { path: 'tennis/atp', slug: 'atp', code: 'ATP', label: 'ATP' },
     { path: 'tennis/wta', slug: 'wta', code: 'WTA', label: 'WTA' },

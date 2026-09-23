@@ -266,7 +266,7 @@ describe('fetchEspnMatches', () => {
     expect(sports).toEqual(
       new Set(['soccer', 'basketball', 'football', 'baseball', 'hockey', 'tennis']),
     );
-    expect(ESPN_MATCH_LEAGUES.length).toBe(178);
+    expect(ESPN_MATCH_LEAGUES.length).toBe(180);
   });
 
   it('includes the expanded league set', () => {
@@ -289,6 +289,8 @@ describe('fetchEspnMatches', () => {
       'soccer/col.1',
       'soccer/nor.1',
       'hockey/nhl',
+      'hockey/mens-college-hockey',
+      'hockey/womens-college-hockey',
       'soccer/eng.3',
       'soccer/eng.4',
       'soccer/esp.2',
