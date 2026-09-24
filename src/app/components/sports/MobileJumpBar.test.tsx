@@ -10,7 +10,7 @@ describe('MobileJumpBar', () => {
     render(<MobileJumpBar onJump={() => undefined} />);
     const nav = screen.getByRole('navigation', { name: 'Jump to section' });
     expect(nav).toBeTruthy();
-    for (const label of ['Scores', 'Standings', 'News', 'Popular']) {
+    for (const label of ['Scores', 'Standings', 'News', 'Highlights']) {
       expect(screen.getByRole('button', { name: label })).toBeTruthy();
     }
   });
@@ -21,12 +21,12 @@ describe('MobileJumpBar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Scores' }));
     fireEvent.click(screen.getByRole('button', { name: 'Standings' }));
     fireEvent.click(screen.getByRole('button', { name: 'News' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Popular' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Highlights' }));
     expect(onJump.mock.calls.map(([id]) => id)).toEqual([
       'live-scores',
       'standings',
       'news',
-      'popular-leagues',
+      'highlights',
     ]);
   });
 });

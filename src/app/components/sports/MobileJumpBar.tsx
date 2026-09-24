@@ -1,11 +1,11 @@
 import React from 'react';
-import { LayoutGrid, ListMusic, Newspaper, Trophy } from 'lucide-react';
+import { Clapperboard, ListMusic, Newspaper, Trophy } from 'lucide-react';
 
 const SEGMENTS = [
   { id: 'live-scores', label: 'Scores', Icon: ListMusic },
   { id: 'standings', label: 'Standings', Icon: Trophy },
   { id: 'news', label: 'News', Icon: Newspaper },
-  { id: 'popular-leagues', label: 'Popular', Icon: LayoutGrid },
+  { id: 'highlights', label: 'Highlights', Icon: Clapperboard },
 ] as const;
 
 interface MobileJumpBarProps {
@@ -15,8 +15,8 @@ interface MobileJumpBarProps {
 
 /**
  * Fixed thumb-reach navigation on phones: one tap to the board, standings,
- * the news feeds, or the popular-leagues hubs. It doesn't shorten the
- * dashboard — it makes the remaining scroll pointless to do manually.
+ * the news feeds, or the highlights strip. It doesn't shorten the dashboard —
+ * it makes the remaining scroll pointless to do manually.
  * Every target lives permanently on the page, so a tap is just a scroll.
  */
 const MobileJumpBar: React.FC<MobileJumpBarProps> = ({ onJump }) => (
