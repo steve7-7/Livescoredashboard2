@@ -1,6 +1,6 @@
 import React from 'react';
-import { describe, expect, it } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { AppProviders } from './AppProviders';
 
@@ -24,11 +24,19 @@ async function renderAt(path: string) {
   return memoryRouter;
 }
 
+afterEach(cleanup);
+
 describe('route smoke tests', () => {
   it('renders the dashboard at /', async () => {
     await renderAt('/');
     // The dashboard section heading (h2) is unique vs the nav tab link
     await waitFor(() => expect(screen.getByRole('heading', { name: /Live Scores/i })).toBeTruthy());
+  });
+
+  it('renders the dedicated transfers route', async () => {
+    await renderAt('/transfers');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Football transfer news' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Transfers' }).getAttribute('aria-selected')).toBe('true');
   });
 
   it('renders the 404 page for unknown paths', async () => {

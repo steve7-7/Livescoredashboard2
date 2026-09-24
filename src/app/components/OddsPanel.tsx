@@ -170,11 +170,11 @@ export function OddsPanel({ matchId, homeTeam, awayTeam, sport, title, limit }: 
 
   return (
     <Card className="bg-slate-900/60 backdrop-blur-sm border-slate-800/50 shadow-xl">
-      <div className="p-6 sm:p-8">
+      <div className="p-4 sm:p-6 lg:p-8">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
             <div className="h-1 w-6 rounded-full bg-accent" />
-            <h3 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-white">
+            <h3 className="break-words text-lg font-black uppercase tracking-tight text-white sm:text-2xl">
               {title ?? 'Betting Odds'}
             </h3>
             {resp?.bookmaker && (
@@ -183,16 +183,16 @@ export function OddsPanel({ matchId, homeTeam, awayTeam, sport, title, limit }: 
               </Badge>
             )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
             {providers.length > 1 && (
-              <div className="flex rounded-lg border border-border bg-white/5 p-0.5" role="group" aria-label="Odds provider">
+              <div className="flex max-w-full flex-wrap rounded-lg border border-border bg-white/5 p-0.5" role="group" aria-label="Odds provider">
                 {providers.map((option) => (
                   <button
                     key={option}
                     type="button"
                     onClick={() => setProvider(option)}
                     aria-pressed={provider === option}
-                    className={`rounded-md px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider transition ${
+                    className={`min-h-11 rounded-md px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${
                       provider === option
                         ? 'bg-accent/20 text-accent'
                         : 'text-white/60 hover:text-white'
@@ -208,7 +208,7 @@ export function OddsPanel({ matchId, homeTeam, awayTeam, sport, title, limit }: 
               size="sm"
               onClick={() => load()}
               disabled={loading}
-              className="border-border text-gray-200 hover:bg-surface-raised"
+              className="min-h-11 border-border text-gray-200 hover:bg-surface-raised"
             >
               <RefreshCw className={`mr-2 h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
               Refresh
@@ -292,9 +292,9 @@ function OddsRow({ match }: { match: MatchOdds }) {
         )}
       </div>
 
-      <div className="grid grid-cols-3 gap-2">
+      <div className={`grid min-w-0 gap-2 ${match.drawOdds != null ? 'grid-cols-3' : 'grid-cols-2'}`}>
         <OddsButton label="Home" teamName={match.homeTeam} odds={match.homeOdds} pct={homeP} active={fav === 'home'} american={dk?.american?.home} />
-        <OddsButton label="Draw" teamName="Draw" odds={match.drawOdds} pct={drawP} active={fav === 'draw'} american={dk?.american?.draw} />
+        {match.drawOdds != null && <OddsButton label="Draw" teamName="Draw" odds={match.drawOdds} pct={drawP} active={fav === 'draw'} american={dk?.american?.draw} />}
         <OddsButton label="Away" teamName={match.awayTeam} odds={match.awayOdds} pct={awayP} active={fav === 'away'} american={dk?.american?.away} />
       </div>
 
@@ -402,7 +402,7 @@ function OddsButton({
 }) {
   return (
     <div
-      className={`rounded-lg border p-3 text-center transition ${
+      className={`min-w-0 rounded-lg border p-2 text-center transition sm:p-3 ${
         active
           ? 'border-accent/40 bg-accent/10'
           : 'border-white/5 bg-white/5'

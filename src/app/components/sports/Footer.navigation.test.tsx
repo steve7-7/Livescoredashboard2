@@ -15,6 +15,7 @@ function renderFooter() {
       <Routes>
         <Route path="/" element={<Footer />} />
         <Route path="/matches" element={<div>matches-page</div>} />
+        <Route path="/transfers" element={<div>transfers-page</div>} />
         <Route path="/streams" element={<div>streams-page</div>} />
         <Route path="/football-live-scores" element={<div>football-page</div>} />
         <Route path="/premier-league-live-scores" element={<div>premier-league-page</div>} />
@@ -30,6 +31,12 @@ describe('Footer sports links', () => {
     renderFooter();
     fireEvent.click(screen.getByRole('button', { name: /match center/i }));
     expect(screen.queryByText('matches-page')).toBeTruthy();
+  });
+
+  it('opens the transfer news page from the Sports column', () => {
+    renderFooter();
+    fireEvent.click(screen.getByRole('button', { name: 'Transfer News' }));
+    expect(screen.getByText('transfers-page')).toBeTruthy();
   });
 
   it('navigates to /streams when "Live Streams" is clicked', () => {

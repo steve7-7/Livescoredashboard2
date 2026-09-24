@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Mail, MapPin, Phone, Send } from 'lucide-react';
+import { Mail, Send } from 'lucide-react';
 import { PageShell } from '../components/ui/PageShell';
 
 const Contact: React.FC = () => {
@@ -58,31 +58,12 @@ const Contact: React.FC = () => {
           {/* Contact Info */}
           <div>
             <h2 className="text-2xl font-bold text-white mb-8">Get In Touch</h2>
-            <div className="space-y-6">
-              <div className="flex gap-4">
-                <Mail className="w-6 h-6 text-accent flex-shrink-0 mt-1" />
-                <div>
-                  <h3 className="text-white font-semibold mb-1">Email</h3>
-                  <p className="text-white text-sm">support@scorehub.com</p>
-                  <p className="text-white text-sm">partnerships@scorehub.com</p>
-                </div>
-              </div>
-              <div className="flex gap-4">
-                <Phone className="w-6 h-6 text-accent flex-shrink-0 mt-1" />
-                <div>
-                  <h3 className="text-white font-semibold mb-1">Phone</h3>
-                  <p className="text-white text-sm">+1 (555) 123-4567</p>
-                  <p className="text-white text-sm">Monday - Friday, 9 AM - 6 PM EST</p>
-                </div>
-              </div>
-              <div className="flex gap-4">
-                <MapPin className="w-6 h-6 text-accent flex-shrink-0 mt-1" />
-                <div>
-                  <h3 className="text-white font-semibold mb-1">Address</h3>
-                  <p className="text-white text-sm">ScoreHub Inc.</p>
-                  <p className="text-white text-sm">123 Sports Avenue</p>
-                  <p className="text-white text-sm">New York, NY 10001</p>
-                </div>
+            <div className="flex gap-4">
+              <Mail className="w-6 h-6 text-accent flex-shrink-0 mt-1" />
+              <div>
+                <h3 className="text-white font-semibold mb-1">Support email</h3>
+                <a href="mailto:support@scorehub.app" className="text-accent text-sm hover:underline">support@scorehub.app</a>
+                <p className="mt-2 text-sm text-white">You can also send a message using the form on this page.</p>
               </div>
             </div>
 

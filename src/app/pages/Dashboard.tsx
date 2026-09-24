@@ -73,10 +73,13 @@ export function Dashboard() {
   const onMatchClick = (match: import("../data/sportsData").LiveMatch) => openMatch(match, { demo: dayDate ? false : source === "fallback-demo" });
   const { setFeed } = useAlerts();
 
-  // Push the live feed into the app-wide alert engine (followed teams)
+  // Only real, fresh feeds can trigger followed-team alerts. Demo or cached
+  // scores would otherwise create notifications for invented or stale goals.
   useEffect(() => {
-    setFeed(matches);
-  }, [matches, setFeed]);
+    if (source !== 'loading' && source !== 'fallback-demo' && source !== 'cache') {
+      setFeed(matches);
+    }
+  }, [matches, source, setFeed]);
 
   return (
     <>
@@ -121,11 +124,18 @@ export function Dashboard() {
       </div>
       )}
 
-      <HeroSection featuredMatches={matches} onMatchClick={onMatchClick} />
+      {source === 'fallback-demo' && (
+        <div role="status" className="mx-auto max-w-7xl px-4 pt-3 sm:px-6">
+          <p className="rounded-lg border border-yellow-500/30 bg-yellow-500/10 px-4 py-3 text-sm font-semibold text-yellow-300">
+            Demo data — live scores are unavailable. Match results below are examples, not current results.
+          </p>
+        </div>
+      )}
+      <HeroSection featuredMatches={matches} onMatchClick={onMatchClick} source={source} />
       <CoverageBar matches={matches} sport={sport} onSportChange={setSport} />
       <SportTiles matches={matches} sport={sport} onSportChange={setSport} />
       <SportNewsRail />
-      <StatsBar matches={matches} lastUpdated={lastUpdated} />
+      <StatsBar matches={matches} lastUpdated={lastUpdated} source={source} />
       <BoardDayBar dateKey={dayDate} onSelect={setDayDate} loading={day.loading} />
       <LiveScores
         matches={dayDate ? day.matches : matches}

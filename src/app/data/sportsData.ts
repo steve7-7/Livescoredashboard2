@@ -45,6 +45,8 @@ export interface LiveMatch {
   minute?: string;
   /** Kickoff instant (ISO), when the provider supplies one. */
   kickoffAt?: string;
+  /** Published stadium/venue for a fixture, when supplied. */
+  venue?: string;
   homeColor: string;
   awayColor: string;
   homeAbbr: string;

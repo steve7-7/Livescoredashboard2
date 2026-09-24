@@ -59,7 +59,7 @@ function TeamInfoCard({
           </span>
         )}
         <div className="min-w-0">
-          <h3 className="truncate text-sm font-bold text-foreground">{info?.name ?? team}</h3>
+          <h3 className="break-words text-sm font-bold text-foreground">{info?.name ?? team}</h3>
           {row && (
             <p className="text-xs text-muted-foreground">
               {row.rank}
@@ -104,7 +104,7 @@ function TeamInfoCard({
         </div>
       )}
       {info?.topScorer && (
-        <p className="mt-3 truncate text-xs text-muted-foreground">
+        <p className="mt-3 break-words text-xs text-muted-foreground">
           Top scorer: <span className="font-semibold text-foreground">{info.topScorer.name}</span>{' '}
           <span className="font-mono">({info.topScorer.goals})</span>
         </p>
@@ -143,67 +143,72 @@ export function MatchTablePanel({ match, table, tableRef, tableState, formHome, 
             No standings available for this competition.
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[520px] text-sm">
-              <thead>
-                <tr className="border-b border-border text-[11px] uppercase tracking-wider text-muted-foreground">
-                  <th scope="col" className="py-1.5 pr-2 text-left font-semibold">#</th>
-                  <th scope="col" className="py-1.5 pr-2 text-left font-semibold">Team</th>
-                  <th scope="col" className="py-1.5 text-center font-semibold">P</th>
-                  <th scope="col" className="py-1.5 text-center font-semibold">W</th>
-                  <th scope="col" className="py-1.5 text-center font-semibold">D</th>
-                  <th scope="col" className="py-1.5 text-center font-semibold">L</th>
-                  <th scope="col" className="hidden py-1.5 text-center font-semibold sm:table-cell">GF</th>
-                  <th scope="col" className="hidden py-1.5 text-center font-semibold sm:table-cell">GA</th>
-                  <th scope="col" className="py-1.5 text-center font-semibold">GD</th>
-                  <th scope="col" className="py-1.5 text-center font-semibold">Pts</th>
-                </tr>
-              </thead>
-              <tbody>
-                {table.rows.map((row) => {
-                  const hot = highlightRanks.has(row.rank);
-                  return (
-                    <tr
-                      key={row.rank}
-                      className={`border-b border-white/5 last:border-0 ${hot ? 'bg-accent/10 font-bold' : ''}`}
-                    >
-                      <td className="py-1.5 pr-2">
-                        <span className="inline-flex items-center gap-1.5">
-                          {row.zoneColor && (
-                            <span
-                              className="inline-block h-2 w-2 rounded-full"
-                              style={{ backgroundColor: row.zoneColor }}
-                              title={row.zone ?? undefined}
-                            />
-                          )}
-                          <span className="font-mono tabular-nums text-foreground">{row.rank}</span>
-                        </span>
-                      </td>
-                      <td className="py-1.5 pr-2">
-                        <span className="flex items-center gap-2">
-                          {row.logo && <img decoding="async" src={row.logo} alt="" className="h-5 w-5 object-contain" loading="lazy" />}
-                          <span className={hot ? 'text-foreground' : 'text-text-secondary'}>
-                            <span className="hidden sm:inline">{row.team}</span>
-                            <span className="sm:hidden">{row.shortName || row.abbr || row.team}</span>
+          <>
+            <p id="standings-scroll-hint" className="mb-2 text-xs text-muted-foreground md:hidden">Swipe sideways to see all standings columns.</p>
+            <div role="region" aria-label="Scrollable league standings" aria-describedby="standings-scroll-hint" tabIndex={0}
+              className="max-w-full overflow-x-auto overscroll-x-contain rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+              <table className="w-full min-w-[620px] text-sm">
+                <caption className="sr-only">{tableRef?.label ?? 'League'} standings {table.seasonLabel}</caption>
+                <thead>
+                  <tr className="border-b border-border text-[11px] uppercase tracking-wider text-muted-foreground">
+                    <th scope="col" className="py-1.5 pr-2 text-left font-semibold">#</th>
+                    <th scope="col" className="py-1.5 pr-2 text-left font-semibold">Team</th>
+                    <th scope="col" className="py-1.5 text-center font-semibold">P</th>
+                    <th scope="col" className="py-1.5 text-center font-semibold">W</th>
+                    <th scope="col" className="py-1.5 text-center font-semibold">D</th>
+                    <th scope="col" className="py-1.5 text-center font-semibold">L</th>
+                    <th scope="col" className="py-1.5 text-center font-semibold">GF</th>
+                    <th scope="col" className="py-1.5 text-center font-semibold">GA</th>
+                    <th scope="col" className="py-1.5 text-center font-semibold">GD</th>
+                    <th scope="col" className="py-1.5 text-center font-semibold">Pts</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {table.rows.map((row) => {
+                    const hot = highlightRanks.has(row.rank);
+                    return (
+                      <tr
+                        key={row.rank}
+                        className={`border-b border-white/5 last:border-0 ${hot ? 'bg-accent/10 font-bold' : ''}`}
+                      >
+                        <td className="py-1.5 pr-2">
+                          <span className="inline-flex items-center gap-1.5">
+                            {row.zoneColor && (
+                              <span
+                                className="inline-block h-2 w-2 rounded-full"
+                                style={{ backgroundColor: row.zoneColor }}
+                                title={row.zone ?? undefined}
+                              />
+                            )}
+                            <span className="font-mono tabular-nums text-foreground">{row.rank}</span>
                           </span>
-                        </span>
-                      </td>
-                      <td className="py-1.5 text-center font-mono tabular-nums text-foreground">{row.played}</td>
-                      <td className="py-1.5 text-center font-mono tabular-nums text-foreground">{row.won}</td>
-                      <td className="py-1.5 text-center font-mono tabular-nums text-foreground">{row.drawn}</td>
-                      <td className="py-1.5 text-center font-mono tabular-nums text-foreground">{row.lost}</td>
-                      <td className="hidden py-1.5 text-center font-mono tabular-nums text-foreground sm:table-cell">{row.gf}</td>
-                      <td className="hidden py-1.5 text-center font-mono tabular-nums text-foreground sm:table-cell">{row.ga}</td>
-                      <td className="py-1.5 text-center font-mono tabular-nums text-foreground">
-                        {row.gd > 0 ? `+${row.gd}` : row.gd}
-                      </td>
-                      <td className="py-1.5 text-center font-mono font-black tabular-nums text-foreground">{row.points}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        </td>
+                        <td className="py-1.5 pr-2">
+                          <span className="flex items-center gap-2">
+                            {row.logo && <img decoding="async" src={row.logo} alt="" className="h-5 w-5 object-contain" loading="lazy" />}
+                            <span className={hot ? 'text-foreground' : 'text-text-secondary'}>
+                              <span className="hidden sm:inline">{row.team}</span>
+                              <span className="sm:hidden">{row.shortName || row.abbr || row.team}</span>
+                            </span>
+                          </span>
+                        </td>
+                        <td className="py-1.5 text-center font-mono tabular-nums text-foreground">{row.played}</td>
+                        <td className="py-1.5 text-center font-mono tabular-nums text-foreground">{row.won}</td>
+                        <td className="py-1.5 text-center font-mono tabular-nums text-foreground">{row.drawn}</td>
+                        <td className="py-1.5 text-center font-mono tabular-nums text-foreground">{row.lost}</td>
+                        <td className="py-1.5 text-center font-mono tabular-nums text-foreground">{row.gf}</td>
+                        <td className="py-1.5 text-center font-mono tabular-nums text-foreground">{row.ga}</td>
+                        <td className="py-1.5 text-center font-mono tabular-nums text-foreground">
+                          {row.gd > 0 ? `+${row.gd}` : row.gd}
+                        </td>
+                        <td className="py-1.5 text-center font-mono font-black tabular-nums text-foreground">{row.points}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
     </div>

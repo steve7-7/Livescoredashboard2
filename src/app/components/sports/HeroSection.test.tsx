@@ -1,6 +1,8 @@
 import React from 'react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import type { LiveMatch } from '@/app/data/sportsData';
 
 const getPredictions = vi.fn();
 const getBetigoloHistory = vi.fn();
@@ -31,11 +33,15 @@ import { LiveTickerStrip } from '../LiveTickerStrip';
 
 afterEach(cleanup);
 
+const renderHero = (featuredMatches: LiveMatch[] = [], source = 'loading') => render(
+  <MemoryRouter>
+    <HeroSection featuredMatches={featuredMatches} source={source} onMatchClick={() => {}} />
+  </MemoryRouter>,
+);
+
 describe('hero does not overlap the ticker', () => {
   it('has no negative top margin pulling it over the preceding element', () => {
-    const { container } = render(
-      <HeroSection featuredMatches={[]} onMatchClick={() => {}} />
-    );
+    const { container } = renderHero();
 
     const section = container.querySelector('section');
     expect(section).not.toBeNull();
@@ -44,11 +50,55 @@ describe('hero does not overlap the ticker', () => {
   });
 
   it('keeps its background clipped to its own box', () => {
-    const { container } = render(
-      <HeroSection featuredMatches={[]} onMatchClick={() => {}} />
-    );
+    const { container } = renderHero();
 
     expect(container.querySelector('section')!.className).toContain('overflow-hidden');
+  });
+});
+
+describe('hero fallback and navigation', () => {
+  const fixture: LiveMatch = {
+    id: 404,
+    sport: 'soccer',
+    league: 'Premier League',
+    homeTeam: 'Home FC',
+    awayTeam: 'Away FC',
+    homeAbbr: '<img src=x onerror=alert(1)>',
+    awayAbbr: 'AWY',
+    homeLogo: 'https://example.test/broken.png',
+    homeColor: '#123456',
+    awayColor: '#654321',
+    homeScore: 2,
+    awayScore: 1,
+    status: 'live',
+    time: "44'",
+  };
+
+  it('labels loading honestly and links the upcoming CTA to its section', () => {
+    renderHero();
+    expect(screen.getByText('Checking live scores')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /upcoming fixtures/i }).getAttribute('href')).toBe('/matches#upcoming-fixtures');
+  });
+
+  it('never calls cached scores live and counts half-time as in play', () => {
+    const { unmount } = renderHero([fixture], 'cache');
+    expect(screen.getByText('Cached scores')).toBeTruthy();
+    expect(screen.getByText('CACHED')).toBeTruthy();
+    expect(screen.queryByText('LIVE')).toBeNull();
+    unmount();
+
+    renderHero([{ ...fixture, status: 'halftime' }], 'espn-live');
+    expect(screen.getByText('Live now')).toBeTruthy();
+    expect(screen.getByText('1 match')).toBeTruthy();
+  });
+
+  it('treats provider abbreviations as text after a crest fails, not HTML', () => {
+    const { container } = renderHero([fixture], 'fallback-demo');
+    fireEvent.error(screen.getByRole('img', { name: 'Home FC' }));
+
+    expect(screen.getByText(fixture.homeAbbr)).toBeTruthy();
+    expect(screen.getByText('Demo scores')).toBeTruthy();
+    expect(container.querySelector('img[src="x"]')).toBeNull();
   });
 });
 

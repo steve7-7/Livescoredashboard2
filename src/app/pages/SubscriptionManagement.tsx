@@ -1,278 +1,194 @@
-import { useState, useEffect } from 'react';
-import { useAuth } from '../context/AuthContext';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { format } from 'date-fns';
+import { AlertCircle, Clock, CreditCard, Crown } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import { supabase } from '@/lib/supabase';
-import { Button, Card, CardContent, CardHeader, CardTitle, Badge } from '../components/ui';
-import { Crown, CreditCard, Trash2, AlertCircle, Clock } from 'lucide-react';
-import { format, addHours } from 'date-fns';
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from '../components/ui';
 
 interface PaymentRecord {
   id: string;
   date: Date;
-  amount: number;
-  status: string;
+  amount: number; // Paystack minor units (cents for USD/KES)
+  currency: string;
   reference: string;
 }
 
+function formatPaymentAmount(amount: number, currency: string): string {
+  // payment_logs stores the Paystack transaction amount in minor units.
+  // Both supported pass currencies (KES and USD) have 100 subunits per unit.
+  if (currency === 'KES') return `KSh ${new Intl.NumberFormat('en-KE', { maximumFractionDigits: 2 }).format(amount / 100)}`;
+  if (currency === 'USD') return `$${(amount / 100).toFixed(2)}`;
+  return `${currency} ${(amount / 100).toFixed(2)}`;
+}
+
+/** A daily pass is a one-time purchase, not a recurring subscription. */
 export function SubscriptionManagement() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [isCancelling, setIsCancelling] = useState(false);
-  const [showCancelConfirm, setShowCancelConfirm] = useState(false);
-  const [subscriptionHistory, setSubscriptionHistory] = useState<PaymentRecord[]>([]);
+  const [paymentHistory, setPaymentHistory] = useState<PaymentRecord[]>([]);
+  const [historyOwnerId, setHistoryOwnerId] = useState<string | null>(null);
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [historyError, setHistoryError] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
 
-  const isPremium = user?.plan === 'premium';
+  // The remaining-time label should not freeze if someone leaves the page open.
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
-  const expiresAt = user?.plan_expires_at ? new Date(user.plan_expires_at) : addHours(new Date(), 24);
-  const startedAt = new Date(Date.now() - 1000 * 60 * 60 * 2);
-
-  const subscription = {
-    plan: 'Premium Daily Pass',
-    status: isPremium ? 'active' : 'inactive',
-    expiresAt,
-    startedAt,
-    amount: 100,
-    currency: 'KES',
-    paymentMethod: 'Paystack',
-    reference: 'FP_DAY_8923741'
-  };
+  const expiry = user?.plan_expires_at ? new Date(user.plan_expires_at) : null;
+  const validExpiry = expiry && !Number.isNaN(expiry.getTime()) ? expiry : null;
+  const isPremium = user?.plan === 'premium' && (!validExpiry || validExpiry.getTime() > now);
+  const remainingMs = validExpiry ? Math.max(0, validExpiry.getTime() - now) : null;
+  const remainingHours = remainingMs === null ? null : Math.floor(remainingMs / 3_600_000);
+  const remainingMinutes = remainingMs === null ? null : Math.floor((remainingMs % 3_600_000) / 60_000);
 
   useEffect(() => {
-    const loadPaymentHistory = async () => {
-      if (!user) {
-        setLoadingHistory(false);
-        return;
-      }
+    let cancelled = false;
+    if (!user?.id) {
+      setPaymentHistory([]);
+      setHistoryOwnerId(null);
+      setLoadingHistory(false);
+      return;
+    }
 
+    setLoadingHistory(true);
+    setHistoryError(null);
+    const loadPaymentHistory = async () => {
       try {
         const { data, error } = await supabase
           .from('payment_logs')
-          .select('id, amount, status, reference, created_at')
+          .select('id, amount, currency, reference, created_at')
           .eq('user_id', user.id)
           .eq('status', 'success')
           .order('created_at', { ascending: false })
           .limit(10);
 
         if (error) throw error;
-
-        const formatted: PaymentRecord[] = (data || []).map(record => ({
+        if (cancelled) return;
+        setHistoryOwnerId(user.id);
+        setPaymentHistory((data || []).map((record) => ({
           id: record.id,
           date: new Date(record.created_at),
           amount: record.amount,
-          status: record.status,
-          reference: record.reference
-        }));
-
-        setSubscriptionHistory(formatted);
-        setHistoryError(null);
+          currency: record.currency,
+          reference: record.reference,
+        })));
       } catch (error) {
-        const message = error instanceof Error
-          ? error.message
-          : typeof error === 'object' && error !== null && 'message' in error
-            ? String((error as { message: unknown }).message)
-            : 'Unable to load payment history.';
-        console.error('Failed to load payment history:', { message, error });
-        setSubscriptionHistory([]);
-        setHistoryError(message);
+        if (cancelled) return;
+        console.error('Failed to load payment history:', error);
+        setHistoryOwnerId(user.id);
+        setPaymentHistory([]);
+        setHistoryError('Unable to load payment history. Please try again later.');
       } finally {
-        setLoadingHistory(false);
+        if (!cancelled) setLoadingHistory(false);
       }
     };
 
-    loadPaymentHistory();
-  }, [user]);
-
-  const handleCancelSubscription = () => {
-    setIsCancelling(true);
-    setTimeout(() => {
-      alert("Your daily pass has been noted. It will expire at the end of the current 24-hour period.");
-      setShowCancelConfirm(false);
-      setIsCancelling(false);
-    }, 1200);
-  };
-
-  const renewSubscription = () => {
-    navigate('/premium');
-  };
-
-  // Calculate remaining time
-  const remainingMs = subscription.expiresAt.getTime() - new Date().getTime();
-  const remainingHours = Math.max(0, Math.floor(remainingMs / (1000 * 60 * 60)));
-  const remainingMinutes = Math.max(0, Math.floor((remainingMs % (1000 * 60 * 60)) / (1000 * 60)));
+    void loadPaymentHistory();
+    return () => { cancelled = true; };
+  }, [user?.id]);
 
   return (
-    <div className="max-w-4xl mx-auto space-y-10">
+    <div className="mx-auto max-w-4xl space-y-10">
       <div>
-        <h1 className="section-title text-3xl text-accent-success">Subscription Management</h1>
-        <p className="mt-2 text-text-secondary">Manage your ScoreHub Premium Daily Pass.</p>
+        <h1 className="section-title text-3xl text-accent-success">Your Premium Pass</h1>
+        <p className="mt-2 text-text-secondary">View your pass and payment history.</p>
       </div>
 
-      {/* Current Subscription Status */}
-      <Card className={`border-2 ${isPremium ? 'border-emerald-400' : 'border-slate-300'}`}>
-        <CardHeader className={`${isPremium ? 'bg-emerald-900/20' : ''}`} style={isPremium ? { backgroundColor: 'rgba(62, 99, 33, 1)' } : {}}>
-          <div className="flex items-center justify-between">
+      <Card className={`border-2 ${isPremium ? 'border-emerald-400' : 'border-border'}`}>
+        <CardHeader className={isPremium ? 'bg-emerald-900/20' : undefined}>
+          <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className={`w-11 h-11 rounded-2xl flex items-center justify-center ${isPremium ? 'bg-emerald-900' : 'bg-slate-800'}`}>
-                <Crown className={`w-6 h-6 ${isPremium ? 'text-emerald-600' : 'text-white'}`} />
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-surface-raised">
+                <Crown className="h-6 w-6 text-accent" />
               </div>
               <div>
                 <CardTitle className="text-xl">{isPremium ? 'Premium Pass Active' : 'No Active Pass'}</CardTitle>
-                <p className="text-sm text-text-secondary">{isPremium ? 'Expires in 24 hours' : 'Get a 24-hour premium pass'}</p>
+                <p className="text-sm text-text-secondary">One-time daily pass · no recurring charges</p>
               </div>
             </div>
-            {isPremium && (
-              <Badge variant="success" className="text-xs px-4 py-1">ACTIVE</Badge>
-            )}
+            {isPremium && <Badge variant="success">ACTIVE</Badge>}
           </div>
         </CardHeader>
 
-        {isPremium && (
-          <CardContent className="p-6 space-y-6">
-            <div className="grid grid-cols-2 gap-6 rounded-lg bg-slate-700/60 p-4">
+        {isPremium ? (
+          <CardContent className="space-y-6 p-6">
+            <div className="grid gap-6 rounded-lg bg-surface-raised p-4 sm:grid-cols-2">
               <div className="space-y-1">
-                <div className="text-xs">EXPIRES IN</div>
-                <div className="font-semibold text-lg flex items-center gap-2" text-accent-success>
-                  <Clock className="w-4 h-4" />
-                  {remainingHours}h {remainingMinutes}m remaining
+                <div className="text-xs text-text-secondary">TIME REMAINING</div>
+                <div className="flex items-center gap-2 text-lg font-semibold text-foreground">
+                  <Clock className="h-4 w-4" />
+                  {validExpiry ? `${remainingHours}h ${remainingMinutes}m remaining` : 'Expiry time unavailable'}
                 </div>
-                <div className="text-xs">
-                  Ends {format(subscription.expiresAt, 'MMM dd, yyyy • hh:mm a')}
-                </div>
+                {validExpiry && (
+                  <div className="text-xs text-text-secondary">Ends {format(validExpiry, 'MMM dd, yyyy • hh:mm a')}</div>
+                )}
               </div>
               <div className="space-y-1">
-                <div className="text-xs">PASS PRICE</div>
-                <div className="font-semibold text-lg" text-accent-success>KSh {subscription.amount}</div>
-                <div className="text-xs">One-time payment</div>
+                <div className="text-xs text-text-secondary">DAILY PASS OPTIONS</div>
+                <div className="text-lg font-semibold text-foreground">KSh 100 or $0.99</div>
+                <div className="text-xs text-text-secondary">One-time payment; paid amount below</div>
               </div>
             </div>
-
-            <div className="rounded-xl border border-border bg-surface p-4 text-sm">
-              <div className="flex justify-between py-2 border-b border-slate-700">
-                <span>Payment Method</span>
-                <span className="font-medium">{subscription.paymentMethod}</span>
-              </div>
-              <div className="flex justify-between py-2 border-b border-slate-700">
-                <span>Started On</span>
-                <span className="font-medium">{format(subscription.startedAt, 'MMMM dd, yyyy • hh:mm a')}</span>
-              </div>
-              <div className="flex justify-between py-2">
-                <span>Reference</span>
-                <span className="rounded bg-slate-800 px-3 py-1 font-mono text-xs text-accent">{subscription.reference}</span>
-              </div>
-            </div>
-
-            <div className="flex gap-3">
-              <Button 
-                variant="outline" 
-                className="flex-1 border-red-800 text-red-400 hover:bg-red-900/20"
-                onClick={() => setShowCancelConfirm(true)}
-              >
-                <Trash2 className="w-4 h-4 mr-2" /> Deactivate
-              </Button>
-              <Button 
-                variant="premium" 
-                className="flex-1"
-                onClick={renewSubscription}
-              >
-                <Crown className="w-4 h-4 mr-2" /> Buy New Pass
-              </Button>
-            </div>
+            <p className="text-sm text-text-secondary">
+              Your pass expires automatically. There is no recurring subscription to cancel.
+              Payment dates and references appear in your payment history below.
+            </p>
+            <Button variant="premium" onClick={() => navigate('/premium')}>
+              <Crown className="mr-2 h-4 w-4" /> View Premium Benefits
+            </Button>
           </CardContent>
-        )}
-
-        {!isPremium && (
+        ) : (
           <CardContent className="p-6 text-center">
-            <p className="text-white mb-4">You don't have an active premium pass.</p>
-            <Button variant="premium" onClick={renewSubscription}>
-              <Crown className="w-4 h-4 mr-2" /> Get Premium for KSh 100
+            <p className="mb-4 text-text-secondary">You don&apos;t have an active premium pass.</p>
+            <Button variant="premium" onClick={() => navigate('/premium')}>
+              <Crown className="mr-2 h-4 w-4" /> Explore Premium Passes
             </Button>
           </CardContent>
         )}
       </Card>
 
-      {/* Billing History */}
       <Card>
-        <CardHeader>
-          <CardTitle>Payment History</CardTitle>
-        </CardHeader>
+        <CardHeader><CardTitle>Payment History</CardTitle></CardHeader>
         <CardContent>
-          <div className="space-y-3">
-            {loadingHistory ? (
-              <p className="text-sm text-white text-center py-6">Loading payment history...</p>
-            ) : historyError ? (
-              <div className="flex items-center gap-2 text-sm text-amber-400 py-6">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{historyError}</span>
-              </div>
-            ) : subscriptionHistory.length === 0 ? (
-              <p className="text-sm text-white text-center py-6">No payment history yet.</p>
-            ) : (
-              subscriptionHistory.map((payment) => (
-                <div key={payment.id} className="flex items-center justify-between border-b border-slate-800 pb-4 last:border-0 last:pb-0">
+          {loadingHistory || (user?.id && historyOwnerId !== user.id) ? (
+            <p className="py-6 text-center text-sm text-text-secondary">Loading payment history...</p>
+          ) : historyError ? (
+            <div role="alert" className="flex items-center gap-2 py-6 text-sm text-amber-400">
+              <AlertCircle className="h-4 w-4 shrink-0" /> {historyError}
+            </div>
+          ) : paymentHistory.length === 0 ? (
+            <p className="py-6 text-center text-sm text-text-secondary">No payment history yet.</p>
+          ) : (
+            <div className="space-y-3">
+              {paymentHistory.map((payment) => (
+                <div key={payment.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4 last:border-0 last:pb-0">
                   <div className="flex items-center gap-4">
-                    <div className="w-9 h-9 bg-emerald-900 rounded-2xl flex items-center justify-center text-emerald-600">
-                      <CreditCard className="w-4 h-4" />
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-surface-raised">
+                      <CreditCard className="h-4 w-4 text-accent" />
                     </div>
                     <div>
                       <div className="font-medium">Premium Daily Pass</div>
-                      <div className="text-xs text-white">{format(payment.date, 'MMM dd, yyyy • hh:mm a')}</div>
+                      <div className="text-xs text-text-secondary">{format(payment.date, 'MMM dd, yyyy • hh:mm a')}</div>
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="font-semibold text-emerald-600">KSh {payment.amount}</div>
-                    <div className="text-xs text-white font-mono">Ref: {payment.reference}</div>
+                    <div className="font-semibold">{formatPaymentAmount(payment.amount, payment.currency)}</div>
+                    <div className="font-mono text-xs text-text-secondary">Ref: {payment.reference}</div>
                   </div>
                 </div>
-              ))
-            )}
-          </div>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
 
-      {/* Cancel Confirmation Dialog */}
-      {showCancelConfirm && (
-        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50">
-          <Card className="max-w-md w-full mx-4">
-            <CardContent className="p-8 text-center space-y-6">
-              <AlertCircle className="w-12 h-12 text-red-500 mx-auto" />
-              <div>
-                <h3 className="text-xl font-bold mb-2">End Premium Pass Early?</h3>
-                <p className="text-white text-sm">
-                  Your 24-hour premium access will stop immediately. You can always purchase a new pass later.
-                </p>
-              </div>
-
-              <div className="bg-amber-900/30 p-4 rounded-xl text-left text-sm">
-                Your pass currently has <span className="font-semibold">{remainingHours}h {remainingMinutes}m</span> remaining out of 24 hours.
-              </div>
-
-              <div className="flex gap-3 pt-4">
-                <Button 
-                  variant="outline" 
-                  className="flex-1"
-                  onClick={() => setShowCancelConfirm(false)}
-                >
-                  Keep My Pass
-                </Button>
-                <Button 
-                  variant="outline" 
-                  className="flex-1 border-red-300 text-red-600 hover:bg-red-50"
-                  disabled={isCancelling}
-                  onClick={handleCancelSubscription}
-                >
-                  {isCancelling ? 'Deactivating...' : 'Yes, End Pass'}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      <div className="text-center text-xs text-white">
-        Payments are securely processed by Paystack. Daily passes are non-refundable. You will be notified before expiry.
-      </div>
+      <p className="text-center text-xs text-text-secondary">
+        Payments are processed by Paystack. Daily passes expire automatically and do not renew.
+      </p>
     </div>
   );
 }

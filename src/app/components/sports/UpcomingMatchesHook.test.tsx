@@ -110,6 +110,8 @@ describe('useUpcomingMatches chain', () => {
     });
     render(<Probe />);
 
+    expect(screen.getByTestId('source').textContent).toBe('loading');
+    expect(screen.getByTestId('count').textContent).toBe('0');
     await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('espn-live'));
     // One row even though the event is served on every queried day.
     expect(screen.getByTestId('count').textContent).toBe('1');

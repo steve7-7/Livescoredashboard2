@@ -65,7 +65,7 @@ const UpcomingFixtures: React.FC<UpcomingFixturesProps> = ({ activeSport, search
               Upcoming Fixtures
             </h2>
             <p className="mt-1 text-sm text-text-secondary">
-              {total} {total === 1 ? 'fixture' : 'fixtures'} scheduled
+              {source === 'loading' ? 'Checking the schedule…' : `${total} ${total === 1 ? 'fixture' : 'fixtures'} scheduled`}
             </p>
           </div>
 
@@ -78,7 +78,9 @@ const UpcomingFixtures: React.FC<UpcomingFixturesProps> = ({ activeSport, search
           )}
         </div>
 
-        {total > 0 ? (
+        {source === 'loading' && total === 0 ? (
+          <p role="status" className="py-12 text-center text-sm text-text-secondary">Loading upcoming fixtures…</p>
+        ) : total > 0 ? (
           <div className="space-y-8">
             {groups.map((group) => (
               <div key={group.date}>

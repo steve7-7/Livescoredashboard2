@@ -14,6 +14,18 @@ function fixture() {
   };
 }
 describe('published ESPN statistics and lineups', () => {
+  it('attributes scorers only when their published team matches a competitor', () => {
+    const raw = fixture();
+    Object.assign(raw.header.competitions[0], { details: [
+      { scoringPlay: true, team: { id: 'h' }, clock: { displayValue: "23'" }, athletesInvolved: [{ displayName: 'Home scorer' }] },
+      { scoringPlay: true, team: { id: 'a' }, clock: { displayValue: "51'" }, athletesInvolved: [{ displayName: 'Away scorer' }] },
+      { scoringPlay: true, clock: { displayValue: "60'" }, athletesInvolved: [{ displayName: 'Unknown side' }] },
+    ] });
+    const result = parseSummary(raw, '1', 'soccer/eng.1')!;
+    expect(result.scorers.home.map((entry) => entry.name)).toEqual(['Home scorer']);
+    expect(result.scorers.away.map((entry) => entry.name)).toEqual(['Away scorer']);
+  });
+
   it('reads boxscore teams by team ID, not order, preserving percentages and real zeroes', () => {
     const result = parseSummary(fixture(), '1', 'soccer/eng.1')!;
     expect(result.home.stats?.possession).toBe(59.5);

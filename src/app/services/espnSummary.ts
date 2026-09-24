@@ -166,7 +166,7 @@ function asArray(v: unknown): unknown[] {
 export function americanToDecimal(v: unknown): number | null {
   if (v == null) return null;
   const n = typeof v === 'number' ? v : parseInt(String(v), 10);
-  if (!Number.isFinite(n)) return null;
+  if (!Number.isFinite(n) || n === 0) return null;
   const dec = n > 0 ? 1 + n / 100 : 1 + 100 / Math.abs(n);
   return Math.round(dec * 100) / 100;
 }
@@ -257,7 +257,8 @@ function extractScorers(
     const teamId = teamRec?.id != null ? String(teamRec.id) : undefined;
     if (teamId && teamId === homeTeamId) home.push(entry);
     else if (teamId && teamId === awayTeamId) away.push(entry);
-    else home.push(entry); // fallback — push to home so we don't lose the name
+    // A scorer without a matching team id cannot be attributed to either side.
+    // Commentary may still show the event without guessing a team.
   }
   return { home, away };
 }
@@ -562,6 +563,8 @@ export async function resolveEspnEvent(opts: {
   kickoffAt?: string;
   /** Map of our sport/league labels to ESPN sport-path slugs to try. */
   candidateSlugs?: string[];
+  /** Explicit user refresh should check the latest scoreboard, not a cached miss. */
+  force?: boolean;
 }): Promise<{ eventId: string; sportSlug: string } | null> {
   const { homeTeam, awayTeam, kickoffAt } = opts;
   const candidateSlugs = opts.candidateSlugs ?? [
@@ -581,7 +584,7 @@ export async function resolveEspnEvent(opts: {
   for (const slug of candidateSlugs) {
     try {
       let sb = scoreboardCache.get(slug);
-      if (!sb || Date.now() - sb.ts > SCOREBOARD_TTL_MS) {
+      if (opts.force || !sb || Date.now() - sb.ts > SCOREBOARD_TTL_MS) {
         const raw = await fetchJson(`${ESPN_BASE}/${slug}/scoreboard`);
         sb = { data: raw, ts: Date.now() };
         scoreboardCache.set(slug, sb);

@@ -145,7 +145,7 @@ describe('mergeFixtures', () => {
 });
 
 describe('useSportPageMatches', () => {
-  it('renders this sport’s seed instantly while the live feed resolves', () => {
+  it('waits for the provider before showing a clearly labelled demo fallback', async () => {
     let resolveFeed!: (value: { matches: LiveMatch[]; leaguesServed: number }) => void;
     fetchEspnMock.mockReturnValue(
       new Promise((resolve) => {
@@ -157,11 +157,12 @@ describe('useSportPageMatches', () => {
     const probe = screen.getByTestId('probe');
     expect(probe.dataset.source).toBe('loading');
     expect(probe.dataset.loading).toBe('true');
-    expect(probe.textContent).toContain('Edmonton Oilers v Colorado Avalanche');
-    // …and nothing from another sport.
-    expect(probe.textContent).not.toContain('Manchester City');
+    expect(probe.textContent).toBe('');
 
     resolveFeed({ matches: [], leaguesServed: 0 });
+    await waitFor(() => expect(probe.dataset.source).toBe('fallback-demo'));
+    expect(probe.textContent).toContain('Edmonton Oilers v Colorado Avalanche');
+    expect(probe.textContent).not.toContain('Manchester City');
   });
 
   it('replaces the seed with the live feed filtered to the sport', async () => {

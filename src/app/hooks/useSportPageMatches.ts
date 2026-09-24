@@ -89,12 +89,11 @@ export interface SportPageMatches {
  * One sport's full match list for the sport pages (`/sport/:sport` and the
  * `/nba-scores`-style landing pages).
  *
- * The seed renders instantly; ESPN's scoreboards replace it when they resolve
- * (refreshed every 60s — ESPN answers from its own minute-TTL cache, so the
- * poll is cheap). When the live feed has nothing for this sport — an
- * off-season league or an outage — the seed for *this sport* stays, and seed
- * fixtures are merged in so the schedule tabs are never bare. Seed fixtures are never mixed into a live
- * list: fabricated rows must not sit next to real scores.
+ * Show a loading state until ESPN's scoreboards resolve (refreshed every 60s).
+ * When the feed has nothing for this sport — an off-season league or an outage —
+ * show only seed matches for this sport with an explicit demo label; fixtures
+ * are merged in for the schedule tabs. Seed fixtures are never mixed into a
+ * live list: fabricated rows must not sit next to real scores.
  */
 export function useSportPageMatches(
   sport: Exclude<Sport, 'all'>,
@@ -124,13 +123,10 @@ export function useSportPageMatches(
     const inScope = (m: { sport: Sport; league: string }) =>
       m.sport === sport && (leagueTest ? leagueTest(m.league) : true);
 
-    // Still resolving: show this sport's seed immediately.
+    // Do not show fabricated matches as live while the feed is still loading.
+    // The seed is only displayed after a failed/empty response, with a demo badge.
     if (liveFeed === null) {
-      return {
-        matches: mergeFixtures(seedLive.filter(inScope), seedUpcoming.filter(inScope)),
-        source: 'loading' as SportPageSource,
-        loading: true,
-      };
+      return { matches: [], source: 'loading' as SportPageSource, loading: true };
     }
 
     const live = liveFeed.filter(inScope);

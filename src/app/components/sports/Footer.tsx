@@ -198,6 +198,15 @@ const Footer: React.FC = () => {
               <li>
                 <button
                   type="button"
+                  onClick={() => navigate('/transfers')}
+                  className="text-white text-sm hover:text-accent transition-colors"
+                >
+                  Transfer News
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
                   onClick={() => navigate('/streams')}
                   className="text-white text-sm hover:text-accent transition-colors"
                 >

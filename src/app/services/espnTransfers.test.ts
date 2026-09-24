@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchEspnNews } from './espnNews';
-import { fetchTransferStories, isTransferStory } from './espnTransfers';
+import { fetchEspnNews, ESPN_NEWS_LEAGUES } from './espnNews';
+import { espnStoryUrl, fetchTransferStories, isTransferStory } from './espnTransfers';
 
-vi.mock('./espnNews', () => ({
+vi.mock('./espnNews', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./espnNews')>()),
   fetchEspnNews: vi.fn(),
 }));
 
@@ -24,7 +25,18 @@ describe('isTransferStory', () => {
   it('rejects bare fragments that appear in ordinary prose', () => {
     expect(isTransferStory('A sign of things to come for United', '')).toBe(false);
     expect(isTransferStory('City deal with injury crisis', '')).toBe(false);
-    expect(isTransferStory('Title race joins the run-in', '')).toBe(true); // "joins" is a headline verb for moves
+    expect(isTransferStory('Midfielder joins Madrid', '')).toBe(true);
+    expect(isTransferStory('Title race joins the run-in', '')).toBe(false);
+  });
+});
+
+describe('espnStoryUrl', () => {
+  it('only accepts HTTPS links on ESPN domains', () => {
+    expect(espnStoryUrl('https://www.espn.com/soccer/story/1')).toBe('https://www.espn.com/soccer/story/1');
+    expect(espnStoryUrl('javascript:alert(1)')).toBeNull();
+    expect(espnStoryUrl('http://espn.com/story/1')).toBeNull();
+    expect(espnStoryUrl('https://espn.com.evil.test/story/1')).toBeNull();
+    expect(espnStoryUrl('/story/1')).toBeNull();
   });
 });
 
@@ -59,6 +71,7 @@ describe('fetchTransferStories', () => {
     });
 
     const stories = await fetchTransferStories(8);
+    expect(fetchNewsMock).toHaveBeenCalledWith(undefined, ESPN_NEWS_LEAGUES, { limit: 60 });
     expect(stories).toHaveLength(1);
     expect(stories[0]).toMatchObject({
       id: 'espn-transfer-1',

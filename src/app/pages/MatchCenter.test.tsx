@@ -17,18 +17,20 @@ import { liveMatches, upcomingMatches } from '@/app/data/sportsData';
  */
 
 const mockMatches = liveMatches;
+let mockSource = 'api-live';
+const mockSetFeed = vi.fn();
 
 vi.mock('@/app/components/sports/ScoreSimulator', () => ({
   useScoreSimulator: () => ({
     matches: mockMatches,
-    source: 'api-live',
+    source: mockSource,
     loading: false,
     error: null,
   }),
 }));
 
 vi.mock('@/app/context/AlertsContext', () => ({
-  useAlerts: () => ({ setFeed: vi.fn() }),
+  useAlerts: () => ({ setFeed: mockSetFeed }),
 }));
 
 vi.mock('@/app/components/sports/AppLayout', () => ({
@@ -64,9 +66,20 @@ function renderPage(entry = '/matches') {
 }
 
 afterEach(cleanup);
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => { vi.clearAllMocks(); mockSource = 'api-live'; });
 
 describe('MatchCenter layout', () => {
+  it.each(['loading', 'fallback-demo', 'cache'])('does not send %s scores to followed-team alerts', (source) => {
+    mockSource = source;
+    renderPage();
+    expect(mockSetFeed).not.toHaveBeenCalled();
+  });
+
+  it('sends only real feed results to followed-team alerts', () => {
+    renderPage();
+    expect(mockSetFeed).toHaveBeenCalledWith(mockMatches);
+  });
+
   it('renders exactly one h1, and it names the page', () => {
     renderPage();
 

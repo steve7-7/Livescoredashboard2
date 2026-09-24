@@ -1,61 +1,33 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router';
 import { ChevronLeft, ChevronRight, Play, Zap } from 'lucide-react';
 import { LiveMatch } from '@/app/data/sportsData';
+import { Crest } from '@/app/components/ui/Crest';
 
 interface HeroProps {
   featuredMatches: LiveMatch[];
   onMatchClick: (match: LiveMatch) => void;
+  source?: string;
 }
 
-function Crest({
-  logo,
-  abbr,
-  name,
-  color,
-}: {
-  logo?: string;
-  abbr: string;
-  name: string;
-  color: string;
-}) {
-  return logo ? (
-    <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center overflow-hidden rounded-xl border border-border bg-background">
-      <img
-        src={logo}
-        alt={name}
-        className="h-14 w-14 object-contain"
-        onError={(e) => {
-          e.currentTarget.style.display = 'none';
-          const parent = e.currentTarget.parentElement;
-          if (parent) {
-            parent.style.backgroundColor = color;
-            parent.innerHTML = `<span class="text-sm font-black text-white">${abbr}</span>`;
-          }
-        }}
-      />
-    </div>
-  ) : (
-    <div
-      className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-xl text-xl font-black text-white"
-      style={{ backgroundColor: color }}
-    >
-      {abbr}
-    </div>
-  );
-}
-
-const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => {
+const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick, source }) => {
   const [currentSlide, setCurrentSlide] = useState(0);
-  const liveMatches = featuredMatches.filter((m) => m.status === 'live');
+  const liveMatches = featuredMatches.filter((m) => m.status === 'live' || m.status === 'halftime');
+  const loading = source === 'loading';
+  const demo = source === 'fallback-demo';
+  const cached = source === 'cache';
 
   useEffect(() => {
+    if (liveMatches.length < 2) return;
     const timer = setInterval(() => {
-      setCurrentSlide((prev) => (prev + 1) % Math.max(liveMatches.length, 1));
+      setCurrentSlide((prev) => (prev + 1) % liveMatches.length);
     }, 5000);
     return () => clearInterval(timer);
   }, [liveMatches.length]);
 
-  const currentMatch = liveMatches[currentSlide] || featuredMatches[0];
+  const currentMatch = liveMatches.length > 0
+    ? liveMatches[currentSlide % liveMatches.length]
+    : featuredMatches[0];
 
   return (
     <section className="relative overflow-hidden">
@@ -76,14 +48,23 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
       <div className="relative mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10 lg:py-14">
         <div className="grid items-center gap-6 sm:gap-10 lg:grid-cols-2 lg:gap-14">
           <div>
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-accent-success/40 bg-accent-success/15 px-3 py-1.5">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-accent-success" />
-              <span className="text-xs font-bold uppercase tracking-wider text-accent-success">
-                Live now
+            <div
+              role="status"
+              className={`mb-6 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 ${
+                demo || loading || cached
+                  ? 'border-yellow-500/40 bg-yellow-500/10'
+                  : 'border-accent-success/40 bg-accent-success/15'
+              }`}
+            >
+              <span className={`h-2 w-2 rounded-full ${loading ? 'animate-pulse bg-yellow-400' : demo || cached ? 'bg-yellow-400' : liveMatches.length > 0 ? 'animate-pulse bg-accent-success' : 'bg-accent-success'}`} />
+              <span className={`text-xs font-bold uppercase tracking-wider ${demo || loading || cached ? 'text-yellow-400' : 'text-accent-success'}`}>
+                {loading ? 'Checking live scores' : demo ? 'Demo scores' : cached ? 'Cached scores' : liveMatches.length > 0 ? 'Live now' : 'No matches in play'}
               </span>
-              <span className="text-xs font-medium text-foreground">
-                {liveMatches.length} {liveMatches.length === 1 ? 'match' : 'matches'}
-              </span>
+              {!loading && (
+                <span className="text-xs font-medium text-foreground">
+                  {demo ? 'Examples only' : `${liveMatches.length} ${liveMatches.length === 1 ? 'match' : 'matches'}`}
+                </span>
+              )}
             </div>
 
             <h1 className="font-display mb-5 text-2xl font-semibold uppercase leading-[1.1] text-foreground sm:mb-4 sm:text-4xl md:text-5xl lg:text-6xl">
@@ -91,7 +72,7 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
               <span className="text-accent">Every moment.</span>
             </h1>
             <p className="mb-8 hidden max-w-lg text-base leading-relaxed text-foreground/90 sm:block sm:text-lg">
-              Real-time scores, stats, and highlights from every major league. Never miss a play.
+              Follow scores, fixtures, and match updates from connected leagues. We show when a feed is unavailable.
             </p>
 
             <div className="flex flex-wrap gap-2 sm:gap-3">
@@ -105,16 +86,13 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
                 <Zap className="h-4 w-4" />
                 Live scores
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  document.getElementById('upcoming')?.scrollIntoView({ behavior: 'smooth' });
-                }}
+              <Link
+                to="/matches#upcoming-fixtures"
                 className="hidden items-center gap-2 rounded-lg border border-border bg-card px-6 py-3 font-semibold text-foreground transition-colors hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:inline-flex"
               >
                 <Play className="h-4 w-4" />
-                Upcoming
-              </button>
+                Upcoming fixtures
+              </Link>
             </div>
           </div>
 
@@ -125,7 +103,8 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
               role="button"
               tabIndex={0}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
+                // The carousel controls inside this card handle their own keys.
+                if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
                   e.preventDefault();
                   onMatchClick(currentMatch);
                 }
@@ -158,10 +137,12 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
                   </span>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  {currentMatch.status === 'live' && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-accent-success/40 bg-accent-success/15 px-2.5 py-1">
-                      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent-success" />
-                      <span className="text-xs font-bold text-accent-success">LIVE</span>
+                  {(currentMatch.status === 'live' || currentMatch.status === 'halftime' || demo || cached) && (
+                    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 ${demo || cached ? 'border-yellow-500/40 bg-yellow-500/10' : 'border-accent-success/40 bg-accent-success/15'}`}>
+                      <span className={`h-1.5 w-1.5 rounded-full ${demo || cached ? 'bg-yellow-400' : 'animate-pulse bg-accent-success'}`} />
+                      <span className={`text-xs font-bold ${demo || cached ? 'text-yellow-400' : 'text-accent-success'}`}>
+                        {demo ? 'DEMO' : cached ? 'CACHED' : 'LIVE'}
+                      </span>
                     </span>
                   )}
                   <span className="font-mono text-sm font-bold tabular-nums text-accent">
@@ -173,10 +154,13 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
               <div className="flex items-center justify-between gap-4">
                 <div className="flex-1 text-center">
                   <Crest
-                    logo={currentMatch.homeLogo}
-                    abbr={currentMatch.homeAbbr}
-                    name={currentMatch.homeTeam}
-                    color={currentMatch.homeColor}
+                    src={currentMatch.homeLogo}
+                    alt={currentMatch.homeTeam}
+                    fallback={currentMatch.homeAbbr}
+                    bgColor={currentMatch.homeColor}
+                    size={64}
+                    shape="rounded"
+                    className="mx-auto mb-3"
                   />
                   <p className="text-sm font-semibold leading-tight text-foreground">
                     {currentMatch.homeTeam}
@@ -186,11 +170,11 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
                 <div className="px-2 text-center sm:px-4">
                   <div className="flex items-center gap-3">
                     <span className="font-display text-4xl font-bold tabular-nums text-foreground sm:text-5xl">
-                      {currentMatch.homeScore}
+                      {currentMatch.status === 'scheduled' ? '–' : currentMatch.homeScore}
                     </span>
                     <span className="text-2xl font-light text-muted-foreground">–</span>
                     <span className="font-display text-4xl font-bold tabular-nums text-foreground sm:text-5xl">
-                      {currentMatch.awayScore}
+                      {currentMatch.status === 'scheduled' ? '–' : currentMatch.awayScore}
                     </span>
                   </div>
                   <p className="mt-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -200,10 +184,13 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
 
                 <div className="flex-1 text-center">
                   <Crest
-                    logo={currentMatch.awayLogo}
-                    abbr={currentMatch.awayAbbr}
-                    name={currentMatch.awayTeam}
-                    color={currentMatch.awayColor}
+                    src={currentMatch.awayLogo}
+                    alt={currentMatch.awayTeam}
+                    fallback={currentMatch.awayAbbr}
+                    bgColor={currentMatch.awayColor}
+                    size={64}
+                    shape="rounded"
+                    className="mx-auto mb-3"
                   />
                   <p className="text-sm font-semibold leading-tight text-foreground">
                     {currentMatch.awayTeam}
@@ -211,44 +198,46 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
                 </div>
               </div>
 
-              <div className="mt-6 flex items-center justify-center gap-2">
-                <button
-                  type="button"
-                  aria-label="Previous featured match"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setCurrentSlide((prev) => (prev - 1 + liveMatches.length) % liveMatches.length);
-                  }}
-                  className="p-1 text-muted-foreground transition-colors hover:text-foreground"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                {liveMatches.slice(0, 5).map((_, i) => (
+              {liveMatches.length > 1 && (
+                <div className="mt-6 flex items-center justify-center gap-2">
                   <button
-                    key={i}
                     type="button"
-                    aria-label={`Show featured match ${i + 1}`}
+                    aria-label="Previous featured match"
                     onClick={(e) => {
                       e.stopPropagation();
-                      setCurrentSlide(i);
+                      setCurrentSlide((prev) => (prev - 1 + liveMatches.length) % liveMatches.length);
                     }}
-                    className={`h-1.5 rounded-full transition-all ${
-                      i === currentSlide ? 'w-6 bg-accent' : 'w-1.5 bg-muted-foreground/50 hover:bg-muted-foreground'
-                    }`}
-                  />
-                ))}
-                <button
-                  type="button"
-                  aria-label="Next featured match"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setCurrentSlide((prev) => (prev + 1) % liveMatches.length);
-                  }}
-                  className="p-1 text-muted-foreground transition-colors hover:text-foreground"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              </div>
+                    className="p-1 text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  {liveMatches.slice(0, 5).map((_, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      aria-label={`Show featured match ${i + 1}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setCurrentSlide(i);
+                      }}
+                      className={`h-1.5 rounded-full transition-all ${
+                        i === currentSlide % liveMatches.length ? 'w-6 bg-accent' : 'w-1.5 bg-muted-foreground/50 hover:bg-muted-foreground'
+                      }`}
+                    />
+                  ))}
+                  <button
+                    type="button"
+                    aria-label="Next featured match"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setCurrentSlide((prev) => (prev + 1) % liveMatches.length);
+                    }}
+                    className="p-1 text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>

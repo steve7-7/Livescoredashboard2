@@ -21,6 +21,7 @@ const Advertise = lazy(() => import("./pages/Advertise"));
 const Partners = lazy(() => import("./pages/Partners"));
 const SportsLandingPage = lazy(() => import("./pages/SportsLandingPage"));
 const SportsNewsPage = lazy(() => import("./pages/SportsNewsPage"));
+const TransfersPage = lazy(() => import("./pages/TransfersPage"));
 
 /**
  * Single source of truth for routes. Every tab is a real URL:
@@ -31,7 +32,7 @@ const SportsNewsPage = lazy(() => import("./pages/SportsNewsPage"));
  *   /leaderboard      → accuracy leaderboard
  *   /premium          → premium upgrade
  *   /settings         → account settings
- *   /subscription     → subscription management
+ *   /subscription     → one-time premium pass and payment history
  *   /webhook          → webhook simulator (dev tool, under Settings)
  *   /match/:id        → match centre page
  *   /about, /careers, … → informational pages
@@ -191,6 +192,7 @@ export const router = createBrowserRouter([
       { path: "nhl-scores", element: <LazyPage><SportsLandingPage /></LazyPage> },
       { path: "nfl-scores", element: <LazyPage><SportsLandingPage /></LazyPage> },
       { path: "sports-news", element: <LazyPage><SportsNewsPage /></LazyPage> },
+      { path: "transfers", element: <LazyPage><TransfersPage /></LazyPage> },
       // Legacy aliases render the dashboard directly; useSportFilter picks
       // up the sport from these paths as well as from ?sport=.
       { path: "live-scores", Component: Dashboard },

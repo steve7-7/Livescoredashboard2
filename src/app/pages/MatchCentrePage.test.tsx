@@ -125,11 +125,11 @@ function renderAt(path: string, state?: unknown) {
   );
 }
 
-function mockRealFeed() {
+function mockRealFeed(refetch = async () => {}) {
   useMatchesMock.mockReturnValue({
     matches: [{ id: '3', sport: 'soccer', homeTeam: 'Manchester City', awayTeam: 'Liverpool',
       homeScore: 2, awayScore: 2, status: 'live', time: "72'", league: 'Premier League' }],
-    loading: false, error: null, useMockData: false, quotaExceeded: false, refetch: async () => {},
+    loading: false, error: null, useMockData: false, quotaExceeded: false, refetch,
   });
 }
 
@@ -194,6 +194,15 @@ describe('MatchCentrePage', () => {
     expect(fetchLineupsMock).not.toHaveBeenCalled();
   });
 
+  it('labels demo fixtures and gives them pre-match context without pretending to load events', () => {
+    renderAt('/match/19');
+    expect(screen.getByRole('status').textContent).toMatch(/demo match/i);
+    expect(screen.getByRole('heading', { level: 2, name: 'Before kickoff' })).toBeDefined();
+    expect(screen.getByText(/sample fixture/i)).toBeDefined();
+    expect(screen.queryByRole('button', { name: /Form & H2H/i })).toBeNull();
+    expect(useCentreDataMock).toHaveBeenCalledWith(null);
+  });
+
   it('uses the same final summary for the header and overview without a duplicate summary hook', () => {
     mockRealFeed();
     const summary = { ...summaryFixture(), statusState: 'post' as const, statusDetail: 'Final' };
@@ -203,19 +212,77 @@ describe('MatchCentrePage', () => {
     expect(screen.getByLabelText('Score: Manchester City 3, Liverpool 2')).toBeDefined();
     expect(screen.queryByText('LIVE')).toBeNull();
     expect(useEspnSummaryMock).not.toHaveBeenCalled();
-    expect(screen.getByText('Manchester City').parentElement?.parentElement?.className).toContain('grid-cols-1');
+    expect(screen.getByText('Manchester City').parentElement?.parentElement?.className).toContain('grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]');
   });
 
   it('renders the score header and section tabs for a seed match', () => {
     renderAt('/match/3');
 
+    expect(screen.getByRole('heading', { level: 1, name: 'Manchester City vs Liverpool match details' })).toBeDefined();
     expect(screen.getByText('Manchester City')).toBeDefined();
     expect(screen.getByText('Liverpool')).toBeDefined();
     expect(screen.getByText('Premier League')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Check for updates' })).toBeNull();
     for (const tab of ['Overview', 'Stats', 'Lineups', 'Form & H2H', 'Teams & Table', 'Odds']) {
       expect(screen.getByRole('tab', { name: tab })).toBeDefined();
     }
     expect(screen.getByRole('tab', { name: 'Overview' }).getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('shows a useful pre-match overview when a real fixture has no published summary', () => {
+    const selectedMatch = {
+      id: 888, sport: 'soccer', league: 'La Liga', homeTeam: 'Real Madrid', awayTeam: 'Barcelona',
+      status: 'scheduled', time: '8:00 PM', kickoffAt: '2026-09-25T17:00:00Z',
+      homeScore: 0, awayScore: 0, homeAbbr: 'RMA', awayAbbr: 'BAR', homeColor: '#fff', awayColor: '#fff',
+    };
+    renderAt('/match/888', { selectedMatch, demo: false });
+    expect(screen.getByRole('heading', { level: 2, name: 'Before kickoff' })).toBeDefined();
+    expect(screen.getByText(/Match events are not available yet/i)).toBeDefined();
+    expect(screen.getAllByText('La Liga').length).toBeGreaterThan(0);
+    expect(document.querySelectorAll('time[datetime="2026-09-25T17:00:00Z"]').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: /Form & H2H/i }));
+    expect(screen.getByRole('tab', { name: 'Form & H2H' }).getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Form & H2H' }));
+  });
+
+  it('supports keyboard tab navigation and keeps the selected tab tied to the panel', () => {
+    renderAt('/match/3');
+    const overview = screen.getByRole('tab', { name: 'Overview' });
+    overview.focus();
+    fireEvent.keyDown(overview, { key: 'ArrowRight' });
+    const stats = screen.getByRole('tab', { name: 'Stats' });
+    expect(stats.getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(stats);
+    expect(screen.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe('match-tab-stats');
+    fireEvent.keyDown(stats, { key: 'End' });
+    expect(screen.getByRole('tab', { name: 'Odds' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Odds' }), { key: 'Home' });
+    expect(overview.getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('checks both the score feed and ESPN summary on demand for a real match', async () => {
+    const refetch = vi.fn().mockResolvedValue(undefined);
+    const refreshSummary = vi.fn().mockResolvedValue(undefined);
+    mockRealFeed(refetch);
+    useCentreDataMock.mockReturnValue({ ...EMPTY_DATA, refreshSummary });
+    renderAt('/match/3');
+    fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
+    await waitFor(() => {
+      expect(refetch).toHaveBeenCalledTimes(1);
+      expect(refetch).toHaveBeenCalledWith(true);
+      expect(refreshSummary).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('shows two-way odds only when no draw price is published', () => {
+    mockRealFeed();
+    useCentreDataMock.mockReturnValue({ ...EMPTY_DATA, summary: {
+      ...summaryFixture(), odds: { provider: 'ESPN', home: 1.8, away: 2.1 },
+    }, summaryState: 'ready' });
+    renderAt('/match/3');
+    expect(screen.getByText('Match information from ESPN')).toBeDefined();
+    expect(screen.queryByText('Draw')).toBeNull();
+    expect(screen.getByText('1.80')).toBeDefined();
   });
 
   it('shows a not-found state for unknown ids', () => {

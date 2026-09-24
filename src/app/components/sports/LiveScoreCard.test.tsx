@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { LiveMatch } from '@/app/data/sportsData';
 import LiveScoreCard from './LiveScoreCard';
@@ -53,6 +53,20 @@ function renderCard(match: LiveMatch) {
 afterEach(cleanup);
 
 describe('LiveScoreCard', () => {
+  it('escapes provider abbreviations on a failed crest rather than inserting HTML', () => {
+    const hostile = '<svg onload=alert(1) data-injected="true">';
+    const { container } = renderCard({
+      ...base,
+      homeAbbr: hostile,
+      homeLogo: 'https://example.test/broken.png',
+      status: 'live',
+      time: "44'",
+    });
+    fireEvent.error(screen.getByRole('img', { name: 'Arsenal' }));
+    expect(screen.getByText(hostile)).toBeTruthy();
+    expect(container.querySelector('[data-injected]')).toBeNull();
+  });
+
   describe('a match in play', () => {
     const live: LiveMatch = {
       ...base,

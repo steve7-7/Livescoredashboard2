@@ -103,6 +103,12 @@
     <priority>0.6</priority>
   </url>
   <url>
+    <loc>https://livescoredashboard2.vercel.app/transfers</loc>
+    <lastmod>2026-09-24</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://livescoredashboard2.vercel.app/about</loc>
     <lastmod>2026-09-22</lastmod>
     <changefreq>monthly</changefreq>

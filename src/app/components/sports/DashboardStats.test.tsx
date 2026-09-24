@@ -55,6 +55,19 @@ describe('StatsBar', () => {
     expect(screen.getByText('Last refresh').parentElement?.textContent).toContain('30s cycle');
   });
 
+  it('labels cached and demo figures instead of calling them live', () => {
+    const { unmount } = render(<StatsBar matches={[m({ status: 'live' })]} source="cache" />);
+    expect(screen.getByText('Cached in-play')).toBeTruthy();
+    expect(screen.getByText('Cache loaded')).toBeTruthy();
+    expect(screen.queryByText('In play now')).toBeNull();
+    unmount();
+
+    render(<StatsBar matches={[m({ status: 'live' })]} source="fallback-demo" />);
+    expect(screen.getByText('Demo matches')).toBeTruthy();
+    expect(screen.getByText('Demo loaded')).toBeTruthy();
+    expect(screen.queryByText('In play now')).toBeNull();
+  });
+
   it('prints the feed clock when one is supplied', () => {
     render(<StatsBar matches={[]} lastUpdated={new Date(2026, 8, 24, 22, 14).getTime()} />);
     expect(screen.getByText('Last refresh').parentElement?.textContent).toMatch(/10:14|22:14/);

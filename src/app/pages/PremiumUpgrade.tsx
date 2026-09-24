@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router';
 import { Button, Card, CardContent } from '../components/ui';
-import { Check, Crown, ShieldCheck, CreditCard, ExternalLink, RefreshCw, Lock, Clock, Loader2, Star, Sparkles, TrendingUp, Gift, ArrowRight } from 'lucide-react';
+import { Check, Crown, ShieldCheck, CreditCard, ExternalLink, RefreshCw, Lock, Clock, Loader2, Sparkles, Gift, ArrowRight } from 'lucide-react';
 
 declare global {
   interface Window {
@@ -37,7 +37,7 @@ interface PlanDef {
   methodsLine: string;
 }
 
-/** Kenya Shillings plan — unchanged (M-Pesa, cards, bank, mobile money). */
+/** Kenya Shillings plan; Paystack determines available methods at checkout. */
 const PLAN_KES: PlanDef = {
   id: 'daily_kes',
   code: 'KES',
@@ -48,7 +48,7 @@ const PLAN_KES: PlanDef = {
   eyebrow: 'Premium Daily Pass',
   planName: 'Premium Daily Pass (KES)',
   badge: '🔥 Best Value',
-  methodsLine: 'M-Pesa · Card · Bank transfer · Mobile money',
+  methodsLine: 'Payment methods depend on availability at checkout',
 };
 
 /** US Dollar plan — same 24h access, priced for international users. */
@@ -61,7 +61,7 @@ const PLAN_USD: PlanDef = {
   priceLabel: '$0.99',
   eyebrow: 'Premium Global Pass',
   planName: 'Premium Daily Pass (USD)',
-  methodsLine: 'Credit / debit card · Apple Pay · Google Pay',
+  methodsLine: 'Payment methods depend on availability at checkout',
 };
 
 export function PremiumUpgrade() {
@@ -74,7 +74,6 @@ export function PremiumUpgrade() {
   const [paymentSuccess, setPaymentSuccess] = useState<any>(null);
   const [activationError, setActivationError] = useState<{ reference: string; message: string } | null>(null);
   const [activating, setActivating] = useState(false);
-  const [customPhone, setCustomPhone] = useState('+254701234567');
 
   useEffect(() => {
     if (window.PaystackPop) {
@@ -124,7 +123,11 @@ export function PremiumUpgrade() {
     );
   }
 
-  if (user?.plan === 'premium') {
+  const expiry = user?.plan_expires_at ? new Date(user.plan_expires_at) : null;
+  const validExpiry = expiry && Number.isFinite(expiry.getTime()) ? expiry : null;
+  const expiryLabel = validExpiry ? validExpiry.toLocaleString() : null;
+
+  if (user?.plan === 'premium' && (!validExpiry || validExpiry.getTime() > Date.now())) {
     return (
       <div className="max-w-3xl mx-auto text-center py-12 space-y-6">
         <div className="w-20 h-20 bg-amber-900/30 rounded-full flex items-center justify-center mx-auto mb-2">
@@ -132,7 +135,7 @@ export function PremiumUpgrade() {
         </div>
         <h1 className="section-title text-3xl text-foreground">Premium Active! 🎉</h1>
         <p className="text-lg text-white max-w-xl mx-auto">
-          Your daily pass is live for the next 24 hours. Enjoy unlimited access to all premium predictions, live API feeds, expert picks, and global leagues.
+          Your one-time premium pass is active{expiryLabel ? ` until ${expiryLabel}` : ' (expiry time unavailable)'}. Enjoy premium picks and analysis while it lasts.
         </p>
 
         {paymentSuccess && (
@@ -145,12 +148,12 @@ export function PremiumUpgrade() {
               <div className="text-xs text-white space-y-1 font-mono bg-slate-900 p-3 rounded-lg border border-emerald-900/50">
                 <div><span className="font-semibold text-white">Reference:</span> {paymentSuccess.reference}</div>
                 <div><span className="font-semibold text-white">Status:</span> {paymentSuccess.status || 'success'}</div>
-                <div><span className="font-semibold text-white">Amount Paid:</span> {selectedPlan.priceLabel}</div>
+                <div><span className="font-semibold text-white">Amount Paid:</span> {paymentSuccess.priceLabel}</div>
                 <div><span className="font-semibold text-white">Access:</span> 24 Hours</div>
                 <div><span className="font-semibold text-white">Account:</span> {user?.email}</div>
               </div>
               <p className="text-xs text-emerald-400 font-medium">
-                A receipt has been sent to your email. Your premium access expires in 24 hours.
+                Your payment was verified and your pass is active. It does not renew automatically{expiryLabel ? `; access ends ${expiryLabel}` : ''}.
               </p>
             </CardContent>
           </Card>
@@ -165,7 +168,7 @@ export function PremiumUpgrade() {
     );
   }
 
-  const handlePaystackCheckout = () => {
+  const handlePaystackCheckout = (plan: PlanDef) => {
     // Require a signed-in user: entitlement is attached to an account, so
     // taking payment from a signed-out visitor would take money without being
     // able to deliver the pass.
@@ -177,7 +180,7 @@ export function PremiumUpgrade() {
     if (!window.PaystackPop) {
       console.error('PaystackPop not available. Script may be blocked or not loaded.');
       if (scriptError) {
-        alert(`Payment gateway unavailable: ${scriptError}\n\nPlease disable ad blockers and try again, or use the test button below.`);
+        alert(`Payment gateway unavailable: ${scriptError}\n\nPlease check your connection or browser extensions and try again.`);
       } else {
         alert('Paystack gateway is not loaded. Please wait a moment and try again.');
       }
@@ -196,8 +199,8 @@ export function PremiumUpgrade() {
       const handler = window.PaystackPop.setup({
         key: PAYSTACK_KEY,
         email: user?.email || 'customer@scorehub.app',
-        amount: selectedPlan.amountInSubunit,
-        currency: selectedPlan.code,
+        amount: plan.amountInSubunit,
+        currency: plan.code,
         ref: 'FP_DAY_' + Math.floor(Math.random() * 1000000000 + 1),
         metadata: {
           // Read by verify-payment and the Paystack webhook to attribute the
@@ -206,9 +209,8 @@ export function PremiumUpgrade() {
           plan_name: 'Premium Daily Pass',
           custom_fields: [
             { display_name: 'Member Name', variable_name: 'member_name', value: user?.name || 'ScoreHub Member' },
-            { display_name: 'Mobile Number', variable_name: 'mobile_number', value: customPhone },
-            { display_name: 'Plan', variable_name: 'plan', value: selectedPlan.planName },
-            { display_name: 'Plan ID', variable_name: 'plan_id', value: selectedPlan.id },
+            { display_name: 'Plan', variable_name: 'plan', value: plan.planName },
+            { display_name: 'Plan ID', variable_name: 'plan_id', value: plan.id },
           ],
         },
         callback: async (response: any) => {
@@ -223,7 +225,7 @@ export function PremiumUpgrade() {
           // Paystack. Only report success once that confirmation comes back.
           try {
             await upgrade(reference);
-            setPaymentSuccess({ ...response, reference });
+            setPaymentSuccess({ ...response, reference, priceLabel: plan.priceLabel });
           } catch (err) {
             const message = err instanceof Error
               ? err.message
@@ -281,33 +283,21 @@ export function PremiumUpgrade() {
     <div className="max-w-5xl mx-auto py-6 space-y-8">
       <div className="text-center space-y-4">
         <div className="inline-flex items-center gap-2 bg-gradient-to-r from-emerald-500/10 to-teal-500/10 border border-emerald-500/20 text-emerald-400 px-4 py-1.5 rounded-full text-sm font-semibold">
-          <ShieldCheck className="w-4 h-4" /> Official Paystack Gateway — KES &amp; USD
+          <ShieldCheck className="w-4 h-4" /> Paystack checkout — KES &amp; USD
         </div>
         <div className="space-y-3">
           <h1 className="text-4xl sm:text-5xl font-extrabold bg-gradient-to-r from-emerald-400 to-teal-400 bg-clip-text text-transparent">
             Unlock Premium Access
           </h1>
           <p className="text-xl text-white max-w-2xl mx-auto leading-relaxed">
-            Get instant access to unlimited expert predictions, premium picks, and advanced features — pay in Kenyan Shillings or US Dollars.
+            Unlock pending prediction selections with a one-time 24-hour pass. Pay in Kenyan Shillings or US Dollars.
           </p>
         </div>
 
-        {/* Trust Signals */}
-        <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-white">
-            <Star className="w-4 h-4 text-amber-300 fill-amber-300" />
-            <span className="text-amber-300">Trusted by 500+ users</span>
-          </div>
-          <div className="w-px h-4 bg-slate-700" />
-          <div className="flex items-center gap-1.5 text-xs font-medium text-white">
-            <TrendingUp className="w-4 h-4 text-lime-400" />
-            <span className="text-lime-400">24-hour access</span>
-          </div>
-          <div className="w-px h-4 bg-slate-700" />
-          <div className="flex items-center gap-1.5 text-xs font-medium text-white">
-            <Lock className="w-4 h-4 text-cyan-400" />
-            <span className="text-white">100% Secure</span>
-          </div>
+        <div className="flex flex-wrap items-center justify-center gap-4 pt-2 text-xs font-medium text-text-secondary">
+          <span className="flex items-center gap-1.5"><Clock className="h-4 w-4" /> 24-hour pass</span>
+          <span className="flex items-center gap-1.5"><ShieldCheck className="h-4 w-4" /> Server-verified activation</span>
+          <span>No automatic renewal</span>
         </div>
       </div>
 
@@ -319,11 +309,11 @@ export function PremiumUpgrade() {
             <div className="mt-4">
               <span className="text-4xl font-extrabold text-white">KSh 0</span>
             </div>
-            <p className="mt-2 text-sm text-text-secondary">Limited daily picks.</p>
+            <p className="mt-2 text-sm text-text-secondary">Scores and public match information.</p>
           </div>
           <CardContent className="flex-1 flex flex-col justify-between pt-5">
             <ul className="space-y-2.5 mb-6">
-              {['2 Basic Predictions daily', 'Standard Leagues only', 'Basic odds display'].map((feature, i) => (
+              {['Live scores and fixtures', 'Teams and odds for pending picks', 'Completed results when available'].map((feature, i) => (
                 <li key={i} className="flex items-start text-sm">
                   <Check className="w-4 h-4 text-white shrink-0 mr-3 mt-0.5" />
                   <span className="text-white">{feature}</span>
@@ -361,10 +351,10 @@ export function PremiumUpgrade() {
           <CardContent className="flex-1 flex flex-col pt-5 space-y-4">
             <ul className="flex-1 space-y-2">
               {[
-                'Unlimited live feed picks',
-                'All global leagues',
-                'Advanced market filters (BTTS, Over/Under)',
-                'Expert rationale on every pick',
+                'See pending selections before kick-off',
+                'View available premium prediction details',
+                'Access tied to your ScoreHub account',
+                'Provider coverage can vary by competition',
               ].map((feature) => (
                 <li key={feature} className="flex items-start gap-2.5 text-sm">
                   <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
@@ -380,21 +370,8 @@ export function PremiumUpgrade() {
                   <CreditCard className="w-4 h-4 text-emerald-500" /> Paystack Checkout
                 </span>
                 <span className="text-emerald-400 flex items-center gap-1">
-                  <Lock className="w-3 h-3" /> Secure 256-bit SSL
+                  <Lock className="w-3 h-3" /> Processed by Paystack
                 </span>
-              </div>
-
-              <div className="space-y-2.5 pt-0.5">
-                <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider mb-1">Mobile Phone (For Alerts)</label>
-                  <input
-                    type="text"
-                    value={customPhone}
-                    onChange={(e) => setCustomPhone(e.target.value)}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-slate-200 focus:ring-2 focus:ring-emerald-500 outline-none text-xs"
-                    placeholder="+254 701 234 567"
-                  />
-                </div>
               </div>
 
               <p className="pt-1 text-[11px] text-white">
@@ -452,7 +429,7 @@ export function PremiumUpgrade() {
                     <span className="font-semibold">⚠️ Gateway Issue:</span> {scriptError}
                   </p>
                   <p className="text-xs text-amber-300 mt-1">
-                    Try disabling ad blockers or use the test button below.
+                    Check your connection or browser extensions, then try again.
                   </p>
                 </div>
               )}
@@ -462,7 +439,7 @@ export function PremiumUpgrade() {
                 onClick={(e) => {
                   e.stopPropagation();
                   setSelectedPlan(PLAN_KES);
-                  requestAnimationFrame(() => handlePaystackCheckout());
+                  handlePaystackCheckout(PLAN_KES);
                 }}
                 disabled={loadingPaystack || activating || !user}
               >
@@ -518,10 +495,10 @@ export function PremiumUpgrade() {
           <CardContent className="flex-1 flex flex-col pt-5 space-y-4">
             <ul className="flex-1 space-y-2">
               {[
-                'Everything in the Kenya pass',
-                'All global leagues and markets',
-                'International cards · Apple Pay · Google Pay',
-                'Instant activation after checkout',
+                'Same premium access as the KES pass',
+                'See pending selections before kick-off',
+                'Payment options shown at checkout',
+                'Activation after server verification',
               ].map((feature) => (
                 <li key={feature} className="flex items-start gap-2.5 text-sm">
                   <Check className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
@@ -536,7 +513,7 @@ export function PremiumUpgrade() {
                   <CreditCard className="w-4 h-4 text-sky-500" /> International Checkout
                 </span>
                 <span className="text-sky-400 flex items-center gap-1">
-                  <Lock className="w-3 h-3" /> Secure 256-bit SSL
+                  <Lock className="w-3 h-3" /> Processed by Paystack
                 </span>
               </div>
               <p className="pt-1 text-[11px] text-white">{PLAN_USD.methodsLine}</p>
@@ -548,8 +525,7 @@ export function PremiumUpgrade() {
               onClick={(e) => {
                 e.stopPropagation();
                 setSelectedPlan(PLAN_USD);
-                // Defer to next tick so state commits before opening.
-                requestAnimationFrame(() => handlePaystackCheckout());
+                handlePaystackCheckout(PLAN_USD);
               }}
               disabled={loadingPaystack || activating || !user}
             >
@@ -571,10 +547,10 @@ export function PremiumUpgrade() {
           <div className="space-y-2 text-center sm:text-left">
             <div className="flex items-center justify-center sm:justify-start gap-2 text-white font-bold text-lg">
               <ShieldCheck className="w-6 h-6 text-emerald-400" />
-              <span>Enterprise Grade Security by Paystack</span>
+              <span>Checkout handled by Paystack</span>
             </div>
             <p className="text-white text-sm leading-relaxed max-w-xl">
-              Paystack is a PCI-DSS Level 1 compliant payment provider. Your card details are never stored on ScoreHub servers. Pay in Kenyan Shillings (M-Pesa, cards, bank transfers, mobile money) or US Dollars (international cards, Apple Pay, Google Pay).
+              Paystack handles KES and USD checkout. Your card details are entered on Paystack, not in a ScoreHub form. Available payment methods depend on your location and are displayed at checkout.
             </p>
           </div>
           <div className="flex flex-col items-center gap-2 shrink-0 bg-white/5 p-4 rounded-xl border border-white/10 w-full sm:w-auto text-center">
@@ -583,7 +559,7 @@ export function PremiumUpgrade() {
               <span className="bg-blue-600 text-white px-2 py-0.5 rounded text-base font-bold">P</span>
               <span>paystack</span>
             </div>
-            <span className="text-[11px] text-emerald-400 font-medium">SSL / PCI-DSS Level 1</span>
+            <span className="text-[11px] text-emerald-400 font-medium">Pass activated after payment verification</span>
           </div>
         </CardContent>
       </Card>
@@ -602,27 +578,27 @@ export function PremiumUpgrade() {
             },
             {
               q: 'What payment methods do you accept?',
-              a: 'We accept M-Pesa, credit/debit cards, bank transfers, and mobile money in KES via Paystack. International users can pay in USD with Visa/Mastercard, Apple Pay or Google Pay.'
+              a: 'Paystack handles the payment. Available methods depend on your location and are shown at checkout for KES or USD.'
             },
             {
               q: 'Can I pay in US Dollars?',
-              a: 'Yes. Pick the Premium Global Pass ($0.99) at checkout — Paystack handles the currency conversion and your pass activates immediately after payment.'
+              a: 'Yes. Select the Premium Global Pass ($0.99) for USD checkout. Access begins after Paystack confirms the payment and our verification service activates the pass.'
             },
             {
               q: 'When does my access expire?',
-              a: 'Your premium access expires exactly 24 hours after successful payment.'
+              a: 'Each purchase adds 24 hours of access. If you already have time left from a pass or referral, it is added to your existing expiry. See the expiry on your Premium Pass page.'
             },
             {
               q: 'Can I get a refund?',
-              a: 'Contact our support team within 24 hours for issues with payment or access.'
+              a: 'For payment or access issues, contact support@scorehub.app with your reference. There is no in-app refund action; requests must be reviewed by support.'
             },
             {
               q: 'Is my payment secure?',
-              a: 'Yes. Paystack uses PCI-DSS Level 1 compliance. Your card data never touches our servers.'
+              a: 'Checkout is hosted by Paystack. ScoreHub receives a payment reference for verification, not your card number.'
             },
             {
               q: 'Do I get support?',
-              a: 'Premium members get priority support via email and Discord community access.'
+              a: 'You can contact support@scorehub.app or use the Contact page if you have trouble with your pass.'
             },
           ].map((faq, i) => (
             <Card key={i} className="bg-slate-800 border-slate-700">

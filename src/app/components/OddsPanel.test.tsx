@@ -209,6 +209,14 @@ describe('DraftKings market detail', () => {
     expect(screen.queryByText('Total')).toBeNull();
   });
 
+  it('uses a two-column layout when a sport has no draw price', async () => {
+    stubProviders({ stake: ok([stakeRow], 'Stake.com') });
+    render(<OddsPanel homeTeam="Seattle Seahawks" awayTeam="New England Patriots" />);
+    const price = await screen.findByText('1.60');
+    expect(screen.queryByText('Draw')).toBeNull();
+    expect(price.parentElement?.parentElement?.className).toContain('grid-cols-2');
+  });
+
   it('joins a DraftKings row by team name when the app matchId cannot match', async () => {
     enableDraftKings();
     stubProviders({ draftkings: ok([dkRow], 'DraftKings') });

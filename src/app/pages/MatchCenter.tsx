@@ -46,8 +46,10 @@ export function MatchCenter() {
   // Feed the app-wide alert engine so followed-team alerts fire even when a
   // visitor lands directly on /matches instead of the dashboard.
   useEffect(() => {
-    setFeed(matches);
-  }, [matches, setFeed]);
+    if (source !== 'loading' && source !== 'fallback-demo' && source !== 'cache') {
+      setFeed(matches);
+    }
+  }, [matches, source, setFeed]);
 
   return (
     <>

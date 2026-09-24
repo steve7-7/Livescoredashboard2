@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import { Play, Star } from 'lucide-react';
 import { LiveMatch } from '@/app/data/sportsData';
 import { formatKickoffLabel } from '@/app/services/matchTime';
+import { Crest } from '@/app/components/ui/Crest';
 
 interface LiveScoreCardProps {
   match: LiveMatch;
@@ -123,30 +124,7 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
         {/* Home team */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3 flex-1 min-w-0">
-            {match.homeLogo ? (
-              <div className="w-9 h-9 rounded-full flex items-center justify-center bg-surface-raised border border-border overflow-hidden flex-shrink-0">
-                <img loading="lazy" decoding="async"
-                  src={match.homeLogo}
-                  alt={match.homeTeam}
-                  className="w-7 h-7 object-contain"
-                  onError={(e) => {
-                    e.currentTarget.style.display = 'none';
-                    const parent = e.currentTarget.parentElement;
-                    if (parent) {
-                      parent.style.backgroundColor = match.homeColor;
-                      parent.innerHTML = `<span class="text-white text-[10px] font-black">${match.homeAbbr}</span>`;
-                    }
-                  }}
-                />
-              </div>
-            ) : (
-              <div
-                className="w-9 h-9 rounded-full flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0"
-                style={{ backgroundColor: match.homeColor }}
-              >
-                {match.homeAbbr}
-              </div>
-            )}
+            <Crest src={match.homeLogo} alt={match.homeTeam} fallback={match.homeAbbr} bgColor={match.homeColor} size={36} />
             <span className="text-white font-medium text-sm truncate">{match.homeTeam}</span>
           </div>
           <span className={`text-2xl font-black tabular-nums ml-2 flex-shrink-0 ${
@@ -159,30 +137,7 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
         {/* Away team */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3 flex-1 min-w-0">
-            {match.awayLogo ? (
-              <div className="w-9 h-9 rounded-full flex items-center justify-center bg-surface-raised border border-border overflow-hidden flex-shrink-0">
-                <img loading="lazy" decoding="async"
-                  src={match.awayLogo}
-                  alt={match.awayTeam}
-                  className="w-7 h-7 object-contain"
-                  onError={(e) => {
-                    e.currentTarget.style.display = 'none';
-                    const parent = e.currentTarget.parentElement;
-                    if (parent) {
-                      parent.style.backgroundColor = match.awayColor;
-                      parent.innerHTML = `<span class="text-white text-[10px] font-black">${match.awayAbbr}</span>`;
-                    }
-                  }}
-                />
-              </div>
-            ) : (
-              <div
-                className="w-9 h-9 rounded-full flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0"
-                style={{ backgroundColor: match.awayColor }}
-              >
-                {match.awayAbbr}
-              </div>
-            )}
+            <Crest src={match.awayLogo} alt={match.awayTeam} fallback={match.awayAbbr} bgColor={match.awayColor} size={36} />
             <span className="text-white font-medium text-sm truncate">{match.awayTeam}</span>
           </div>
           <span className={`text-2xl font-black tabular-nums ml-2 flex-shrink-0 ${

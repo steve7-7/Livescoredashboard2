@@ -7,7 +7,7 @@
 // boundaries — bare "sign" or "deal" would drown the rail in false positives
 // ("a sign of things to come").
 
-import { fetchEspnNews } from './espnNews';
+import { fetchEspnNews, ESPN_NEWS_LEAGUES } from './espnNews';
 
 export interface TransferStory {
   id: string;
@@ -21,15 +21,36 @@ export interface TransferStory {
 }
 
 const TRANSFER_RE =
-  /\b(transfers?|signings?|signs|signed|loan|loans|loaned|swap|swaps|release clause|buyout clause|buy-out clause|personal terms|done deals?|here we go|medicals?|bid for|bids? rejected|bid of|deal agreed|agrees? (a )?deal|agreed (a )?deal|deal to sign|out of contract|contract rebel|runs down (his|her|their) contract|transfer request|joins?|rejoins?|departs?|departures?|exits?|sale of|sold to|part ways|free agents?|free transfers?)\b|[£€$][\d.,]+m\s+deal/i;
+  /\b(transfers?|signings?|signs|signed|loan|loans|loaned|swap|swaps|release clause|buyout clause|buy-out clause|personal terms|done deals?|here we go|medicals?|bid for|bids? rejected|bid of|deal agreed|agrees? (a )?deal|agreed (a )?deal|deal to sign|out of contract|contract rebel|runs down (his|her|their) contract|transfer request|departs?|departures?|exits?|sale of|sold to|part ways|free agents?|free transfers?)\b|[£€$][\d.,]+m\s+deal/i;
+
+// A bare "joins" also describes title races joining a run-in. Look for a
+// destination (club/team name) rather than matching that verb everywhere.
+const CLUB_JOIN_RE = /\b(?:[Jj]oins?|[Rr]ejoins?)\s+(?:[A-Z][\w-]+|the\s+(?:club|team|side|squad))\b/;
 
 export function isTransferStory(headline: string, excerpt: string): boolean {
-  return TRANSFER_RE.test(`${headline} ${excerpt}`);
+  const text = `${headline} ${excerpt}`;
+  return TRANSFER_RE.test(text) || CLUB_JOIN_RE.test(text);
+}
+
+/** Never turn an untrusted provider field into a javascript: or off-site link. */
+export function espnStoryUrl(href?: string): string | null {
+  if (!href) return null;
+  try {
+    const url = new URL(href);
+    const host = url.hostname.toLowerCase();
+    return url.protocol === 'https:' && (host === 'espn.com' || host.endsWith('.espn.com'))
+      ? url.href
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function fetchTransferStories(limit = 8): Promise<TransferStory[]> {
   try {
-    const { articles } = await fetchEspnNews();
+    // Fetch across the six soccer leagues *before* filtering. The news hub's
+    // default 24-article cap can otherwise hide matching transfer headlines.
+    const { articles } = await fetchEspnNews(undefined, ESPN_NEWS_LEAGUES, { limit: 60 });
     return articles
       .filter((a) => isTransferStory(a.title, a.excerpt))
       .slice(0, limit)

@@ -166,6 +166,8 @@ describe('useScoreSimulator fallback chain', () => {
     });
     render(<MemoryRouter><Probe /></MemoryRouter>);
 
+    expect(screen.getByTestId('source').textContent).toBe('loading');
+    expect(screen.getByTestId('teams').textContent).toBe('');
     await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('espn-live'));
     expect(screen.getByTestId('teams').textContent).toBe('AFC Bournemouth');
     expect(screen.getByTestId('clocks').textContent).toBe("live:67'");

@@ -213,8 +213,8 @@ export const SEO_PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
       },
       {
         href: '/leaderboard',
-        label: 'Prediction leaderboard',
-        description: 'Compare predictor performance and published accuracy records.',
+        label: 'Leaderboard preview',
+        description: 'View the labelled sample layout; verified rankings are not available yet.',
       },
     ],
   },
@@ -257,24 +257,24 @@ export const SEO_PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
   '/leaderboard': {
     key: 'leaderboard',
     path: '/leaderboard',
-    title: 'Prediction Leaderboard & Accuracy Rankings | ScoreHub',
+    title: 'Prediction Leaderboard Preview | ScoreHub',
     description:
-      'View ScoreHub prediction leaderboard rankings, published accuracy figures and performance context for sports predictors.',
-    heading: 'Prediction Leaderboard',
-    eyebrow: 'Performance with context',
+      'Preview the ScoreHub leaderboard layout with clearly labelled sample profiles. Verified predictor rankings and accuracy figures are not available yet.',
+    heading: 'Prediction Leaderboard Preview',
+    eyebrow: 'Sample profiles only',
     intro:
-      'Compare predictor records using published results and accuracy context rather than unsupported claims or guaranteed-win language.',
-    keywords: 'prediction leaderboard, sports predictor rankings, prediction accuracy, betting records',
+      'There are no verified predictor rankings yet. You can preview fictional sample profiles to see how a future leaderboard might look.',
+    keywords: 'prediction leaderboard preview, sample rankings, accuracy tracking',
     links: [
       {
         href: '/predictions',
         label: 'Browse predictions',
-        description: 'Open the picks behind the published records.',
+        description: 'Open the current prediction feed.',
       },
       {
         href: '/results',
         label: 'Review results',
-        description: 'Inspect completed match outcomes and prediction results.',
+        description: 'Inspect completed match outcomes when available.',
       },
       {
         href: '/predictions#prediction-methodology',
@@ -286,14 +286,14 @@ export const SEO_PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
   '/premium': {
     key: 'premium',
     path: '/premium',
-    title: 'ScoreHub Premium Sports Predictions & Alerts',
+    title: 'ScoreHub Premium 24-Hour Pass',
     description:
-      'Learn what ScoreHub Premium includes: expanded sports predictions, match analysis and alerts, with clear pricing and no guaranteed-outcome claims.',
+      'Review the one-time 24-hour ScoreHub Premium pass for pending prediction selections. Account-linked access starts after payment verification; no outcome is guaranteed.',
     heading: 'ScoreHub Premium',
-    eyebrow: 'More context for serious fans',
+    eyebrow: 'One-time 24-hour pass',
     intro:
-      'Premium adds tools and information for users who want more detailed match coverage. It does not remove uncertainty or guarantee a prediction outcome.',
-    keywords: 'ScoreHub premium, sports predictions subscription, match alerts, sports analysis',
+      'A one-time premium pass unlocks pending prediction selections for your account after payment verification. It does not guarantee any result or renew automatically.',
+    keywords: 'premium daily pass, sports predictions, pending picks, KSh 100',
     links: [
       {
         href: '/predictions',
@@ -638,6 +638,30 @@ export const SEO_PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
       },
     ],
   },
+  '/transfers': {
+    key: 'transfers',
+    path: '/transfers',
+    title: 'Football Transfer News & Rumours from ESPN | ScoreHub',
+    description:
+      'Browse ESPN football news headlines about transfers, rumours, bids, loans and signings. These stories are not a verified record of completed deals.',
+    heading: 'Football Transfer News',
+    eyebrow: 'ESPN football coverage',
+    intro:
+      'Search transfer-related ESPN soccer headlines and filter by league. Reports may include rumours and bids; this is not a verified list of completed transactions.',
+    keywords: 'football transfer news, soccer transfer rumours, signing news, ESPN football',
+    links: [
+      {
+        href: '/sports-news',
+        label: 'Sports news',
+        description: 'Explore match coverage and competition updates across sports.',
+      },
+      {
+        href: '/matches',
+        label: 'Match center',
+        description: 'Check live scores and upcoming football fixtures.',
+      },
+    ],
+  },
   '/sports-news': {
     key: 'news',
     path: '/sports-news',
@@ -910,12 +934,12 @@ export const SEO_PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
   '/subscription': {
     key: 'subscription',
     path: '/subscription',
-    title: 'Subscription Management | ScoreHub',
-    description: 'Manage your private ScoreHub subscription and billing settings.',
-    heading: 'Subscription Management',
+    title: 'Premium Pass & Payments | ScoreHub',
+    description: 'View your private one-time premium pass and payment history.',
+    heading: 'Premium Pass & Payments',
     eyebrow: 'Private account area',
-    intro: 'Review your plan and billing details after signing in to ScoreHub.',
-    keywords: 'ScoreHub subscription management',
+    intro: 'Review your premium pass expiry and payment history after signing in.',
+    keywords: 'ScoreHub premium pass payments',
     links: [{ href: '/help', label: 'Premium help', description: 'Find answers about plans and access.' }],
     indexable: false,
   },

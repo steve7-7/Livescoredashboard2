@@ -26,6 +26,10 @@ interface LiveScoresProps {
 
 /** Badge copy for each non-primary source. `api-live` shows nothing. */
 const SOURCE_NOTES: Record<string, { label: string; tone: string }> = {
+  loading: {
+    label: 'Checking live scores…',
+    tone: 'border-border bg-surface text-text-secondary',
+  },
   'espn-live': {
     label: 'Live via ESPN',
     tone: 'border-accent/30 bg-accent/10 text-accent',
@@ -114,7 +118,8 @@ const CompactScoreRow: React.FC<{
       tabIndex={0}
       onClick={() => onClick(match)}
       onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
+        // A keypress on the nested Favorite button must not open the match.
+        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
           e.preventDefault();
           onClick(match);
         }
@@ -241,7 +246,9 @@ const LiveScores: React.FC<LiveScoresProps> = ({ matches, activeSport, searchQue
               <span className="h-8 w-1.5 rounded-full bg-accent" />
               Live Scores
             </h2>
-            <p className="mt-1 text-sm text-text-secondary">{filteredMatches.length} matches found</p>
+            <p className="mt-1 text-sm text-text-secondary">
+              {source === 'loading' && filteredMatches.length === 0 ? 'Loading match feed…' : `${filteredMatches.length} matches found`}
+            </p>
             {sourceNote && (
               <p
                 role="status"
@@ -304,7 +311,12 @@ const LiveScores: React.FC<LiveScoresProps> = ({ matches, activeSport, searchQue
 
         {/* Board — full cards from `sm` up; on phones a dense row list that
             shows the first handful and expands on request. */}
-        {filteredMatches.length > 0 ? (
+        {source === 'loading' && filteredMatches.length === 0 ? (
+          <div className="space-y-3" aria-label="Loading live scores" role="status">
+            <div className="h-20 animate-pulse rounded-xl border border-border bg-surface" />
+            <div className="h-20 animate-pulse rounded-xl border border-border bg-surface" />
+          </div>
+        ) : filteredMatches.length > 0 ? (
           <>
             <div className="flex flex-col gap-1.5 sm:hidden" data-testid="board-compact-list">
               {(mobileShowAll ? filteredMatches : filteredMatches.slice(0, MOBILE_VISIBLE_COUNT)).map(

@@ -54,10 +54,11 @@ const fixtures: UpcomingMatch[] = [
 ];
 
 let mockSource = 'api-live';
+let mockMatches: UpcomingMatch[] = fixtures;
 
 vi.mock('./UpcomingMatchesHook', () => ({
   useUpcomingMatches: () => ({
-    matches: fixtures,
+    matches: mockMatches,
     source: mockSource,
     loading: false,
     error: null,
@@ -73,9 +74,19 @@ function renderSection(activeSport: UpcomingMatch['sport'] | 'all' = 'all', sear
 afterEach(cleanup);
 beforeEach(() => {
   mockSource = 'api-live';
+  mockMatches = fixtures;
 });
 
 describe('UpcomingFixtures', () => {
+  it('shows a loading state instead of invented fixtures before the feed responds', () => {
+    mockSource = 'loading';
+    mockMatches = [];
+    renderSection();
+    expect(screen.getByRole('status').textContent).toContain('Loading upcoming fixtures');
+    expect(screen.queryByText('Green Bay Packers')).toBeNull();
+    expect(screen.queryByText('No upcoming fixtures')).toBeNull();
+  });
+
   it('renders a labelled section heading and the fixture count', () => {
     const { container } = renderSection();
 
