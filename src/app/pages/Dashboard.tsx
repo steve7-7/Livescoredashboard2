@@ -1,13 +1,20 @@
-import React, { lazy, Suspense, useEffect } from 'react';
-import { Link } from 'react-router';
+import React, { lazy, Suspense, useCallback, useEffect } from 'react';
+import { useSearchParams } from 'react-router';
 import { Database, Loader2, Radio, Wifi, WifiOff } from 'lucide-react';
 import { standings } from '@/app/data/sportsData';
 import { useScoreSimulator } from '@/app/components/sports/ScoreSimulator';
 import { useSportFilter } from '@/app/hooks/useSportFilter';
+import { useBoardDay } from '@/app/hooks/useBoardDay';
 import HeroSection from '@/app/components/sports/HeroSection';
+import CoverageBar from '@/app/components/sports/CoverageBar';
+import SportTiles from '@/app/components/sports/SportTiles';
+import SportNewsRail from '@/app/components/sports/SportNewsRail';
 import StatsBar from '@/app/components/sports/StatsBar';
+import BoardDayBar from '@/app/components/sports/BoardDayBar';
 import QuickLinks from '@/app/components/sports/QuickLinks';
 import LiveScores from '@/app/components/sports/LiveScores';
+import DashboardHighlights from '@/app/components/sports/DashboardHighlights';
+import MobileJumpBar from '@/app/components/sports/MobileJumpBar';
 const PredictionHistory = lazy(() => import('@/app/components/sports/PredictionHistory'));
 const TopScorers = lazy(() => import('@/app/components/sports/TopScorers'));
 const Standings = lazy(() => import('@/app/components/sports/Standings'));
@@ -23,11 +30,47 @@ import { useMatchModal } from '@/app/components/sports/AppLayout';
  * Sport filter + search come from URL params (?sport=&q=) and the match
  * detail modal is triggered through the layout-level match modal context.
  */
+function TailFallback({ label }: { label: string }) {
+  return (
+    <div className="mx-auto max-w-7xl space-y-4 px-4 py-8 sm:px-6" aria-label={label}>
+      <div className="h-8 w-48 animate-pulse rounded bg-surface" />
+      <div className="h-32 animate-pulse rounded-xl border border-border bg-card" />
+    </div>
+  );
+}
+
 export function Dashboard() {
-  const { matches, source, loading, error } = useScoreSimulator();
+  const { matches, source, loading, error, lastUpdated } = useScoreSimulator();
   const { sport, searchQuery, setSport } = useSportFilter();
   const { onMatchClick: openMatch } = useMatchModal();
-  const onMatchClick = (match: import("../data/sportsData").LiveMatch) => openMatch(match, { demo: source === "fallback-demo" });
+
+  // Day navigator state lives in ?date=YYYYMMDD so a browsed day is
+  // shareable and survives reloads, same as the sport filter above.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawDate = searchParams.get('date');
+  const dayDate = rawDate && /^\d{8}$/.test(rawDate) ? rawDate : null;
+  const setDayDate = useCallback(
+    (next: string | null) => {
+      const params = new URLSearchParams(searchParams);
+      if (next) params.set('date', next);
+      else params.delete('date');
+      setSearchParams(params, { replace: true });
+    },
+    [searchParams, setSearchParams]
+  );
+  const day = useBoardDay(dayDate);
+
+  // Thumb-reach jump bar (E): scroll to the named section. Every target is
+  // always on the page — there is no disclosure state to open first.
+  const jumpTo = useCallback((target: string) => {
+    const el = document.getElementById(target);
+    if (!el) return;
+    if (typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, []);
+
+  const onMatchClick = (match: import("../data/sportsData").LiveMatch) => openMatch(match, { demo: dayDate ? false : source === "fallback-demo" });
   const { setFeed } = useAlerts();
 
   // Push the live feed into the app-wide alert engine (followed teams)
@@ -79,43 +122,43 @@ export function Dashboard() {
       )}
 
       <HeroSection featuredMatches={matches} onMatchClick={onMatchClick} />
+      <CoverageBar matches={matches} sport={sport} onSportChange={setSport} />
+      <SportTiles matches={matches} sport={sport} onSportChange={setSport} />
+      <SportNewsRail />
+      <StatsBar matches={matches} lastUpdated={lastUpdated} />
+      <BoardDayBar dateKey={dayDate} onSelect={setDayDate} loading={day.loading} />
+      <LiveScores
+        matches={dayDate ? day.matches : matches}
+        activeSport={sport}
+        searchQuery={searchQuery}
+        onMatchClick={onMatchClick}
+        source={dayDate ? 'espn-day' : source}
+        sourceError={dayDate ? null : error}
+      />
       <ScoreUpdates matches={matches} onMatchClick={onMatchClick} />
       <MyMatches matches={matches} onMatchClick={onMatchClick} />
-      <StatsBar />
-      <QuickLinks onSportChange={setSport} />
-      <section aria-labelledby="popular-score-pages" className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-        <div className="rounded-xl border border-border bg-card p-5 sm:p-6">
-          <p className="section-title text-xs text-accent">Popular pages</p>
-          <h2 id="popular-score-pages" className="mt-1 text-xl font-semibold text-foreground">Find a competition faster</h2>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Link to="/football-live-scores" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent">Football scores</Link>
-            <Link to="/premier-league-live-scores" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent">Premier League scores</Link>
-            <Link to="/premier-league-table" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent">Premier League table</Link>
-            <Link to="/nba-scores" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent">NBA scores</Link>
-            <Link to="/mlb-scores" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent">MLB scores</Link>
-            <Link to="/tennis-scores" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent">Tennis scores</Link>
-            <Link to="/nfl-scores" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent">NFL scores</Link>
-            <Link to="/streams" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent">Live streams</Link>
-            <Link to="/sports-news" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent">Sports news</Link>
-          </div>
-        </div>
-      </section>
-      <LiveScores matches={matches} activeSport={sport} searchQuery={searchQuery} onMatchClick={onMatchClick} source={source} sourceError={error} />
-      <Suspense
-        fallback={
-          <div className="mx-auto max-w-7xl space-y-4 px-4 py-12 sm:px-6" aria-label="Loading more sports coverage">
-            <div className="h-8 w-48 animate-pulse rounded bg-surface" />
-            <div className="h-32 animate-pulse rounded-xl border border-border bg-card" />
-            <div className="h-32 animate-pulse rounded-xl border border-border bg-card" />
-          </div>
-        }
-      >
+      <QuickLinks matches={matches} onSportChange={setSport} />
+      <DashboardHighlights />
+      {/* Anchored groups: the phone jump bar lands on these ids (plus the
+          id inside DashboardHighlights itself). */}
+      <div id="standings">
+        <Suspense fallback={<TailFallback label="Loading standings" />}>
+          <TopScorers />
+          <Standings standings={standings} />
+        </Suspense>
+      </div>
+      <div id="news">
+        <Suspense fallback={<TailFallback label="Loading news feeds" />}>
+          <TransfersFeed />
+          <NewsFeed />
+        </Suspense>
+      </div>
+      <Suspense fallback={<TailFallback label="Loading predictions" />}>
         <PredictionHistory />
-        <TopScorers />
-        <Standings standings={standings} />
-        <TransfersFeed />
-        <NewsFeed />
       </Suspense>
+      <MobileJumpBar onJump={jumpTo} />
+      {/* Thumb room so the fixed bar never sits on top of the last row. */}
+      <div className="h-14 sm:hidden" aria-hidden="true" />
     </>
   );
 }

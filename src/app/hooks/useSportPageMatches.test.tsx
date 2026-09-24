@@ -197,7 +197,8 @@ describe('useSportPageMatches', () => {
 
     const probe = await screen.findByTestId('probe');
     await waitFor(() => expect(probe.dataset.source).toBe('fallback-demo'));
-    // ESPN carries no tennis — the seeded tennis list stays put.
+    // The mocked feed carried only a soccer row, so after sport filtering
+    // ESPN has nothing for tennis — the seeded tennis list stays put.
     expect(probe.textContent).toContain('C. Alcaraz v N. Djokovic');
     expect(probe.textContent).not.toContain('Manchester City');
   });

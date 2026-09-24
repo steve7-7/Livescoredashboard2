@@ -15,7 +15,7 @@ import { setPageMeta } from '@/utils/seoMeta';
 
 type SportKey = Exclude<Sport, 'all'>;
 
-const SPORT_KEYS: SportKey[] = ['football', 'basketball', 'soccer', 'baseball', 'tennis', 'hockey'];
+const SPORT_KEYS: SportKey[] = ['football', 'basketball', 'soccer', 'baseball', 'tennis', 'hockey', 'golf', 'mma', 'motorsport'];
 
 function isSportKey(value: string | null): value is SportKey {
   return value != null && (SPORT_KEYS as string[]).includes(value.toLowerCase());
@@ -31,6 +31,9 @@ const SPORT_SCORES_LINKS: Record<SportKey, { href: string; label: string }> = {
   baseball: { href: '/mlb-scores', label: 'MLB scores' },
   tennis: { href: '/tennis-scores', label: 'Tennis scores' },
   hockey: { href: '/nhl-scores', label: 'NHL scores' },
+  golf: { href: '/golf-scores', label: 'Golf scores' },
+  mma: { href: '/mma-scores', label: 'UFC scores' },
+  motorsport: { href: '/f1-scores', label: 'F1 scores' },
 };
 
 /**

@@ -34,6 +34,9 @@ const LANDING_FILTERS: Record<string, LandingFilter> = {
   mlbScores: { sport: 'baseball', newsTitle: 'MLB News' },
   tennisScores: { sport: 'tennis', newsTitle: 'Tennis News' },
   nhlScores: { sport: 'hockey', newsTitle: 'NHL News' },
+  golfScores: { sport: 'golf', newsTitle: 'Golf News' },
+  mmaScores: { sport: 'mma', newsTitle: 'MMA News' },
+  f1Scores: { sport: 'motorsport', newsTitle: 'Racing News' },
   nflScores: { sport: 'football', leagueTest: isNfl, newsTitle: 'NFL News' },
 };
 

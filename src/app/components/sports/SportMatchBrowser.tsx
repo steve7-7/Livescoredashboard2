@@ -35,6 +35,9 @@ const SPORT_LABELS: Record<Exclude<Sport, 'all'>, string> = {
   baseball: 'Baseball',
   tennis: 'Tennis',
   hockey: 'Hockey',
+  golf: 'Golf',
+  mma: 'MMA',
+  motorsport: 'Formula 1',
 };
 
 function statusLabel(status: MatchStatus): string {
@@ -182,6 +185,7 @@ function TeamsCell({ match, showLeague }: { match: LiveMatch; showLeague?: boole
       color: match.homeColor,
       score: match.homeScore,
       won: showScore && match.homeScore > match.awayScore,
+      record: match.homeRecord,
     },
     {
       name: match.awayTeam,
@@ -190,6 +194,7 @@ function TeamsCell({ match, showLeague }: { match: LiveMatch; showLeague?: boole
       color: match.awayColor,
       score: match.awayScore,
       won: showScore && match.awayScore > match.homeScore,
+      record: match.awayRecord,
     },
   ];
   return (
@@ -213,6 +218,13 @@ function TeamsCell({ match, showLeague }: { match: LiveMatch; showLeague?: boole
           <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
             {row.name}
           </span>
+          {/* MMA fighter pro records ride next to the name when the feed
+              ships them; every other sport leaves this unset. */}
+          {row.record && (
+            <span className="shrink-0 text-[10px] tabular-nums text-text-tertiary">
+              {row.record}
+            </span>
+          )}
           <span
             className={`shrink-0 text-base font-bold tabular-nums ${
               !showScore ? 'text-text-tertiary' : row.won ? 'text-foreground' : 'text-text-secondary'
@@ -222,6 +234,11 @@ function TeamsCell({ match, showLeague }: { match: LiveMatch; showLeague?: boole
           </span>
         </span>
       ))}
+      {match.note && (
+        <span className="text-[10px] font-semibold uppercase tracking-wide text-text-tertiary">
+          {match.note}
+        </span>
+      )}
     </span>
   );
 }

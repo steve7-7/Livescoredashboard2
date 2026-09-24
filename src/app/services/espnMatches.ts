@@ -10,13 +10,22 @@
 // sits FIRST in the ScoreSimulator/useMatches chains and the edge feeds are
 // the backup, not the other way round.
 //
-// Coverage: 95 soccer competitions — domestic leagues, national cups,
-// continental tournaments and FIFA/UEFA/CAF/CONCACAF/CONMEBOL/AFC events —
-// plus the NFL, NCAA football, NBA, WNBA, NCAA basketball, MLB and NHL (102
-// scoreboards). ESPN's
-// public site API has no tennis scoreboard, so tennis views keep flowing
-// through the legacy chain (the hooks skip ESPN when the active filter is
-// tennis-only).
+// Coverage: 169 soccer competitions — domestic leagues, national cups,
+// continental tournaments, UEFA/FIFA qualifying rounds, youth & Olympic
+// slates, women's leagues/cups and growth-market boards — plus the NFL,
+// NCAA football, NBA, WNBA, NCAA basketball, MLB, the NHL with its two NCAA
+// hockey boards, the ATP/WTA tours, PGA/LPGA golf, UFC and Formula 1
+// (184 scoreboards). Slugs come from
+// the live core league registry
+// crossed with the Public-ESPN-API docs, so the odd dormant slug may
+// answer 404 — that is absorbed by the per-league failure handling below.
+// Tennis is the odd shape on the wire: an event is a whole tournament whose
+// daily matches nest under groupings[].competitions[] and whose competitors
+// are athletes, not teams — competitionsOf flattens the matches and readSide
+// resolves the athlete side, so every board normalizes into the same rows.
+// Golf/MMA/F1 are flatter variants of the same trick: one event, several
+// direct competitions[] (sessions, fights, rounds) flattened by
+// competitionsOf into one row each.
 //
 // `fetchEspnMatches` serves the live-scores feed (live + imminent + recent).
 // `fetchEspnUpcomingMatches` serves the Upcoming Fixtures section: it replays
@@ -155,6 +164,105 @@ export const ESPN_MATCH_LEAGUES: EspnMatchLeague[] = [
   { slug: 'soccer/afc.asian.cup', sport: 'soccer', label: 'AFC Asian Cup' },
   { slug: 'soccer/usa.usl.1', sport: 'soccer', label: 'USL Championship' },
 
+  // ── UEFA qualifying rounds, youth & women's tournaments ─────────────────
+  // The qualifying slugs fill the Jul/Aug gap when the main UCL/UEL/UECL
+  // boards are empty but hundreds of first-round ties are being played.
+  { slug: 'soccer/uefa.champions_qual', sport: 'soccer', label: 'UEFA Champions League Qualifying' },
+  { slug: 'soccer/uefa.europa_qual', sport: 'soccer', label: 'UEFA Europa League Qualifying' },
+  { slug: 'soccer/uefa.europa.conf_qual', sport: 'soccer', label: 'UEFA Conference League Qualifying' },
+  { slug: 'soccer/uefa.euroq', sport: 'soccer', label: 'Euro Qualifying' },
+  { slug: 'soccer/uefa.weuro', sport: 'soccer', label: "UEFA Women's European Championship" },
+  { slug: 'soccer/uefa.w.nations', sport: 'soccer', label: "UEFA Women's Nations League" },
+  { slug: 'soccer/uefa.euro_u21', sport: 'soccer', label: 'UEFA European Under-21 Championship' },
+  { slug: 'soccer/uefa.euro_u21_qual', sport: 'soccer', label: 'UEFA European Under-21 Championship Qualifying' },
+  { slug: 'soccer/uefa.euro.u19', sport: 'soccer', label: 'UEFA European Under-19 Championship' },
+
+  // ── FIFA global: age-group, Olympic, intercontinental & women's ──────────
+  { slug: 'soccer/fifa.world.u20', sport: 'soccer', label: 'FIFA U-20 World Cup' },
+  { slug: 'soccer/fifa.world.u17', sport: 'soccer', label: 'FIFA U-17 World Cup' },
+  { slug: 'soccer/fifa.wworld.u17', sport: 'soccer', label: "FIFA U-17 Women's World Cup" },
+  { slug: 'soccer/fifa.olympics', sport: 'soccer', label: "Men's Olympic Football Tournament" },
+  { slug: 'soccer/fifa.w.olympics', sport: 'soccer', label: "Women's Olympic Football Tournament" },
+  { slug: 'soccer/fifa.intercontinental_cup', sport: 'soccer', label: 'FIFA Intercontinental Cup' },
+  { slug: 'soccer/fifa.w.champions_cup', sport: 'soccer', label: "FIFA Women's Champions Cup" },
+  { slug: 'soccer/fifa.shebelieves', sport: 'soccer', label: 'SheBelieves Cup' },
+  { slug: 'soccer/fifa.friendly.w', sport: 'soccer', label: "Women's International Friendly" },
+  { slug: 'soccer/fifa.friendly_u21', sport: 'soccer', label: 'Under-21 International Friendly' },
+  { slug: 'soccer/fifa.u20.friendly', sport: 'soccer', label: 'International U20 Friendly' },
+  // Confederation-specific World Cup qualifying boards — the generic
+  // fifa.worldq aggregate misses rows in some windows, so each zone is
+  // polled separately.
+  { slug: 'soccer/fifa.worldq.uefa', sport: 'soccer', label: 'WC Qualifying UEFA' },
+  { slug: 'soccer/fifa.worldq.caf', sport: 'soccer', label: 'WC Qualifying CAF' },
+  { slug: 'soccer/fifa.worldq.afc', sport: 'soccer', label: 'WC Qualifying AFC' },
+  { slug: 'soccer/fifa.worldq.concacaf', sport: 'soccer', label: 'WC Qualifying Concacaf' },
+  { slug: 'soccer/fifa.worldq.conmebol', sport: 'soccer', label: 'WC Qualifying CONMEBOL' },
+  { slug: 'soccer/fifa.worldq.ofc', sport: 'soccer', label: 'WC Qualifying OFC' },
+  { slug: 'soccer/fifa.wwcq.ply', sport: 'soccer', label: "Women's WC Qualifying Playoff" },
+  { slug: 'soccer/fifa.wworldq.uefa', sport: 'soccer', label: "Women's WC Qualifying UEFA" },
+
+  // ── England: EFL & women's cups ───────────────────────────────────────────
+  { slug: 'soccer/eng.trophy', sport: 'soccer', label: 'EFL Trophy' },
+  { slug: 'soccer/eng.asia_trophy', sport: 'soccer', label: 'Premier League Asia Trophy' },
+  { slug: 'soccer/eng.w.fa', sport: 'soccer', label: "Women's FA Cup" },
+  { slug: 'soccer/eng.w.charity', sport: 'soccer', label: "Women's FA Community Shield" },
+
+  // ── Iberia & France: women's leagues & trophies ──────────────────────────
+  { slug: 'soccer/esp.w.1', sport: 'soccer', label: 'Liga F' },
+  { slug: 'soccer/esp.copa_de_la_reina', sport: 'soccer', label: 'Copa de la Reina' },
+  { slug: 'soccer/esp.joan_gamper', sport: 'soccer', label: 'Trofeo Joan Gamper' },
+  { slug: 'soccer/fra.w.1', sport: 'soccer', label: 'French Première Ligue' },
+
+  // ── Netherlands & Scotland: lower tiers & domestic cups ──────────────────
+  { slug: 'soccer/ned.3', sport: 'soccer', label: 'Dutch Tweede Divisie' },
+  { slug: 'soccer/ned.supercup', sport: 'soccer', label: 'Johan Cruyff Schaal' },
+  { slug: 'soccer/ned.w.1', sport: 'soccer', label: 'Dutch Vrouwen Eredivisie' },
+  { slug: 'soccer/ned.w.knvb_cup', sport: 'soccer', label: "Dutch Women's KNVB Beker" },
+  { slug: 'soccer/sco.2', sport: 'soccer', label: 'Scottish Championship' },
+  { slug: 'soccer/sco.3', sport: 'soccer', label: 'Scottish League One' },
+  { slug: 'soccer/sco.4', sport: 'soccer', label: 'Scottish League Two' },
+  { slug: 'soccer/sco.tennents', sport: 'soccer', label: 'Scottish Cup' },
+  { slug: 'soccer/sco.cis', sport: 'soccer', label: 'Scottish League Cup' },
+  { slug: 'soccer/sco.challenge', sport: 'soccer', label: 'Scottish League Challenge Cup' },
+
+  // ── CONMEBOL & CONCACAF depth ─────────────────────────────────────────────
+  { slug: 'soccer/conmebol.recopa', sport: 'soccer', label: 'CONMEBOL Recopa' },
+  { slug: 'soccer/conmebol.america_qual', sport: 'soccer', label: 'Copa América Qualifying' },
+  { slug: 'soccer/conmebol.america.femenina', sport: 'soccer', label: 'Copa América Femenina' },
+  { slug: 'soccer/global.finalissima', sport: 'soccer', label: 'Finalissima' },
+  { slug: 'soccer/concacaf.nations.league', sport: 'soccer', label: 'CONCACAF Nations League' },
+  { slug: 'soccer/concacaf.w.gold', sport: 'soccer', label: 'CONCACAF W Gold Cup' },
+  { slug: 'soccer/concacaf.w.champions_cup', sport: 'soccer', label: 'CONCACAF W Champions Cup' },
+  { slug: 'soccer/campeones.cup', sport: 'soccer', label: 'Campeones Cup' },
+  { slug: 'soccer/mex.campeon', sport: 'soccer', label: 'Campeón de Campeones' },
+
+  // ── USA & Canada: lower tiers, college, women's cups ──────────────────────
+  { slug: 'soccer/usa.usl.l1', sport: 'soccer', label: 'USL League One' },
+  { slug: 'soccer/usa.w.usl.1', sport: 'soccer', label: 'USL Super League' },
+  { slug: 'soccer/usa.ncaa.m.1', sport: 'soccer', label: "NCAA Men's Soccer" },
+  { slug: 'soccer/usa.ncaa.w.1', sport: 'soccer', label: "NCAA Women's Soccer" },
+  { slug: 'soccer/usa.nwsl.cup', sport: 'soccer', label: 'NWSL Challenge Cup' },
+  { slug: 'soccer/usa.nwsl.summer.cup', sport: 'soccer', label: 'NWSL Summer Cup' },
+  { slug: 'soccer/can.w.nsl', sport: 'soccer', label: 'Northern Super League (Canada)' },
+
+  // ── Growth markets & Africa ───────────────────────────────────────────────
+  { slug: 'soccer/swe.1', sport: 'soccer', label: 'Swedish Allsvenskan' },
+  { slug: 'soccer/nga.1', sport: 'soccer', label: 'Nigerian Professional League' },
+  { slug: 'soccer/gha.1', sport: 'soccer', label: 'Ghanaian Premier League' },
+  { slug: 'soccer/idn.1', sport: 'soccer', label: 'Indonesian Super League' },
+  { slug: 'soccer/aus.w.1', sport: 'soccer', label: 'A-League Women' },
+  { slug: 'soccer/caf.nations_qual', sport: 'soccer', label: 'Africa Cup of Nations Qualifying' },
+
+  // ── German promotion/relegation playoffs & misc friendly slates ──────────
+  // The playoff slugs only light up in May; the friendly slugs sit empty
+  // outside pre-season, like every other dormant board on this list.
+  { slug: 'soccer/ger.playoff.relegation', sport: 'soccer', label: 'Bundesliga Relegation' },
+  { slug: 'soccer/ger.2.promotion.relegation', sport: 'soccer', label: '2. Bundesliga Relegation' },
+  { slug: 'soccer/nonfifa', sport: 'soccer', label: 'Non-FIFA Friendly' },
+  { slug: 'soccer/friendly.emirates_cup', sport: 'soccer', label: 'Emirates Cup' },
+  { slug: 'soccer/global.champs_cup', sport: 'soccer', label: 'International Champions Cup' },
+  { slug: 'soccer/generic.ussf', sport: 'soccer', label: 'U.S. Soccer Games' },
+
   { slug: 'basketball/nba', sport: 'basketball', label: 'NBA' },
   { slug: 'basketball/wnba', sport: 'basketball', label: 'WNBA' },
   // Off-season until Nov 2026: contributes no rows until tip-off, then
@@ -164,6 +272,35 @@ export const ESPN_MATCH_LEAGUES: EspnMatchLeague[] = [
   { slug: 'football/college-football', sport: 'football', label: 'College Football' },
   { slug: 'baseball/mlb', sport: 'baseball', label: 'MLB' },
   { slug: 'hockey/nhl', sport: 'hockey', label: 'NHL' },
+
+  // ── NCAA ice hockey — same site-api shape as the NHL (periods/clock).
+  //    Boards probed live 2026-09-24; the women's season already plays in
+  //    September, the men's opens in October, so the off-season stretch
+  //    simply answers empty until then. AHL/KHL/SHL/ECHL are dead slugs on
+  //    this API (400) and stay out.
+  { slug: 'hockey/mens-college-hockey', sport: 'hockey', label: "NCAA Men's Hockey" },
+  { slug: 'hockey/womens-college-hockey', sport: 'hockey', label: "NCAA Women's Hockey" },
+
+  // ── Tennis — tournament-shaped events (matches nested under
+  //    groupings[].competitions[]) flattened by competitionsOf, athlete
+  //    competitors handled by readSide. ATP/WTA boards carry a full day of
+  //    matches at once; off-season boards answer empty.
+  { slug: 'tennis/atp', sport: 'tennis', label: 'ATP' },
+  { slug: 'tennis/wta', sport: 'tennis', label: 'WTA' },
+
+  // ── Golf, MMA and F1 — one event, many competitions. A golf event is a
+  //    tournament (team sessions like the Presidents Cup carry scored team
+  //    competitors; individual rounds often answer without competitors and
+  //    surface as "tournament · Leaderboard" rows), a UFC event is a whole
+  //    card of athlete-vs-athlete fights scored by winner flags, and an F1
+  //    event is a race weekend whose competitions are the sessions. All
+  //    three are flattened by competitionsOf; see the converter comments.
+  //    Boards probed live 2026-09-24; list-calendar, so off-season days
+  //    answer empty.
+  { slug: 'golf/pga', sport: 'golf', label: 'PGA Tour' },
+  { slug: 'golf/lpga', sport: 'golf', label: 'LPGA Tour' },
+  { slug: 'mma/ufc', sport: 'mma', label: 'UFC' },
+  { slug: 'racing/f1', sport: 'motorsport', label: 'Formula 1' },
 ];
 
 const ESPN_BASE = 'https://site.api.espn.com/apis/site/v2/sports';
@@ -223,21 +360,180 @@ interface SideInfo {
   score: number;
   color: string;
   logo?: string;
+  /** First record summary the competitor carries, e.g. an MMA fighter's
+   *  pro record "15-7-0". Undefined for team competitors. */
+  record?: string;
 }
 
 function readSide(raw: Record<string, unknown>, fallbackName: string): SideInfo {
-  const team = isRecord(raw.team) ? raw.team : {};
+  // Team competitors carry a `team` object; individual-sport competitors
+  // (tennis athletes on ATP/WTA boards) carry an `athlete` instead — name
+  // from the athlete, last name abbreviated, and the country flag as badge.
+  const team = isRecord(raw.team) ? raw.team : null;
+  const athlete = team ? null : isRecord(raw.athlete) ? raw.athlete : null;
   const name =
-    asText(team.displayName ?? team.shortDisplayName ?? team.name) || fallbackName;
+    asText(
+      team?.displayName ??
+        team?.shortDisplayName ??
+        team?.name ??
+        athlete?.displayName ??
+        athlete?.shortName,
+    ) || fallbackName;
   const parsed = parseInt(asText(raw.score ?? '0'), 10);
-  const colorValue = asText(team.color);
+  const colorValue = asText(team?.color);
+  const lastName = asText(athlete?.fullName).trim().split(/\s+/).pop() ?? '';
+  const flag = athlete && isRecord(athlete.flag) ? asText(athlete.flag.href) : '';
+  // MMA competitors (and some individual sports) carry `records[]` —
+  // [{ type: {name:'PRO'}, summary: '15-7-0' }]. Take the first summary.
+  const recordSummary = asArray(raw.records)
+    .map((r) => (isRecord(r) ? asText(r.summary) : ''))
+    .find((s) => s.length > 0);
   return {
     name,
-    abbr: asText(team.abbreviation) || name.slice(0, 3).toUpperCase(),
+    abbr:
+      asText(team?.abbreviation) ||
+      (lastName || name).slice(0, 3).toUpperCase() ||
+      'N/A',
     score: Number.isFinite(parsed) ? parsed : 0,
     color: colorValue ? `#${colorValue}` : '#64748B',
-    logo: teamLogoOf(team),
+    logo: team ? teamLogoOf(team) : flag || undefined,
+    record: recordSummary || undefined,
   };
+}
+
+interface CompetitionView {
+  /** The competition (single match) object the row is built from. */
+  comp: Record<string, unknown>;
+  /**
+   * ESPN event id for MatchCentre summary lookups. Team sports use the
+   * event itself; matches nested inside a tournament event pass null so the
+   * summary panel skips a tournament-level payload that would mix fixtures.
+   */
+  espnEventId: string | null;
+  /** Identity seed — tournament event id or `eventId:competitionId`. */
+  rowKey: string;
+}
+
+/**
+ * Competition (match) views of a scoreboard event. Team sports answer with a
+ * flat `competitions[]` and only the first entry is rendered. Tennis events
+ * are whole tournaments: each day's matches nest under
+ * `groupings[].competitions[]`, so every one becomes its own row. Golf, MMA
+ * and F1 keep their many competitions on the event directly (fights,
+ * sessions, rounds) — for those every entry becomes a row too, still labelled
+ * with the parent event id so MatchCentre can pull the card/weekend summary.
+ */
+function competitionsOf(
+  rawEvent: Record<string, unknown>,
+  sport: Exclude<Sport, 'all'>,
+): CompetitionView[] {
+  const eventId = rawEvent.id != null ? String(rawEvent.id) : '';
+  const direct = asArray(rawEvent.competitions).filter(isRecord);
+  if (eventId && direct.length > 0) {
+    if (sport === 'golf' || sport === 'mma' || sport === 'motorsport') {
+      return direct.map((comp, i) => {
+        const compId = comp.id != null ? String(comp.id) : String(i);
+        return { comp, espnEventId: eventId, rowKey: `${eventId}:${compId}` };
+      });
+    }
+    return [{ comp: direct[0], espnEventId: eventId, rowKey: eventId }];
+  }
+  const out: CompetitionView[] = [];
+  for (const grouping of asArray(rawEvent.groupings)) {
+    if (!isRecord(grouping)) continue;
+    for (const comp of asArray(grouping.competitions)) {
+      if (!isRecord(comp)) continue;
+      const compId = comp.id != null ? String(comp.id) : '';
+      if (!compId) continue;
+      out.push({ comp, espnEventId: null, rowKey: `${eventId}:${compId}` });
+    }
+  }
+  return out;
+}
+
+/**
+ * Both sides of a row from one competition. Match-shaped competitions carry
+ * two team/athlete competitors, handled by readSide. Session-shaped ones —
+ * an F1 running segment, a golf round the board lists without embedded
+ * matchups — carry none: the event name becomes the "home" side and the
+ * session or round label plays the "away" role, so the row still reads as
+ * "Bahrain Grand Prix · Qualifying". Returns null only when neither shape
+ * applies (team boards with malformed payloads).
+ */
+function resolveSides(
+  compRaw: Record<string, unknown>,
+  rawEvent: Record<string, unknown>,
+  league: EspnMatchLeague,
+): { home: SideInfo; away: SideInfo } | null {
+  const competitors = asArray(compRaw.competitors).filter(isRecord);
+  const homeRaw =
+    competitors.find((c) => c.homeAway === 'home') ?? competitors[0];
+  const awayRaw =
+    competitors.find((c) => c.homeAway === 'away') ?? competitors[1];
+  if (homeRaw && awayRaw) {
+    const home = readSide(homeRaw, 'Home');
+    const away = readSide(awayRaw, 'Away');
+    if (league.sport === 'mma') {
+      // Fights end with a winner flag, never a running score: render the
+      // verdict as 1–0 (both 0 for the rare no-winner draw).
+      home.score = homeRaw.winner === true ? 1 : 0;
+      away.score = awayRaw.winner === true ? 1 : 0;
+    }
+    return { home, away };
+  }
+  if (league.sport === 'golf' || league.sport === 'motorsport') {
+    const name =
+      asText(rawEvent.name) ||
+      asText(rawEvent.shortName) ||
+      league.label;
+    const typeRec = isRecord(compRaw.type) ? compRaw.type : {};
+    const phase =
+      asText(typeRec.abbreviation) ||
+      asText(typeRec.description) ||
+      (league.sport === 'golf' ? 'Leaderboard' : 'Session');
+    return {
+      home: {
+        name,
+        abbr: name.slice(0, 3).toUpperCase() || 'N/A',
+        score: 0,
+        color: '#64748B',
+      },
+      away: {
+        name: phase,
+        abbr: phase.slice(0, 4).toUpperCase(),
+        score: 0,
+        color: '#94A3B8',
+      },
+    };
+  }
+  return null;
+}
+
+/**
+ * One-line context the sport's scoreboard carries alongside the matchup:
+ * the weight class on an MMA bout (its competition `type`), the rights-holder
+ * list on an F1 session (`broadcasts[]`). Undefined when there is nothing
+ * worth surfacing — most team sports.
+ */
+function competitionNote(
+  sport: EspnMatchLeague['sport'],
+  compRaw: Record<string, unknown>,
+): string | undefined {
+  if (sport === 'mma') {
+    const typeRec = isRecord(compRaw.type) ? compRaw.type : {};
+    return asText(typeRec.abbreviation) || asText(typeRec.description) || undefined;
+  }
+  if (sport === 'motorsport') {
+    const names: string[] = [];
+    for (const b of asArray(compRaw.broadcasts)) {
+      if (!isRecord(b)) continue;
+      const name =
+        (Array.isArray(b.names) ? asText(b.names[0]) : '') || asText(b.text);
+      if (name && !names.includes(name)) names.push(name);
+    }
+    return names.length > 0 ? names.join(' · ') : undefined;
+  }
+  return undefined;
 }
 
 /**
@@ -251,22 +547,40 @@ export function espnEventToLiveMatch(
   leagueName?: string,
   leagueLogo?: string,
 ): LiveMatch | null {
-  if (!isRecord(rawEvent)) return null;
-  const eventId = rawEvent.id != null ? String(rawEvent.id) : '';
-  if (!eventId) return null;
+  return espnEventToLiveMatches(rawEvent, league, leagueName, leagueLogo)[0] ?? null;
+}
 
-  const compRaw = asArray(rawEvent.competitions)[0];
-  if (!isRecord(compRaw)) return null;
+/**
+ * All LiveMatches an event yields: one for team sports, one per daily match
+ * for tournament-shaped events (see competitionsOf).
+ */
+export function espnEventToLiveMatches(
+  rawEvent: unknown,
+  league: EspnMatchLeague,
+  leagueName?: string,
+  leagueLogo?: string,
+): LiveMatch[] {
+  if (!isRecord(rawEvent)) return [];
+  const out: LiveMatch[] = [];
+  for (const view of competitionsOf(rawEvent, league.sport)) {
+    const match = buildLiveMatch(rawEvent, view, league, leagueName, leagueLogo);
+    if (match) out.push(match);
+  }
+  return out;
+}
 
-  const competitors = asArray(compRaw.competitors).filter(isRecord);
-  const homeRaw =
-    competitors.find((c) => c.homeAway === 'home') ?? competitors[0];
-  const awayRaw =
-    competitors.find((c) => c.homeAway === 'away') ?? competitors[1];
-  if (!homeRaw || !awayRaw) return null;
+function buildLiveMatch(
+  rawEvent: Record<string, unknown>,
+  view: CompetitionView,
+  league: EspnMatchLeague,
+  leagueName?: string,
+  leagueLogo?: string,
+): LiveMatch | null {
+  const compRaw = view.comp;
 
-  const home = readSide(homeRaw, 'Home');
-  const away = readSide(awayRaw, 'Away');
+  const sides = resolveSides(compRaw, rawEvent, league);
+  if (!sides) return null;
+  const { home, away } = sides;
 
   const statusRec = isRecord(compRaw.status) ? compRaw.status : {};
   const typeRec = isRecord(statusRec.type) ? statusRec.type : {};
@@ -285,7 +599,10 @@ export function espnEventToLiveMatch(
     status = 'halftime';
   }
 
-  const kickoffAt = typeof rawEvent.date === 'string' ? rawEvent.date : undefined;
+  const kickoffAt =
+    asText(compRaw.date) ||
+    (typeof rawEvent.date === 'string' ? rawEvent.date : undefined) ||
+    undefined;
 
   let time: string;
   let minute: string | undefined;
@@ -310,15 +627,26 @@ export function espnEventToLiveMatch(
       period != null && displayClock
         ? `P${period} ${displayClock}`
         : shortDetail || displayClock || detail || '';
+  } else if (league.sport === 'mma') {
+    // Fights run by round with a countdown clock ("R3 1:57"); ESPN's own
+    // shortDetail ("Round 3 of 5") covers rows missing either part.
+    time =
+      period != null && displayClock
+        ? `R${period} ${displayClock}`
+        : shortDetail || displayClock || detail || '';
+  } else if (league.sport === 'tennis') {
+    // In-progress tennis rows carry no clock — surface the current set
+    // ("Set 2"); finals show FT and scheduled rows their kickoff time above.
+    time = period != null && period > 0 ? `Set ${period}` : shortDetail || displayClock || '';
   } else {
     // Baseball: ESPN puts "Top 7th" / "Final/10" style labels in shortDetail.
     time = shortDetail || displayClock || detail || '';
   }
 
-  const numericId = Number(eventId);
+  const numericId = Number(view.rowKey);
 
   return {
-    id: Number.isFinite(numericId) ? numericId : hashId(eventId),
+    id: Number.isFinite(numericId) ? numericId : hashId(view.rowKey),
     sport: league.sport,
     league: leagueName || league.label,
     homeTeam: home.name,
@@ -336,8 +664,11 @@ export function espnEventToLiveMatch(
     homeLogo: home.logo,
     awayLogo: away.logo,
     leagueLogo,
-    espnEventId: eventId,
+    espnEventId: view.espnEventId ?? undefined,
     espnLeagueSlug: league.slug,
+    note: competitionNote(league.sport, compRaw),
+    homeRecord: home.record,
+    awayRecord: away.record,
   };
 }
 
@@ -375,39 +706,70 @@ export function espnEventToUpcomingMatch(
   leagueName?: string,
   leagueLogo?: string,
 ): UpcomingMatch | null {
-  if (!isRecord(rawEvent)) return null;
-  const eventId = rawEvent.id != null ? String(rawEvent.id) : '';
-  if (!eventId) return null;
+  return espnEventToUpcomingMatches(rawEvent, league, leagueName, leagueLogo)[0] ?? null;
+}
 
-  const compRaw = asArray(rawEvent.competitions)[0];
-  if (!isRecord(compRaw)) return null;
+/** All scheduled fixtures an event yields (one per match for tournaments). */
+export function espnEventToUpcomingMatches(
+  rawEvent: unknown,
+  league: EspnMatchLeague,
+  leagueName?: string,
+  leagueLogo?: string,
+): UpcomingMatch[] {
+  return espnUpcomingFixtureViews(rawEvent, league, leagueName, leagueLogo).map(
+    (v) => v.fixture,
+  );
+}
+
+/** @internal Fixtures plus their kickoff sort key (cross-day ordering). */
+export function espnUpcomingFixtureViews(
+  rawEvent: unknown,
+  league: EspnMatchLeague,
+  leagueName?: string,
+  leagueLogo?: string,
+): Array<{ fixture: UpcomingMatch; kickoffMs: number }> {
+  if (!isRecord(rawEvent)) return [];
+  const out: Array<{ fixture: UpcomingMatch; kickoffMs: number }> = [];
+  for (const view of competitionsOf(rawEvent, league.sport)) {
+    const item = buildUpcomingMatch(rawEvent, view, league, leagueName, leagueLogo);
+    if (item) out.push(item);
+  }
+  return out;
+}
+
+function buildUpcomingMatch(
+  rawEvent: Record<string, unknown>,
+  view: CompetitionView,
+  league: EspnMatchLeague,
+  leagueName?: string,
+  leagueLogo?: string,
+): { fixture: UpcomingMatch; kickoffMs: number } | null {
+  const compRaw = view.comp;
 
   const statusRec = isRecord(compRaw.status) ? compRaw.status : {};
   const typeRec = isRecord(statusRec.type) ? statusRec.type : {};
   if (asText(typeRec.state) !== 'pre') return null;
 
-  const kickoffAt = typeof rawEvent.date === 'string' ? rawEvent.date : undefined;
+  // Tournament events span a whole week; the per-match date is authoritative.
+  const kickoffAt =
+    asText(compRaw.date) ||
+    (typeof rawEvent.date === 'string' ? rawEvent.date : undefined) ||
+    undefined;
   if (!kickoffAt || Number.isNaN(new Date(kickoffAt).getTime())) return null;
 
-  const competitors = asArray(compRaw.competitors).filter(isRecord);
-  const homeRaw =
-    competitors.find((c) => c.homeAway === 'home') ?? competitors[0];
-  const awayRaw =
-    competitors.find((c) => c.homeAway === 'away') ?? competitors[1];
-  if (!homeRaw || !awayRaw) return null;
-
-  const home = readSide(homeRaw, 'Home');
-  const away = readSide(awayRaw, 'Away');
+  const sides = resolveSides(compRaw, rawEvent, league);
+  if (!sides) return null;
+  const { home, away } = sides;
 
   const venueRec = isRecord(compRaw.venue) ? compRaw.venue : {};
   const venue = asText(venueRec.fullName) || undefined;
 
   const date = formatFixtureDate(kickoffAt);
   const time = formatKickoffTime(kickoffAt) ?? '';
-  const numericId = Number(eventId);
+  const numericId = Number(view.rowKey);
 
-  return {
-    id: Number.isFinite(numericId) ? numericId : hashId(eventId),
+  const fixture: UpcomingMatch = {
+    id: Number.isFinite(numericId) ? numericId : hashId(view.rowKey),
     sport: league.sport,
     league: leagueName || league.label,
     homeTeam: home.name,
@@ -423,9 +785,13 @@ export function espnEventToUpcomingMatch(
     leagueLogo,
     homeColor: home.color,
     awayColor: away.color,
-    espnEventId: eventId,
+    espnEventId: view.espnEventId ?? undefined,
     espnLeagueSlug: league.slug,
+    note: competitionNote(league.sport, compRaw),
+    homeRecord: home.record,
+    awayRecord: away.record,
   };
+  return { fixture, kickoffMs: new Date(kickoffAt).getTime() };
 }
 
 interface ScoreboardPayload {
@@ -473,9 +839,9 @@ async function fetchLeague(
 ): Promise<LiveMatch[]> {
   const sb = await fetchScoreboard(league, dates, signal);
   if (!sb) return [];
-  return sb.events
-    .map((ev) => espnEventToLiveMatch(ev, league, sb.leagueName, sb.leagueLogo))
-    .filter((m): m is LiveMatch => m !== null);
+  return sb.events.flatMap((ev) =>
+    espnEventToLiveMatches(ev, league, sb.leagueName, sb.leagueLogo),
+  );
 }
 
 /** Fetch + normalize one league-day's scoreboard into upcoming fixtures. */
@@ -486,17 +852,11 @@ async function fetchLeagueUpcoming(
 ): Promise<Array<{ fixture: UpcomingMatch; kickoffMs: number }>> {
   const sb = await fetchScoreboard(league, dates, signal);
   if (!sb) return [];
-  const out: Array<{ fixture: UpcomingMatch; kickoffMs: number }> = [];
-  for (const ev of sb.events) {
-    const fixture = espnEventToUpcomingMatch(ev, league, sb.leagueName, sb.leagueLogo);
-    if (!fixture) continue;
-    // The converter already validated the kickoff; this re-read only feeds
-    // the cross-day sort below.
-    const kickoffMs =
-      isRecord(ev) && typeof ev.date === 'string' ? new Date(ev.date).getTime() : NaN;
-    out.push({ fixture, kickoffMs: Number.isNaN(kickoffMs) ? 0 : kickoffMs });
-  }
-  return out;
+  // kickoffMs comes from the converter (the per-match date) so tournament
+  // events sort by their actual match time, not the tournament start.
+  return sb.events.flatMap((ev) =>
+    espnUpcomingFixtureViews(ev, league, sb.leagueName, sb.leagueLogo),
+  );
 }
 
 export interface FetchEspnMatchesOptions {
@@ -592,19 +952,24 @@ export async function fetchEspnMatches(
     const finalsFloorMs =
       Date.now() - (opts.finalsHorizonDays ?? FINALS_HORIZON_DAYS) * 86_400_000;
     for (const m of perLeague.flat()) {
-      const dedupeKey = `${m.espnLeagueSlug}:${m.espnEventId}`;
+      // Tournament-derived rows (tennis matches) carry no per-match ESPN
+      // event id; they dedupe on their own row id instead. Card/weekend rows
+      // (MMA fights, F1 sessions) share the parent event id, so the row id
+      // joins the key for those too.
+      const dedupeKey = `${m.espnLeagueSlug}:${m.espnEventId ?? ''}#${m.id}`;
       if (seen.has(dedupeKey)) continue;
       seen.add(dedupeKey);
       // Off-season/list-calendar slates answer with fixtures weeks out — those
       // belong to Upcoming Fixtures, not Live Scores. Matches without a
-      // kickoff can't be judged, so they are kept.
-      if (m.status === 'scheduled' && m.kickoffAt) {
+      // kickoff can't be judged, so they are kept. An explicit day request
+      // (the day navigator) skips both windows — the date itself is the query.
+      if (!opts.dates && m.status === 'scheduled' && m.kickoffAt) {
         const kickoffMs = new Date(m.kickoffAt).getTime();
         if (!Number.isNaN(kickoffMs) && kickoffMs > horizonMs) continue;
       }
       // Stale pinned finals (abandoned-coverage slates) are dropped; the rest
       // of the feed is unaffected. Kickoff-less finals are kept.
-      if (m.status === 'final' && m.kickoffAt) {
+      if (!opts.dates && m.status === 'final' && m.kickoffAt) {
         const kickoffMs = new Date(m.kickoffAt).getTime();
         if (!Number.isNaN(kickoffMs) && kickoffMs < finalsFloorMs) continue;
       }
@@ -671,8 +1036,10 @@ function localYyyyMmDd(offsetDays: number): string {
  * first. Never throws — resolves an empty fixture list when ESPN is
  * unreachable so the caller's fallback chain proceeds.
  *
- * Request budget: leagues × daysAhead per refresh (24 × 3 = 72 by default),
- * absorbed by the 10-minute cache — roughly 7 requests/minute amortized.
+ * Request budget: leagues × daysAhead per refresh (184 × 3 = 552 by
+ * default), absorbed by the 10-minute cache — roughly 1 request/second
+ * amortized, and each scoreboard call with an explicit `dates` answers
+ * tiny (single-day event list) so the wall-clock cost stays low.
  */
 export async function fetchEspnUpcomingMatches(
   opts: FetchEspnUpcomingOptions = {},
@@ -714,7 +1081,8 @@ export async function fetchEspnUpcomingMatches(
     const seen = new Set<string>();
     const scored: Array<{ fixture: UpcomingMatch; kickoffMs: number }> = [];
     for (const { fixture, kickoffMs } of perDayLeague.flat()) {
-      const dedupeKey = `${fixture.espnLeagueSlug}:${fixture.espnEventId}`;
+      // Row id in every key: flattened card/weekend rows share one event id.
+      const dedupeKey = `${fixture.espnLeagueSlug}:${fixture.espnEventId ?? ''}#${fixture.id}`;
       if (seen.has(dedupeKey)) continue;
       seen.add(dedupeKey);
       scored.push({ fixture, kickoffMs });

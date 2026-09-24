@@ -9,6 +9,9 @@ type SportKey = Exclude<Sport, 'all'>;
 
 /** Seed categories are sport-level ('NFL', 'NBA', 'Soccer', …). */
 function seedSportOf(article: NewsArticle): SportKey | null {
+  // Seeds that carry an explicit sport group (the /sports-news chooser's
+  // tagging) win over category sniffing — it's the same key the chips use.
+  if (article.sport) return article.sport as SportKey;
   switch ((article.category || '').toLowerCase()) {
     case 'nfl':
       return 'football';
@@ -39,8 +42,8 @@ export function seedNewsForSport(sport: SportKey): NewsArticle[] {
  * pages (NFL, Premier League, …) narrow the live list to their league, but
  * never to an empty section: when nothing is tagged for the league, the whole
  * sport's live list stands in, and only a total outage falls back to seeds.
- * Tennis has no ESPN news feed, so tennis pages serve seeds without ever
- * hitting the network.
+ * Every app sport — tennis included — has an ESPN news feed behind its
+ * section.
  */
 export function useSportNews(sport: SportKey, leagueTest?: LeagueTest) {
   const [articles, setArticles] = useState<NewsArticle[]>(() => seedNewsForSport(sport));

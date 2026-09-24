@@ -90,6 +90,112 @@ describe('deriveMatchAlerts', () => {
   });
 });
 
+describe('deriveMatchAlerts — kickoff transitions', () => {
+  it('alerts when a scheduled row already on the board goes live', () => {
+    const prev = [match({ status: 'scheduled' })];
+    const current = [match({ status: 'live' })];
+    const alerts = deriveMatchAlerts(prev, current, ['arsenal'], 1500);
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0].type).toBe('live');
+    expect(alerts[0].title).toBe('Arsenal vs Chelsea is live');
+  });
+
+  it('does not double-fire when a kickoff row also appears new', () => {
+    // A row present in the baseline goes through the transition branch, not
+    // the feed-appearance branch; a fresh row covers the other case.
+    const alerts = deriveMatchAlerts(
+      [match({ id: 1, status: 'scheduled' })],
+      [
+        match({ id: 1, status: 'live' }),
+        match({ id: 2, status: 'live', homeTeam: 'Arsenal' }),
+      ],
+      ['arsenal'],
+      1600
+    );
+    expect(alerts).toHaveLength(2);
+    expect(alerts.every((a) => a.type === 'live')).toBe(true);
+  });
+});
+
+describe('deriveMatchAlerts — sport-aware copy', () => {
+  it('names MMA outcomes as decisions, not goals', () => {
+    const base = {
+      sport: 'mma' as const,
+      league: 'UFC',
+      homeTeam: 'Jon Jones',
+      awayTeam: 'Tom Aspinall',
+      homeAbbr: 'JON',
+      awayAbbr: 'ASP',
+      note: 'Heavyweight Championship',
+    };
+    const alerts = deriveMatchAlerts(
+      [{ ...match(base), status: 'live', homeScore: 0, awayScore: 0 }],
+      [{ ...match(base), status: 'final', homeScore: 1, awayScore: 0 }],
+      ['jon jones'],
+      4000
+    );
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0].title).toBe('Jon Jones def. Tom Aspinall — fight over');
+    expect(alerts[0].detail).toBe('UFC · Heavyweight Championship');
+  });
+
+  it('treats a no-winner MMA result as a level fight', () => {
+    const base = { sport: 'mma' as const, homeTeam: 'Fighter A', awayTeam: 'Fighter B' };
+    const alerts = deriveMatchAlerts(
+      [{ ...match(base), status: 'live' }],
+      [{ ...match(base), status: 'final', homeScore: 0, awayScore: 0 }],
+      ['fighter a'],
+      4100
+    );
+    expect(alerts[0].title).toContain('Fight ends level');
+  });
+
+  it('reads tennis score moves as sets', () => {
+    const base = { sport: 'tennis' as const, homeTeam: 'Alcaraz', awayTeam: 'Djokovic' };
+    const alerts = deriveMatchAlerts(
+      [{ ...match(base), homeScore: 1, awayScore: 0 }],
+      [{ ...match(base), homeScore: 2, awayScore: 0 }],
+      ['alcaraz'],
+      4200
+    );
+    expect(alerts[0].type).toBe('goal');
+    expect(alerts[0].title).toBe('Set to Alcaraz — Alcaraz 2-0 Djokovic');
+  });
+
+  it('uses session wording for motorsport starts and finishes', () => {
+    const base = {
+      sport: 'motorsport' as const,
+      homeTeam: 'Monaco Grand Prix',
+      awayTeam: 'FP1',
+    };
+    const start = deriveMatchAlerts(
+      [match({ ...base, id: 3, status: 'scheduled' })],
+      [match({ ...base, id: 3, status: 'live' })],
+      ['monaco grand prix'],
+      4300
+    );
+    expect(start[0].title).toBe('FP1 is under way — Monaco Grand Prix');
+    const fin = deriveMatchAlerts(
+      [match({ ...base, id: 3, status: 'live' })],
+      [match({ ...base, id: 3, status: 'final' })],
+      ['monaco grand prix'],
+      4400
+    );
+    expect(fin[0].title).toBe('FP1 complete — Monaco Grand Prix');
+  });
+
+  it('keeps the classic wording for team sports', () => {
+    const alerts = deriveMatchAlerts(
+      [match({ status: 'live', homeScore: 1, awayScore: 0 })],
+      [match({ status: 'final', homeScore: 1, awayScore: 0 })],
+      ['arsenal'],
+      4500
+    );
+    expect(alerts[0].title).toBe('Full time: Arsenal 1-0 Chelsea');
+    expect(alerts[0].detail).toBe('Premier League');
+  });
+});
+
 describe('formatAlertTime', () => {
   it('formats relative time buckets', () => {
     expect(formatAlertTime(5000, 5000 + 30_000)).toBe('Just now');

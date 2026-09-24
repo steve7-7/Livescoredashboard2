@@ -110,6 +110,14 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
         </div>
       </div>
 
+      {/* One-line context the provider carries — MMA weight class, F1
+          session broadcast. Rendered only when the row actually has one. */}
+      {match.note && (
+        <p className="-mt-2 mb-3 truncate text-[11px] font-medium uppercase tracking-wide text-white/55">
+          {match.note}
+        </p>
+      )}
+
       {/* Teams and scores */}
       <div className="space-y-3">
         {/* Home team */}

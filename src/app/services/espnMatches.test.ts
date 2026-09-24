@@ -3,7 +3,9 @@ import {
   ESPN_MATCH_LEAGUES,
   clearEspnMatchesCache,
   espnEventToLiveMatch,
+  espnEventToLiveMatches,
   espnEventToUpcomingMatch,
+  espnEventToUpcomingMatches,
   fetchEspnMatches,
   fetchEspnUpcomingMatches,
   type EspnMatchLeague,
@@ -12,6 +14,7 @@ import {
 const SOCCER: EspnMatchLeague = { slug: 'soccer/eng.1', sport: 'soccer', label: 'Premier League' };
 const NBA: EspnMatchLeague = { slug: 'basketball/nba', sport: 'basketball', label: 'NBA' };
 const NHL: EspnMatchLeague = { slug: 'hockey/nhl', sport: 'hockey', label: 'NHL' };
+const ATP: EspnMatchLeague = { slug: 'tennis/atp', sport: 'tennis', label: 'ATP' };
 
 /** Fixture dates stay relative so the horizon guards can't age them out. */
 const isoFromNow = (ms: number) => new Date(Date.now() + ms).toISOString();
@@ -258,10 +261,22 @@ describe('fetchEspnMatches', () => {
     expect(calls).toBe(1);
   });
 
-  it('covers every app sport except tennis', () => {
+  it('covers every app sport, tennis included', () => {
     const sports = new Set(ESPN_MATCH_LEAGUES.map((l) => l.sport));
-    expect(sports).toEqual(new Set(['soccer', 'basketball', 'football', 'baseball', 'hockey']));
-    expect(ESPN_MATCH_LEAGUES.length).toBe(102);
+    expect(sports).toEqual(
+      new Set([
+        'soccer',
+        'basketball',
+        'football',
+        'baseball',
+        'hockey',
+        'tennis',
+        'golf',
+        'mma',
+        'motorsport',
+      ]),
+    );
+    expect(ESPN_MATCH_LEAGUES.length).toBe(184);
   });
 
   it('includes the expanded league set', () => {
@@ -284,6 +299,8 @@ describe('fetchEspnMatches', () => {
       'soccer/col.1',
       'soccer/nor.1',
       'hockey/nhl',
+      'hockey/mens-college-hockey',
+      'hockey/womens-college-hockey',
       'soccer/eng.3',
       'soccer/eng.4',
       'soccer/esp.2',
@@ -302,6 +319,8 @@ describe('fetchEspnMatches', () => {
       'soccer/conmebol.sudamericana',
       'football/college-football',
       'basketball/mens-college-basketball',
+      'tennis/atp',
+      'tennis/wta',
       // Cups
       'soccer/eng.fa',
       'soccer/eng.league_cup',
@@ -357,6 +376,35 @@ describe('fetchEspnMatches', () => {
       'soccer/concacaf.gold',
       'soccer/caf.nations',
       'soccer/afc.asian.cup',
+      // Qualifying rounds, youth/Olympic and confederation WCQ boards
+      'soccer/uefa.champions_qual',
+      'soccer/uefa.europa_qual',
+      'soccer/uefa.europa.conf_qual',
+      'soccer/fifa.worldq.uefa',
+      'soccer/fifa.worldq.caf',
+      'soccer/fifa.world.u20',
+      'soccer/fifa.olympics',
+      'soccer/fifa.intercontinental_cup',
+      // Women's leagues, cups & international boards
+      'soccer/esp.w.1',
+      'soccer/fra.w.1',
+      'soccer/ned.w.1',
+      'soccer/eng.w.fa',
+      'soccer/usa.w.usl.1',
+      'soccer/aus.w.1',
+      'soccer/uefa.w.nations',
+      'soccer/conmebol.america.femenina',
+      // Lower tiers, cups & growth markets added with the 74-league expansion
+      'soccer/swe.1',
+      'soccer/nga.1',
+      'soccer/gha.1',
+      'soccer/sco.2',
+      'soccer/sco.tennents',
+      'soccer/eng.trophy',
+      'soccer/conmebol.recopa',
+      'soccer/caf.nations_qual',
+      'soccer/usa.ncaa.m.1',
+      'soccer/nonfifa',
     ]) {
       expect(slugs.has(slug)).toBe(true);
     }
@@ -476,6 +524,291 @@ describe('espnEventToUpcomingMatch', () => {
   });
 });
 
+describe('tennis tournament-shaped events', () => {
+  /** ATP/WTA shape: competitors are `athlete`s, score = sets won. */
+  function athleteCompetitor(
+    homeAway: 'home' | 'away',
+    sets: string,
+    fullName: string,
+    flag: string,
+    winner = false,
+  ) {
+    const parts = fullName.split(' ');
+    return {
+      homeAway,
+      winner,
+      score: sets,
+      athlete: {
+        displayName: fullName,
+        shortName: `${parts[0][0]}. ${parts.slice(1).join(' ')}`,
+        fullName,
+        flag: { href: `https://a.espn.com/countries/${flag}.png` },
+      },
+    };
+  }
+
+  // A whole tournament as one event: no top-level competitions, the day's
+  // matches under groupings[0].competitions[], and the event date is the
+  // tournament's FIRST day — four days before the live match.
+  const tournamentEvent = {
+    id: '811-2026',
+    date: isoFromNow(-4 * 86_400_000),
+    name: 'Korea Open',
+    groupings: [
+      {
+        competitions: [
+          {
+            id: '186127',
+            date: isoFromNow(-30 * 60_000),
+            status: {
+              period: 2,
+              displayClock: '',
+              type: { state: 'in', detail: 'In Progress', shortDetail: 'In Progress' },
+            },
+            competitors: [
+              athleteCompetitor('home', '1', 'Gaeul Jang', 'kor', true),
+              athleteCompetitor('away', '0', 'Mirra Andreeva', 'fra'),
+            ],
+          },
+          {
+            id: '186128',
+            date: isoFromNow(3 * 3_600_000),
+            status: {
+              period: 0,
+              displayClock: '0:00',
+              type: { state: 'pre', detail: 'Scheduled', shortDetail: 'Scheduled' },
+            },
+            competitors: [
+              athleteCompetitor('home', '0', 'Qinwen Zheng', 'chn'),
+              athleteCompetitor('away', '0', 'Coco Gauff', 'usa'),
+            ],
+          },
+        ],
+      },
+    ],
+  };
+
+  it('flattens each match into its own live row with athlete names and flags', () => {
+    const rows = espnEventToLiveMatches(
+      tournamentEvent,
+      ATP,
+      'ATP',
+      'https://example.com/atp.png',
+    );
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({
+      sport: 'tennis',
+      league: 'ATP',
+      homeTeam: 'Gaeul Jang',
+      awayTeam: 'Mirra Andreeva',
+      homeScore: 1,
+      awayScore: 0,
+      homeAbbr: 'JAN',
+      status: 'live',
+      // Tennis has no clock — the current set stands in.
+      time: 'Set 2',
+      // No per-match ESPN event id: the tournament id would mix fixtures in
+      // the MatchCentre summary, so the panel skips itself for these rows.
+      espnEventId: undefined,
+      espnLeagueSlug: 'tennis/atp',
+    });
+    expect(rows[0].homeLogo).toBe('https://a.espn.com/countries/kor.png');
+    expect(rows[0].awayLogo).toBe('https://a.espn.com/countries/fra.png');
+    expect(Number.isInteger(rows[0].id)).toBe(true);
+    expect(rows[1].id).not.toBe(rows[0].id);
+    // Scheduled rows carry the kickoff clock, not the tournament date.
+    expect(rows[1].status).toBe('scheduled');
+    expect(rows[1].time).toMatch(/^\d{1,2}:\d{2} (AM|PM)$/);
+  });
+
+  it('keeps the single-row wrapper pointed at the first match', () => {
+    const row = espnEventToLiveMatch(tournamentEvent, ATP, 'ATP');
+    expect(row?.homeTeam).toBe('Gaeul Jang');
+    expect(row?.espnEventId).toBeUndefined();
+  });
+
+  it('upcoming sees only the unstarted match and its own kickoff date', () => {
+    const fixtures = espnEventToUpcomingMatches(tournamentEvent, ATP, 'ATP');
+    expect(fixtures).toHaveLength(1);
+    expect(fixtures[0]).toMatchObject({
+      homeTeam: 'Qinwen Zheng',
+      awayTeam: 'Coco Gauff',
+      venue: undefined,
+      espnEventId: undefined,
+      espnLeagueSlug: 'tennis/atp',
+    });
+    expect(fixtures[0].time).toMatch(/^\d{1,2}:\d{2} (AM|PM)$/);
+    // Grouping-less or competitor-less tournaments stay safely empty.
+    expect(espnEventToUpcomingMatches({ id: 'x' }, ATP)).toEqual([]);
+  });
+
+  it('live and upcoming fetches keep sibling matches of one tournament separate', async () => {
+    stubFetch(() => ({ body: scoreboard([tournamentEvent], 'ATP') }));
+    const live = await fetchEspnMatches({ leagues: [ATP] });
+    expect(live.matches).toHaveLength(2);
+
+    stubFetch(() => ({ body: scoreboard([tournamentEvent], 'ATP') }));
+    clearEspnMatchesCache();
+    const up = await fetchEspnUpcomingMatches({ leagues: [ATP], daysAhead: 1 });
+    expect(up.fixtures).toHaveLength(1);
+    expect(up.fixtures[0].homeTeam).toBe('Qinwen Zheng');
+  });
+});
+
+describe('individual boards with flat competitions (golf, mma, f1)', () => {
+  const MMA: EspnMatchLeague = { slug: 'mma/ufc', sport: 'mma', label: 'UFC' };
+  const F1: EspnMatchLeague = { slug: 'racing/f1', sport: 'motorsport', label: 'Formula 1' };
+  const PGA: EspnMatchLeague = { slug: 'golf/pga', sport: 'golf', label: 'PGA Tour' };
+
+  const fighter = (name: string, last: string, flag: string, winner?: boolean) => ({
+    type: 'athlete',
+    winner,
+    athlete: {
+      fullName: name,
+      displayName: name,
+      shortName: `${last[0]}. ${name.slice(name.indexOf(' ') + 1)}`,
+      flag: { href: `https://a.espn.com/countries/${flag}.png` },
+    },
+    records: [{ summary: '27-7-0' }],
+  });
+
+  // A whole fight card is ONE event whose competitions[] are the bouts —
+  // unlike tennis these sit directly on the event, and unlike team sports
+  // they are decided by a winner flag, not a score.
+  const cardEvent = {
+    id: '600060963',
+    date: isoFromNow(-3 * 3_600_000),
+    name: 'UFC 331: Jones vs Aspinall',
+    competitions: [
+      {
+        id: '401905382',
+        date: isoFromNow(-2 * 3_600_000),
+        type: { abbreviation: 'Heavyweight Championship' },
+        status: {
+          clock: 0,
+          displayClock: '0:00',
+          period: 5,
+          type: { state: 'post', detail: 'Jones wins by KO, Round 5', shortDetail: 'Fight finished' },
+        },
+        competitors: [
+          fighter('Jon Jones', 'Jones', 'usa', true),
+          fighter('Tom Aspinall', 'Aspinall', 'gbr', false),
+        ],
+      },
+      {
+        id: '401905383',
+        date: isoFromNow(-30 * 60_000),
+        type: { abbreviation: 'Featherweight Bout' },
+        status: {
+          clock: 117,
+          displayClock: '1:57',
+          period: 2,
+          type: { state: 'in', detail: 'Round 2', shortDetail: 'Round 2 1:57' },
+        },
+        competitors: [
+          fighter('Max Holloway', 'Holloway', 'nzl'),
+          fighter('Ilia Topuria', 'Topuria', 'esp'),
+        ],
+      },
+    ],
+  };
+
+  it('flattens every bout into its own row, scoring fights by the winner flag', () => {
+    const rows = espnEventToLiveMatches(cardEvent, MMA, 'UFC');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({
+      sport: 'mma',
+      league: 'UFC',
+      homeTeam: 'Jon Jones',
+      awayTeam: 'Tom Aspinall',
+      homeScore: 1,
+      awayScore: 0,
+      status: 'final',
+      time: 'FT',
+      homeAbbr: 'JON',
+      // The card is the event: unlike tennis rows these keep the parent id
+      // so MatchCentre can pull the whole-card summary.
+      espnEventId: '600060963',
+      espnLeagueSlug: 'mma/ufc',
+    });
+    expect(rows[0].homeLogo).toBe('https://a.espn.com/countries/usa.png');
+    expect(rows[1]).toMatchObject({ status: 'live', homeScore: 0, awayScore: 0 });
+    // Round clock instead of a minute counter.
+    expect(rows[1].time).toBe('R2 1:57');
+    expect(rows[1].id).not.toBe(rows[0].id);
+  });
+
+  it('live fetch keeps both bouts of one card (shared event id dedupes per row)', async () => {
+    stubFetch(() => ({ body: scoreboard([cardEvent], 'UFC') }));
+    clearEspnMatchesCache();
+    const res = await fetchEspnMatches({ leagues: [MMA] });
+    expect(res.matches).toHaveLength(2);
+  });
+
+  it('maps competitor-less F1 sessions to weekend schedule rows', () => {
+    const weekendEvent = {
+      id: '710922',
+      date: isoFromNow(6 * 3_600_000),
+      name: '2026 Baku Grand Prix',
+      competitions: [
+        {
+          id: '110396',
+          date: isoFromNow(7 * 3_600_000),
+          type: { abbreviation: 'FP1' },
+          status: { type: { state: 'pre', shortDetail: '9/24 - 4:30 AM EDT' } },
+        },
+      ],
+    };
+    const rows = espnEventToLiveMatches(weekendEvent, F1, 'Formula 1');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      sport: 'motorsport',
+      homeTeam: '2026 Baku Grand Prix',
+      awayTeam: 'FP1',
+      status: 'scheduled',
+      espnEventId: '710922',
+    });
+    const fixtures = espnEventToUpcomingMatches(weekendEvent, F1, 'Formula 1');
+    expect(fixtures).toHaveLength(1);
+    expect(fixtures[0].homeTeam).toBe('2026 Baku Grand Prix');
+    expect(fixtures[0].awayTeam).toBe('FP1');
+  });
+
+  it('golf team sessions map like matches; empty tournaments stay out', () => {
+    const cupEvent = {
+      id: '401832135',
+      date: isoFromNow(86_400_000),
+      name: 'Presidents Cup',
+      competitions: [
+        {
+          id: '1',
+          date: isoFromNow(86_400_000),
+          status: { type: { state: 'pre', shortDetail: '9/24 - 1:30 PM' } },
+          competitors: [
+            competitor('home', '3', 'USA'),
+            competitor('away', '2', 'International Team'),
+          ],
+        },
+      ],
+    };
+    const rows = espnEventToLiveMatches(cupEvent, PGA, 'PGA Tour');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      sport: 'golf',
+      homeTeam: 'USA',
+      awayTeam: 'International Team',
+      homeScore: 3,
+      awayScore: 2,
+      status: 'scheduled',
+    });
+    // An event with no competition at all yields no row (rather than a
+    // hollow "tournament v —" card).
+    expect(
+      espnEventToLiveMatches({ id: '401832136', name: 'Empty Open' }, PGA, 'PGA Tour'),
+    ).toEqual([]);
+  });
+});
+
 describe('fetchEspnUpcomingMatches', () => {
   const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString();
 
@@ -551,5 +884,127 @@ describe('fetchEspnUpcomingMatches', () => {
     await fetchEspnUpcomingMatches({ leagues: [SOCCER], daysAhead: 1 });
     await fetchEspnUpcomingMatches({ leagues: [SOCCER], daysAhead: 1 });
     expect(calls).toBe(1);
+  });
+});
+
+// ─── One-line context: weight classes, records, broadcasts ────────────────
+
+const UFC: EspnMatchLeague = { slug: 'mma/ufc', sport: 'mma', label: 'UFC' };
+const F1: EspnMatchLeague = { slug: 'racing/f1', sport: 'motorsport', label: 'Formula 1' };
+
+function athleteFighter(name: string, extra: Record<string, unknown> = {}) {
+  return { type: 'athlete', athlete: { fullName: name }, ...extra };
+}
+
+describe('espnEventToLiveMatch — provider context fields', () => {
+  it('carries the MMA weight class and both fighter records onto the row', () => {
+    const event = {
+      id: '401879888',
+      date: isoFromNow(-2 * 3_600_000),
+      name: 'Jon Jones vs. Tom Aspinall',
+      competitions: [
+        {
+          type: { abbreviation: 'Heavyweight Championship' },
+          status: { type: { state: 'post', shortDetail: 'Round 5' } },
+          competitors: [
+            athleteFighter('Jon Jones', {
+              order: 1,
+              winner: true,
+              records: [{ type: { name: 'PRO' }, summary: '27-1-0' }],
+            }),
+            athleteFighter('Tom Aspinall', {
+              order: 2,
+              records: [{ type: { name: 'PRO' }, summary: '14-2-0' }],
+            }),
+          ],
+        },
+      ],
+    };
+    const m = espnEventToLiveMatch(event, UFC);
+    expect(m?.note).toBe('Heavyweight Championship');
+    expect(m?.homeScore).toBe(1);
+    expect(m?.awayScore).toBe(0);
+    expect(m?.homeRecord).toBe('27-1-0');
+    expect(m?.awayRecord).toBe('14-2-0');
+  });
+
+  it('joins unique F1 session broadcast rights-holders as the note', () => {
+    const event = {
+      id: '100000001',
+      date: isoFromNow(3_600_000),
+      name: 'United States Grand Prix',
+      competitions: [
+        {
+          date: isoFromNow(3_600_000),
+          type: { abbreviation: 'R' },
+          status: { type: { state: 'in', shortDetail: 'Final' } },
+          broadcasts: [{ names: ['Apple TV'], text: 'Apple TV' }, { text: 'ABC' }, { names: ['ABC'] }],
+        },
+      ],
+    };
+    const m = espnEventToLiveMatch(event, F1);
+    expect(m?.note).toBe('Apple TV · ABC');
+  });
+
+  it('leaves context fields unset for plain team-sport rows', () => {
+    const m = espnEventToLiveMatch(liveEvent, SOCCER);
+    expect(m?.note).toBeUndefined();
+    expect(m?.homeRecord).toBeUndefined();
+    expect(m?.awayRecord).toBeUndefined();
+  });
+
+  it('surfaces the weight class on an upcoming MMA bout too', () => {
+    const event = {
+      id: '401879900',
+      date: isoFromNow(3 * 86_400_000),
+      name: 'Sean O\'Malley vs. Merab Dvalishvili',
+      competitions: [
+        {
+          date: isoFromNow(3 * 86_400_000),
+          type: { abbreviation: 'Bantamweight Championship' },
+          status: { type: { state: 'pre', detail: 'Sun 10/4' } },
+          competitors: [athleteFighter('Sean O\'Malley'), athleteFighter('Merab Dvalishvili')],
+        },
+      ],
+    };
+    const fixture = espnEventToUpcomingMatch(event, UFC);
+    expect(fixture?.note).toBe('Bantamweight Championship');
+  });
+});
+
+describe('fetchEspnMatches — single-day queries', () => {
+  it('sends dates= for the picked day and skips the horizon trims', async () => {
+    const urls: string[] = [];
+    const farFuture = {
+      ...scheduledEvent,
+      id: '999555001',
+      date: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+    };
+    const staleFinal = {
+      ...finalEvent,
+      id: '999555002',
+      date: new Date(Date.now() - 30 * 86_400_000).toISOString(),
+    };
+    stubFetch((url) => {
+      urls.push(url);
+      return { body: scoreboard([farFuture, staleFinal, liveEvent]) };
+    });
+
+    const { matches } = await fetchEspnMatches({ leagues: [SOCCER], dates: '20261020' });
+    expect(urls[0]).toContain('soccer/eng.1/scoreboard?dates=20261020');
+    // Same slate without an explicit day would drop the two horizon outliers.
+    expect(matches.map((m) => m.status)).toEqual(['live', 'scheduled', 'final']);
+  });
+
+  it('caches per day — a picked day never serves the live slate', async () => {
+    let calls = 0;
+    stubFetch(() => {
+      calls += 1;
+      return { body: scoreboard([liveEvent]) };
+    });
+    await fetchEspnMatches({ leagues: [SOCCER], dates: '20260901' });
+    await fetchEspnMatches({ leagues: [SOCCER] });
+    await fetchEspnMatches({ leagues: [SOCCER], dates: '20260901' });
+    expect(calls).toBe(2);
   });
 });

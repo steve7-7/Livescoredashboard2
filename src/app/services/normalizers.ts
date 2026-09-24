@@ -74,6 +74,9 @@ function determineSport(league: string): LiveMatch['sport'] {
   if (lower.includes('mlb') || lower.includes('baseball')) return 'baseball';
   if (lower.includes('atp') || lower.includes('tennis') || lower.includes('wta')) return 'tennis';
   if (lower.includes('nhl') || lower.includes('hockey')) return 'hockey';
+  if (lower.includes('pga') || lower.includes('lpga') || lower.includes('golf')) return 'golf';
+  if (lower.includes('ufc') || lower.includes('mma')) return 'mma';
+  if (lower.includes('formula 1') || lower.includes('f1') || lower.includes('grand prix')) return 'motorsport';
   return 'soccer';
 }
 

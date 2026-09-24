@@ -5,13 +5,20 @@
 //   - article.type === "Video" / "Media" when it links to a video page
 //   - article.links.api.videos is truthy
 //   - article.videos is a non-empty array
-// The actual playable MP4/HLS is behind ESPN's CDN and is geofenced / not
-// always embeddable in an iframe. Instead of pretending we can embed the
-// stream, we surface the canonical ESPN video-clip URL (links.web.href) as an
-// "Open on ESPN" external link — the honest pattern the existing codebase uses
-// for non-embeddable providers — and use the headline, thumbnail, publish time
-// and league as the card content. If ESPN ever exposes a direct embed, the
-// client below will pick it up.
+// The news payload itself only carries the clip PAGE — the playable file
+// lives on the clip's own content.core.api record, whose JSON is exactly the
+// shape matchHighlights' summary parser already understands: a top-level
+// `videos[]` whose entries expose a direct `.mp4` at links.source.href
+// (verified live). So the card shows the clip page as `link` (always an
+// honest external fallback) and remembers `clipApiHref`; players call
+// fetchEspnClipVideos on demand to resolve the stream — kept lazy so browsing
+// the strip never fans out one media fetch per card, and clips that turn out
+// geofenced or auth-walled simply fall back to the page link.
+
+import {
+  parseEspnVideoEntries,
+  type HighlightVideo,
+} from './matchHighlights';
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return !!v && typeof v === 'object';
@@ -28,6 +35,8 @@ export interface EspnVideoHighlight {
   link: string;
   image: string;
   publishedAt?: string;
+  /** ESPN's clip-record API URL; resolves the playable stream on demand. */
+  clipApiHref?: string;
   /** If ESPN exposes a direct embed/MP4 we can play inline, this is its URL. */
   embedUrl?: string;
 }
@@ -133,6 +142,15 @@ async function fetchLeague(slug: string, label: string): Promise<EspnVideoHighli
     if (!link) continue;
     const title = (a.headline || a.description || 'Highlight').trim();
     if (!title) continue;
+    // The clip's own record endpoint — prefer the payload's link, else
+    // derive it from a numeric article id (which is the clip id for
+    // type Video/Media items, per ESPN's own news → video clip mapping).
+    const rawId = String(a.id ?? '');
+    const clipApiHref =
+      a.links?.api?.self?.href ||
+      (/^\d+$/.test(rawId)
+        ? `https://content.core.api.espn.com/v1/video/clips/${rawId}`
+        : undefined);
     out.push({
       id: `espn-${slug}-${a.id ?? out.length}`,
       title,
@@ -143,6 +161,7 @@ async function fetchLeague(slug: string, label: string): Promise<EspnVideoHighli
       link,
       image: thumb(a),
       publishedAt: a.published ?? a.lastModified,
+      clipApiHref,
     });
   }
   return out;
@@ -178,4 +197,29 @@ export async function fetchEspnVideoHighlights(force = false): Promise<EspnVideo
   const out = flat.slice(0, TOTAL_LIMIT);
   cache.set(cacheKey, { data: out, ts: Date.now() });
   return out;
+}
+
+/**
+ * Resolve a news clip's playable sources from its content.core.api record.
+ * Returns matchHighlights-shaped HighlightVideo entries — the first one
+ * carries the direct .mp4 when ESPN ships one (what `isDirectMediaUrl`
+ * accepts for inline <video> playback), followed by the clip page variant.
+ * Never throws: an unreachable, malformed, or geofence-walled record
+ * resolves [] and the caller falls back to the external link.
+ */
+export async function fetchEspnClipVideos(
+  clip: { clipApiHref?: string; id: string }
+): Promise<HighlightVideo[]> {
+  if (!clip.clipApiHref) return [];
+  try {
+    const res = await fetch(clip.clipApiHref, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      credentials: 'omit',
+    });
+    if (!res.ok) return [];
+    return parseEspnVideoEntries(await res.json());
+  } catch {
+    return [];
+  }
 }

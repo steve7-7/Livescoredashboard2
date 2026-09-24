@@ -16,7 +16,7 @@ export interface PredictionOdds {
 
 export interface Match {
   id: string;
-  sport: 'football' | 'basketball' | 'cricket' | 'soccer' | 'baseball' | 'tennis' | 'hockey';
+  sport: 'football' | 'basketball' | 'cricket' | 'soccer' | 'baseball' | 'tennis' | 'hockey' | 'golf' | 'mma' | 'motorsport';
   homeTeam: string;
   awayTeam: string;
   homeScore: number;

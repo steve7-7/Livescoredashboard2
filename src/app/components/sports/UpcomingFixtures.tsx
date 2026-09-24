@@ -26,9 +26,9 @@ interface UpcomingFixturesProps {
  * in date order, so first-appearance order is both correct and stable.
  */
 const UpcomingFixtures: React.FC<UpcomingFixturesProps> = ({ activeSport, searchQuery }) => {
-  // The filter doubles as a routing hint: a tennis-only view skips ESPN
-  // (no tennis scoreboard) and keeps the legacy edge/demo chain.
-  const { matches, source } = useUpcomingMatches(activeSport);
+  // The hook now covers every configured board (tennis included); this
+  // section filters its own rows by `activeSport` below.
+  const { matches, source } = useUpcomingMatches();
 
   const groups = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();

@@ -551,6 +551,93 @@ export const SEO_PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
       },
     ],
   },
+  '/golf-scores': {
+    key: 'golfScores',
+    path: '/golf-scores',
+    title: 'Golf Scores, Leaderboards & Results | ScoreHub',
+    description:
+      'Follow golf scores, session results, tournament schedules and team-event points with ScoreHub PGA Tour and LPGA coverage.',
+    heading: 'Golf Scores',
+    eyebrow: 'Golf coverage',
+    intro:
+      'Track live team sessions, round results and upcoming tournaments from the PGA Tour and LPGA boards, then explore the full ScoreHub match center for more sports.',
+    keywords: 'golf scores, PGA Tour, LPGA, Presidents Cup, live golf',
+    links: [
+      {
+        href: '/matches',
+        label: 'Golf match center',
+        description: 'Browse available golf sessions and live status.',
+      },
+      {
+        href: '/results',
+        label: 'Golf results',
+        description: 'Review completed sessions and recent results.',
+      },
+      {
+        href: '/tennis-scores',
+        label: 'Tennis scores',
+        description: 'Switch to ScoreHub tennis coverage.',
+      },
+    ],
+  },
+  '/mma-scores': {
+    key: 'mmaScores',
+    path: '/mma-scores',
+    title: 'UFC & MMA Fight Results, Cards & Schedule | ScoreHub',
+    description:
+      'Track UFC fight cards live — round clocks, decision and finish results, and upcoming main events with ScoreHub MMA coverage.',
+    heading: 'UFC & MMA Scores',
+    eyebrow: 'MMA coverage',
+    intro:
+      'Every fight on the card in one feed: live round clocks, official decisions and finishes, and the next UFC event with main-event start times.',
+    keywords: 'UFC scores, MMA fight results, UFC card, live MMA, fight night',
+    links: [
+      {
+        href: '/matches',
+        label: 'MMA fight center',
+        description: 'Browse fight cards and live bout status.',
+      },
+      {
+        href: '/results',
+        label: 'Fight results',
+        description: 'Review decisions, finishes and recent cards.',
+      },
+      {
+        href: '/football-live-scores',
+        label: 'Football scores',
+        description: 'Switch to ScoreHub football coverage.',
+      },
+    ],
+  },
+  '/f1-scores': {
+    key: 'f1Scores',
+    path: '/f1-scores',
+    title: 'F1 Session Times, Results & Race Weekend | ScoreHub',
+    description:
+      'Follow Formula 1 practice, qualifying and grand prix sessions with local start times and results on ScoreHub.',
+    heading: 'F1 Session Times & Results',
+    eyebrow: 'Formula 1 coverage',
+    intro:
+      'Race weekends at a glance: FP1, FP2, qualifying and grand prix sessions with local start times and broadcast notes from the Formula 1 calendar.',
+    keywords: 'F1 times, Formula 1 results, F1 practice, qualifying, race start time',
+    links: [
+      {
+        href: '/matches',
+        label: 'Racing session center',
+        description: 'Browse the current grand prix weekend and session status.',
+      },
+      {
+        href: '/results',
+        label: 'Race results',
+        description: 'Review completed sessions and race classifications.',
+      },
+      {
+        href: '/football-live-scores',
+        label: 'Football scores',
+        description: 'Switch to ScoreHub football coverage.',
+      },
+    ],
+  },
   '/sports-news': {
     key: 'news',
     path: '/sports-news',

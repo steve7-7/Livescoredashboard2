@@ -1,5 +1,13 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
-import { fetchEspnNews, ESPN_NEWS_LEAGUES, ESPN_NEWS_LEAGUES_BY_SPORT } from './espnNews';
+import {
+  fetchEspnNews,
+  ESPN_NEWS_ALL_FEEDS,
+  ESPN_NEWS_LEAGUES,
+  ESPN_NEWS_LEAGUES_BY_SPORT,
+  ESPN_NEWS_SPORT_GROUPS,
+  articleSportKey,
+} from './espnNews';
+import type { NewsArticle } from '@/app/data/sportsData';
 
 function mockLeagueResponse(slug: string, articles: unknown[]) {
   return JSON.stringify({
@@ -122,15 +130,100 @@ describe('fetchEspnNews per-sport leagues', () => {
     expect(leaguesServed).toBe(0);
   });
 
-  it('covers every sport except tennis, which has no ESPN news feed', () => {
+  it('covers every sport, tennis tours included', () => {
     for (const [sport, leagues] of Object.entries(ESPN_NEWS_LEAGUES_BY_SPORT)) {
-      if (sport === 'tennis') {
-        expect(leagues).toEqual([]);
-      } else {
-        expect(leagues.length, sport).toBeGreaterThan(0);
-      }
+      expect(leagues.length, sport).toBeGreaterThan(0);
     }
+    expect(ESPN_NEWS_LEAGUES_BY_SPORT.tennis.map((l) => l.path)).toEqual([
+      'tennis/atp',
+      'tennis/wta',
+    ]);
     // The default set is still the soccer set the dashboard relies on.
     expect(ESPN_NEWS_LEAGUES_BY_SPORT.soccer).toBe(ESPN_NEWS_LEAGUES);
+  });
+});
+
+describe('sport groups (news-page chooser)', () => {
+  it('spans every app sport plus the news-only sports', () => {
+    expect(ESPN_NEWS_SPORT_GROUPS.map((g) => g.key)).toEqual([
+      'soccer',
+      'basketball',
+      'football',
+      'baseball',
+      'hockey',
+      'tennis',
+      'golf',
+      'mma',
+      'motorsport',
+    ]);
+    // The app-sport groups reuse the per-sport section feeds, so a chip and
+    // the sport's own page can never disagree about their sources.
+    expect(ESPN_NEWS_SPORT_GROUPS[0].leagues).toBe(ESPN_NEWS_LEAGUES);
+    // 6 soccer + NBA + NFL + MLB + 3 hockey + 2 tennis + 2 golf + UFC + F1.
+    expect(ESPN_NEWS_ALL_FEEDS).toHaveLength(18);
+    expect(ESPN_NEWS_ALL_FEEDS.every((f) => typeof f.sport === 'string')).toBe(true);
+    const paths = new Set(ESPN_NEWS_ALL_FEEDS.map((f) => f.path));
+    for (const p of [
+      'golf/pga',
+      'golf/lpga',
+      'mma/ufc',
+      'racing/f1',
+      'tennis/atp',
+      'hockey/mens-college-hockey',
+      'hockey/womens-college-hockey',
+    ]) {
+      expect(paths.has(p)).toBe(true);
+    }
+  });
+
+  it('tags live articles with their sport group', async () => {
+    vi.stubGlobal(
+      'fetch',
+      () =>
+        Promise.resolve(
+          new Response(
+            mockLeagueResponse('ufc', [makeArticle(7, 'Title fight in Abu Dhabi', new Date().toISOString())]),
+            { headers: { 'Content-Type': 'application/json' } },
+          ),
+        ),
+    );
+    const ufc = ESPN_NEWS_ALL_FEEDS.find((f) => f.path === 'mma/ufc')!;
+    const { articles } = await fetchEspnNews(undefined, [ufc]);
+    expect(articles).toHaveLength(1);
+    expect(articles[0].sport).toBe('mma');
+    expect(articleSportKey(articles[0])).toBe('mma');
+  });
+
+  it('resolves seed articles from their category label', () => {
+    expect(articleSportKey({ category: 'UFC' } as NewsArticle)).toBe('mma');
+    expect(articleSportKey({ category: 'F1' } as NewsArticle)).toBe('motorsport');
+    expect(articleSportKey({ category: 'NBA' } as NewsArticle)).toBe('basketball');
+    expect(articleSportKey({ category: 'Rugby' } as NewsArticle)).toBeNull();
+  });
+
+  it('spread mode keeps every feed alive under a tight cap', async () => {
+    const flooded = Array.from({ length: 10 }, (_, i) =>
+      makeArticle(100 + i, `EPL flood ${i}`, `2026-09-21T1${i % 6}:00:00Z`, 'eng.1'),
+    );
+    const lone = [makeArticle(500, 'LaLiga exclusive', '2026-09-01T10:00:00Z', 'esp.1')];
+    vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
+      const url = String(input);
+      const body = url.includes('/eng.1/') ? flooded : lone;
+      return Promise.resolve(
+        new Response(mockLeagueResponse('x', body), {
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+    });
+
+    const feeds = [ESPN_NEWS_LEAGUES[0], ESPN_NEWS_LEAGUES[1]];
+    // Plain recency cap: the flood eats the whole list.
+    const plain = await fetchEspnNews(undefined, feeds, { limit: 2 });
+    expect(plain.articles.map((a) => a.leagueCode)).toEqual(['EPL', 'EPL']);
+
+    // Spread mode: each feed contributes its newest before the cap bites.
+    const spread = await fetchEspnNews(undefined, feeds, { limit: 2, spread: true });
+    const codes = spread.articles.map((a) => a.leagueCode).sort();
+    expect(codes).toEqual(['EPL', 'LaLiga']);
   });
 });

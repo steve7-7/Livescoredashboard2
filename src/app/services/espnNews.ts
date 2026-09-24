@@ -17,6 +17,12 @@ export interface EspnNewsLeague {
   code: string;
   /** Human-friendly label, e.g. "Premier League". */
   label: string;
+  /**
+   * News sport-group key this feed belongs to ("soccer", "mma", …), used by
+   * the sports-news page's sport filter. ESPN_NEWS_ALL_FEEDS injects it; the
+   * per-sport sections don't need it.
+   */
+  sport?: string;
 }
 
 /** Leagues we poll for football news. Mirrors the league set the UI offers. */
@@ -32,17 +38,103 @@ export const ESPN_NEWS_LEAGUES: EspnNewsLeague[] = [
 /**
  * News leagues per sport, backing the per-sport news sections. Soccer keeps
  * the six-league set above; the US leagues answer a single top-flight feed
- * each. Tennis has no verified ESPN news endpoint, so tennis pages fall back
- * to the seeded demo articles without ever hitting the network.
+ * (hockey three: NHL + both NCAA boards), tennis both tours, golf its two
+ * tours, MMA and F1 their single boards — and all of it is verified live
+ * against `site.api.espn.com`. A sport with no entry here never hits the
+ * network — its section renders the seeded demo articles instead.
  */
 export const ESPN_NEWS_LEAGUES_BY_SPORT: Record<Exclude<Sport, 'all'>, EspnNewsLeague[]> = {
   soccer: ESPN_NEWS_LEAGUES,
   basketball: [{ path: 'basketball/nba', slug: 'nba', code: 'NBA', label: 'NBA' }],
   football: [{ path: 'football/nfl', slug: 'nfl', code: 'NFL', label: 'NFL' }],
   baseball: [{ path: 'baseball/mlb', slug: 'mlb', code: 'MLB', label: 'MLB' }],
-  hockey: [{ path: 'hockey/nhl', slug: 'nhl', code: 'NHL', label: 'NHL' }],
-  tennis: [],
+  hockey: [
+    { path: 'hockey/nhl', slug: 'nhl', code: 'NHL', label: 'NHL' },
+    // ESPN's college hockey news (both boards probed live 2026-09-24). The
+    // feeds mix some cross-league stories; the parser keeps them labelled by
+    // their feed so the news page can still split NHL from the college slates.
+    { path: 'hockey/mens-college-hockey', slug: 'mens-college-hockey', code: 'NCAAH', label: "NCAA Men's Hockey" },
+    { path: 'hockey/womens-college-hockey', slug: 'womens-college-hockey', code: 'CWHOC', label: "NCAA Women's Hockey" },
+  ],
+  tennis: [
+    { path: 'tennis/atp', slug: 'atp', code: 'ATP', label: 'ATP' },
+    { path: 'tennis/wta', slug: 'wta', code: 'WTA', label: 'WTA' },
+  ],
+  // The three news-only boards became full app sports (probed live
+  // 2026-09-24); the /sports-news chooser chips below read these same
+  // arrays, so chip and sport page can never disagree.
+  golf: [
+    { path: 'golf/pga', slug: 'pga', code: 'PGA', label: 'PGA Tour' },
+    { path: 'golf/lpga', slug: 'lpga', code: 'LPGA', label: 'LPGA Tour' },
+  ],
+  mma: [{ path: 'mma/ufc', slug: 'ufc', code: 'UFC', label: 'UFC' }],
+  motorsport: [{ path: 'racing/f1', slug: 'f1', code: 'F1', label: 'Formula 1' }],
 };
+
+/**
+ * Sport-level grouping behind the `/sports-news` chooser: each group is one
+ * selectable chip backed by its own ESPN feeds. Every chip is the exact feed
+ * set powering that sport's own page (all nine app sports are in
+ * ESPN_NEWS_LEAGUES_BY_SPORT now), so a chip and the page can never disagree
+ * about what "NBA news" — or "UFC news" — means.
+ */
+export interface EspnNewsSportGroup {
+  /** Filter key, e.g. "mma". */
+  key: string;
+  /** Chip label, e.g. "MMA". */
+  label: string;
+  /** ESPN news feeds polled for this group. */
+  leagues: EspnNewsLeague[];
+}
+
+export const ESPN_NEWS_SPORT_GROUPS: EspnNewsSportGroup[] = [
+  { key: 'soccer', label: 'Soccer', leagues: ESPN_NEWS_LEAGUES_BY_SPORT.soccer },
+  { key: 'basketball', label: 'NBA', leagues: ESPN_NEWS_LEAGUES_BY_SPORT.basketball },
+  { key: 'football', label: 'NFL', leagues: ESPN_NEWS_LEAGUES_BY_SPORT.football },
+  { key: 'baseball', label: 'MLB', leagues: ESPN_NEWS_LEAGUES_BY_SPORT.baseball },
+  { key: 'hockey', label: 'NHL', leagues: ESPN_NEWS_LEAGUES_BY_SPORT.hockey },
+  { key: 'tennis', label: 'Tennis', leagues: ESPN_NEWS_LEAGUES_BY_SPORT.tennis },
+  { key: 'golf', label: 'Golf', leagues: ESPN_NEWS_LEAGUES_BY_SPORT.golf },
+  { key: 'mma', label: 'MMA', leagues: ESPN_NEWS_LEAGUES_BY_SPORT.mma },
+  { key: 'motorsport', label: 'F1', leagues: ESPN_NEWS_LEAGUES_BY_SPORT.motorsport },
+];
+
+/** Every group feed, each tagged with its group key — what the news page polls. */
+export const ESPN_NEWS_ALL_FEEDS: EspnNewsLeague[] = ESPN_NEWS_SPORT_GROUPS.flatMap((g) =>
+  g.leagues.map((l) => ({ ...l, sport: l.sport ?? g.key })),
+);
+
+/**
+ * Seed (demo) articles only carry a free-text category — map the ones the
+ * demo slate uses to group keys so sport chips filter them too.
+ */
+const CATEGORY_SPORT_KEYS: Record<string, string> = {
+  nfl: 'football',
+  nba: 'basketball',
+  soccer: 'soccer',
+  epl: 'soccer',
+  mlb: 'baseball',
+  nhl: 'hockey',
+  tennis: 'tennis',
+  atp: 'tennis',
+  wta: 'tennis',
+  golf: 'golf',
+  pga: 'golf',
+  lpga: 'golf',
+  mma: 'mma',
+  ufc: 'mma',
+  f1: 'motorsport',
+  'formula 1': 'motorsport',
+  'formula one': 'motorsport',
+  motorsport: 'motorsport',
+};
+
+/** Which sport group does a headline belong to? Null = unknown. */
+export function articleSportKey(article: NewsArticle): string | null {
+  if (article.sport) return article.sport;
+  const key = (article.category || '').toLowerCase().trim();
+  return CATEGORY_SPORT_KEYS[key] ?? null;
+}
 
 const ESPN_BASE = 'https://site.api.espn.com/apis/site/v2/sports';
 const PER_LEAGUE_LIMIT = 10;
@@ -138,6 +230,9 @@ async function fetchLeague(league: EspnNewsLeague): Promise<NewsArticle[]> {
             url: espnUrl(a),
             leagueCode: league.code,
             league: league.label,
+            // Sport group for the news page's chooser — present only when
+            // the feed was resolved through ESPN_NEWS_ALL_FEEDS.
+            sport: league.sport,
             publishedAt,
             readTime: estimateReadTime(excerpt),
           }
@@ -154,17 +249,31 @@ export interface FetchEspnNewsResult {
   leaguesServed: number;
 }
 
+export interface FetchEspnNewsOptions {
+  /** Cap on the merged list; defaults to TOTAL_LIMIT. */
+  limit?: number;
+  /**
+   * Round-robin the feeds before trimming, so one prolific league can never
+   * monopolise the list. Matters when polling the multi-sport set: a chip
+   * whose stories all lost the recency race would render empty.
+   */
+  spread?: boolean;
+}
+
 /**
  * Pull news from the given ESPN leagues concurrently, flatten, dedupe by id,
- * sort newest-first, and cap to TOTAL_LIMIT. Defaults to the soccer set; pass
- * `ESPN_NEWS_LEAGUES_BY_SPORT[sport]` for a single sport's headlines. Never
- * throws — returns the articles we managed to get (possibly an empty array,
- * signalling "use fallback").
+ * sort newest-first, and cap at `limit`. Defaults to the soccer set; pass
+ * `ESPN_NEWS_LEAGUES_BY_SPORT[sport]` for a single sport's headlines, or
+ * `ESPN_NEWS_ALL_FEEDS` with `{ spread: true }` for the whole news page.
+ * Never throws — returns the articles we managed to get (possibly an empty
+ * array, signalling "use fallback").
  */
 export async function fetchEspnNews(
   signal?: AbortSignal,
   leagues: EspnNewsLeague[] = ESPN_NEWS_LEAGUES,
+  opts?: FetchEspnNewsOptions,
 ): Promise<FetchEspnNewsResult> {
+  const limit = opts?.limit ?? TOTAL_LIMIT;
   let leaguesServed = 0;
 
   const results = await Promise.all(
@@ -180,12 +289,26 @@ export async function fetchEspnNews(
     })
   );
 
-  const flat = results.flat();
+  // Each feed's items arrive newest-first, so a rank-by-rank pass hands
+  // every league its share of the list before the recency sort reranks it.
+  let pool: NewsArticle[];
+  if (opts?.spread) {
+    const perLeague = Math.max(1, Math.ceil(limit / Math.max(1, results.length)));
+    pool = [];
+    for (let rank = 0; rank < perLeague; rank++) {
+      for (const list of results) {
+        const item = list[rank];
+        if (item) pool.push(item);
+      }
+    }
+  } else {
+    pool = results.flat();
+  }
 
   // Deduplicate — the same story (e.g. a UCL blockbuster) can appear in >1 league feed.
   const seen = new Set<number | string>();
   const unique: NewsArticle[] = [];
-  for (const item of flat) {
+  for (const item of pool) {
     const key = item.id;
     if (key == null || seen.has(key)) continue;
     seen.add(key);
@@ -197,5 +320,5 @@ export async function fetchEspnNews(
       new Date(b.publishedAt ?? 0).getTime() - new Date(a.publishedAt ?? 0).getTime()
   );
 
-  return { articles: unique.slice(0, TOTAL_LIMIT), leaguesServed };
+  return { articles: unique.slice(0, limit), leaguesServed };
 }

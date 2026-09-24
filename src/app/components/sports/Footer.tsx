@@ -51,7 +51,7 @@ const Footer: React.FC = () => {
   };
 
   const links = {
-    sports: ['Football', 'Basketball', 'Soccer', 'Baseball', 'Tennis', 'Hockey', 'Golf', 'MMA'],
+    sports: ['Football', 'Basketball', 'Soccer', 'Baseball', 'Tennis', 'Hockey', 'Golf', 'MMA', 'F1'],
     leagues: ['NFL', 'NBA', 'Premier League', 'MLB', 'La Liga', 'Serie A', 'Bundesliga', 'ATP Tour'],
     company: [
       { label: 'About Us', href: '/about' },
@@ -76,6 +76,10 @@ const Footer: React.FC = () => {
     Soccer: '/premier-league-live-scores',
     Baseball: '/mlb-scores',
     Tennis: '/tennis-scores',
+    Hockey: '/nhl-scores',
+    Golf: '/golf-scores',
+    MMA: '/mma-scores',
+    F1: '/f1-scores',
   };
 
   const leagueRoutes: Record<string, string> = {

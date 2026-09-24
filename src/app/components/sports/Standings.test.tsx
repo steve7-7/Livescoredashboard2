@@ -9,6 +9,7 @@ vi.mock('@/app/services/espnStandings', () => ({
   TABLE_LEAGUES: [
     { sportPath: 'soccer', slug: 'eng.1', label: 'Premier League' },
     { sportPath: 'soccer', slug: 'esp.1', label: 'La Liga' },
+    { sportPath: 'hockey', slug: 'mens-college-hockey', label: 'NCAA M Hockey' },
   ],
   fetchLeagueTable: vi.fn(),
 }));
@@ -80,5 +81,46 @@ describe('Standings', () => {
     // …but other leagues must not show wrong-league data.
     fireEvent.click(screen.getByRole('tab', { name: 'La Liga' }));
     expect(await screen.findByText(/Couldn't load the La Liga table/)).toBeTruthy();
+  });
+
+  it('swaps the D column for OT on hockey tables', async () => {
+    fetchTableMock.mockImplementation(async (ref) =>
+      ref.slug === 'mens-college-hockey'
+        ? {
+            seasonLabel: '2026-27',
+            rows: [
+              {
+                rank: 1,
+                team: 'Denver Pioneers',
+                shortName: 'Denver',
+                abbr: 'DU',
+                played: 30,
+                won: 20,
+                drawn: 0,
+                otl: 3,
+                lost: 7,
+                gf: 88,
+                ga: 51,
+                gd: 37,
+                points: 43,
+              },
+            ],
+          }
+        : table('2026-2027', 'Manchester City'),
+    );
+    render(<Standings standings={standings} />);
+    await screen.findByText('Manchester City');
+    // Soccer uses the D header…
+    expect(screen.getByText('D')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'NCAA M Hockey' }));
+    expect(await screen.findByText('Denver Pioneers')).toBeTruthy();
+    // …hockey relabels the slot OT and shows overtime losses (3).
+    expect(screen.queryByText('D')).toBeNull();
+    expect(screen.getByText('OT')).toBeTruthy();
+    expect(screen.getByText('3')).toBeTruthy();
+    // GA renders its own column (regression: it used to repeat GF's 88).
+    expect(screen.getByText('51')).toBeTruthy();
+    expect(screen.getByText('88')).toBeTruthy();
   });
 });
