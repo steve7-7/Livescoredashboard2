@@ -28,9 +28,11 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick, sourc
 
   const currentMatch = liveMatches.length > 0
     ? liveMatches[currentSlide % liveMatches.length]
-    : featuredMatches[0];
+    : featuredMatches.find((match) => match.status === 'scheduled') ?? featuredMatches[0];
   const activeIndex = liveMatches.length > 0 ? currentSlide % liveMatches.length : 0;
   const matchIsLive = currentMatch?.status === 'live' || currentMatch?.status === 'halftime';
+  const matchBadge = demo ? 'DEMO' : cached ? 'CACHED' : matchIsLive ? 'LIVE'
+    : currentMatch?.status === 'final' ? 'FINAL' : 'UPCOMING';
 
   return (
     <section aria-label="Featured sports" className="relative isolate overflow-hidden border-b border-white/10 bg-background-deep">
@@ -102,7 +104,7 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick, sourc
                     demo || cached ? 'bg-yellow-500/15 text-yellow-300' : matchIsLive ? 'bg-accent-success/15 text-accent-success' : 'bg-white/10 text-white/80'
                   }`}>
                     <span className={`h-1.5 w-1.5 rounded-full ${demo || cached ? 'bg-yellow-400' : matchIsLive ? 'bg-accent-success' : 'bg-white/60'}`} aria-hidden="true" />
-                    {demo ? 'DEMO' : cached ? 'CACHED' : matchIsLive ? 'LIVE' : 'UPCOMING'}
+                    {matchBadge}
                   </span>
                 </span>
                 <span className="mt-5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-4">

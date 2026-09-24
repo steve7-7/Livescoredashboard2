@@ -93,6 +93,18 @@ describe('hero fallback and navigation', () => {
     expect(onMatchClick).toHaveBeenCalledWith(fixture);
   });
 
+  it('features an upcoming fixture over finished results, and labels finished-only slates FINAL', () => {
+    const finished = { ...fixture, id: 99, homeTeam: 'Last match', status: 'final' as const, time: 'FT' };
+    const upcoming = { ...fixture, id: 100, homeTeam: 'Next match', status: 'scheduled' as const, time: 'Tomorrow' };
+    const { rerender } = render(<MemoryRouter><HeroSection featuredMatches={[finished, upcoming]} source="espn-live" onMatchClick={vi.fn()} /></MemoryRouter>);
+    expect(screen.getByRole('button', { name: /Open match details: Next match/ })).toBeTruthy();
+    expect(screen.getByText('UPCOMING')).toBeTruthy();
+    rerender(<MemoryRouter><HeroSection featuredMatches={[finished]} source="espn-live" onMatchClick={vi.fn()} /></MemoryRouter>);
+    expect(screen.getByRole('button', { name: /Open match details: Last match/ })).toBeTruthy();
+    expect(screen.getByText('FINAL')).toBeTruthy();
+    expect(screen.queryByText('UPCOMING')).toBeNull();
+  });
+
   it('never calls cached scores live and counts half-time as in play', () => {
     const { unmount } = renderHero([fixture], 'cache');
     expect(screen.getByText('Cached scores')).toBeTruthy();
