@@ -5,20 +5,19 @@ const SEGMENTS = [
   { id: 'live-scores', label: 'Scores', Icon: ListMusic },
   { id: 'standings', label: 'Standings', Icon: Trophy },
   { id: 'news', label: 'News', Icon: Newspaper },
-  { id: 'more-top', label: 'More', Icon: LayoutGrid },
+  { id: 'popular-leagues', label: 'Popular', Icon: LayoutGrid },
 ] as const;
 
 interface MobileJumpBarProps {
-  /** Section id to land on; the page decides whether that needs opening first. */
+  /** Section id to land on. */
   onJump: (targetId: string) => void;
 }
 
 /**
  * Fixed thumb-reach navigation on phones: one tap to the board, standings,
- * the news feeds, or the rest of the page. It doesn't shorten the dashboard —
- * it makes the remaining scroll pointless to do manually. Standings/News
- * also flow through the page's reveal handler, so a tap while the tail is
- * collapsed opens it before landing.
+ * the news feeds, or the popular-leagues hubs. It doesn't shorten the
+ * dashboard — it makes the remaining scroll pointless to do manually.
+ * Every target lives permanently on the page, so a tap is just a scroll.
  */
 const MobileJumpBar: React.FC<MobileJumpBarProps> = ({ onJump }) => (
   <nav
