@@ -106,6 +106,45 @@ describe('SportNewsRail', () => {
     expect(screen.getByTestId('news-col-soccer').querySelectorAll('a').length).toBeGreaterThan(0);
   });
 
+  it('leads each card with the provider photo when the feed ships one', async () => {
+    fetchEspnNewsMock.mockImplementation((_signal, leagues) =>
+      Promise.resolve({
+        articles: [
+          {
+            ...liveArticle(`${(leagues as Array<{ label: string }>)[0].label}`),
+            image: 'https://a.espncdn.com/photo/2026/0923/lead_1296x729_16-9.jpg',
+          },
+        ],
+        leaguesServed: 1,
+      }),
+    );
+    renderRail();
+    const golfCol = screen.getByTestId('news-col-golf');
+    await waitFor(() => {
+      expect(golfCol.textContent).toContain('LIVE: PGA desk');
+    });
+    const img = golfCol.querySelector('img');
+    expect(img?.getAttribute('src')).toBe('https://a.espncdn.com/photo/2026/0923/lead_1296x729_16-9.jpg');
+    // Photos are decorative here — the headline sits right under them.
+    expect(img?.getAttribute('alt')).toBe('');
+  });
+
+  it('shows the sport band instead of a broken image when no photo exists', async () => {
+    fetchEspnNewsMock.mockImplementation((_signal, leagues) =>
+      Promise.resolve({
+        articles: [liveArticle(`${(leagues as Array<{ label: string }>)[0].label}`)],
+        leaguesServed: 1,
+      }),
+    );
+    renderRail();
+    const golfCol = screen.getByTestId('news-col-golf');
+    await waitFor(() => {
+      expect(golfCol.textContent).toContain('LIVE: PGA desk');
+    });
+    // Empty provider image ⇒ no <img> at all, just the tinted band.
+    expect(golfCol.querySelector('img')).toBeNull();
+  });
+
   it('leads with pinned sports, reading the stored order on mount', () => {
     localStorage.setItem(PIN_STORAGE_KEY, JSON.stringify(['motorsport', 'mma']));
     renderRail();
