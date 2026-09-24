@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { Link } from 'react-router';
 import { Pin } from 'lucide-react';
 import { LiveMatch, SPORT_LANDINGS, Sport } from '@/app/data/sportsData';
+import { orderSportsWithPins, usePinnedSports } from '@/app/hooks/usePinnedSports';
 
 /**
  * The "today in sport" tile grid — the dashboard's front door for people who
@@ -13,38 +14,14 @@ import { LiveMatch, SPORT_LANDINGS, Sport } from '@/app/data/sportsData';
  *
  * Three deliberate interactions per tile: clicking the tile anywhere but the
  * chrome filters the scoreboard below (again to clear), the sport name opens
- * its hub page, and the pin keeps that sport at the front of the grid across
- * visits (localStorage).
+ * its hub page, and the pin keeps that sport at the front of the grid — and
+ * of the news rail — across visits (shared pin store, see usePinnedSports).
  */
 
 interface SportTilesProps {
   matches: LiveMatch[];
   sport: Sport;
   onSportChange: (sport: Sport) => void;
-}
-
-const PIN_KEY = 'scorehub.pinned-sports';
-
-/** Stored pin order, pruned of anything no longer in the landing config. */
-function readPins(): string[] {
-  try {
-    const raw = window.localStorage.getItem(PIN_KEY);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    const valid = new Set<string>(SPORT_LANDINGS.map((e) => e.key));
-    return parsed.filter((k): k is string => typeof k === 'string' && valid.has(k));
-  } catch {
-    return [];
-  }
-}
-
-function writePins(next: string[]): void {
-  try {
-    window.localStorage.setItem(PIN_KEY, JSON.stringify(next));
-  } catch {
-    /* storage may be unavailable (private mode); pins just don't persist */
-  }
 }
 
 const isLive = (m: LiveMatch) => m.status === 'live' || m.status === 'halftime';
@@ -88,7 +65,7 @@ function PreviewRow({ match }: { match: LiveMatch }) {
 }
 
 const SportTiles: React.FC<SportTilesProps> = ({ matches, sport, onSportChange }) => {
-  const [pinned, setPinned] = useState<string[]>(readPins);
+  const [pinned, togglePin] = usePinnedSports();
 
   const bySport = useMemo(() => {
     const map = new Map<Exclude<Sport, 'all'>, LiveMatch[]>();
@@ -101,19 +78,7 @@ const SportTiles: React.FC<SportTilesProps> = ({ matches, sport, onSportChange }
     return map;
   }, [matches]);
 
-  const ordered = useMemo(() => {
-    if (pinned.length === 0) return SPORT_LANDINGS;
-    const front = SPORT_LANDINGS.filter((e) => pinned.includes(e.key)).sort(
-      (a, b) => pinned.indexOf(a.key) - pinned.indexOf(b.key),
-    );
-    return [...front, ...SPORT_LANDINGS.filter((e) => !pinned.includes(e.key))];
-  }, [pinned]);
-
-  const togglePin = (key: Exclude<Sport, 'all'>) => {
-    const next = pinned.includes(key) ? pinned.filter((k) => k !== key) : [key, ...pinned];
-    setPinned(next);
-    writePins(next);
-  };
+  const ordered = useMemo(() => orderSportsWithPins(pinned), [pinned]);
 
   const select = (key: Exclude<Sport, 'all'>) => {
     onSportChange(sport === key ? 'all' : key);

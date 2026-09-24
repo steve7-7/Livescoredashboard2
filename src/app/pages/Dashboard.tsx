@@ -7,6 +7,7 @@ import { useSportFilter } from '@/app/hooks/useSportFilter';
 import HeroSection from '@/app/components/sports/HeroSection';
 import CoverageBar from '@/app/components/sports/CoverageBar';
 import SportTiles from '@/app/components/sports/SportTiles';
+import SportNewsRail from '@/app/components/sports/SportNewsRail';
 import StatsBar from '@/app/components/sports/StatsBar';
 import QuickLinks from '@/app/components/sports/QuickLinks';
 import LiveScores from '@/app/components/sports/LiveScores';
@@ -83,6 +84,7 @@ export function Dashboard() {
       <HeroSection featuredMatches={matches} onMatchClick={onMatchClick} />
       <CoverageBar matches={matches} sport={sport} onSportChange={setSport} />
       <SportTiles matches={matches} sport={sport} onSportChange={setSport} />
+      <SportNewsRail />
       <StatsBar matches={matches} lastUpdated={lastUpdated} />
       <LiveScores matches={matches} activeSport={sport} searchQuery={searchQuery} onMatchClick={onMatchClick} source={source} sourceError={error} />
       <ScoreUpdates matches={matches} onMatchClick={onMatchClick} />
