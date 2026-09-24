@@ -92,6 +92,17 @@ describe('Footer sports links', () => {
   });
 });
 
+describe('Footer email section', () => {
+  it('keeps the newsletter form and a stable hero-link target', () => {
+    renderFooter();
+    const newsletter = document.getElementById('newsletter');
+    expect(newsletter).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'Email address for ScoreHub updates' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Subscribe' }));
+    expect(screen.getByRole('alert').textContent).toContain('Please enter your email');
+  });
+});
+
 describe('Footer social links', () => {
   it('renders no social icons when no profile URLs are configured', () => {
     renderFooter();

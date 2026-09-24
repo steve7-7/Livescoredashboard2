@@ -15,7 +15,7 @@ interface MobileJumpBarProps {
 
 /**
  * Fixed thumb-reach navigation on phones: one tap to the board, standings,
- * the news feeds, or the highlights strip. It doesn't shorten the dashboard —
+ * the headline column, or the highlights feature. It doesn't shorten the dashboard —
  * it makes the remaining scroll pointless to do manually.
  * Every target lives permanently on the page, so a tap is just a scroll.
  */

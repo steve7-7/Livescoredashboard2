@@ -9,11 +9,9 @@ import {
 import { isDirectMediaUrl, type HighlightVideo } from '@/app/services/matchHighlights';
 
 /**
- * "Match highlights" strip for the dashboard — ESPN's own video clips,
- * pulled through the same client the /highlights page uses (which shares a
- * five-minute cache, so visiting one refreshes the other). Six clips max,
- * same card footprint as a scorecard: thumbnail strip, league + teams,
- * headline.
+ * Featured clips for the dashboard — two real ESPN videos in the screenshot's
+ * two-column watch layout, with a link to the full /highlights page. Both
+ * surfaces share the same five-minute feed cache and provider thumbnails.
  *
  * Clicking a card plays the clip HERE. The clip's content.core.api record
  * exposes a direct .mp4 (verified against the live feed); the player resolves
@@ -26,7 +24,7 @@ import { isDirectMediaUrl, type HighlightVideo } from '@/app/services/matchHighl
  * shows the brand gradient band instead — no stock stand-ins.
  */
 
-const MAX_CLIPS = 6;
+const MAX_CLIPS = 2;
 
 function clipAge(iso: string): string {
   const t = new Date(iso).getTime();
@@ -159,9 +157,9 @@ const HighlightCard: React.FC<{
     type="button"
     onClick={() => onPlay(clip)}
     data-testid={`highlight-card-${clip.id}`}
-    className="group flex w-72 shrink-0 snap-start flex-col overflow-hidden rounded-xl border border-border bg-surface text-left transition-colors hover:border-accent/40 hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent sm:w-auto sm:shrink"
+    className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card text-left transition-colors hover:border-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
   >
-    <span className="relative block h-40 overflow-hidden bg-gradient-to-br from-accent/20 to-accent-deep/20">
+    <span className="relative block h-52 w-full overflow-hidden bg-gradient-to-br from-accent-deep/35 to-surface sm:h-64">
       {clip.image && (
         <img
           src={clip.image}
@@ -171,41 +169,25 @@ const HighlightCard: React.FC<{
           width="800"
           height="480"
           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-          onError={(e) => {
-            e.currentTarget.style.display = 'none';
-          }}
+          onError={(event) => { event.currentTarget.style.display = 'none'; }}
         />
       )}
-      <span className="absolute inset-0 bg-gradient-to-t from-background via-background/30 to-transparent" aria-hidden />
-      <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white/90 backdrop-blur">
-        <Play className="h-3 w-3" aria-hidden /> ESPN
+      <span className="absolute inset-0 bg-gradient-to-t from-background-deep via-background-deep/20 to-transparent" aria-hidden="true" />
+      <span className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-md bg-background-deep/80 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-white backdrop-blur">
+        <Play className="h-3 w-3 fill-current text-accent" aria-hidden="true" /> ESPN clip
       </span>
-      {clip.publishedAt && (
-        <span className="absolute right-3 top-3 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-white/80 backdrop-blur">
-          <Clock className="mr-1 inline h-3 w-3 align-[-2px]" aria-hidden />
-          {clipAge(clip.publishedAt)} ago
-        </span>
-      )}
-      <span className="absolute bottom-3 right-3 flex h-9 w-9 items-center justify-center rounded-full bg-accent text-background opacity-90 shadow transition-transform group-hover:scale-110">
-        <Play className="h-4 w-4 fill-current" aria-hidden />
+      <span className="absolute bottom-4 left-4 right-16">
+        <span className="block text-[10px] font-bold uppercase tracking-wider text-accent">{clip.leagueLabel}</span>
+        <span className="mt-1 line-clamp-2 block text-lg font-bold leading-snug text-white sm:text-xl">{clip.title}</span>
+        {clip.teamLabels.length > 0 && <span className="mt-1 block truncate text-xs text-white/75">{clip.teamLabels.slice(0, 2).join(' vs ')}</span>}
+      </span>
+      <span className="absolute bottom-4 right-4 flex h-11 w-11 items-center justify-center rounded-full bg-accent-deep text-white shadow-lg shadow-black/40 transition-transform group-hover:scale-110">
+        <Play className="h-5 w-5 fill-current" aria-hidden="true" />
       </span>
     </span>
-    <span className="block p-4">
-      <span className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-text-tertiary">
-        <span className="shrink-0 text-red-400">{clip.leagueLabel}</span>
-        {clip.teamLabels.length > 0 && (
-          <>
-            <span aria-hidden>•</span>
-            <span className="min-w-0 truncate">{clip.teamLabels.slice(0, 2).join(' vs ')}</span>
-          </>
-        )}
-      </span>
-      <span className="block text-sm font-bold leading-snug text-foreground transition-colors group-hover:text-accent">
-        {clip.title}
-      </span>
-      <span className="mt-3 flex items-center gap-1 border-t border-border pt-2.5 text-[11px] font-semibold text-accent">
-        <Play className="h-3 w-3" aria-hidden /> Play clip here
-      </span>
+    <span className="flex w-full items-center justify-between gap-3 px-4 py-3 text-xs font-semibold text-accent">
+      <span className="inline-flex items-center gap-1.5"><Play className="h-3.5 w-3.5" aria-hidden="true" /> Play clip here</span>
+      {clip.publishedAt && <span className="shrink-0 font-normal text-text-tertiary">{clipAge(clip.publishedAt)} ago</span>}
     </span>
   </button>
 );
@@ -232,37 +214,28 @@ export function DashboardHighlights() {
 
   return (
     <section id="highlights" aria-labelledby="dashboard-highlights-heading" className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-      <div className="mb-4 flex items-end justify-between gap-3">
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="section-title text-xs text-accent">From the ESPN desks</p>
-          <h2 id="dashboard-highlights-heading" className="mt-1 text-xl font-semibold text-foreground">
-            Match highlights
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-accent">On screen</p>
+          <h2 id="dashboard-highlights-heading" className="font-display mt-1 text-2xl font-semibold uppercase tracking-wide text-foreground">
+            Watch the action
           </h2>
-          <p className="mt-1 text-xs text-text-tertiary">
-            Latest published clips across the covered leagues — tap a card to play it right here.
+          <p className="mt-1 text-sm text-text-secondary">
+            Watch published ESPN highlights here, or explore available live streams.
           </p>
         </div>
-        <Link
-          to="/highlights"
-          className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-accent hover:underline"
-        >
-          All highlights <span aria-hidden>→</span>
-        </Link>
+        <div className="flex items-center gap-4 text-xs font-bold">
+          <Link to="/streams" className="text-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">Live streams →</Link>
+          <Link to="/highlights" className="text-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">All highlights →</Link>
+        </div>
       </div>
 
       {clips === null ? (
-        <div className="flex gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <div
-              key={i}
-              data-testid="highlight-skeleton"
-              className="w-72 shrink-0 animate-pulse rounded-xl border border-border bg-surface sm:w-auto"
-            >
-              <div className="h-40 rounded-t-xl bg-white/5" />
-              <div className="space-y-2 p-4">
-                <div className="h-3 w-1/3 rounded bg-white/10" />
-                <div className="h-4 w-5/6 rounded bg-white/10" />
-              </div>
+        <div className="grid gap-4 sm:grid-cols-2" aria-label="Loading highlights" role="status">
+          {Array.from({ length: MAX_CLIPS }).map((_, i) => (
+            <div key={i} data-testid="highlight-skeleton" className="animate-pulse overflow-hidden rounded-xl border border-border bg-surface">
+              <div className="h-52 bg-white/5 sm:h-64" />
+              <div className="h-11 bg-surface" />
             </div>
           ))}
         </div>
@@ -272,7 +245,7 @@ export function DashboardHighlights() {
           Nothing is invented here, so an empty desk shows as empty.
         </div>
       ) : (
-        <div className="flex snap-x gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           {clips.map((clip) => (
             <HighlightCard key={clip.id} clip={clip} onPlay={setPlaying} />
           ))}

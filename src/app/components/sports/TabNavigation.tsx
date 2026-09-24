@@ -45,6 +45,7 @@ const TabLink: React.FC<Tab> = ({ path, label, icon, end }) => {
 };
 
 const TabNavigation: React.FC = () => {
+  const location = useLocation();
   // Arrow-key navigation between tabs (WAI-ARIA tabs pattern)
   const onKeyDown = (e: React.KeyboardEvent, index: number) => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
@@ -59,7 +60,7 @@ const TabNavigation: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 pb-6 sm:px-6">
+    <div className={`mx-auto max-w-7xl px-4 sm:px-6 ${location.pathname === '/' ? 'pb-3 pt-3' : 'pb-6'}`}>
       <nav role="tablist" aria-label="Main sections" className="flex gap-1 self-stretch overflow-x-auto rounded-xl border border-border bg-surface p-1.5">
         {TABS.map((tab, index) => (
           <span key={tab.path} onKeyDown={(e) => onKeyDown(e, index)}>

@@ -74,10 +74,23 @@ describe('hero fallback and navigation', () => {
     time: "44'",
   };
 
-  it('labels loading honestly and links the upcoming CTA to its section', () => {
-    renderHero();
+  it('keeps the stadium hero and links to scores, upcoming fixtures, and the real email form', () => {
+    const { container } = renderHero();
     expect(screen.getByText('Checking live scores')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Explore live matches/i }).getAttribute('href')).toBe('#match-snapshot');
+    expect(screen.getByRole('link', { name: /Join for alerts/i }).getAttribute('href')).toBe('#newsletter');
     expect(screen.getByRole('link', { name: /upcoming fixtures/i }).getAttribute('href')).toBe('/matches#upcoming-fixtures');
+    expect(container.querySelector('img[src="/home-stadium.jpg"]')?.getAttribute('alt')).toBe('');
+    expect(screen.getByText('The next game starts here.')).toBeTruthy();
+  });
+
+  it('keeps the match card available on phones and opens the selected match', () => {
+    const onMatchClick = vi.fn();
+    render(<MemoryRouter><HeroSection featuredMatches={[fixture]} source="espn-live" onMatchClick={onMatchClick} /></MemoryRouter>);
+    const card = screen.getByRole('button', { name: /Open match details: Home FC vs Away FC/ });
+    expect(card.className).not.toMatch(/\bhidden\b/);
+    fireEvent.click(card);
+    expect(onMatchClick).toHaveBeenCalledWith(fixture);
   });
 
   it('never calls cached scores live and counts half-time as in play', () => {

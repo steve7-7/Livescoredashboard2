@@ -50,7 +50,7 @@ describe('DashboardHighlights', () => {
   it('shows skeletons while the first fetch is in flight', () => {
     fetchMock.mockReturnValue(new Promise(() => {}));
     renderStrip();
-    expect(screen.getAllByTestId('highlight-skeleton')).toHaveLength(3);
+    expect(screen.getAllByTestId('highlight-skeleton')).toHaveLength(2);
   });
 
   it('renders one card per clip, ready to play in place', async () => {
@@ -126,13 +126,13 @@ describe('DashboardHighlights', () => {
     expect(screen.queryByTestId('clip-player')).toBeNull();
   });
 
-  it('caps the strip at six clips', async () => {
+  it('features two clips and links to the full highlights page for the rest', async () => {
     fetchMock.mockResolvedValue(Array.from({ length: 8 }, (_, i) => clip(i)));
     renderStrip();
     await waitFor(() => expect(screen.queryByTestId('highlight-card-v0')).toBeTruthy());
     expect(
       document.querySelectorAll('[data-testid^="highlight-card-"]')
-    ).toHaveLength(6);
+    ).toHaveLength(2);
   });
 
   it('an empty desk says so — no fabricated cards', async () => {

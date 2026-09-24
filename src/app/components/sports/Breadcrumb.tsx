@@ -43,6 +43,10 @@ const Breadcrumb: React.FC = () => {
   const { sport } = useSportFilter();
   const pathname = location.pathname;
 
+  // The homepage hero is the top-level destination; avoid a redundant
+  // "Home > Dashboard" row between its navigation and stadium image.
+  if (pathname === '/' && (!sport || sport === 'all')) return null;
+
   const crumbs: { label: string; to?: string }[] = [{ label: 'Home', to: '/' }];
 
   if (pathname.startsWith('/match/')) {

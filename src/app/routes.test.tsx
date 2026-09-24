@@ -29,8 +29,15 @@ afterEach(cleanup);
 describe('route smoke tests', () => {
   it('renders the dashboard at /', async () => {
     await renderAt('/');
-    // The dashboard section heading (h2) is unique vs the nav tab link
+    // The new editorial layout keeps the live board and navigation below it.
     await waitFor(() => expect(screen.getByRole('heading', { name: /Live Scores/i })).toBeTruthy());
+    expect(screen.getByRole('heading', { level: 1, name: /Live sports/i })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Live matches' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Top headlines' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: "Today's sports" })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Match Center' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Predictions' })).toBeTruthy();
+    expect(document.getElementById('newsletter')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Popular Leagues' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'History Predictions' })).toBeNull();
   });

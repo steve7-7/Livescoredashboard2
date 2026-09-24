@@ -6,9 +6,10 @@ import { useScoreSimulator } from '@/app/components/sports/ScoreSimulator';
 import { useSportFilter } from '@/app/hooks/useSportFilter';
 import { useBoardDay } from '@/app/hooks/useBoardDay';
 import HeroSection from '@/app/components/sports/HeroSection';
+import HomeOverview from '@/app/components/sports/HomeOverview';
+import HomeDiscovery from '@/app/components/sports/HomeDiscovery';
 import CoverageBar from '@/app/components/sports/CoverageBar';
 import SportTiles from '@/app/components/sports/SportTiles';
-import SportNewsRail from '@/app/components/sports/SportNewsRail';
 import StatsBar from '@/app/components/sports/StatsBar';
 import BoardDayBar from '@/app/components/sports/BoardDayBar';
 import LiveScores from '@/app/components/sports/LiveScores';
@@ -16,8 +17,6 @@ import DashboardHighlights from '@/app/components/sports/DashboardHighlights';
 import MobileJumpBar from '@/app/components/sports/MobileJumpBar';
 const TopScorers = lazy(() => import('@/app/components/sports/TopScorers'));
 const Standings = lazy(() => import('@/app/components/sports/Standings'));
-const NewsFeed = lazy(() => import('@/app/components/sports/NewsFeed'));
-const TransfersFeed = lazy(() => import('@/app/components/sports/TransfersFeed'));
 import { ScoreUpdates } from '@/app/components/ScoreUpdates';
 import MyMatches from '@/app/components/sports/MyMatches';
 import { useAlerts } from '@/app/context/AlertsContext';
@@ -130,9 +129,11 @@ export function Dashboard() {
         </div>
       )}
       <HeroSection featuredMatches={matches} onMatchClick={onMatchClick} source={source} />
-      <CoverageBar matches={matches} sport={sport} onSportChange={setSport} />
+      <HomeOverview matches={matches} source={source} onMatchClick={onMatchClick} />
+      <DashboardHighlights />
       <SportTiles matches={matches} sport={sport} onSportChange={setSport} />
-      <SportNewsRail />
+      <CoverageBar matches={matches} sport={sport} onSportChange={setSport} />
+      <HomeDiscovery matches={matches} source={source} />
       <StatsBar matches={matches} lastUpdated={lastUpdated} source={source} />
       <BoardDayBar dateKey={dayDate} onSelect={setDayDate} loading={day.loading} />
       <LiveScores
@@ -145,19 +146,12 @@ export function Dashboard() {
       />
       <ScoreUpdates matches={matches} onMatchClick={onMatchClick} />
       <MyMatches matches={matches} onMatchClick={onMatchClick} />
-      <DashboardHighlights />
-      {/* Anchored groups: the phone jump bar lands on these ids (plus the
-          id inside DashboardHighlights itself). */}
+      {/* The phone jump bar lands on the board, standings, the new headlines
+          column, and the highlights feature. */}
       <div id="standings">
         <Suspense fallback={<TailFallback label="Loading standings" />}>
           <TopScorers />
           <Standings standings={standings} />
-        </Suspense>
-      </div>
-      <div id="news">
-        <Suspense fallback={<TailFallback label="Loading news feeds" />}>
-          <TransfersFeed />
-          <NewsFeed />
         </Suspense>
       </div>
       <MobileJumpBar onJump={jumpTo} />
