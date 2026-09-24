@@ -886,3 +886,125 @@ describe('fetchEspnUpcomingMatches', () => {
     expect(calls).toBe(1);
   });
 });
+
+// ─── One-line context: weight classes, records, broadcasts ────────────────
+
+const UFC: EspnMatchLeague = { slug: 'mma/ufc', sport: 'mma', label: 'UFC' };
+const F1: EspnMatchLeague = { slug: 'racing/f1', sport: 'motorsport', label: 'Formula 1' };
+
+function athleteFighter(name: string, extra: Record<string, unknown> = {}) {
+  return { type: 'athlete', athlete: { fullName: name }, ...extra };
+}
+
+describe('espnEventToLiveMatch — provider context fields', () => {
+  it('carries the MMA weight class and both fighter records onto the row', () => {
+    const event = {
+      id: '401879888',
+      date: isoFromNow(-2 * 3_600_000),
+      name: 'Jon Jones vs. Tom Aspinall',
+      competitions: [
+        {
+          type: { abbreviation: 'Heavyweight Championship' },
+          status: { type: { state: 'post', shortDetail: 'Round 5' } },
+          competitors: [
+            athleteFighter('Jon Jones', {
+              order: 1,
+              winner: true,
+              records: [{ type: { name: 'PRO' }, summary: '27-1-0' }],
+            }),
+            athleteFighter('Tom Aspinall', {
+              order: 2,
+              records: [{ type: { name: 'PRO' }, summary: '14-2-0' }],
+            }),
+          ],
+        },
+      ],
+    };
+    const m = espnEventToLiveMatch(event, UFC);
+    expect(m?.note).toBe('Heavyweight Championship');
+    expect(m?.homeScore).toBe(1);
+    expect(m?.awayScore).toBe(0);
+    expect(m?.homeRecord).toBe('27-1-0');
+    expect(m?.awayRecord).toBe('14-2-0');
+  });
+
+  it('joins unique F1 session broadcast rights-holders as the note', () => {
+    const event = {
+      id: '100000001',
+      date: isoFromNow(3_600_000),
+      name: 'United States Grand Prix',
+      competitions: [
+        {
+          date: isoFromNow(3_600_000),
+          type: { abbreviation: 'R' },
+          status: { type: { state: 'in', shortDetail: 'Final' } },
+          broadcasts: [{ names: ['Apple TV'], text: 'Apple TV' }, { text: 'ABC' }, { names: ['ABC'] }],
+        },
+      ],
+    };
+    const m = espnEventToLiveMatch(event, F1);
+    expect(m?.note).toBe('Apple TV · ABC');
+  });
+
+  it('leaves context fields unset for plain team-sport rows', () => {
+    const m = espnEventToLiveMatch(liveEvent, SOCCER);
+    expect(m?.note).toBeUndefined();
+    expect(m?.homeRecord).toBeUndefined();
+    expect(m?.awayRecord).toBeUndefined();
+  });
+
+  it('surfaces the weight class on an upcoming MMA bout too', () => {
+    const event = {
+      id: '401879900',
+      date: isoFromNow(3 * 86_400_000),
+      name: 'Sean O\'Malley vs. Merab Dvalishvili',
+      competitions: [
+        {
+          date: isoFromNow(3 * 86_400_000),
+          type: { abbreviation: 'Bantamweight Championship' },
+          status: { type: { state: 'pre', detail: 'Sun 10/4' } },
+          competitors: [athleteFighter('Sean O\'Malley'), athleteFighter('Merab Dvalishvili')],
+        },
+      ],
+    };
+    const fixture = espnEventToUpcomingMatch(event, UFC);
+    expect(fixture?.note).toBe('Bantamweight Championship');
+  });
+});
+
+describe('fetchEspnMatches — single-day queries', () => {
+  it('sends dates= for the picked day and skips the horizon trims', async () => {
+    const urls: string[] = [];
+    const farFuture = {
+      ...scheduledEvent,
+      id: '999555001',
+      date: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+    };
+    const staleFinal = {
+      ...finalEvent,
+      id: '999555002',
+      date: new Date(Date.now() - 30 * 86_400_000).toISOString(),
+    };
+    stubFetch((url) => {
+      urls.push(url);
+      return { body: scoreboard([farFuture, staleFinal, liveEvent]) };
+    });
+
+    const { matches } = await fetchEspnMatches({ leagues: [SOCCER], dates: '20261020' });
+    expect(urls[0]).toContain('soccer/eng.1/scoreboard?dates=20261020');
+    // Same slate without an explicit day would drop the two horizon outliers.
+    expect(matches.map((m) => m.status)).toEqual(['live', 'scheduled', 'final']);
+  });
+
+  it('caches per day — a picked day never serves the live slate', async () => {
+    let calls = 0;
+    stubFetch(() => {
+      calls += 1;
+      return { body: scoreboard([liveEvent]) };
+    });
+    await fetchEspnMatches({ leagues: [SOCCER], dates: '20260901' });
+    await fetchEspnMatches({ leagues: [SOCCER] });
+    await fetchEspnMatches({ leagues: [SOCCER], dates: '20260901' });
+    expect(calls).toBe(2);
+  });
+});

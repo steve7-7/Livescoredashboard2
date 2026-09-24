@@ -360,6 +360,9 @@ interface SideInfo {
   score: number;
   color: string;
   logo?: string;
+  /** First record summary the competitor carries, e.g. an MMA fighter's
+   *  pro record "15-7-0". Undefined for team competitors. */
+  record?: string;
 }
 
 function readSide(raw: Record<string, unknown>, fallbackName: string): SideInfo {
@@ -380,6 +383,11 @@ function readSide(raw: Record<string, unknown>, fallbackName: string): SideInfo 
   const colorValue = asText(team?.color);
   const lastName = asText(athlete?.fullName).trim().split(/\s+/).pop() ?? '';
   const flag = athlete && isRecord(athlete.flag) ? asText(athlete.flag.href) : '';
+  // MMA competitors (and some individual sports) carry `records[]` —
+  // [{ type: {name:'PRO'}, summary: '15-7-0' }]. Take the first summary.
+  const recordSummary = asArray(raw.records)
+    .map((r) => (isRecord(r) ? asText(r.summary) : ''))
+    .find((s) => s.length > 0);
   return {
     name,
     abbr:
@@ -389,6 +397,7 @@ function readSide(raw: Record<string, unknown>, fallbackName: string): SideInfo 
     score: Number.isFinite(parsed) ? parsed : 0,
     color: colorValue ? `#${colorValue}` : '#64748B',
     logo: team ? teamLogoOf(team) : flag || undefined,
+    record: recordSummary || undefined,
   };
 }
 
@@ -498,6 +507,33 @@ function resolveSides(
     };
   }
   return null;
+}
+
+/**
+ * One-line context the sport's scoreboard carries alongside the matchup:
+ * the weight class on an MMA bout (its competition `type`), the rights-holder
+ * list on an F1 session (`broadcasts[]`). Undefined when there is nothing
+ * worth surfacing — most team sports.
+ */
+function competitionNote(
+  sport: EspnMatchLeague['sport'],
+  compRaw: Record<string, unknown>,
+): string | undefined {
+  if (sport === 'mma') {
+    const typeRec = isRecord(compRaw.type) ? compRaw.type : {};
+    return asText(typeRec.abbreviation) || asText(typeRec.description) || undefined;
+  }
+  if (sport === 'motorsport') {
+    const names: string[] = [];
+    for (const b of asArray(compRaw.broadcasts)) {
+      if (!isRecord(b)) continue;
+      const name =
+        (Array.isArray(b.names) ? asText(b.names[0]) : '') || asText(b.text);
+      if (name && !names.includes(name)) names.push(name);
+    }
+    return names.length > 0 ? names.join(' · ') : undefined;
+  }
+  return undefined;
 }
 
 /**
@@ -630,6 +666,9 @@ function buildLiveMatch(
     leagueLogo,
     espnEventId: view.espnEventId ?? undefined,
     espnLeagueSlug: league.slug,
+    note: competitionNote(league.sport, compRaw),
+    homeRecord: home.record,
+    awayRecord: away.record,
   };
 }
 
@@ -748,6 +787,9 @@ function buildUpcomingMatch(
     awayColor: away.color,
     espnEventId: view.espnEventId ?? undefined,
     espnLeagueSlug: league.slug,
+    note: competitionNote(league.sport, compRaw),
+    homeRecord: home.record,
+    awayRecord: away.record,
   };
   return { fixture, kickoffMs: new Date(kickoffAt).getTime() };
 }
@@ -919,14 +961,15 @@ export async function fetchEspnMatches(
       seen.add(dedupeKey);
       // Off-season/list-calendar slates answer with fixtures weeks out — those
       // belong to Upcoming Fixtures, not Live Scores. Matches without a
-      // kickoff can't be judged, so they are kept.
-      if (m.status === 'scheduled' && m.kickoffAt) {
+      // kickoff can't be judged, so they are kept. An explicit day request
+      // (the day navigator) skips both windows — the date itself is the query.
+      if (!opts.dates && m.status === 'scheduled' && m.kickoffAt) {
         const kickoffMs = new Date(m.kickoffAt).getTime();
         if (!Number.isNaN(kickoffMs) && kickoffMs > horizonMs) continue;
       }
       // Stale pinned finals (abandoned-coverage slates) are dropped; the rest
       // of the feed is unaffected. Kickoff-less finals are kept.
-      if (m.status === 'final' && m.kickoffAt) {
+      if (!opts.dates && m.status === 'final' && m.kickoffAt) {
         const kickoffMs = new Date(m.kickoffAt).getTime();
         if (!Number.isNaN(kickoffMs) && kickoffMs < finalsFloorMs) continue;
       }

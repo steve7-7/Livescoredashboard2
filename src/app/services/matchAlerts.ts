@@ -63,6 +63,72 @@ export function nextFavoritesForMatch(favorites: string[], match: MatchTeams): s
 
 const SCORE_KEY = (m: LiveMatch) => `${m.homeScore}-${m.awayScore}`;
 
+/* Sport-aware copy: "X scores!" reads right on a soccer pitch and wrong on a
+ * tennis set, a golf point, or an MMA verdict. Alert TYPES stay the same
+ * (the bell icons key on them) — only the wording branches per sport. */
+
+function sideUp(m: LiveMatch, prev: LiveMatch): string | null {
+  if (m.homeScore > prev.homeScore) return m.homeTeam;
+  if (m.awayScore > prev.awayScore) return m.awayTeam;
+  return null;
+}
+
+function finalSide(m: LiveMatch): { winner: string; loser: string } | null {
+  if (m.homeScore > m.awayScore) return { winner: m.homeTeam, loser: m.awayTeam };
+  if (m.awayScore > m.homeScore) return { winner: m.awayTeam, loser: m.homeTeam };
+  return null;
+}
+
+function startTitle(m: LiveMatch): string {
+  // F1-style synthesized rows are [event, session phase] — name the session.
+  if (m.sport === 'motorsport') return `${m.awayTeam} is under way — ${m.homeTeam}`;
+  if (m.sport === 'mma') return `Fight is live: ${m.homeTeam} vs ${m.awayTeam}`;
+  return `${m.homeTeam} vs ${m.awayTeam} is live`;
+}
+
+function scoreTitle(m: LiveMatch, prev: LiveMatch): string {
+  const scoreLine = `${m.homeTeam} ${m.homeScore}-${m.awayScore} ${m.awayTeam}`;
+  const leader = sideUp(m, prev);
+  switch (m.sport) {
+    case 'tennis':
+      return leader ? `Set to ${leader} — ${scoreLine}` : `Score move — ${scoreLine}`;
+    case 'golf':
+      // Team formats move by one point per won match; leaderboards carry no
+      // per-player score on these rows, so this only fires for team events.
+      return leader ? `${leader} take the point — ${scoreLine}` : `Score move — ${scoreLine}`;
+    case 'mma':
+      return `Bout scored: ${scoreLine}`;
+    default:
+      return `${leader ?? 'Score'} scores! ${scoreLine}`;
+  }
+}
+
+function finalTitle(m: LiveMatch): string {
+  const scoreLine = `${m.homeTeam} ${m.homeScore}-${m.awayScore} ${m.awayTeam}`;
+  const verdict = finalSide(m);
+  switch (m.sport) {
+    case 'mma':
+      return verdict
+        ? `${verdict.winner} def. ${verdict.loser} — fight over`
+        : `Fight ends level: ${scoreLine}`;
+    case 'tennis':
+      return verdict
+        ? `Match over: ${verdict.winner} d. ${verdict.loser} ${m.homeScore}-${m.awayScore}`
+        : `Match over: ${scoreLine}`;
+    case 'golf':
+      return `Session closed: ${scoreLine}`;
+    case 'motorsport':
+      return `${m.awayTeam} complete — ${m.homeTeam}`;
+    default:
+      return `Full time: ${scoreLine}`;
+  }
+}
+
+/** Panel subtitle: the league, plus any one-line context the row carries. */
+function alertDetail(m: LiveMatch): string {
+  return m.note ? `${m.league} · ${m.note}` : m.league;
+}
+
 function makeAlert(
   match: LiveMatch,
   type: MatchAlertType,
@@ -106,36 +172,29 @@ export function deriveMatchAlerts(
       // snapshot (i.e. this is a mid-session start, not the initial load).
       if (hasBaseline && match.status === 'live') {
         alerts.push(
-          makeAlert(
-            match,
-            'live',
-            `${match.homeTeam} vs ${match.awayTeam} is live`,
-            match.league,
-            now
-          )
+          makeAlert(match, 'live', startTitle(match), alertDetail(match), now)
         );
       }
       continue;
     }
 
-    if (prev.status !== 'final' && match.status === 'final') {
+    if (prev.status === 'scheduled' && match.status === 'live') {
+      // Kickoff of a fixture that was already on the board — the row id is
+      // stable so this transition, not feed appearance, is the start signal.
       alerts.push(
-        makeAlert(
-          match,
-          'final',
-          `Full time: ${match.homeTeam} ${match.homeScore}-${match.awayScore} ${match.awayTeam}`,
-          match.league,
-          now
-        )
+        makeAlert(match, 'live', startTitle(match), alertDetail(match), now)
+      );
+    } else if (prev.status !== 'final' && match.status === 'final') {
+      alerts.push(
+        makeAlert(match, 'final', finalTitle(match), alertDetail(match), now)
       );
     } else if (prev.status !== 'final' && SCORE_KEY(prev) !== SCORE_KEY(match)) {
-      const scorer = match.homeScore > prev.homeScore ? match.homeTeam : match.awayTeam;
       alerts.push(
         makeAlert(
           match,
           'goal',
-          `${scorer} scores! ${match.homeTeam} ${match.homeScore}-${match.awayScore} ${match.awayTeam}`,
-          match.league,
+          scoreTitle(match, prev),
+          alertDetail(match),
           now
         )
       );

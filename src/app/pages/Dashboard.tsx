@@ -1,14 +1,16 @@
-import React, { lazy, Suspense, useEffect } from 'react';
-import { Link } from 'react-router';
+import React, { lazy, Suspense, useCallback, useEffect } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { Database, Loader2, Radio, Wifi, WifiOff } from 'lucide-react';
 import { SPORT_LANDINGS, standings } from '@/app/data/sportsData';
 import { useScoreSimulator } from '@/app/components/sports/ScoreSimulator';
 import { useSportFilter } from '@/app/hooks/useSportFilter';
+import { useBoardDay } from '@/app/hooks/useBoardDay';
 import HeroSection from '@/app/components/sports/HeroSection';
 import CoverageBar from '@/app/components/sports/CoverageBar';
 import SportTiles from '@/app/components/sports/SportTiles';
 import SportNewsRail from '@/app/components/sports/SportNewsRail';
 import StatsBar from '@/app/components/sports/StatsBar';
+import BoardDayBar from '@/app/components/sports/BoardDayBar';
 import QuickLinks from '@/app/components/sports/QuickLinks';
 import LiveScores from '@/app/components/sports/LiveScores';
 const PredictionHistory = lazy(() => import('@/app/components/sports/PredictionHistory'));
@@ -30,7 +32,24 @@ export function Dashboard() {
   const { matches, source, loading, error, lastUpdated } = useScoreSimulator();
   const { sport, searchQuery, setSport } = useSportFilter();
   const { onMatchClick: openMatch } = useMatchModal();
-  const onMatchClick = (match: import("../data/sportsData").LiveMatch) => openMatch(match, { demo: source === "fallback-demo" });
+
+  // Day navigator state lives in ?date=YYYYMMDD so a browsed day is
+  // shareable and survives reloads, same as the sport filter above.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawDate = searchParams.get('date');
+  const dayDate = rawDate && /^\d{8}$/.test(rawDate) ? rawDate : null;
+  const setDayDate = useCallback(
+    (next: string | null) => {
+      const params = new URLSearchParams(searchParams);
+      if (next) params.set('date', next);
+      else params.delete('date');
+      setSearchParams(params, { replace: true });
+    },
+    [searchParams, setSearchParams]
+  );
+  const day = useBoardDay(dayDate);
+
+  const onMatchClick = (match: import("../data/sportsData").LiveMatch) => openMatch(match, { demo: dayDate ? false : source === "fallback-demo" });
   const { setFeed } = useAlerts();
 
   // Push the live feed into the app-wide alert engine (followed teams)
@@ -86,7 +105,15 @@ export function Dashboard() {
       <SportTiles matches={matches} sport={sport} onSportChange={setSport} />
       <SportNewsRail />
       <StatsBar matches={matches} lastUpdated={lastUpdated} />
-      <LiveScores matches={matches} activeSport={sport} searchQuery={searchQuery} onMatchClick={onMatchClick} source={source} sourceError={error} />
+      <BoardDayBar dateKey={dayDate} onSelect={setDayDate} loading={day.loading} />
+      <LiveScores
+        matches={dayDate ? day.matches : matches}
+        activeSport={sport}
+        searchQuery={searchQuery}
+        onMatchClick={onMatchClick}
+        source={dayDate ? 'espn-day' : source}
+        sourceError={dayDate ? null : error}
+      />
       <ScoreUpdates matches={matches} onMatchClick={onMatchClick} />
       <MyMatches matches={matches} onMatchClick={onMatchClick} />
       <QuickLinks matches={matches} onSportChange={setSport} />

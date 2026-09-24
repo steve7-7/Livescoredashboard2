@@ -27,6 +27,10 @@ const SOURCE_NOTES: Record<string, { label: string; tone: string }> = {
     label: 'Live via ESPN',
     tone: 'border-accent/30 bg-accent/10 text-accent',
   },
+  'espn-day': {
+    label: 'Viewing one day — auto-refresh off, use the day bar to step or go live',
+    tone: 'border-white/10 bg-white/5 text-text-secondary',
+  },
   'live-streams': {
     label: 'Live scores unavailable — showing matches from the live stream listing',
     tone: 'border-accent/30 bg-accent/10 text-accent',

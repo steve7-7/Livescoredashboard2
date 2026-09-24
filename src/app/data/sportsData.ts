@@ -67,6 +67,13 @@ export interface LiveMatch {
   /** ESPN sport-path slug (e.g. "soccer/eng.1", "basketball/nba"). Used together
    *  with espnEventId to build the summary URL. */
   espnLeagueSlug?: string;
+  /** One-line context the sport's scoreboard carries beyond teams+score:
+   *  an MMA bout's weight class, an F1 session's broadcast listing. */
+  note?: string;
+  /** Per-side records when the provider ships them — pro records on MMA
+   *  fight cards ("15-7-0"). Undefined for team sports. */
+  homeRecord?: string;
+  awayRecord?: string;
 }
 
 export interface UpcomingMatch {
@@ -95,6 +102,12 @@ export interface UpcomingMatch {
   espnEventId?: string | number;
   /** ESPN sport-path slug (e.g. "soccer/eng.1"). */
   espnLeagueSlug?: string;
+  /** One-line context (MMA weight class, F1 session broadcast) — mirrors
+   *  LiveMatch.note for the fixtures board. */
+  note?: string;
+  /** Per-side records, when the provider ships them (MMA fight cards). */
+  homeRecord?: string;
+  awayRecord?: string;
 }
 
 export interface Standing {
