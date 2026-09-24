@@ -30,7 +30,7 @@ const HelpCenter: React.FC = () => {
     },
     {
       question: "Can I customize which sports I see?",
-      answer: "Use the sport and status filters on the match board, and follow teams in Settings to see their matches first. League-specific pages are available from Popular Leagues."
+      answer: "Use the sport and status filters on the match board, and follow teams in Settings to see their matches first. Find league-specific pages in Popular Leagues on the Match Center page."
     },
     {
       question: "How do I reset my password?",

@@ -11,7 +11,6 @@ import SportTiles from '@/app/components/sports/SportTiles';
 import SportNewsRail from '@/app/components/sports/SportNewsRail';
 import StatsBar from '@/app/components/sports/StatsBar';
 import BoardDayBar from '@/app/components/sports/BoardDayBar';
-import QuickLinks from '@/app/components/sports/QuickLinks';
 import LiveScores from '@/app/components/sports/LiveScores';
 import DashboardHighlights from '@/app/components/sports/DashboardHighlights';
 import MobileJumpBar from '@/app/components/sports/MobileJumpBar';
@@ -147,7 +146,6 @@ export function Dashboard() {
       />
       <ScoreUpdates matches={matches} onMatchClick={onMatchClick} />
       <MyMatches matches={matches} onMatchClick={onMatchClick} />
-      <QuickLinks matches={matches} onSportChange={setSport} />
       <DashboardHighlights />
       {/* Anchored groups: the phone jump bar lands on these ids (plus the
           id inside DashboardHighlights itself). */}

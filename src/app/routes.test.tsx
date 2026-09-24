@@ -31,6 +31,13 @@ describe('route smoke tests', () => {
     await renderAt('/');
     // The dashboard section heading (h2) is unique vs the nav tab link
     await waitFor(() => expect(screen.getByRole('heading', { name: /Live Scores/i })).toBeTruthy());
+    expect(screen.queryByRole('heading', { name: 'Popular Leagues' })).toBeNull();
+  });
+
+  it('renders Popular Leagues on the Match Center route', async () => {
+    await renderAt('/matches');
+    expect(await screen.findByRole('heading', { level: 2, name: 'Popular Leagues' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Premier League/ }).getAttribute('href')).toBe('/premier-league-live-scores');
   });
 
   it('renders the dedicated transfers route', async () => {

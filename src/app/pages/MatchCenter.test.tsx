@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { liveMatches, upcomingMatches } from '@/app/data/sportsData';
 
@@ -16,7 +16,7 @@ import { liveMatches, upcomingMatches } from '@/app/data/sportsData';
  * quietly reintroduce them.
  */
 
-const mockMatches = liveMatches;
+let mockMatches = liveMatches;
 let mockSource = 'api-live';
 const mockSetFeed = vi.fn();
 
@@ -66,7 +66,7 @@ function renderPage(entry = '/matches') {
 }
 
 afterEach(cleanup);
-beforeEach(() => { vi.clearAllMocks(); mockSource = 'api-live'; });
+beforeEach(() => { vi.clearAllMocks(); mockSource = 'api-live'; mockMatches = liveMatches; });
 
 describe('MatchCenter layout', () => {
   it.each(['loading', 'fallback-demo', 'cache'])('does not send %s scores to followed-team alerts', (source) => {
@@ -116,16 +116,34 @@ describe('MatchCenter layout', () => {
     expect(wrappers).toHaveLength(0);
   });
 
-  it('shows live scores, fixtures and standings using the shared sections', () => {
+  it('shows popular leagues above live scores, then fixtures and standings', () => {
     const { container } = renderPage();
 
+    expect(screen.getByRole('heading', { level: 2, name: 'Popular Leagues' })).toBeDefined();
     expect(screen.getByRole('heading', { level: 2, name: /live scores/i })).toBeDefined();
     expect(screen.getByRole('heading', { level: 2, name: /upcoming fixtures/i })).toBeDefined();
     expect(screen.getByRole('heading', { level: 2, name: /standings/i })).toBeDefined();
 
-    // Order matters: live now, then upcoming, then the table.
+    // The horizontal strip keeps league links near the top without placing a
+    // twelve-card grid ahead of scores on narrow screens.
     const ids = Array.from(container.querySelectorAll('section[id]')).map((s) => s.id);
-    expect(ids).toEqual(['live-scores', 'upcoming-fixtures', 'standings']);
+    expect(ids).toEqual(['popular-leagues', 'live-scores', 'upcoming-fixtures', 'standings']);
+  });
+
+  it('passes the unfiltered feed to the league shortcuts for their board counts', () => {
+    mockMatches = [
+      { ...liveMatches[0], espnLeagueSlug: 'soccer/eng.1' },
+      { ...liveMatches[1], espnLeagueSlug: 'soccer/eng.1' },
+      { ...liveMatches[2], espnLeagueSlug: 'basketball/nba' },
+    ];
+    renderPage('/matches?sport=tennis');
+
+    const leagues = screen.getByRole('region', { name: 'Popular Leagues' });
+    const premierLeague = within(leagues).getByRole('link', { name: /Premier League/ });
+    expect(premierLeague.getAttribute('href')).toBe('/premier-league-live-scores');
+    expect(premierLeague.textContent).toContain('2 on the board');
+    expect(within(leagues).getByRole('link', { name: /NBA/ }).textContent).toContain('1 on the board');
+    expect(within(leagues).queryByRole('link', { name: /View All/ })).toBeNull();
   });
 
   it('does not advertise a sport the app does not support', () => {

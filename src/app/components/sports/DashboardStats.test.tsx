@@ -84,7 +84,6 @@ describe('QuickLinks', () => {
             m({ id: 2, espnLeagueSlug: 'soccer/eng.1' }),
             m({ id: 3, sport: 'golf', espnLeagueSlug: 'golf/pga' }),
           ]}
-          onSportChange={() => {}}
         />
       </MemoryRouter>,
     );
@@ -97,7 +96,7 @@ describe('QuickLinks', () => {
   it('includes the newly wired sports among the shortcuts', () => {
     render(
       <MemoryRouter>
-        <QuickLinks matches={[]} onSportChange={() => {}} />
+        <QuickLinks matches={[]} />
       </MemoryRouter>,
     );
     for (const name of ['PGA Tour', 'UFC', 'Formula 1']) {
@@ -105,5 +104,19 @@ describe('QuickLinks', () => {
       // badge line, so match anywhere in it.
       expect(screen.getByRole('link', { name: new RegExp(name) })).toBeTruthy();
     }
+  });
+
+  it('keeps all twelve shortcuts in a keyboard-scrollable narrow-screen strip without a Match Center self-link', () => {
+    render(
+      <MemoryRouter>
+        <QuickLinks matches={[]} />
+      </MemoryRouter>,
+    );
+    const strip = screen.getByRole('region', { name: 'Popular league shortcuts' });
+    expect(strip.getAttribute('tabindex')).toBe('0');
+    expect(strip.className).toContain('overflow-x-auto');
+    expect(strip.querySelectorAll('a')).toHaveLength(12);
+    expect(screen.getByRole('link', { name: /Premier League/ }).getAttribute('href')).toBe('/premier-league-live-scores');
+    expect(screen.queryByRole('link', { name: /View All/i })).toBeNull();
   });
 });
