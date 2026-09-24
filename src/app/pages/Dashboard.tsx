@@ -14,7 +14,6 @@ import BoardDayBar from '@/app/components/sports/BoardDayBar';
 import LiveScores from '@/app/components/sports/LiveScores';
 import DashboardHighlights from '@/app/components/sports/DashboardHighlights';
 import MobileJumpBar from '@/app/components/sports/MobileJumpBar';
-const PredictionHistory = lazy(() => import('@/app/components/sports/PredictionHistory'));
 const TopScorers = lazy(() => import('@/app/components/sports/TopScorers'));
 const Standings = lazy(() => import('@/app/components/sports/Standings'));
 const NewsFeed = lazy(() => import('@/app/components/sports/NewsFeed'));
@@ -161,9 +160,6 @@ export function Dashboard() {
           <NewsFeed />
         </Suspense>
       </div>
-      <Suspense fallback={<TailFallback label="Loading predictions" />}>
-        <PredictionHistory />
-      </Suspense>
       <MobileJumpBar onJump={jumpTo} />
       {/* Thumb room so the fixed bar never sits on top of the last row. */}
       <div className="h-14 sm:hidden" aria-hidden="true" />

@@ -32,12 +32,21 @@ describe('route smoke tests', () => {
     // The dashboard section heading (h2) is unique vs the nav tab link
     await waitFor(() => expect(screen.getByRole('heading', { name: /Live Scores/i })).toBeTruthy());
     expect(screen.queryByRole('heading', { name: 'Popular Leagues' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'History Predictions' })).toBeNull();
   });
 
   it('renders Popular Leagues on the Match Center route', async () => {
     await renderAt('/matches');
     expect(await screen.findByRole('heading', { level: 2, name: 'Popular Leagues' })).toBeTruthy();
     expect(screen.getByRole('link', { name: /Premier League/ }).getAttribute('href')).toBe('/premier-league-live-scores');
+  });
+
+  it('renders History Predictions on the Predictions route', async () => {
+    await renderAt('/predictions');
+    // The route is code-split; let the chunk settle even on a busy CI worker.
+    expect(await screen.findByRole('heading', { level: 1, name: 'Predictions' }, { timeout: 5000 })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'History Predictions' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'History predictions' }).getAttribute('href')).toBe('#prediction-history');
   });
 
   it('renders the dedicated transfers route', async () => {
