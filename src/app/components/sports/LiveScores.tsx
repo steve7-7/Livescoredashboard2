@@ -56,6 +56,38 @@ type SortOption = 'default' | 'league' | 'status';
 type StatusFilter = 'all' | 'live' | 'halftime' | 'final' | 'scheduled';
 
 /**
+ * 18px team badge for the compact rows. The provider logo rides on top of a
+ * colored initials chip (team color + abbreviation), so rows missing a crest
+ * — or linking to a dead one — still read like the cards: an onError on the
+ * img just reveals the chip underneath, no swap logic needed.
+ */
+const MiniLogo: React.FC<{
+  src?: string;
+  color?: string;
+  fallback: string;
+}> = ({ src, color, fallback }) => (
+  <span
+    className="relative flex h-[18px] w-[18px] shrink-0 items-center justify-center overflow-hidden rounded-full"
+    style={{ backgroundColor: color || '#64748B' }}
+    aria-hidden="true"
+  >
+    <span className="text-[7px] font-black text-white">{fallback.slice(0, 3).toUpperCase()}</span>
+    {src && (
+      <img
+        loading="lazy"
+        decoding="async"
+        src={src}
+        alt=""
+        className="absolute inset-0 h-full w-full rounded-full bg-white/95 object-contain p-px"
+        onError={(e) => {
+          e.currentTarget.style.display = 'none';
+        }}
+      />
+    )}
+  </span>
+);
+
+/**
  * One-line board row for phone widths, where a grid of full cards turns a
  * busy slate into endless scrolling. Status rides on the left, the teams and
  * any provider context (note) in the middle, favoriting stays reachable —
@@ -97,18 +129,20 @@ const CompactScoreRow: React.FC<{
         {statusLabel || '—'}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px] font-semibold text-foreground">
-          {match.homeTeam}{' '}
+        <span className="flex items-center gap-1.5 text-[13px] font-semibold text-foreground">
+          <MiniLogo src={match.homeLogo} color={match.homeColor} fallback={match.homeAbbr} />
+          <span className="min-w-0 truncate">{match.homeTeam}</span>
           {showScore ? (
-            <span className="tabular-nums text-accent">
+            <span className="shrink-0 tabular-nums text-accent">
               {match.homeScore}-{match.awayScore}
             </span>
           ) : (
-            <span className="text-text-tertiary">v</span>
-          )}{' '}
-          {match.awayTeam}
+            <span className="shrink-0 text-text-tertiary">v</span>
+          )}
+          <span className="min-w-0 truncate text-right">{match.awayTeam}</span>
+          <MiniLogo src={match.awayLogo} color={match.awayColor} fallback={match.awayAbbr} />
         </span>
-        <span className="block truncate text-[10px] uppercase tracking-wide text-text-tertiary">
+        <span className="mt-0.5 block truncate text-[10px] uppercase tracking-wide text-text-tertiary">
           {match.league}
           {match.note ? ` · ${match.note}` : ''}
         </span>

@@ -114,4 +114,27 @@ describe('LiveScores — compact mobile board', () => {
     // Favoriting follows both teams of the starred row.
     expect(favState.replaceFavorites).toHaveBeenCalledWith(['Home 1', 'Away 1']);
   });
+
+  it('rows carry team crests and fall back to colored initials', () => {
+    const rows = makeMatches(2).map((match, i) => ({
+      ...match,
+      id: 500 + i,
+      homeLogo: 'https://example.com/home-crest.png',
+      awayLogo: undefined,
+      homeColor: '#123456',
+    }));
+    render(
+      <MemoryRouter>
+        <LiveScores matches={rows} activeSport="all" searchQuery="" onMatchClick={vi.fn()} />
+      </MemoryRouter>
+    );
+    const firstRow = screen
+      .getByTestId('board-compact-list')
+      .querySelector('[role="button"]')!;
+    const imgs = firstRow.querySelectorAll('img');
+    // Home crest from the feed; the away side ships none, so no broken img.
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0].getAttribute('src')).toBe('https://example.com/home-crest.png');
+    expect(firstRow.textContent).toContain('A1'); // abbreviation chip fallback
+  });
 });
