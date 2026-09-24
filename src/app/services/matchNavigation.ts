@@ -21,6 +21,8 @@ export function toDetailMatch(match: LiveMatch): Match {
     league: match.league,
     minute: match.minute,
     kickoffAt: match.kickoffAt,
+    venue: match.venue,
+    broadcast: match.broadcast,
     espnEventId: match.espnEventId,
     espnLeagueSlug: match.espnLeagueSlug,
   };

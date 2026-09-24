@@ -43,6 +43,12 @@ describe('MatchScoreHeader responsive details', () => {
     expect(screen.getByText('A Referee With Several Family Names')).toBeTruthy();
   });
 
+  it('shows a scoreboard broadcast when no summary is available', () => {
+    render(<MatchScoreHeader match={{ ...match, venue: 'Chase Center', broadcast: 'ABC' }} summary={null} detail={null} />);
+    expect(screen.getByText('Chase Center')).toBeTruthy();
+    expect(screen.getByText('ABC')).toBeTruthy();
+  });
+
   it('labels probabilities as estimates and omits a draw when the provider only publishes two outcomes', () => {
     render(<MatchScoreHeader match={match} summary={null} detail={{ probabilities: { home: 60, away: 40, model: 'prematch' } }} />);
     expect(screen.getByText(/Provider win probability.*prematch.*estimates, not results/i)).toBeTruthy();

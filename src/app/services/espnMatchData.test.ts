@@ -14,6 +14,35 @@ function fixture() {
   };
 }
 describe('published ESPN statistics and lineups', () => {
+  it('only presents season top scorers with published goal totals', () => {
+    const raw = fixture();
+    Object.assign(raw.header.competitions[0].competitors[1], { leaders: [{ name: 'goals', leaders: [
+      { athlete: { displayName: 'Home leader' }, displayValue: '19' },
+    ] }] });
+    Object.assign(raw.header.competitions[0].competitors[0], { leaders: [{ name: 'goals', leaders: [
+      { athlete: { displayName: 'Away leader' } },
+    ] }] });
+    const parsed = parseSummary(raw, '1', 'soccer/eng.1')!;
+    expect(parsed.home.topScorer).toEqual({ name: 'Home leader', goals: 19 });
+    expect(parsed.away.topScorer).toBeNull();
+  });
+
+  it('ignores non-text venue fields rather than showing [object Object]', () => {
+    const raw = fixture();
+    Object.assign(raw.header.competitions[0], { venue: { fullName: { name: 'Malformed' }, address: { city: 'Manchester' } } });
+    const parsed = parseSummary(raw, '1', 'soccer/eng.1')!;
+    expect(parsed.venue).toBeUndefined();
+    expect(parsed.city).toBe('Manchester');
+  });
+
+  it('retains all published broadcast networks in the match summary', () => {
+    const raw = fixture();
+    Object.assign(raw.header.competitions[0], { broadcasts: [
+      { names: ['ESPN', 'ABC'] }, { names: ['ESPN'], text: 'ESPN Deportes' },
+    ] });
+    expect(parseSummary(raw, '1', 'soccer/eng.1')?.broadcast).toBe('ESPN, ABC, ESPN Deportes');
+  });
+
   it('attributes scorers only when their published team matches a competitor', () => {
     const raw = fixture();
     Object.assign(raw.header.competitions[0], { details: [

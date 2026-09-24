@@ -26,6 +26,7 @@ import { setPageMeta } from "@/utils/seoMeta";
 import { absoluteUrl } from "@/utils/siteUrl";
 import { OddsPanel } from '@/app/components/OddsPanel';
 import { MatchScoreHeader } from '@/app/components/match/MatchScoreHeader';
+import { MatchOverviewFacts } from '@/app/components/match/MatchOverviewFacts';
 import { MatchStatsPanel } from '@/app/components/match/MatchStatsPanel';
 import { MatchLineupsPanel } from '@/app/components/match/MatchLineupsPanel';
 import { MatchFormPanel } from '@/app/components/match/MatchFormPanel';
@@ -58,6 +59,8 @@ function fromFeed(m: FeedMatch): LiveMatch {
     status: feedStatus(m.status),
     minute: m.minute,
     kickoffAt: m.kickoffAt,
+    venue: m.venue,
+    broadcast: m.broadcast,
     homeColor: '#f59e0b',
     awayColor: '#60a5fa',
     homeAbbr: abbr(m.homeTeam),
@@ -81,6 +84,7 @@ function fromFixture(f: UpcomingMatch): LiveMatch {
     status: 'scheduled',
     scheduleDate: f.date,
     venue: f.venue,
+    broadcast: f.broadcast,
     note: f.note,
     homeRecord: f.homeRecord,
     awayRecord: f.awayRecord,
@@ -106,9 +110,20 @@ function useMatchCentreMatch(routeId: string | undefined) {
     const empty = { match: null, loading: feedLoading, demo: false };
     if (!routeId) return { ...empty, loading: false };
     const live = feed.find((m) => String(m.id) === routeId);
-    // Prefer real fresh data. Never replace a selected fixture with demo data
-    // just because the independent feed request failed or lacks coverage.
-    if (live && !useMockData) return { match: fromFeed(live), loading: false, demo: false };
+    // Prefer real fresh data. A separately loaded scores feed may omit
+    // published venue/broadcast context carried in the selected real fixture;
+    // retain that context only when the id and both sides still match.
+    if (live && !useMockData) {
+      const fresh = fromFeed(live);
+      const sameSelected = !location.state?.demo && selected && String(selected.id) === routeId
+        && selected.homeTeam === live.homeTeam && selected.awayTeam === live.awayTeam;
+      return { match: { ...fresh,
+        venue: fresh.venue || (sameSelected ? selected.venue : undefined),
+        broadcast: fresh.broadcast || (sameSelected ? selected.broadcast : undefined),
+      }, loading: false, demo: false };
+    }
+    // Never replace a selected fixture with demo data just because the
+    // independent feed request failed or lacks coverage.
     if (selected && String(selected.id) === routeId
       && typeof selected.homeTeam === 'string' && typeof selected.awayTeam === 'string') {
       return { match: selected, loading: false, demo: Boolean(location.state?.demo) };
@@ -270,6 +285,7 @@ export function MatchCentrePage() {
   const scheduled = data.summary?.statusState
     ? data.summary.statusState === 'pre'
     : match.status === 'scheduled';
+  const beforeKickoff = scheduled && (demo || data.summaryState === 'unavailable' || data.summaryState === 'idle');
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-6xl px-3 pb-10 pt-3 sm:px-6 sm:pt-6">
@@ -329,17 +345,21 @@ export function MatchCentrePage() {
 
       <div id="match-section-panel" role="tabpanel" aria-labelledby={`match-tab-${tab}`} tabIndex={0} className="mt-4 min-w-0">
         {tab === 'overview' && (
-          scheduled && (demo || data.summaryState === 'unavailable' || data.summaryState === 'idle')
-            ? <BeforeKickoff match={match} demo={demo} onOpenTab={(next) => {
-                setTab(next);
-                tabRefs.current[TABS.findIndex((item) => item.id === next)]?.focus();
-              }} />
-            : demo
+          <div className="min-w-0 space-y-4">
+            {beforeKickoff && <BeforeKickoff match={match} demo={demo} onOpenTab={(next) => {
+              setTab(next);
+              tabRefs.current[TABS.findIndex((item) => item.id === next)]?.focus();
+            }} />}
+            <MatchOverviewFacts match={match} summary={data.summary} detail={data.detail} demo={demo}
+              loadingSummary={!demo && (data.summaryState === 'loading' || data.summaryState === 'idle')}
+              loadingDetail={!demo && (data.detailState === 'loading' || data.detailState === 'idle')} />
+            {!beforeKickoff && (demo
               ? <p className="rounded-xl border border-border bg-card p-5 text-sm text-text-secondary">Match events are unavailable for demo fixtures.</p>
-              : <EspnMatchSummaryContent match={match} result={{
+              : <EspnMatchSummaryContent match={match} hideFacts result={{
                   state: data.summaryState, summary: data.summary,
                   error: data.summaryError, refresh: data.refreshSummary,
-                }} />
+                }} />)}
+          </div>
         )}
         {tab === 'stats' && (
           <MatchStatsPanel

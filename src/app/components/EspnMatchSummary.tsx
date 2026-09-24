@@ -1,6 +1,7 @@
-import { AlertCircle, BarChart3, Loader2, MessageSquareText, RefreshCw, Timer, Tv2, Trophy, Target } from 'lucide-react';
+import { AlertCircle, BarChart3, Loader2, MessageSquareText, RefreshCw, Timer } from 'lucide-react';
 import { EspnTimelineEvent } from '@/app/services/espnSummary';
 import { useEspnSummary, type UseEspnSummaryResult, type EspnMatchLike } from '@/app/hooks/useEspnSummary';
+import { MatchOverviewFacts } from '@/app/components/match/MatchOverviewFacts';
 
 interface Props {
   match: EspnMatchLike;
@@ -62,7 +63,7 @@ export function EspnMatchSummary({ match, disabled, resolveScheduled }: Props) {
   return <EspnMatchSummaryContent match={match} disabled={disabled} result={result} />;
 }
 
-export function EspnMatchSummaryContent({ match, disabled, result }: Props & { result: UseEspnSummaryResult }) {
+export function EspnMatchSummaryContent({ match, disabled, result, hideFacts = false }: Props & { result: UseEspnSummaryResult; hideFacts?: boolean }) {
   const { state, summary, error, refresh } = result;
 
   if (state === 'idle' || disabled) return null;
@@ -92,7 +93,7 @@ export function EspnMatchSummaryContent({ match, disabled, result }: Props & { r
     );
   }
 
-  const { home, away, timeline, commentary, hasSoccerStats, scorers, odds, broadcast, venue, city } = summary;
+  const { home, away, timeline, commentary, hasSoccerStats, odds } = summary;
 
   return (
     <div className="mt-6 space-y-6">
@@ -116,104 +117,7 @@ export function EspnMatchSummaryContent({ match, disabled, result }: Props & { r
         </button>
       </div>
 
-      {/* Match meta row: scorers, venue, broadcast, top scorers */}
-      <div className="grid gap-4 md:grid-cols-3">
-        <section className="rounded-xl border border-border bg-card p-4">
-          <h4 className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-            <Target className="h-3.5 w-3.5 text-accent" /> Scorers
-          </h4>
-          <div className="grid grid-cols-2 gap-3 text-sm">
-            <div>
-              <p className="mb-1 break-words text-xs font-semibold" style={{ color: match.homeColor }}>
-                {home.abbreviation ?? home.name}
-              </p>
-              {scorers.home.length === 0 ? (
-                <p className="text-xs text-muted-foreground">—</p>
-              ) : (
-                <ul className="min-w-0 space-y-0.5 break-words">
-                  {scorers.home.map((s, i) => (
-                    <li key={i} className="text-foreground">
-                      <span className="font-mono text-xs text-muted-foreground">{s.clock}</span>{' '}
-                      {s.name}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-            <div>
-              <p className="mb-1 break-words text-right text-xs font-semibold" style={{ color: match.awayColor }}>
-                {away.abbreviation ?? away.name}
-              </p>
-              {scorers.away.length === 0 ? (
-                <p className="text-xs text-muted-foreground text-right">—</p>
-              ) : (
-                <ul className="min-w-0 space-y-0.5 break-words text-right">
-                  {scorers.away.map((s, i) => (
-                    <li key={i} className="text-foreground">
-                      {s.name}{' '}
-                      <span className="font-mono text-xs text-muted-foreground">{s.clock}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
-        </section>
-
-        <section className="rounded-xl border border-border bg-card p-4">
-          <h4 className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-            <Tv2 className="h-3.5 w-3.5 text-accent" /> Match info
-          </h4>
-          <dl className="space-y-2 text-sm">
-            {(venue || city) && (
-              <div className="flex justify-between gap-3">
-                <dt className="text-xs text-muted-foreground">Venue</dt>
-                <dd className="min-w-0 break-words text-right text-foreground">
-                  {venue}
-                  {venue && city ? ',' : ''} {city}
-                </dd>
-              </div>
-            )}
-            {broadcast && (
-              <div className="flex justify-between gap-3">
-                <dt className="text-xs text-muted-foreground">Broadcast</dt>
-                <dd className="min-w-0 break-words text-right font-mono text-xs text-foreground">{broadcast}</dd>
-              </div>
-            )}
-            {!venue && !city && !broadcast && (
-              <p className="text-xs text-muted-foreground">No venue or broadcast info published yet.</p>
-            )}
-          </dl>
-        </section>
-
-        <section className="rounded-xl border border-border bg-card p-4">
-          <h4 className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-            <Trophy className="h-3.5 w-3.5 text-accent" /> Top scorers (season)
-          </h4>
-          <div className="grid min-w-0 grid-cols-2 gap-3 text-sm">
-            {[
-              { t: home, color: match.homeColor },
-              { t: away, color: match.awayColor },
-            ].map(({ t, color }, i) => (
-              <div key={i} className={`min-w-0 ${i === 1 ? 'text-right' : ''}`}>
-                <p className="mb-1 break-words text-xs font-semibold" style={{ color }}>
-                  {t.abbreviation ?? t.name}
-                </p>
-                {t.topScorer ? (
-                  <p className="break-words text-foreground">
-                    {t.topScorer.name}
-                    <span className="ml-1 font-mono text-xs text-muted-foreground">
-                      {t.topScorer.goals}
-                    </span>
-                  </p>
-                ) : (
-                  <p className="text-xs text-muted-foreground">—</p>
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
-      </div>
+      {!hideFacts && <MatchOverviewFacts match={match} summary={summary} />}
 
       {/* ESPN odds (when published) */}
       {odds && (odds.home || odds.draw || odds.away) && (

@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { useMatches } from '@/app/hooks/useMatches';
 import { useMatchCentreData, type MatchCentreData } from '@/app/hooks/useMatchCentreData';
@@ -199,6 +199,8 @@ describe('MatchCentrePage', () => {
     expect(screen.getByRole('status').textContent).toMatch(/demo match/i);
     expect(screen.getByRole('heading', { level: 2, name: 'Before kickoff' })).toBeDefined();
     expect(screen.getByText(/sample fixture/i)).toBeDefined();
+    expect(screen.getByRole('region', { name: 'Match information' })).toBeTruthy();
+    expect(screen.getAllByText('Not available for demo fixtures')).toHaveLength(2);
     expect(screen.queryByRole('button', { name: /Form & H2H/i })).toBeNull();
     expect(useCentreDataMock).toHaveBeenCalledWith(null);
   });
@@ -227,6 +229,49 @@ describe('MatchCentrePage', () => {
       expect(screen.getByRole('tab', { name: tab })).toBeDefined();
     }
     expect(screen.getByRole('tab', { name: 'Overview' }).getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('shows venue and broadcast on live match information even without an ESPN summary', () => {
+    const selectedMatch = { id: 888, sport: 'soccer', league: 'Premier League',
+      homeTeam: 'City', awayTeam: 'United', homeScore: 2, awayScore: 1, status: 'live',
+      time: "75'", venue: 'Scoreboard Stadium', broadcast: 'Scoreboard TV',
+      homeAbbr: 'CIT', awayAbbr: 'UNI', homeColor: '#fff', awayColor: '#fff' };
+    useCentreDataMock.mockReturnValue({ ...EMPTY_DATA, detail: { venue: 'Provider Stadium', city: 'Manchester' }, detailState: 'ready' });
+    renderAt('/match/888', { selectedMatch, demo: false });
+    const info = screen.getByRole('region', { name: 'Match information' });
+    expect(within(info).getByText('Provider Stadium, Manchester')).toBeTruthy();
+    expect(within(info).getByText('Scoreboard TV')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Match scorers' })).toBeTruthy();
+    expect(screen.getByText('Scorer names are unavailable from this match feed.')).toBeTruthy();
+    expect(screen.getByText('Season scoring leaders are unavailable from this match feed.')).toBeTruthy();
+  });
+
+  it('keeps venue and broadcast from the live scoreboard row', () => {
+    useMatchesMock.mockReturnValue({ matches: [{ id: '999001', sport: 'soccer', homeTeam: 'Napoli', awayTeam: 'Roma',
+      homeScore: 1, awayScore: 0, status: 'live', time: "55'", league: 'Serie A',
+      venue: 'Stadio Diego Armando Maradona', broadcast: 'DAZN' }],
+      loading: false, error: null, useMockData: false, quotaExceeded: false, refetch: async () => {} });
+    renderAt('/match/999001');
+    const info = screen.getByRole('region', { name: 'Match information' });
+    expect(within(info).getByText('Stadio Diego Armando Maradona')).toBeTruthy();
+    expect(within(info).getByText('DAZN')).toBeTruthy();
+  });
+
+  it('retains published selected-fixture match info if the newer score row omits it', () => {
+    mockRealFeed();
+    renderAt('/match/3', { selectedMatch: { id: 3, homeTeam: 'Manchester City', awayTeam: 'Liverpool',
+      venue: 'Selected Stadium', broadcast: 'ESPN+', status: 'live' }, demo: false });
+    const info = screen.getByRole('region', { name: 'Match information' });
+    expect(within(info).getByText('Selected Stadium')).toBeTruthy();
+    expect(within(info).getByText('ESPN+')).toBeTruthy();
+  });
+
+  it('does not copy match info from a different selected fixture', () => {
+    mockRealFeed();
+    renderAt('/match/3', { selectedMatch: { id: 3, homeTeam: 'Different Club', awayTeam: 'Liverpool',
+      venue: 'Wrong Stadium', broadcast: 'Wrong Network', status: 'live' }, demo: false });
+    expect(screen.queryByText('Wrong Stadium')).toBeNull();
+    expect(screen.queryByText('Wrong Network')).toBeNull();
   });
 
   it('shows a useful pre-match overview when a real fixture has no published summary', () => {
@@ -319,8 +364,12 @@ describe('MatchCentrePage', () => {
 
     // Once as tonight's scorer, once as the season top scorer.
     expect(screen.getAllByText('E. Haaland')).toHaveLength(2);
-    // Header strip + overview match-info card.
+    // Score header + persistent overview card, both backed by the published match summary.
     expect(screen.getAllByText(/Etihad Stadium/)).toHaveLength(2);
+    const info = screen.getByRole('region', { name: 'Match information' });
+    expect(within(info).getByText('Sky Sports')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Match scorers' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Team top scorers (season)' })).toBeTruthy();
     expect(screen.getByText('Key events')).toBeDefined();
     expect(screen.getByText('Live commentary')).toBeDefined();
 

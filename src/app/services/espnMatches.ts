@@ -37,6 +37,7 @@
 // scoreboard resolve.
 
 import { LiveMatch, MatchStatus, Sport, UpcomingMatch } from '@/app/data/sportsData';
+import { publishedEspnBroadcast } from '@/app/services/espnBroadcast';
 import { formatKickoffTime } from '@/app/services/matchTime';
 
 export interface EspnMatchLeague {
@@ -657,6 +658,8 @@ function buildLiveMatch(
     status,
     minute,
     kickoffAt,
+    venue: asText(isRecord(compRaw.venue) ? compRaw.venue.fullName : null) || undefined,
+    broadcast: publishedEspnBroadcast(compRaw),
     homeColor: home.color,
     awayColor: away.color,
     homeAbbr: home.abbr,
@@ -778,6 +781,7 @@ function buildUpcomingMatch(
     time,
     scheduledTime: `${date} at ${time}`,
     venue,
+    broadcast: publishedEspnBroadcast(compRaw),
     homeAbbr: home.abbr,
     awayAbbr: away.abbr,
     homeLogo: home.logo,

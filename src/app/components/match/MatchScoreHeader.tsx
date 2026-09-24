@@ -91,7 +91,8 @@ export function MatchScoreHeader({ match, summary, detail }: Props) {
   const metaItems: Array<{ icon: React.ReactNode; label: string; value: string }> = [];
   if (location) metaItems.push({ icon: <MapPin className="h-4 w-4 text-accent" />, label: 'Venue', value: location });
   if (detail?.referee) metaItems.push({ icon: <User className="h-4 w-4 text-accent" />, label: 'Referee', value: detail.referee });
-  if (summary?.broadcast) metaItems.push({ icon: <Tv2 className="h-4 w-4 text-accent" />, label: 'Broadcast', value: summary.broadcast });
+  const broadcast = summary?.broadcast || match.broadcast;
+  if (broadcast) metaItems.push({ icon: <Tv2 className="h-4 w-4 text-accent" />, label: 'Broadcast', value: broadcast });
   if (detail?.forecast && (detail.forecast.temperature || detail.forecast.status)) {
     metaItems.push({
       icon: <Cloud className="h-4 w-4 text-accent" />,
