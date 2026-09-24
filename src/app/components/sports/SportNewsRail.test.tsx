@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import SportNewsRail from './SportNewsRail';
 import SportTiles from './SportTiles';
@@ -122,12 +122,16 @@ describe('SportNewsRail', () => {
     );
     expect(railOrder()[0]).toBe('news-col-soccer');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Pin F1 to top' }));
+    // Pinning from the mobile chip strip must work too — both renderings
+    // share the one pin store. (Chip comes first in DOM order, hence scoping.)
+    const chip = screen.getByTestId('sport-chip-motorsport');
+    fireEvent.click(within(chip).getByRole('button', { name: 'Pin F1 to top' }));
     expect(railOrder()[0]).toBe('news-col-motorsport');
     expect(readPinnedSports()).toEqual(['motorsport']);
 
     // Unpinning from the tile restores the editorial order in the rail too.
-    fireEvent.click(screen.getByRole('button', { name: 'Unpin F1 from top' }));
+    const grid = screen.getByTestId('sport-tiles-grid');
+    fireEvent.click(within(grid).getByRole('button', { name: 'Unpin F1 from top' }));
     expect(railOrder()[0]).toBe('news-col-soccer');
   });
 });

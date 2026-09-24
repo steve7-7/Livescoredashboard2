@@ -1,9 +1,12 @@
-import React, { useState, useMemo } from 'react';
-import { Filter, ArrowUpDown, Radio } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Filter, ArrowUpDown, Radio, Star } from 'lucide-react';
 import { LiveMatch, Sport } from '@/app/data/sportsData';
 import LiveScoreCard from './LiveScoreCard';
 import { useFavoriteTeams } from '@/app/hooks/useFavoriteTeams';
 import { matchInvolvesFavorite, nextFavoritesForMatch } from '@/app/services/matchAlerts';
+
+/** Phones see this many compact rows before the list caps to a "Show all". */
+const MOBILE_VISIBLE_COUNT = 6;
 
 interface LiveScoresProps {
   matches: LiveMatch[];
@@ -52,10 +55,93 @@ const SOURCE_NOTES: Record<string, { label: string; tone: string }> = {
 type SortOption = 'default' | 'league' | 'status';
 type StatusFilter = 'all' | 'live' | 'halftime' | 'final' | 'scheduled';
 
+/**
+ * One-line board row for phone widths, where a grid of full cards turns a
+ * busy slate into endless scrolling. Status rides on the left, the teams and
+ * any provider context (note) in the middle, favoriting stays reachable —
+ * tapping anywhere else opens the same match modal the cards do.
+ */
+const CompactScoreRow: React.FC<{
+  match: LiveMatch;
+  isFavorite: boolean;
+  onToggleFavorite: (match: LiveMatch) => void;
+  onClick: (match: LiveMatch) => void;
+}> = ({ match, isFavorite, onToggleFavorite, onClick }) => {
+  const showScore = match.status !== 'scheduled';
+  const statusLabel =
+    match.status === 'live'
+      ? match.minute ?? match.time
+      : match.status === 'halftime'
+        ? 'HT'
+        : match.status === 'final'
+          ? 'FT'
+          : match.time;
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={() => onClick(match)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClick(match);
+        }
+      }}
+      className="flex items-center gap-2.5 rounded-lg border border-border bg-surface px-3 py-2.5 text-left active:bg-surface-raised"
+    >
+      <span
+        className={`w-14 shrink-0 text-[11px] font-bold tabular-nums ${
+          match.status === 'live' ? 'text-accent-success' : 'text-text-tertiary'
+        }`}
+      >
+        {statusLabel || '—'}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[13px] font-semibold text-foreground">
+          {match.homeTeam}{' '}
+          {showScore ? (
+            <span className="tabular-nums text-accent">
+              {match.homeScore}-{match.awayScore}
+            </span>
+          ) : (
+            <span className="text-text-tertiary">v</span>
+          )}{' '}
+          {match.awayTeam}
+        </span>
+        <span className="block truncate text-[10px] uppercase tracking-wide text-text-tertiary">
+          {match.league}
+          {match.note ? ` · ${match.note}` : ''}
+        </span>
+      </span>
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          onToggleFavorite(match);
+        }}
+        aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+        className="shrink-0 rounded-md p-1.5 active:bg-white/10"
+      >
+        <Star
+          className={`h-4 w-4 ${
+            isFavorite ? 'fill-yellow-400 text-yellow-400' : 'text-text-tertiary'
+          }`}
+        />
+      </button>
+    </div>
+  );
+};
+
 const LiveScores: React.FC<LiveScoresProps> = ({ matches, activeSport, searchQuery, onMatchClick, source, sourceError }) => {
   const [sortBy, setSortBy] = useState<SortOption>('default');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
+  // The phone list caps itself by default; any filter/sort change collapses
+  // it again so the top of the new result set is what you land on.
+  const [mobileShowAll, setMobileShowAll] = useState(false);
+  useEffect(() => {
+    setMobileShowAll(false);
+  }, [activeSport, searchQuery, statusFilter, showFavoritesOnly, sortBy]);
   const { favorites, replaceFavorites } = useFavoriteTeams();
 
   const isFavoriteMatch = (match: LiveMatch) => matchInvolvesFavorite(match, favorites);
@@ -182,19 +268,49 @@ const LiveScores: React.FC<LiveScoresProps> = ({ matches, activeSport, searchQue
           </div>
         </div>
 
-        {/* Grid */}
+        {/* Board — full cards from `sm` up; on phones a dense row list that
+            shows the first handful and expands on request. */}
         {filteredMatches.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredMatches.map((match) => (
-              <LiveScoreCard
-                key={match.id}
-                match={match}
-                isFavorite={isFavoriteMatch(match)}
-                onToggleFavorite={toggleFavorite}
-                onClick={onMatchClick}
-              />
-            ))}
-          </div>
+          <>
+            <div className="flex flex-col gap-1.5 sm:hidden" data-testid="board-compact-list">
+              {(mobileShowAll ? filteredMatches : filteredMatches.slice(0, MOBILE_VISIBLE_COUNT)).map(
+                (match) => (
+                  <CompactScoreRow
+                    key={match.id}
+                    match={match}
+                    isFavorite={isFavoriteMatch(match)}
+                    onToggleFavorite={toggleFavorite}
+                    onClick={onMatchClick}
+                  />
+                )
+              )}
+              {filteredMatches.length > MOBILE_VISIBLE_COUNT && (
+                <button
+                  type="button"
+                  onClick={() => setMobileShowAll((prev) => !prev)}
+                  className="mt-1 rounded-lg border border-border bg-surface px-3 py-2.5 text-xs font-bold text-accent active:bg-surface-raised"
+                >
+                  {mobileShowAll
+                    ? 'Show less'
+                    : `Show all ${filteredMatches.length} matches`}
+                </button>
+              )}
+            </div>
+            <div
+              className="hidden grid-cols-1 gap-4 sm:grid sm:grid-cols-2 lg:grid-cols-3"
+              data-testid="board-cards"
+            >
+              {filteredMatches.map((match) => (
+                <LiveScoreCard
+                  key={match.id}
+                  match={match}
+                  isFavorite={isFavoriteMatch(match)}
+                  onToggleFavorite={toggleFavorite}
+                  onClick={onMatchClick}
+                />
+              ))}
+            </div>
+          </>
         ) : (
           <div className="text-center py-16">
             <div className="w-16 h-16 mx-auto rounded-2xl bg-white/5 flex items-center justify-center mb-4">

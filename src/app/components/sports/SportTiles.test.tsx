@@ -158,3 +158,51 @@ describe('SportTiles', () => {
     expect(crest?.getAttribute('style')).toContain('background-color');
   });
 });
+
+describe('SportTiles — mobile chip strip', () => {
+  const chipEl = (key: string) => screen.getByTestId(`sport-chip-${key}`);
+
+  it('renders one chip per sport, mirroring the grid', () => {
+    renderTiles();
+    const strip = screen.getByTestId('sport-tiles-strip');
+    expect(strip.querySelectorAll('[data-testid^="sport-chip-"]').length).toBe(
+      SPORT_LANDINGS.length,
+    );
+    // The strip follows the same pinned ordering as the cards.
+    expect(strip.children[0].getAttribute('data-testid')).toBe(
+      `sport-chip-${SPORT_LANDINGS[0].key}`,
+    );
+  });
+
+  it('chips carry the live count but stay quiet on an empty slate', () => {
+    renderTiles([
+      m({ id: 1, sport: 'soccer' }),
+      m({ id: 2, sport: 'soccer', status: 'halftime' }),
+    ]);
+    expect(within(chipEl('soccer')).getByText('2 live')).toBeTruthy();
+    expect(within(chipEl('golf')).queryByText('Match day')).toBeNull();
+    expect(within(chipEl('golf')).queryByText(/\d+ on board/)).toBeNull();
+  });
+
+  it('a chip body filters the board and the pin reorders both renderings', () => {
+    const { onSportChange } = renderTiles();
+    fireEvent.click(
+      within(chipEl('tennis')).getByRole('button', { name: 'Filter the board to Tennis' }),
+    );
+    expect(onSportChange).toHaveBeenCalledWith('tennis');
+
+    fireEvent.click(within(chipEl('motorsport')).getByRole('button', { name: 'Pin F1 to top' }));
+    expect(screen.getByTestId('sport-tiles-grid').children[0].getAttribute('data-testid')).toBe(
+      'sport-tile-motorsport',
+    );
+    expect(screen.getByTestId('sport-tiles-strip').children[0].getAttribute('data-testid')).toBe(
+      'sport-chip-motorsport',
+    );
+  });
+
+  it('the chip label links to the hub page', () => {
+    renderTiles();
+    const link = within(chipEl('mma')).getByRole('link', { name: 'UFC / MMA' });
+    expect(link.getAttribute('href')).toBe('/mma-scores');
+  });
+});

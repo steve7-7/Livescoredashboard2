@@ -73,8 +73,8 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/40 to-transparent" />
       </div>
 
-      <div className="relative mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:py-14">
-        <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-14">
+      <div className="relative mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10 lg:py-14">
+        <div className="grid items-center gap-6 sm:gap-10 lg:grid-cols-2 lg:gap-14">
           <div>
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-accent-success/40 bg-accent-success/15 px-3 py-1.5">
               <span className="h-2 w-2 animate-pulse rounded-full bg-accent-success" />
@@ -86,21 +86,21 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
               </span>
             </div>
 
-            <h1 className="font-display mb-4 text-4xl font-semibold uppercase leading-[1.1] text-foreground sm:text-5xl lg:text-6xl">
+            <h1 className="font-display mb-5 text-2xl font-semibold uppercase leading-[1.1] text-foreground sm:mb-4 sm:text-4xl md:text-5xl lg:text-6xl">
               Live Sports Scores.{' '}
               <span className="text-accent">Every moment.</span>
             </h1>
-            <p className="mb-8 max-w-lg text-base leading-relaxed text-foreground/90 sm:text-lg">
+            <p className="mb-8 hidden max-w-lg text-base leading-relaxed text-foreground/90 sm:block sm:text-lg">
               Real-time scores, stats, and highlights from every major league. Never miss a play.
             </p>
 
-            <div className="flex flex-wrap gap-3">
+            <div className="flex flex-wrap gap-2 sm:gap-3">
               <button
                 type="button"
                 onClick={() => {
                   document.getElementById('live-scores')?.scrollIntoView({ behavior: 'smooth' });
                 }}
-                className="inline-flex items-center gap-2 rounded-lg bg-accent px-6 py-3 font-semibold text-background transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                className="inline-flex items-center gap-2 rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-background transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:px-6 sm:py-3 sm:text-base"
               >
                 <Zap className="h-4 w-4" />
                 Live scores
@@ -110,7 +110,7 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
                 onClick={() => {
                   document.getElementById('upcoming')?.scrollIntoView({ behavior: 'smooth' });
                 }}
-                className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-6 py-3 font-semibold text-foreground transition-colors hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                className="hidden items-center gap-2 rounded-lg border border-border bg-card px-6 py-3 font-semibold text-foreground transition-colors hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:inline-flex"
               >
                 <Play className="h-4 w-4" />
                 Upcoming
@@ -120,7 +120,7 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick }) => 
 
           {currentMatch && (
             <div
-              className="cursor-pointer rounded-xl border border-border bg-card p-6 transition-colors hover:border-accent/40"
+              className="hidden cursor-pointer rounded-xl border border-border bg-card p-6 transition-colors hover:border-accent/40 sm:block"
               onClick={() => onMatchClick(currentMatch)}
               role="button"
               tabIndex={0}
