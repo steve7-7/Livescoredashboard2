@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useCallback, useEffect } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Database, Loader2, Radio, Wifi, WifiOff } from 'lucide-react';
 import { SPORT_LANDINGS, standings } from '@/app/data/sportsData';
@@ -13,6 +13,9 @@ import StatsBar from '@/app/components/sports/StatsBar';
 import BoardDayBar from '@/app/components/sports/BoardDayBar';
 import QuickLinks from '@/app/components/sports/QuickLinks';
 import LiveScores from '@/app/components/sports/LiveScores';
+import TailMore from '@/app/components/sports/TailMore';
+import MobileJumpBar from '@/app/components/sports/MobileJumpBar';
+import { safeScrollIntoView } from '@/app/hooks/useIsCompact';
 const PredictionHistory = lazy(() => import('@/app/components/sports/PredictionHistory'));
 const TopScorers = lazy(() => import('@/app/components/sports/TopScorers'));
 const Standings = lazy(() => import('@/app/components/sports/Standings'));
@@ -28,6 +31,15 @@ import { useMatchModal } from '@/app/components/sports/AppLayout';
  * Sport filter + search come from URL params (?sport=&q=) and the match
  * detail modal is triggered through the layout-level match modal context.
  */
+function TailFallback({ label }: { label: string }) {
+  return (
+    <div className="mx-auto max-w-7xl space-y-4 px-4 py-8 sm:px-6" aria-label={label}>
+      <div className="h-8 w-48 animate-pulse rounded bg-surface" />
+      <div className="h-32 animate-pulse rounded-xl border border-border bg-card" />
+    </div>
+  );
+}
+
 export function Dashboard() {
   const { matches, source, loading, error, lastUpdated } = useScoreSimulator();
   const { sport, searchQuery, setSport } = useSportFilter();
@@ -48,6 +60,21 @@ export function Dashboard() {
     [searchParams, setSearchParams]
   );
   const day = useBoardDay(dayDate);
+
+  // Tail disclosure (D) + jump bar (E) share one bit of truth: if the tail
+  // is collapsed on a phone, a jump to a tail section opens it first and
+  // scrolls once the target has mounted (pendingJump, consumed by TailMore).
+  const [tailOpen, setTailOpen] = useState(false);
+  const [tailJump, setTailJump] = useState<string | null>(null);
+  const jumpTo = useCallback((target: string) => {
+    const el = document.getElementById(target);
+    if (el) {
+      safeScrollIntoView(el);
+      return;
+    }
+    setTailOpen(true);
+    setTailJump(target);
+  }, []);
 
   const onMatchClick = (match: import("../data/sportsData").LiveMatch) => openMatch(match, { demo: dayDate ? false : source === "fallback-demo" });
   const { setFeed } = useAlerts();
@@ -114,52 +141,69 @@ export function Dashboard() {
         source={dayDate ? 'espn-day' : source}
         sourceError={dayDate ? null : error}
       />
-      <ScoreUpdates matches={matches} onMatchClick={onMatchClick} />
-      <MyMatches matches={matches} onMatchClick={onMatchClick} />
-      <QuickLinks matches={matches} onSportChange={setSport} />
-      <section aria-labelledby="popular-score-pages" className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-        <div className="rounded-xl border border-border bg-card p-5 sm:p-6">
-          <p className="section-title text-xs text-accent">Popular pages</p>
-          <h2 id="popular-score-pages" className="mt-1 text-xl font-semibold text-foreground">Find a competition faster</h2>
-          {/* Derived from the shared landing config — a newly wired sport
-              shows up here without touching this file. */}
-          <div className="mt-4 flex flex-wrap gap-2">
-            {SPORT_LANDINGS.map((landing) => (
-              <Link
-                key={landing.href}
-                to={landing.href}
-                className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent"
-              >
-                {landing.label} scores
-              </Link>
-            ))}
-            <Link to="/premier-league-table" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent">
-              Premier League table
-            </Link>
-            <Link to="/streams" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent">
-              Live streams
-            </Link>
-            <Link to="/sports-news" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent">
-              Sports news
-            </Link>
-          </div>
-        </div>
-      </section>
-      <Suspense
-        fallback={
-          <div className="mx-auto max-w-7xl space-y-4 px-4 py-12 sm:px-6" aria-label="Loading more sports coverage">
-            <div className="h-8 w-48 animate-pulse rounded bg-surface" />
-            <div className="h-32 animate-pulse rounded-xl border border-border bg-card" />
-            <div className="h-32 animate-pulse rounded-xl border border-border bg-card" />
-          </div>
-        }
+      <TailMore
+        open={tailOpen}
+        pendingJump={tailJump}
+        onJumped={() => setTailJump(null)}
+        onExpand={(target) => {
+          setTailOpen(true);
+          if (target) setTailJump(target);
+        }}
+        onCollapse={() => setTailOpen(false)}
       >
-        <PredictionHistory />
-        <TopScorers />
-        <Standings standings={standings} />
-        <TransfersFeed />
-        <NewsFeed />
-      </Suspense>
+        <ScoreUpdates matches={matches} onMatchClick={onMatchClick} />
+        <MyMatches matches={matches} onMatchClick={onMatchClick} />
+        <QuickLinks matches={matches} onSportChange={setSport} />
+        <section id="popular-leagues" aria-labelledby="popular-score-pages" className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+          <div className="rounded-xl border border-border bg-card p-5 sm:p-6">
+            <p className="section-title text-xs text-accent">Popular pages</p>
+            <h2 id="popular-score-pages" className="mt-1 text-xl font-semibold text-foreground">Find a competition faster</h2>
+            {/* Derived from the shared landing config — a newly wired sport
+                shows up here without touching this file. */}
+            <div className="mt-4 flex flex-wrap gap-2">
+              {SPORT_LANDINGS.map((landing) => (
+                <Link
+                  key={landing.href}
+                  to={landing.href}
+                  className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent"
+                >
+                  {landing.label} scores
+                </Link>
+              ))}
+              <Link to="/premier-league-table" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent">
+                Premier League table
+              </Link>
+              <Link to="/streams" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent">
+                Live streams
+              </Link>
+              <Link to="/sports-news" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:border-accent/50 hover:text-accent">
+                Sports news
+              </Link>
+            </div>
+          </div>
+        </section>
+        {/* Anchored groups: the jump bar and the collapsed-card shortcuts
+            land on these ids, which is why the wrappers sit outside the
+            Suspense boundaries — the target exists while content loads. */}
+        <div id="standings">
+          <Suspense fallback={<TailFallback label="Loading standings" />}>
+            <TopScorers />
+            <Standings standings={standings} />
+          </Suspense>
+        </div>
+        <div id="news">
+          <Suspense fallback={<TailFallback label="Loading news feeds" />}>
+            <TransfersFeed />
+            <NewsFeed />
+          </Suspense>
+        </div>
+        <Suspense fallback={<TailFallback label="Loading predictions" />}>
+          <PredictionHistory />
+        </Suspense>
+      </TailMore>
+      <MobileJumpBar onJump={jumpTo} />
+      {/* Thumb room so the fixed bar never sits on top of the last row. */}
+      <div className="h-14 sm:hidden" aria-hidden="true" />
     </>
   );
 }
