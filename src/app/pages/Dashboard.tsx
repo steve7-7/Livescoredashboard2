@@ -129,12 +129,12 @@ export function Dashboard() {
           </p>
         </div>
       )}
-      <HeroSection featuredMatches={matches} onMatchClick={onMatchClick} source={source} />
       <TrendingMatchTicker
         fallbackMatches={matches}
         fallbackSource={source}
         onMatchClick={(match) => openMatch(match, { demo: false })}
       />
+      <HeroSection featuredMatches={matches} onMatchClick={onMatchClick} source={source} />
       <HomeOverview matches={matches} source={source} onMatchClick={onMatchClick} />
       <DashboardHighlights />
       <SportTiles matches={matches} sport={sport} onSportChange={setSport} />

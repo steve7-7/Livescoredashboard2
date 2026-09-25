@@ -45,8 +45,8 @@ unreachable it returns a labeled cached result or a 503 JSON response. The
 homepage falls back to ESPN's public feed directly if this route is down.
 Muted hover previews request playable media only on hover, not when listing clips.
 
-`GET /api/matches/trending` serves the homepage's scrolling match ticker from
-ESPN scoreboards. "Trending" is a transparent editorial sort (in-play/close
+`GET /api/matches/trending` serves the scrolling match ticker above the
+homepage hero from ESPN scoreboards. "Trending" is a transparent editorial sort (in-play/close
 scores, then near-term fixtures and recent results), **not** a viewer-count
 metric. It refreshes every 30 seconds, uses a five-minute labeled stale cache
 if ESPN is down, and returns an empty/503 JSON response instead of demo scores.

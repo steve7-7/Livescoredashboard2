@@ -35,7 +35,10 @@ describe('route smoke tests', () => {
     expect(screen.getByRole('heading', { name: 'Live matches' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Top headlines' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: "Today's sports" })).toBeTruthy();
-    expect(document.getElementById('trending-ticker-heading')).toBeTruthy();
+    const tickerHeading = document.getElementById('trending-ticker-heading');
+    expect(tickerHeading).toBeTruthy();
+    const hero = screen.getByRole('region', { name: 'Featured sports' });
+    expect(tickerHeading!.compareDocumentPosition(hero) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Match Center' })).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Predictions' })).toBeTruthy();
     expect(document.getElementById('newsletter')).toBeTruthy();
