@@ -10,7 +10,7 @@ payments, and live API data (with demo fallback).
 ## Stack
 
 - **Frontend:** Vite 6 · React 18 · TypeScript · Tailwind CSS 4 · shadcn-style UI components · react-router 7
-- **Backend:** Supabase (auth, Postgres, edge functions) — the Express `server/` was retired in Phase 3
+- **Backend:** Supabase (auth, Postgres, edge functions) and a Vercel function for public ESPN highlights — the Express `server/` was retired in Phase 3
 - **Payments:** Paystack (premium subscriptions)
 - **Data:** RapidAPI sports feeds via Supabase edge-function proxy · demo fallback data
 
@@ -34,6 +34,17 @@ cp .env.example .env   # optional local runtime vars (see .env.example)
 > Supabase edge-function environment; the browser holds no API keys. If you ever committed
 > real keys, **rotate them** in the provider dashboards.
 
+## Highlights feed
+
+`GET /api/highlights/latest` serves published ESPN videos (newest first, no invented
+clips). Vercel runs `api/highlights/latest.ts` in production; `npm run dev`
+mounts the same handler in Vite, so the browser always uses a relative URL.
+Responses include `success`, `highlights`, `source` (`espn` or `cached`), and
+`fetchedAt`. The server caches successful feeds for five minutes; when ESPN is
+unreachable it returns a labeled cached result or a 503 JSON response. The
+homepage falls back to ESPN's public feed directly if this route is down.
+Muted hover previews request playable media only on hover, not when listing clips.
+
 ## Project structure
 
 ```
@@ -47,6 +58,7 @@ src/                    # live app (the only app tree)
     hooks/              # data hooks
     services/           # API clients
     routes.tsx          # route table
+api/highlights/latest.ts # Vercel function + Vite dev handler for public ESPN clips
 supabase/functions/     # edge functions (API proxy, paystack webhook, contact email, …)
 server/src/             # optional Express backend
 public/                 # static assets + Netlify SPA fallback

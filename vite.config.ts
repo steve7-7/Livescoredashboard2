@@ -6,6 +6,7 @@ import fs from 'fs'
 import { generateSitemap } from './src/utils/sitemapGenerator'
 import { SITE_URL } from './src/utils/siteUrl'
 import { SEO_PAGE_DEFINITIONS, type SeoPageDefinition } from './src/utils/seoPages'
+import latestHighlights from './api/highlights/latest'
 
 
 function figmaAssetResolver() {
@@ -204,6 +205,30 @@ function seoPrerenderer(siteUrl: string) {
   }
 }
 
+// Vercel discovers api/highlights/latest.ts automatically in production.
+// The local Vite preview uses the identical handler rather than returning the
+// SPA index.html (or requiring a second server/localhost browser request).
+function localHighlightsApi() {
+  return {
+    name: 'local-highlights-api',
+    configureServer(server: import('vite').ViteDevServer) {
+      server.middlewares.use('/api/highlights/latest', async (req, res, next) => {
+        if (req.url && req.url !== '/' && !req.url.startsWith('/?')) return next()
+        const reply = {
+          status(code: number) { res.statusCode = code; return reply },
+          setHeader(name: string, value: string) { res.setHeader(name, value); return reply },
+          json(body: unknown) {
+            res.setHeader('Content-Type', 'application/json; charset=utf-8')
+            res.end(JSON.stringify(body))
+            return reply
+          },
+        }
+        await latestHighlights({ method: req.method }, reply)
+      })
+    },
+  }
+}
+
 export default defineConfig(({ mode }) => {
   // VITE_SITE_URL optionally overrides the canonical domain used by
   // src/utils/siteUrl.ts — and therefore the sitemap, og:url and canonical
@@ -214,6 +239,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [
+      localHighlightsApi(),
       figmaAssetResolver(),
       sitemapGenerator(siteUrl),
       seoPrerenderer(siteUrl),
