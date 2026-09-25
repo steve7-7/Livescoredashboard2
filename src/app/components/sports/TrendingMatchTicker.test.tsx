@@ -70,7 +70,7 @@ describe('homepage trending match ticker', () => {
     expect(screen.getByText(/ranked by score and match time/)).toBeTruthy();
   });
 
-  it('loops duplicated cards only when the ticker overflows, without duplicate tab stops', async () => {
+  it('loops overflowing cards without adding duplicate keyboard tab stops', async () => {
     api.mockResolvedValue({ matches: [live, { ...live, id: 22, homeTeam: 'Liverpool' }], source: 'espn', selection: 'live' });
     mount();
     const group = await screen.findByTestId('trending-ticker-group');
@@ -84,7 +84,27 @@ describe('homepage trending match ticker', () => {
     expect(copy.getAttribute('aria-hidden')).toBe('true');
     expect(copy.querySelector('button')?.tabIndex).toBe(-1);
     expect(group.querySelector('button')?.tabIndex).toBe(0);
+  });
 
+  it('fills a wide viewport with repeated real matches so a short feed still scrolls seamlessly', async () => {
+    api.mockResolvedValue({ matches: [live], source: 'espn', selection: 'live' });
+    mount();
+    const group = await screen.findByTestId('trending-ticker-group');
+    const viewport = screen.getByRole('region', { name: 'Match pulse ticker' });
+    Object.defineProperty(group, 'scrollWidth', { configurable: true, value: 268 });
+    Object.defineProperty(viewport, 'clientWidth', { configurable: true, value: 1200 });
+    fireEvent.resize(window);
+    const copy = await screen.findByTestId('trending-ticker-copy');
+    expect(screen.getAllByTestId('trending-ticker-extra')).toHaveLength(4);
+    expect(copy.querySelectorAll('button')).toHaveLength(5);
+    expect(screen.getAllByRole('button', { name: /Live match: Arsenal/ })).toHaveLength(1);
+    expect(screen.getByTestId('trending-ticker-track').className).toContain('trending-ticker-scrolling');
+
+    // Resizing back down removes unnecessary repeats but keeps the loop.
+    Object.defineProperty(viewport, 'clientWidth', { configurable: true, value: 220 });
+    fireEvent.resize(window);
+    await waitFor(() => expect(screen.queryByTestId('trending-ticker-extra')).toBeNull());
+    expect(copy.querySelectorAll('button')).toHaveLength(1);
   });
 
   it('shows upcoming fixtures as vs with a local kickoff, never as invented 0:0 live scores', async () => {

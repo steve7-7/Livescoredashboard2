@@ -52,7 +52,8 @@ metric. It refreshes every 30 seconds, uses a five-minute labeled stale cache
 if ESPN is down, and returns an empty/503 JSON response instead of demo scores.
 Vite mounts the same Vercel handler locally; the ticker may fall back to the
 page's independently verified score feed, but never to seeded demo matches.
-The CSS marquee pauses on hover/focus and stops for reduced-motion users.
+The CSS marquee repeats verified items to fill wide screens, pauses on hover/focus,
+and stops for reduced-motion users. A short real feed still scrolls without gaps.
 
 ## Project structure
 

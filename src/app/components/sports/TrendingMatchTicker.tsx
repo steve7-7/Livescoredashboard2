@@ -102,7 +102,9 @@ export function TrendingMatchTicker({
 }: TrendingMatchTickerProps) {
   const [result, setResult] = useState<TrendingResult | null>(null);
   const [failed, setFailed] = useState(false);
-  const [scrolling, setScrolling] = useState(false);
+  // Each pass must be at least one viewport wide so translating by exactly
+  // half the track never exposes a blank gap, even with just one real match.
+  const [repeatCount, setRepeatCount] = useState(0);
   const viewportRef = useRef<HTMLDivElement>(null);
   const groupRef = useRef<HTMLDivElement>(null);
 
@@ -148,8 +150,13 @@ export function TrendingMatchTicker({
   useEffect(() => {
     const viewport = viewportRef.current;
     const group = groupRef.current;
-    if (!viewport || !group || matches.length < 2) { setScrolling(false); return; }
-    const measure = () => setScrolling(group.scrollWidth > viewport.clientWidth + 1);
+    if (!viewport || !group) { setRepeatCount(0); return; }
+    const measure = () => {
+      const width = group.scrollWidth;
+      const viewportWidth = viewport.clientWidth;
+      setRepeatCount(width > 0 && viewportWidth > 0
+        ? Math.max(1, Math.ceil(viewportWidth / width)) : 0);
+    };
     measure();
     if (typeof ResizeObserver !== 'undefined') {
       const observer = new ResizeObserver(measure);
@@ -160,6 +167,8 @@ export function TrendingMatchTicker({
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
   }, [matches]);
+
+  const repeats = Array.from({ length: Math.max(1, repeatCount) }, (_, index) => index);
 
   const onOpen = (match: TrendingMatch) => onMatchClick({
     ...match,
@@ -191,15 +200,29 @@ export function TrendingMatchTicker({
           <div role="region" aria-label="Match pulse ticker" ref={viewportRef} className="trending-ticker-viewport overflow-x-auto" tabIndex={0}>
             <div
               data-testid="trending-ticker-track"
-              className={`trending-ticker-track flex w-max ${scrolling ? 'trending-ticker-scrolling' : ''}`}
-              style={{ '--ticker-duration': `${Math.max(24, matches.length * 7)}s` } as React.CSSProperties}
+              className={`trending-ticker-track flex w-max ${repeatCount > 0 ? 'trending-ticker-scrolling' : ''}`}
+              style={{ '--ticker-duration': `${Math.max(24, repeats.length * matches.length * 7)}s` } as React.CSSProperties}
             >
-              <div ref={groupRef} data-testid="trending-ticker-group" className="flex shrink-0 gap-3 pr-3">
-                {matches.map((match) => <TickerCard key={`${match.sport}-${match.id}`} match={match} cached={cached} onOpen={onOpen} duplicate={false} />)}
+              <div className="flex shrink-0" data-testid="trending-ticker-loop">
+                {repeats.map((index) => (
+                  <div
+                    key={index}
+                    ref={index === 0 ? groupRef : undefined}
+                    data-testid={index === 0 ? 'trending-ticker-group' : 'trending-ticker-extra'}
+                    className={`flex shrink-0 gap-3 pr-3 ${index > 0 ? 'trending-ticker-duplicate' : ''}`}
+                    aria-hidden={index > 0 ? true : undefined}
+                  >
+                    {matches.map((match) => <TickerCard key={`${match.sport}-${match.id}`} match={match} cached={cached} onOpen={onOpen} duplicate={index > 0} />)}
+                  </div>
+                ))}
               </div>
-              {scrolling && (
-                <div className="trending-ticker-duplicate flex shrink-0 gap-3 pr-3" aria-hidden="true" data-testid="trending-ticker-copy">
-                  {matches.map((match) => <TickerCard key={`${match.sport}-${match.id}`} match={match} cached={cached} onOpen={onOpen} duplicate />)}
+              {repeatCount > 0 && (
+                <div className="trending-ticker-duplicate flex shrink-0" aria-hidden="true" data-testid="trending-ticker-copy">
+                  {repeats.map((index) => (
+                    <div key={index} className="flex shrink-0 gap-3 pr-3">
+                      {matches.map((match) => <TickerCard key={`${match.sport}-${match.id}`} match={match} cached={cached} onOpen={onOpen} duplicate />)}
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
