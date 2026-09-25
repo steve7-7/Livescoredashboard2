@@ -14,6 +14,7 @@ import StatsBar from '@/app/components/sports/StatsBar';
 import BoardDayBar from '@/app/components/sports/BoardDayBar';
 import LiveScores from '@/app/components/sports/LiveScores';
 import DashboardHighlights from '@/app/components/sports/DashboardHighlights';
+import TrendingMatchTicker from '@/app/components/sports/TrendingMatchTicker';
 import MobileJumpBar from '@/app/components/sports/MobileJumpBar';
 const TopScorers = lazy(() => import('@/app/components/sports/TopScorers'));
 const Standings = lazy(() => import('@/app/components/sports/Standings'));
@@ -129,6 +130,11 @@ export function Dashboard() {
         </div>
       )}
       <HeroSection featuredMatches={matches} onMatchClick={onMatchClick} source={source} />
+      <TrendingMatchTicker
+        fallbackMatches={matches}
+        fallbackSource={source}
+        onMatchClick={(match) => openMatch(match, { demo: false })}
+      />
       <HomeOverview matches={matches} source={source} onMatchClick={onMatchClick} />
       <DashboardHighlights />
       <SportTiles matches={matches} sport={sport} onSportChange={setSport} />

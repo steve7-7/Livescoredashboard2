@@ -318,7 +318,33 @@
   font-size: 0.875rem;
 }
 
+/* Seamless two-pass match ticker. Pause while a pointer or keyboard user is
+   interacting with a score, and leave horizontal scrolling available to both. */
+.trending-ticker-viewport { scrollbar-width: none; -ms-overflow-style: none; }
+.trending-ticker-viewport::-webkit-scrollbar { display: none; }
+.trending-ticker-scrolling {
+  animation: trending-ticker-scroll var(--ticker-duration, 40s) linear infinite;
+}
+.trending-ticker-viewport:hover .trending-ticker-scrolling,
+.trending-ticker-viewport:focus-within .trending-ticker-scrolling {
+  animation-play-state: paused;
+}
+.trending-ticker-text {
+  animation: trending-ticker-fade 380ms ease-out both;
+}
+@keyframes trending-ticker-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@keyframes trending-ticker-fade {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .trending-ticker-scrolling,
+  .trending-ticker-text { animation: none !important; transform: none !important; }
+  .trending-ticker-duplicate { display: none; }
   *,
   *::before,
   *::after {

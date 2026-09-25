@@ -7,6 +7,7 @@ import { generateSitemap } from './src/utils/sitemapGenerator'
 import { SITE_URL } from './src/utils/siteUrl'
 import { SEO_PAGE_DEFINITIONS, type SeoPageDefinition } from './src/utils/seoPages'
 import latestHighlights from './api/highlights/latest'
+import trendingMatches from './api/matches/trending'
 
 
 function figmaAssetResolver() {
@@ -205,14 +206,21 @@ function seoPrerenderer(siteUrl: string) {
   }
 }
 
-// Vercel discovers api/highlights/latest.ts automatically in production.
-// The local Vite preview uses the identical handler rather than returning the
-// SPA index.html (or requiring a second server/localhost browser request).
-function localHighlightsApi() {
+// Vercel discovers root api/*.ts handlers in production. Vite mounts the
+// same handlers locally so both the browser and the Arena preview use relative
+// URLs; the SPA fallback must not swallow API errors as HTML.
+function localApiRoutes() {
   return {
-    name: 'local-highlights-api',
+    name: 'local-api-routes',
     configureServer(server: import('vite').ViteDevServer) {
-      server.middlewares.use('/api/highlights/latest', async (req, res, next) => {
+      const mount = (
+        route: string,
+        handler: (req: { method?: string }, res: {
+          status: (code: number) => any;
+          setHeader: (name: string, value: string) => any;
+          json: (body: any) => unknown;
+        }) => Promise<unknown>,
+      ) => server.middlewares.use(route, async (req, res, next) => {
         if (req.url && req.url !== '/' && !req.url.startsWith('/?')) return next()
         const reply = {
           status(code: number) { res.statusCode = code; return reply },
@@ -223,8 +231,10 @@ function localHighlightsApi() {
             return reply
           },
         }
-        await latestHighlights({ method: req.method }, reply)
+        await handler({ method: req.method }, reply)
       })
+      mount('/api/highlights/latest', latestHighlights)
+      mount('/api/matches/trending', trendingMatches)
     },
   }
 }
@@ -239,7 +249,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [
-      localHighlightsApi(),
+      localApiRoutes(),
       figmaAssetResolver(),
       sitemapGenerator(siteUrl),
       seoPrerenderer(siteUrl),

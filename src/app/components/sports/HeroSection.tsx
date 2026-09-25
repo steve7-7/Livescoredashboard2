@@ -151,15 +151,6 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick, sourc
             </div>
           )}
         </div>
-
-        {!loading && !demo && !cached && liveMatches.length > 0 && (
-          <div className="mt-10 border-t border-white/15 pt-5 sm:mt-12" aria-label="Live match ticker">
-            <div className="flex items-center gap-3">
-              <span className="shrink-0 text-[10px] font-black uppercase tracking-[0.18em] text-accent-success">In play</span>
-              <LiveMatchTicker matches={liveMatches} onMatchClick={onMatchClick} liveOnly className="min-w-0 overflow-hidden" />
-            </div>
-          </div>
-        )}
       </div>
     </section>
   );

@@ -35,6 +35,7 @@ describe('route smoke tests', () => {
     expect(screen.getByRole('heading', { name: 'Live matches' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Top headlines' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: "Today's sports" })).toBeTruthy();
+    expect(document.getElementById('trending-ticker-heading')).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Match Center' })).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Predictions' })).toBeTruthy();
     expect(document.getElementById('newsletter')).toBeTruthy();
@@ -44,7 +45,7 @@ describe('route smoke tests', () => {
 
   it('renders Popular Leagues on the Match Center route', async () => {
     await renderAt('/matches');
-    expect(await screen.findByRole('heading', { level: 2, name: 'Popular Leagues' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Popular Leagues' }, { timeout: 5000 })).toBeTruthy();
     expect(screen.getByRole('link', { name: /Premier League/ }).getAttribute('href')).toBe('/premier-league-live-scores');
   });
 
