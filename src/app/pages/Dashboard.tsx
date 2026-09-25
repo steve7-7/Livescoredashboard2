@@ -15,6 +15,7 @@ import BoardDayBar from '@/app/components/sports/BoardDayBar';
 import LiveScores from '@/app/components/sports/LiveScores';
 import DashboardHighlights from '@/app/components/sports/DashboardHighlights';
 import TrendingMatchTicker from '@/app/components/sports/TrendingMatchTicker';
+import WonPredictionsTicker from '@/app/components/predictions/WonPredictionsTicker';
 import MobileJumpBar from '@/app/components/sports/MobileJumpBar';
 const TopScorers = lazy(() => import('@/app/components/sports/TopScorers'));
 const Standings = lazy(() => import('@/app/components/sports/Standings'));
@@ -136,6 +137,9 @@ export function Dashboard() {
       />
       <HeroSection featuredMatches={matches} onMatchClick={onMatchClick} source={source} />
       <HomeOverview matches={matches} source={source} onMatchClick={onMatchClick} />
+      {/* Settled wins under the match/headline snapshot — the track record
+          behind the picks, quiet when the history feed is unavailable. */}
+      <WonPredictionsTicker />
       <DashboardHighlights />
       <SportTiles matches={matches} sport={sport} onSportChange={setSport} />
       <CoverageBar matches={matches} sport={sport} onSportChange={setSport} />

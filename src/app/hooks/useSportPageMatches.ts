@@ -7,6 +7,7 @@ import {
   type UpcomingMatch,
 } from '@/app/data/sportsData';
 import { fetchEspnMatches } from '@/app/services/espnMatches';
+import { fetchStreamListingMatches, mergeStreamListingMatches } from '@/app/services/streamMatches';
 
 /** League predicate for competition-scoped pages (e.g. the NFL page). */
 export type LeagueTest = (league: string) => boolean;
@@ -106,7 +107,13 @@ export function useSportPageMatches(
     const load = async () => {
       try {
         const { matches } = await fetchEspnMatches();
-        if (!cancelled) setLiveFeed(matches);
+        if (cancelled) return;
+        setLiveFeed(matches);
+        // Union the shared, TTL-cached stream listing — it carries the
+        // lower-division leagues ESPN's scoreboard does not. The stream
+        // *page* keeps its own endpoint; this only supplements the browser.
+        const listing = await fetchStreamListingMatches();
+        if (!cancelled) setLiveFeed(mergeStreamListingMatches(matches, listing));
       } catch {
         if (!cancelled) setLiveFeed([]);
       }

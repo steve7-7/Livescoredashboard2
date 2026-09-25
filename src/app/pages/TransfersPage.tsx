@@ -14,6 +14,16 @@ export function TransfersPage() {
   const { stories, loading, refresh } = useTransfers(PAGE_STORY_LIMIT);
   const [query, setQuery] = useState('');
   const [selectedLeague, setSelectedLeague] = useState('all');
+  // A story image URL that 404s must not leave an empty band — the card
+  // swaps to its gradient emblem instead.
+  const [failedImages, setFailedImages] = useState<ReadonlySet<string>>(new Set());
+  const markImageFailed = (url: string) =>
+    setFailedImages((prev) => {
+      if (prev.has(url)) return prev;
+      const next = new Set(prev);
+      next.add(url);
+      return next;
+    });
 
   const leagues = useMemo(
     () => [...new Set(stories.map((story) => story.league).filter((league): league is string => Boolean(league)))].sort(),
@@ -139,31 +149,51 @@ export function TransfersPage() {
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {filtered.map((story) => {
                 const url = espnStoryUrl(story.link);
+                const hasImage = Boolean(story.image) && !failedImages.has(story.image ?? '');
                 return (
-                  <article key={story.id} className="flex flex-col overflow-hidden rounded-xl border border-border bg-surface transition-colors hover:border-accent/30">
-                    {story.image && (
-                      <div className="h-40 overflow-hidden bg-gradient-to-br from-accent/20 to-background">
+                  <article
+                    key={story.id}
+                    className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-surface transition-all duration-300 hover:-translate-y-1 hover:border-accent/40 hover:shadow-xl hover:shadow-black/40"
+                  >
+                    <div className="relative h-44 shrink-0 overflow-hidden bg-gradient-to-br from-accent/25 via-surface to-background">
+                      {hasImage ? (
                         <img
                           src={story.image}
                           alt=""
                           loading="lazy"
                           decoding="async"
-                          className="h-full w-full object-cover"
-                          onError={(event) => { event.currentTarget.style.display = 'none'; }}
+                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                          onError={() => story.image && markImageFailed(story.image)}
                         />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center">
+                          <ArrowRightLeft className="h-12 w-12 text-accent/25 transition-transform duration-500 group-hover:scale-110" aria-hidden="true" />
+                        </div>
+                      )}
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-background/70 via-transparent to-transparent" aria-hidden="true" />
+                      <div className="absolute left-3 top-3 flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-full bg-background-deep/80 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-accent backdrop-blur">
+                          {story.league || 'Football'}
+                        </span>
+                        <span className="rounded-full bg-background-deep/80 px-2.5 py-1 text-[10px] font-semibold text-white/85 backdrop-blur">
+                          {story.timeLabel}
+                        </span>
                       </div>
-                    )}
+                    </div>
                     <div className="flex flex-1 flex-col p-5">
-                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span className="font-semibold uppercase tracking-wide text-accent">{story.league || 'Football'}</span>
-                        <span className="text-text-secondary">{story.timeLabel}</span>
-                      </div>
-                      <h3 className="text-lg font-semibold leading-snug text-foreground">{story.headline}</h3>
+                      <h3 className="line-clamp-3 text-base font-bold leading-snug text-foreground transition-colors group-hover:text-accent sm:text-lg">
+                        {story.headline}
+                      </h3>
                       {story.summary && story.summary !== story.headline && (
                         <p className="mt-3 line-clamp-3 text-sm leading-6 text-text-secondary">{story.summary}</p>
                       )}
                       {url && (
-                        <a href={url} target="_blank" rel="noopener noreferrer" className="mt-auto inline-flex items-center gap-1.5 pt-5 text-sm font-semibold text-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+                        <a
+                          href={url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-auto inline-flex items-center gap-1.5 border-t border-border/60 pt-4 text-sm font-bold text-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                        >
                           Read on ESPN <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                         </a>
                       )}

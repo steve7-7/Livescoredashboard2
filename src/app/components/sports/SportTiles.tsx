@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { Pin } from 'lucide-react';
 import { LiveMatch, SPORT_LANDINGS, Sport } from '@/app/data/sportsData';
@@ -73,6 +73,16 @@ function PreviewRow({ match }: { match: LiveMatch }) {
 
 const SportTiles: React.FC<SportTilesProps> = ({ matches, sport, onSportChange }) => {
   const [pinned, togglePin] = usePinnedSports();
+  // League logos come from the live feed; a stale CDN path must not render a
+  // broken image — failed URLs fall back to the sport-tint initials badge.
+  const [failedLogos, setFailedLogos] = useState<ReadonlySet<string>>(new Set());
+  const markLogoFailed = (url: string) =>
+    setFailedLogos((prev) => {
+      if (prev.has(url)) return prev;
+      const next = new Set(prev);
+      next.add(url);
+      return next;
+    });
 
   const bySport = useMemo(() => {
     const map = new Map<Exclude<Sport, 'all'>, LiveMatch[]>();
@@ -145,8 +155,13 @@ const SportTiles: React.FC<SportTilesProps> = ({ matches, sport, onSportChange }
               className="absolute inset-0 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
             />
             <div className="pointer-events-none relative flex items-center gap-1.5">
-              {t.logo ? (
-                <img src={t.logo} alt="" className="h-5 w-5 shrink-0 rounded-full bg-background object-contain p-0.5" />
+              {t.logo && !failedLogos.has(t.logo) ? (
+                <img
+                  src={t.logo}
+                  alt=""
+                  className="h-5 w-5 shrink-0 rounded-full bg-background object-contain p-0.5"
+                  onError={() => t.logo && markLogoFailed(t.logo)}
+                />
               ) : (
                 <span
                   className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[8px] font-black text-white"
@@ -197,7 +212,7 @@ const SportTiles: React.FC<SportTilesProps> = ({ matches, sport, onSportChange }
             <article
               key={entry.key}
               data-testid={`sport-tile-${entry.key}`}
-              className={`group relative w-72 shrink-0 snap-start rounded-xl border p-4 transition-all hover:-translate-y-0.5 ${
+              className={`group relative w-56 shrink-0 snap-start rounded-xl border p-3 transition-all hover:-translate-y-0.5 ${
                 t.active
                   ? 'border-accent/60 bg-accent/10'
                   : t.isPinned
@@ -215,8 +230,13 @@ const SportTiles: React.FC<SportTilesProps> = ({ matches, sport, onSportChange }
               />
               {/* …while the chrome stays interactive on top of it. */}
               <div className="pointer-events-none relative flex items-center gap-3">
-                {t.logo ? (
-                  <img src={t.logo} alt="" className="h-8 w-8 shrink-0 rounded-lg bg-background object-contain p-1" />
+                {t.logo && !failedLogos.has(t.logo) ? (
+                  <img
+                    src={t.logo}
+                    alt=""
+                    className="h-8 w-8 shrink-0 rounded-lg bg-background object-contain p-1"
+                    onError={() => t.logo && markLogoFailed(t.logo)}
+                  />
                 ) : (
                   <span
                     className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[10px] font-black text-white"

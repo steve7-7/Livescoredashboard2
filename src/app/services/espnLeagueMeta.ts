@@ -269,6 +269,7 @@ const SLUG_RULES: SlugRule[] = [
   { match: /danish|sas ?ligaen|denmark|superliga/i, ref: { sportPath: 'soccer', slug: 'den.1', label: 'Danish Superliga' } },
   { match: /eliteserien|norwegian|\bnorway\b/i, ref: { sportPath: 'soccer', slug: 'nor.1', label: 'Norwegian Eliteserien' } },
   { match: /allsvenskan|swedish|\bsweden\b/i, ref: { sportPath: 'soccer', slug: 'swe.1', label: 'Swedish Allsvenskan' } },
+  { match: /finnish 1\. division|ykk[óo]sliiga/i, ref: { sportPath: 'soccer', slug: 'fin.2', label: 'Finnish 1. Division' } },
   { match: /cypriot|cyprus/i, ref: { sportPath: 'soccer', slug: 'cyp.1', label: 'Cypriot First Division' } },
   { match: /league of ireland|irish premier|ireland premier|\bloi\b/i, ref: { sportPath: 'soccer', slug: 'irl.1', label: 'League of Ireland' } },
   { match: /russian premier|russia premier/i, ref: { sportPath: 'soccer', slug: 'rus.1', label: 'Russian Premier League' } },

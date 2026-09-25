@@ -2,6 +2,7 @@ import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { fetchEspnMatches } from '@/app/services/espnMatches';
+import { fetchEspnClipVideos, fetchEspnVideoHighlights } from '@/app/services/espnVideos';
 import { LiveMatch } from '@/app/data/sportsData';
 import HighlightsPage from './HighlightsPage';
 
@@ -11,6 +12,7 @@ vi.mock('@/app/services/espnMatches', () => ({
 
 vi.mock('@/app/services/espnVideos', () => ({
   fetchEspnVideoHighlights: vi.fn(async () => []),
+  fetchEspnClipVideos: vi.fn(async () => []),
 }));
 
 const fetchEspnMock = vi.mocked(fetchEspnMatches);
@@ -226,5 +228,95 @@ describe('HighlightsPage ESPN finals', () => {
     expect(searchLink.href).toContain('youtube.com/results?search_query=');
     expect(decodeURIComponent(searchLink.href)).toContain('Arsenal Chelsea highlights Premier League');
     expect(searchLink.target).toBe('_blank');
+  });
+});
+
+describe('HighlightsPage ESPN rail play button', () => {
+  it('plays an ESPN rail clip through the shared player', async () => {
+    fetchEspnMock.mockResolvedValue({ matches: [live()], leaguesServed: 1 });
+    vi.mocked(fetchEspnVideoHighlights).mockResolvedValue([
+      {
+        id: 'espn-eng.1-777',
+        title: 'Arsenal v Chelsea — All Goals',
+        leagueSlug: 'eng.1',
+        leagueLabel: 'Premier League',
+        teamLabels: ['Arsenal', 'Chelsea'],
+        link: 'https://www.espn.com/soccer/video-clip/_/id/777',
+        image: 'https://a.espncdn.com/i/leaguelogos/soccer/500/12.png',
+        clipApiHref: 'https://content.core.api.espn.com/v1/video/clips/777',
+      },
+    ]);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).includes('/highlights/finished')
+          ? jsonResponse({ success: true, matches: [] })
+          : jsonResponse({ success: true, highlights: [] }),
+      ),
+    );
+    // The page resolves the clip's playable file lazily via the clip-record
+    // API client — hand it the resolved media.
+    vi.mocked(fetchEspnClipVideos).mockResolvedValue([
+      {
+        title: 'Arsenal v Chelsea — All Goals',
+        url: 'https://media.video-cdn.espn.com/motion/all-goals.mp4',
+        duration: '2:08',
+        category: 'match-highlights',
+      },
+    ]);
+
+    render(<HighlightsPage />);
+
+    // The rail card exposes a play button (not just a link to ESPN).
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Play Arsenal v Chelsea — All Goals/i }),
+    );
+
+    // The clip's media plays in the same modal player the match cards use.
+    const dialog = await screen.findByRole('dialog');
+    const player = dialog.querySelector('video') as HTMLVideoElement;
+    expect(player).toBeTruthy();
+    expect(player.getAttribute('src')).toBe('https://media.video-cdn.espn.com/motion/all-goals.mp4');
+    expect(dialog.textContent).toContain('Premier League');
+    expect(vi.mocked(fetchEspnClipVideos)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(fetchEspnClipVideos).mock.calls[0][0]).toMatchObject({
+      id: 'espn-eng.1-777',
+      clipApiHref: 'https://content.core.api.espn.com/v1/video/clips/777',
+    });
+  });
+
+  it('offers the ESPN clip page when no media file is published yet', async () => {
+    fetchEspnMock.mockResolvedValue({ matches: [live()], leaguesServed: 1 });
+    vi.mocked(fetchEspnVideoHighlights).mockResolvedValue([
+      {
+        id: 'espn-esp.1-888',
+        title: 'Real Madrid v Girona — Recap',
+        leagueSlug: 'esp.1',
+        leagueLabel: 'La Liga',
+        teamLabels: ['Real Madrid', 'Girona'],
+        link: 'https://www.espn.com/soccer/video-clip/_/id/888',
+        image: 'https://a.espncdn.com/i/leaguelogos/soccer/500/88.png',
+      },
+    ]);
+    vi.mocked(fetchEspnClipVideos).mockResolvedValue([]);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).includes('/highlights/finished')
+          ? jsonResponse({ success: true, matches: [] })
+          : jsonResponse({ success: true, highlights: [] }),
+      ),
+    );
+
+    render(<HighlightsPage />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Play Real Madrid v Girona — Recap/i }),
+    );
+
+    // No playable file → the player links out to the ESPN clip page.
+    const dialog = await screen.findByRole('dialog');
+    const openLink = within(dialog).getByRole('link', { name: /Open in new tab/i }) as HTMLAnchorElement;
+    expect(openLink.href).toBe('https://www.espn.com/soccer/video-clip/_/id/888');
+    expect(openLink.target).toBe('_blank');
   });
 });

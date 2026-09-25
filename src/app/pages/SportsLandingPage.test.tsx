@@ -10,6 +10,15 @@ vi.mock('@/app/services/espnMatches', () => ({
   fetchEspnMatches: vi.fn(),
 }));
 
+// The stream-listing supplement is a separate quota-limited product; keep the
+// page tests offline with an empty listing.
+vi.mock('@/app/services/streamMatches', async () => {
+  const actual = await vi.importActual<typeof import('@/app/services/streamMatches')>(
+    '@/app/services/streamMatches',
+  );
+  return { ...actual, fetchStreamListingMatches: vi.fn().mockResolvedValue([]) };
+});
+
 // The match browser's odds hook polls the odds edge function; the odds feed
 // itself is covered by useMatchOdds tests, so it stays stubbed here.
 vi.mock('@/app/services/matchOdds', () => ({

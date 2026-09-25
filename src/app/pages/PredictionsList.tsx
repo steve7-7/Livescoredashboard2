@@ -13,6 +13,8 @@ import { parseOddsNumber } from '../utils/formatOdds';
 import { toIsoDate } from '../utils/predictionShare';
 import type { Prediction } from '../data/mockData';
 import PredictionTrustPanel from '../components/PredictionTrustPanel';
+import SureBetsSection from '../components/predictions/SureBetsSection';
+import WonPredictionsTicker from '../components/predictions/WonPredictionsTicker';
 
 type PredictionT = Prediction & {
   source?: 'mock' | 'live-api';
@@ -262,6 +264,9 @@ export function PredictionsList() {
 
       <PredictionTrustPanel />
 
+      {/* Settled wins up top — the track record the picks below are judged by. */}
+      <WonPredictionsTicker />
+
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
           { label: 'Showing', value: String(allPredictions.length) },
@@ -483,6 +488,15 @@ export function PredictionsList() {
           </CardContent>
         </Card>
       )}
+
+      {/* The Sure Bets feed, rendered with this page's own cards so the
+          premium lock, sharing and crest behaviour stay identical. */}
+      <SureBetsSection
+        existing={livePredictions}
+        isPremium={isPremium}
+        onUpgrade={() => navigate('/premium')}
+        sharedMatchId={sharedMatchId}
+      />
 
       <PredictionHistory />
     </div>

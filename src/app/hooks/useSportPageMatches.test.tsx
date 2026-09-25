@@ -10,12 +10,20 @@ import {
   useSportPageMatches,
   type LeagueTest,
 } from './useSportPageMatches';
+import { fetchStreamListingMatches } from '@/app/services/streamMatches';
 
 vi.mock('@/app/services/espnMatches', () => ({
   fetchEspnMatches: vi.fn(),
 }));
+vi.mock('@/app/services/streamMatches', async () => {
+  const actual = await vi.importActual<typeof import('@/app/services/streamMatches')>(
+    '@/app/services/streamMatches',
+  );
+  return { ...actual, fetchStreamListingMatches: vi.fn().mockResolvedValue([]) };
+});
 
 const fetchEspnMock = vi.mocked(fetchEspnMatches);
+const fetchStreamListingMock = vi.mocked(fetchStreamListingMatches);
 
 function live(overrides: Partial<LiveMatch> = {}): LiveMatch {
   return {
@@ -54,6 +62,9 @@ function Probe({ sport, leagueTest }: { sport: Exclude<Sport, 'all'>; leagueTest
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  // clearAllMocks keeps implementations — pin the listing back to empty so a
+  // merge test's listing does not leak into the next case.
+  fetchStreamListingMock.mockResolvedValue([]);
 });
 
 describe('matchJoinKey', () => {
@@ -222,6 +233,47 @@ describe('useSportPageMatches', () => {
     await waitFor(() => expect(liveProbe.dataset.source).toBe('espn-live'));
     // A live list is never padded with fabricated fixtures.
     expect(liveProbe.textContent).not.toContain('PSG v Arsenal');
+  });
+
+  it('unions stream-listing rows (leagues ESPN does not carry) into the live feed', async () => {
+    fetchEspnMock.mockResolvedValue({
+      matches: [live({ homeTeam: 'Manchester City', awayTeam: 'Liverpool' })],
+      leaguesServed: 1,
+    });
+    fetchStreamListingMock.mockResolvedValue([
+      live({
+        id: 8101,
+        league: 'Finnish 1. Division',
+        homeTeam: 'SJK',
+        awayTeam: 'HIFK',
+        homeAbbr: 'SJK',
+        awayAbbr: 'HIFK',
+      }),
+    ]);
+    render(<Probe sport="soccer" />);
+
+    const probe = await screen.findByTestId('probe');
+    await waitFor(() => expect(probe.dataset.source).toBe('espn-live'));
+    // ESPN rows stay first; the listing's lower-division row joins the list.
+    await waitFor(() =>
+      expect(probe.textContent).toContain('SJK v HIFK (Finnish 1. Division, live)'),
+    );
+    expect(probe.textContent).toContain('Manchester City v Liverpool');
+  });
+
+  it('does not duplicate a listing row that matches an ESPN row by team pair', async () => {
+    fetchEspnMock.mockResolvedValue({
+      matches: [live({ homeTeam: 'Manchester City', awayTeam: 'Liverpool' })],
+      leaguesServed: 1,
+    });
+    fetchStreamListingMock.mockResolvedValue([
+      live({ id: 8102, league: 'EPL', homeTeam: 'manchester city', awayTeam: 'Liverpool!' }),
+    ]);
+    render(<Probe sport="soccer" />);
+
+    const probe = await screen.findByTestId('probe');
+    await waitFor(() => expect(probe.dataset.source).toBe('espn-live'));
+    expect(probe.textContent).toBe('Manchester City v Liverpool (Premier League, live)');
   });
 
   it('applies a league predicate for competition-scoped pages', async () => {

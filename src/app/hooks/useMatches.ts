@@ -4,6 +4,10 @@ import { Match, mockMatches } from "../data/mockData";
 import { LiveMatch } from "../data/sportsData";
 import { ApiMatch, extractMatchArray, normalizeMatch } from "../services/normalizers";
 import { fetchEspnMatches } from "../services/espnMatches";
+import {
+  fetchStreamListingMatches,
+  mergeStreamListingMatches,
+} from "../services/streamMatches";
 import { projectId, publicAnonKey } from "/utils/supabase/info";
 
 const LIVE_MATCHES_URL = `https://${projectId}.supabase.co/functions/v1/make-server-ed1dd9fb/matches/live`;
@@ -82,6 +86,18 @@ export function useMatches({ pollIntervalMs = 0 }: { pollIntervalMs?: number } =
         setUseMockData(false);
         setError(null);
         setLoading(false);
+        // Stream-listing rows (lower-division leagues ESPN does not carry)
+        // join the board when the shared, TTL-cached listing resolves.
+        fetchStreamListingMatches()
+          .then((listing) => {
+            const merged = mergeStreamListingMatches(espn.matches, listing);
+            if (merged.length > espn.matches.length) {
+              setMatches(merged.map(toDetailMatch));
+            }
+          })
+          .catch(() => {
+            // The supplement must never disturb the applied board.
+          });
         return;
       }
 

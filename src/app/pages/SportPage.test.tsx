@@ -8,6 +8,15 @@ vi.mock('@/app/services/espnMatches', () => ({
   fetchEspnMatches: vi.fn(),
 }));
 
+// The stream-listing supplement is a separate quota-limited product; keep the
+// page tests offline with an empty listing.
+vi.mock('@/app/services/streamMatches', async () => {
+  const actual = await vi.importActual<typeof import('@/app/services/streamMatches')>(
+    '@/app/services/streamMatches',
+  );
+  return { ...actual, fetchStreamListingMatches: vi.fn().mockResolvedValue([]) };
+});
+
 vi.mock('@/app/services/matchOdds', () => ({
   fetchOdds: vi.fn(async () => ({
     success: false,

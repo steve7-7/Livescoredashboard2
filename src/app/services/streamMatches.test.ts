@@ -1,13 +1,20 @@
-import { describe, expect, it } from 'vitest';
-import { streamPayloadToLiveMatches } from './streamMatches';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  clearStreamListingCache,
+  fetchStreamListingMatches,
+  mergeStreamListingMatches,
+  streamPayloadToLiveMatches,
+} from './streamMatches';
+import { getLiveStreamMatches } from './streamApi';
 
 /**
- * Stream-listing payloads → feed matches.
+ * Stream-listing payloads → feed matches, plus the shared cached listing used
+ * to supplement the ESPN-backed scores feeds.
  *
- * The stream listing is used as the scores fallback, so it has to survive every
- * envelope the two upstream proxies have produced, and it has to keep all three
- * lifecycle states — the stream *page* wants in-play football only, but the
- * scores feed shows finished and upcoming matches too.
+ * The stream listing is used as the scores fallback, so it has to survive
+ * every envelope the two upstream proxies have produced, and it has to keep
+ * all three lifecycle states — the stream *page* wants in-play football only,
+ * but the scores feed shows finished and upcoming matches too.
  */
 
 const allSportsMatch = {
@@ -19,6 +26,32 @@ const allSportsMatch = {
   state: { score: { current: '2 - 2' }, description: '2nd Half', clock: 71 },
   time: { currentPeriodStartTimestamp: 1_700_000_000 },
 };
+
+// Only the network boundary is mocked; the payload extractors stay real.
+vi.mock('./streamApi', async () => {
+  const actual = await vi.importActual<typeof import('./streamApi')>('./streamApi');
+  return { ...actual, getLiveStreamMatches: vi.fn() };
+});
+
+const fetchMock = vi.mocked(getLiveStreamMatches);
+
+/**
+ * AllSports-shaped listing payload (same shape the stream page receives) —
+ * already parsed, exactly like `getLiveStreamMatches` resolves it.
+ */
+function listingPayload(extra: Array<Record<string, unknown>> = []): Record<string, unknown> {
+  return {
+    success: true,
+    matches: [allSportsMatch, ...extra],
+  };
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  clearStreamListingCache();
+  fetchMock.mockReset();
+  fetchMock.mockResolvedValue(listingPayload());
+});
 
 describe('streamPayloadToLiveMatches', () => {
   it('reads the edge function envelope', () => {
@@ -72,5 +105,88 @@ describe('streamPayloadToLiveMatches', () => {
     expect(streamPayloadToLiveMatches(null)).toEqual([]);
     expect(streamPayloadToLiveMatches({})).toEqual([]);
     expect(streamPayloadToLiveMatches({ success: true, matches: [] })).toEqual([]);
+  });
+});
+
+describe('mergeStreamListingMatches', () => {
+  const base = [
+    { homeTeam: 'Manchester City', awayTeam: 'Liverpool', id: 1 },
+  ];
+
+  it('returns the base unchanged for an empty listing', () => {
+    expect(mergeStreamListingMatches(base, [])).toBe(base);
+  });
+
+  it('appends listing rows that the base does not carry, after the base rows', () => {
+    const listing = [
+      { homeTeam: 'Roma', awayTeam: 'Lazio', id: 2 },
+      { homeTeam: 'SJK', awayTeam: 'HIFK', id: 3 },
+    ];
+    const merged = mergeStreamListingMatches(base, listing);
+    expect(merged.map((m) => m.id)).toEqual([1, 2, 3]);
+  });
+
+  it('drops listing rows whose team pair duplicates a base row (case/punctuation-insensitive)', () => {
+    const listing = [{ homeTeam: 'manchester  city!', awayTeam: 'Liverpool.', id: 2 }];
+    expect(mergeStreamListingMatches(base, listing)).toBe(base);
+  });
+
+  it('keeps an empty base intact and returns the listing rows', () => {
+    const listing = [{ homeTeam: 'Roma', awayTeam: 'Lazio', id: 2 }];
+    const merged = mergeStreamListingMatches([], listing);
+    expect(merged.map((m) => m.id)).toEqual([2]);
+  });
+
+  it('dedupes repeated team pairs within the listing itself', () => {
+    const listing = [
+      { homeTeam: 'Roma', awayTeam: 'Lazio', id: 2 },
+      { homeTeam: 'ROMA', awayTeam: 'lazio', id: 3 },
+    ];
+    expect(mergeStreamListingMatches(base, listing).map((m) => m.id)).toEqual([1, 2]);
+  });
+});
+
+describe('fetchStreamListingMatches', () => {
+  it('resolves the listing as feed matches', async () => {
+    const matches = await fetchStreamListingMatches();
+    expect(matches.map((m) => m.homeTeam)).toEqual(['Roma']);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('coalesces concurrent callers into one upstream call', async () => {
+    let resolveListing!: (value: unknown) => void;
+    fetchMock.mockReset();
+    fetchMock.mockReturnValue(
+      new Promise((resolve) => {
+        resolveListing = resolve;
+      }),
+    );
+
+    // Both callers get the same in-flight promise; do not await it yet — the
+    // listing is still pending by design.
+    const both = Promise.all([fetchStreamListingMatches(), fetchStreamListingMatches()]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    resolveListing(listingPayload());
+    const [a, b] = await both;
+    expect(a).toBe(b);
+  });
+
+  it('serves repeat calls from the TTL cache', async () => {
+    await fetchStreamListingMatches();
+    await fetchStreamListingMatches();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries immediately after a failed listing (failures are not cached)', async () => {
+    fetchMock.mockRejectedValueOnce(new Error('quota'));
+    expect(await fetchStreamListingMatches()).toEqual([]);
+
+    expect(await fetchStreamListingMatches()).toHaveLength(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('never throws when the listing endpoint rejects', async () => {
+    fetchMock.mockRejectedValue(new Error('boom'));
+    await expect(fetchStreamListingMatches()).resolves.toEqual([]);
   });
 });

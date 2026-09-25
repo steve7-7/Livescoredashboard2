@@ -16,7 +16,11 @@ import {
 import { projectId, publicAnonKey } from '/utils/supabase/info';
 import { absoluteUrl } from '@/utils/siteUrl';
 import { setPageMeta } from '@/utils/seoMeta';
-import { fetchEspnVideoHighlights, type EspnVideoHighlight } from '@/app/services/espnVideos';
+import {
+  fetchEspnClipVideos,
+  fetchEspnVideoHighlights,
+  type EspnVideoHighlight,
+} from '@/app/services/espnVideos';
 import {
   fetchEspnFinishedMatches,
   fetchMatchEspnVideos,
@@ -33,6 +37,22 @@ interface HighlightsPayload {
   matches: FinishedMatch[];
   error?: string;
   note?: string;
+}
+
+/**
+ * What the shared player modal shows: the video's title, one line of context
+ * (scoreline for match cards, league/teams for ESPN rail clips) and the
+ * playable video. Keeping the modal agnostic lets the ESPN rail reuse it
+ * without a FinishedMatch.
+ */
+interface PlayerSelection {
+  title: string;
+  subtitle: string;
+  video: HighlightVideo;
+}
+
+function matchSubtitle(m: FinishedMatch): string {
+  return `${m.homeTeam} ${m.homeScore ?? ''} - ${m.awayScore ?? ''} ${m.awayTeam} · ${m.league}`;
 }
 
 const FALLBACK: FinishedMatch[] = [
@@ -144,8 +164,10 @@ export default function HighlightsPage() {
   const [error, setError] = useState<string | null>(null);
   const [demo, setDemo] = useState(false);
   const [resolvingId, setResolvingId] = useState<string | null>(null);
-  const [selected, setSelected] = useState<{ match: FinishedMatch; video: HighlightVideo } | null>(null);
+  const [selected, setSelected] = useState<PlayerSelection | null>(null);
   const [activeFilter, setActiveFilter] = useState<'all' | 'with-video'>('all');
+  /** ESPN rail clip currently being resolved to a playable file. */
+  const [resolvingClip, setResolvingClip] = useState<string | null>(null);
 
   // ESPN latest-video rail — pulled from ESPN's public video news across top leagues.
   const [espnVideos, setEspnVideos] = useState<EspnVideoHighlight[]>([]);
@@ -233,7 +255,7 @@ export default function HighlightsPage() {
   const resolveAndPlay = async (m: FinishedMatch) => {
     const direct = m.videos.find((v) => v.url);
     if (direct) {
-      setSelected({ match: m, video: direct });
+      setSelected({ title: direct.title, subtitle: matchSubtitle(m), video: direct });
       return;
     }
     if (resolvingId) return;
@@ -244,15 +266,46 @@ export default function HighlightsPage() {
       if (videos.length > 0) {
         const updated = { ...m, videos };
         setMatches((prev) => prev.map((x) => (x.id === m.id ? updated : x)));
-        setSelected({ match: updated, video: videos[0] });
+        setSelected({ title: videos[0].title, subtitle: matchSubtitle(updated), video: videos[0] });
       } else {
         setSelected({
-          match: m,
+          title: 'Search highlights on YouTube',
+          subtitle: matchSubtitle(m),
           video: { title: 'Search highlights on YouTube', url: youtubeSearchUrl(m), category: 'search' },
         });
       }
     } finally {
       setResolvingId((cur) => (cur === m.id ? null : cur));
+    }
+  };
+
+  /**
+   * Play a card from the ESPN "Latest video clips" rail: resolve the clip's
+   * playable file lazily (ESPN clip-record API — cached, shared in-flight)
+   * and open the same player modal the match cards use. When ESPN has not
+   * published a media file yet, the player offers the clip page in a new tab
+   * so the play button is never a dead end.
+   */
+  const playEspnClip = async (clip: EspnVideoHighlight) => {
+    if (resolvingClip) return;
+    setResolvingClip(clip.id);
+    const subtitle = `${clip.leagueLabel}${
+      clip.teamLabels.length > 0 ? ` · ${clip.teamLabels.join(' vs ')}` : ''
+    }`;
+    try {
+      const videos = await fetchEspnClipVideos(clip);
+      const playable = videos.find((v) => v.url);
+      setSelected(
+        playable
+          ? { title: clip.title, subtitle, video: playable }
+          : {
+              title: clip.title,
+              subtitle,
+              video: { title: clip.title, url: clip.link, category: 'clip' },
+            },
+      );
+    } finally {
+      setResolvingClip((cur) => (cur === clip.id ? null : cur));
     }
   };
 
@@ -299,7 +352,7 @@ export default function HighlightsPage() {
         // Defer to next frame so the grid is mounted.
         requestAnimationFrame(() => {
           document.getElementById('highlights-grid')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          setSelected({ match, video: v });
+          setSelected({ title: v.title, subtitle: matchSubtitle(match), video: v });
         });
       } else {
         // Video-less card (ESPN final or not-yet-published) — resolve on demand.
@@ -439,7 +492,7 @@ export default function HighlightsPage() {
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {espnVideos.map((v) => (
-              <EspnVideoCard key={v.id} video={v} />
+              <EspnVideoCard key={v.id} video={v} resolving={resolvingClip === v.id} onPlay={playEspnClip} />
             ))}
           </div>
         )}
@@ -486,7 +539,7 @@ export default function HighlightsPage() {
                     key={`${m.id}-${m.homeTeam}-${m.awayTeam}`}
                     match={m}
                     resolving={resolvingId === m.id}
-                    onPlay={(video) => setSelected({ match: m, video })}
+                    onPlay={(video) => setSelected({ title: video.title, subtitle: matchSubtitle(m), video })}
                     onResolve={() => resolveAndPlay(m)}
                   />
                 ))}
@@ -707,10 +760,10 @@ function VideoPlayerModal({
   state,
   onClose,
 }: {
-  state: { match: FinishedMatch; video: HighlightVideo };
+  state: PlayerSelection;
   onClose: () => void;
 }) {
-  const { match, video } = state;
+  const { title, subtitle, video } = state;
   const directMedia = isDirectMediaUrl(video.url);
   const embeddable = !directMedia && isEmbeddable(video.url);
   const embedUrl = embeddable ? toEmbedUrl(video.url) : '';
@@ -719,7 +772,7 @@ function VideoPlayerModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`${video.title} — ${match.homeTeam} vs ${match.awayTeam}`}
+      aria-label={`${title} — ${subtitle}`}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
       onClick={onClose}
     >
@@ -729,11 +782,8 @@ function VideoPlayerModal({
       >
         <div className="flex items-center justify-between gap-4 border-b border-border p-4">
           <div className="min-w-0">
-            <h2 className="truncate text-lg font-bold text-white">{video.title}</h2>
-            <p className="truncate text-sm text-white">
-              {match.homeTeam} {match.homeScore ?? ''} - {match.awayScore ?? ''} {match.awayTeam}{' '}
-              <span className="text-white">· {match.league}</span>
-            </p>
+            <h2 className="truncate text-lg font-bold text-white">{title}</h2>
+            <p className="truncate text-sm text-white">{subtitle}</p>
           </div>
           <button
             onClick={onClose}
@@ -813,15 +863,26 @@ function timeAgo(iso?: string): string {
   return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
-function EspnVideoCard({ video }: { video: EspnVideoHighlight }) {
+function EspnVideoCard({
+  video,
+  resolving,
+  onPlay,
+}: {
+  video: EspnVideoHighlight;
+  resolving: boolean;
+  onPlay: (v: EspnVideoHighlight) => void;
+}) {
   return (
-    <a
-      href={video.link}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="group overflow-hidden rounded-xl border border-border bg-surface transition-colors hover:border-accent/40 hover:bg-surface-raised"
-    >
-      <div className="relative h-44 overflow-hidden bg-gradient-to-br from-accent/20 to-accent-deep/20">
+    <div className="group overflow-hidden rounded-xl border border-border bg-surface transition-colors hover:border-accent/40 hover:bg-surface-raised">
+      {/* Play button — resolves the clip's media lazily and opens the shared
+          player; the "Watch on ESPN" link below keeps direct navigation. */}
+      <button
+        type="button"
+        onClick={() => onPlay(video)}
+        disabled={resolving}
+        aria-label={resolving ? `Loading ${video.title}` : `Play ${video.title}`}
+        className="relative block h-44 w-full overflow-hidden bg-gradient-to-br from-accent/20 to-accent-deep/20 text-left disabled:cursor-wait"
+      >
         {video.image ? (
           <img
             src={video.image}
@@ -849,7 +910,20 @@ function EspnVideoCard({ video }: { video: EspnVideoHighlight }) {
             {timeAgo(video.publishedAt)}
           </span>
         )}
-      </div>
+        {resolving ? (
+          <span className="absolute inset-0 flex items-center justify-center">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-black/70 ring-4 ring-white/10 backdrop-blur">
+              <Loader2 className="h-5 w-5 animate-spin text-white" />
+            </span>
+          </span>
+        ) : (
+          <span className="absolute inset-0 flex items-center justify-center">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-accent/90 text-background shadow-2xl ring-4 ring-accent/30 transition-transform duration-200 group-hover:scale-110">
+              <Play className="h-5 w-5 translate-x-0.5 fill-current" />
+            </span>
+          </span>
+        )}
+      </button>
       <div className="p-4">
         <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
           <span className="text-red-400">{video.leagueLabel}</span>
@@ -867,11 +941,16 @@ function EspnVideoCard({ video }: { video: EspnVideoHighlight }) {
           <p className="mt-2 line-clamp-2 text-sm text-text-secondary">{video.description}</p>
         )}
         <div className="mt-3 flex items-center justify-between border-t border-border pt-3 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-1 text-accent">
+          <a
+            href={video.link}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-accent hover:underline"
+          >
             Watch on ESPN <span aria-hidden>↗</span>
-          </span>
+          </a>
         </div>
       </div>
-    </a>
+    </div>
   );
 }

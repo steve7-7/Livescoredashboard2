@@ -341,6 +341,14 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
+/* Prediction pulse strip: auto-scrolls continuously — it must not look
+   frozen while the cursor rests over it (the generic :hover pause above
+   would stop it). It pauses only while a specific card is hovered or
+   focused so that card can be clicked, and under reduced motion. */
+.prediction-ticker-viewport { scrollbar-width: none; -ms-overflow-style: none; }
+.prediction-ticker-viewport::-webkit-scrollbar { display: none; }
+.trending-ticker-paused { animation-play-state: paused !important; }
+
 @media (prefers-reduced-motion: reduce) {
   .trending-ticker-scrolling,
   .trending-ticker-text { animation: none !important; transform: none !important; }

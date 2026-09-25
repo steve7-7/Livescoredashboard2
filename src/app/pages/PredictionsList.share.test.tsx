@@ -126,7 +126,9 @@ describe('PredictionsList page', () => {
     expect(container.querySelector('[data-prediction-id]')!.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await waitFor(() => expect(within(history).getByText('Rangers')).toBeTruthy());
     expect(history.textContent).toContain('Scotland • Scottish Premiership');
-    expect(getBetigoloHistory).toHaveBeenCalledTimes(1);
+    // Once per page consumer: the won-predictions ticker and the history
+    // section each load the settled feed a single time.
+    expect(getBetigoloHistory).toHaveBeenCalledTimes(2);
   });
 
   it('does not pass off sample history as actual settled predictions when the provider fails', async () => {

@@ -5,6 +5,10 @@ import { fetchEspnMatches } from '../services/espnMatches';
 import type { LiveMatch } from '../data/sportsData';
 
 vi.mock('../services/espnMatches', () => ({ fetchEspnMatches: vi.fn() }));
+vi.mock('../services/streamMatches', () => ({
+  fetchStreamListingMatches: vi.fn().mockResolvedValue([]),
+  mergeStreamListingMatches: (base: unknown[]) => base,
+}));
 const match = { id: 123, sport: 'basketball', homeTeam: 'Home', awayTeam: 'Away', homeScore: 50, awayScore: 49, status: 'live', time: 'Q2', league: 'NBA' } as LiveMatch;
 beforeEach(() => {
   vi.useFakeTimers();
