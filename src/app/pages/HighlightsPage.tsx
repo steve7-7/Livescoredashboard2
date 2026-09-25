@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { Card } from '@/app/components/ui/card';
 import { Badge } from '@/app/components/ui/badge';
 import { Button } from '@/app/components/ui/button';
@@ -12,6 +13,8 @@ import {
   Trophy,
   AlertCircle,
   Calendar,
+  Share2,
+  Check,
 } from 'lucide-react';
 import { projectId, publicAnonKey } from '/utils/supabase/info';
 import { absoluteUrl } from '@/utils/siteUrl';
@@ -49,10 +52,28 @@ interface PlayerSelection {
   title: string;
   subtitle: string;
   video: HighlightVideo;
+  /**
+   * Every playable clip for this fixture (or clip record). With more than
+   * one entry the player renders a switchable filmstrip under the video and
+   * auto-advances when a clip ends.
+   */
+  queue?: HighlightVideo[];
+  /** Deep link that re-opens this exact clip on the highlights page. */
+  shareUrl?: string;
 }
 
 function matchSubtitle(m: FinishedMatch): string {
   return `${m.homeTeam} ${m.homeScore ?? ''} - ${m.awayScore ?? ''} ${m.awayTeam} · ${m.league}`;
+}
+
+/** Videos actually watchable in the player (direct media or iframe-able). */
+function playableVideos(videos: HighlightVideo[]): HighlightVideo[] {
+  return videos.filter((v) => v.url && (isDirectMediaUrl(v.url) || isEmbeddable(v.url)));
+}
+
+/** Shareable URL re-opening this exact clip for a fixture on the page. */
+function clipShareUrl(m: FinishedMatch, v: HighlightVideo): string {
+  return `${window.location.origin}/highlights?match=${encodeURIComponent(m.id)}&clip=${encodeURIComponent(v.url)}`;
 }
 
 const FALLBACK: FinishedMatch[] = [
@@ -168,6 +189,11 @@ export default function HighlightsPage() {
   const [activeFilter, setActiveFilter] = useState<'all' | 'with-video'>('all');
   /** ESPN rail clip currently being resolved to a playable file. */
   const [resolvingClip, setResolvingClip] = useState<string | null>(null);
+  // Shareable deep links: /highlights?match={id}&clip={video-url} re-opens
+  // the page with that exact clip already playing (copied from the player).
+  const [searchParams] = useSearchParams();
+  const deepMatchId = searchParams.get('match');
+  const deepClipUrl = searchParams.get('clip');
 
   // ESPN latest-video rail — pulled from ESPN's public video news across top leagues.
   const [espnVideos, setEspnVideos] = useState<EspnVideoHighlight[]>([]);
@@ -255,7 +281,14 @@ export default function HighlightsPage() {
   const resolveAndPlay = async (m: FinishedMatch) => {
     const direct = m.videos.find((v) => v.url);
     if (direct) {
-      setSelected({ title: direct.title, subtitle: matchSubtitle(m), video: direct });
+      const queue = playableVideos(m.videos);
+      setSelected({
+        title: direct.title,
+        subtitle: matchSubtitle(m),
+        video: direct,
+        queue: queue.length > 1 ? queue : undefined,
+        shareUrl: clipShareUrl(m, direct),
+      });
       return;
     }
     if (resolvingId) return;
@@ -266,7 +299,14 @@ export default function HighlightsPage() {
       if (videos.length > 0) {
         const updated = { ...m, videos };
         setMatches((prev) => prev.map((x) => (x.id === m.id ? updated : x)));
-        setSelected({ title: videos[0].title, subtitle: matchSubtitle(updated), video: videos[0] });
+        const queue = playableVideos(videos);
+        setSelected({
+          title: videos[0].title,
+          subtitle: matchSubtitle(updated),
+          video: videos[0],
+          queue: queue.length > 1 ? queue : undefined,
+          shareUrl: queue.some((v) => v.url === videos[0].url) ? clipShareUrl(updated, videos[0]) : undefined,
+        });
       } else {
         setSelected({
           title: 'Search highlights on YouTube',
@@ -295,9 +335,15 @@ export default function HighlightsPage() {
     try {
       const videos = await fetchEspnClipVideos(clip);
       const playable = videos.find((v) => v.url);
+      const queue = playableVideos(videos);
       setSelected(
         playable
-          ? { title: clip.title, subtitle, video: playable }
+          ? {
+              title: clip.title,
+              subtitle,
+              video: playable,
+              queue: queue.length > 1 ? queue : undefined,
+            }
           : {
               title: clip.title,
               subtitle,
@@ -320,9 +366,39 @@ export default function HighlightsPage() {
     });
   }, []);
 
-  // Deep-link: "Watch Highlights" button on the Match Detail page stashes the
-  // fixture in sessionStorage before navigating here. Read it once, find the
-  // matching finished card, and auto-open its first video.
+  // Deep link #1 — URL params (?match={id}&clip={video-url}), written by the
+  // player's "Copy clip link" button. Re-opens the exact clip when present,
+  // otherwise the fixture's first video.
+  useEffect(() => {
+    if (loading || matches.length === 0 || !deepMatchId) return;
+    const match = matches.find((m) => m.id === deepMatchId);
+    if (!match) return;
+    const videos = playableVideos(match.videos);
+    const requested = deepClipUrl ? videos.find((v) => v.url === deepClipUrl) : undefined;
+    const video = requested ?? videos.find((v) => v.url);
+    requestAnimationFrame(() => {
+      const grid = document.getElementById('highlights-grid');
+      if (grid && typeof grid.scrollIntoView === 'function') {
+        grid.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      if (video) {
+        setSelected({
+          title: video.title,
+          subtitle: matchSubtitle(match),
+          video,
+          queue: videos.length > 1 ? videos : undefined,
+          shareUrl: clipShareUrl(match, video),
+        });
+      } else {
+        void resolveAndPlay(match);
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once per load
+  }, [loading, matches.length]);
+
+  // Deep-link #2 — "Watch Highlights" button on the Match Detail page stashes
+  // the fixture in sessionStorage before navigating here. Read it once, find
+  // the matching finished card, and auto-open its first video.
   useEffect(() => {
     if (loading || matches.length === 0) return;
     let raw: string | null = null;
@@ -351,8 +427,18 @@ export default function HighlightsPage() {
       if (v) {
         // Defer to next frame so the grid is mounted.
         requestAnimationFrame(() => {
-          document.getElementById('highlights-grid')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          setSelected({ title: v.title, subtitle: matchSubtitle(match), video: v });
+          const grid = document.getElementById('highlights-grid');
+          if (grid && typeof grid.scrollIntoView === 'function') {
+            grid.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+          const videos = playableVideos(match.videos);
+          setSelected({
+            title: v.title,
+            subtitle: matchSubtitle(match),
+            video: v,
+            queue: videos.length > 1 ? videos : undefined,
+            shareUrl: clipShareUrl(match, v),
+          });
         });
       } else {
         // Video-less card (ESPN final or not-yet-published) — resolve on demand.
@@ -539,7 +625,16 @@ export default function HighlightsPage() {
                     key={`${m.id}-${m.homeTeam}-${m.awayTeam}`}
                     match={m}
                     resolving={resolvingId === m.id}
-                    onPlay={(video) => setSelected({ title: video.title, subtitle: matchSubtitle(m), video })}
+                    onPlay={(video) => {
+                      const queue = playableVideos(m.videos);
+                      setSelected({
+                        title: video.title,
+                        subtitle: matchSubtitle(m),
+                        video,
+                        queue: queue.length > 1 ? queue : undefined,
+                        shareUrl: clipShareUrl(m, video),
+                      });
+                    }}
                     onResolve={() => resolveAndPlay(m)}
                   />
                 ))}
@@ -549,7 +644,17 @@ export default function HighlightsPage() {
         </div>
       )}
 
-      {selected && <VideoPlayerModal state={selected} onClose={() => setSelected(null)} />}
+      {selected && (
+        <VideoPlayerModal
+          state={selected}
+          onClose={() => setSelected(null)}
+          onSelect={(video) =>
+            setSelected((cur) =>
+              cur ? { ...cur, title: video.title, video } : cur,
+            )
+          }
+        />
+      )}
     </div>
   );
 }
@@ -625,11 +730,54 @@ function HighlightCard({
       ? `${match.homeScore} - ${match.awayScore}`
       : 'FT';
 
+  // Hover preview: direct-media cards silently preview their own video while
+  // the pointer settles on the thumbnail (same pattern as the homepage
+  // highlight cards). Touch, embed-only and reduced-motion never preload.
+  const previewable = hasVideo && primary ? isDirectMediaUrl(primary.url) : false;
+  const [hovered, setHovered] = useState(false);
+  const [previewActive, setPreviewActive] = useState(false);
+  const [previewFailed, setPreviewFailed] = useState(false);
+  const previewRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    if (!hovered || !previewable || previewActive || previewFailed) return;
+    const timer = window.setTimeout(() => setPreviewActive(true), 250);
+    return () => window.clearTimeout(timer);
+  }, [hovered, previewable, previewActive, previewFailed]);
+
+  useEffect(() => {
+    const videoEl = previewRef.current;
+    if (!previewActive || !videoEl) return;
+    const playback = videoEl.play();
+    playback?.catch((error: unknown) => {
+      // Leaving the card interrupts play before it starts — not a failure.
+      if ((error as { name?: string })?.name !== 'AbortError') setPreviewFailed(true);
+    });
+    return () => {
+      videoEl.pause();
+      try {
+        videoEl.currentTime = 0;
+      } catch {
+        /* some browsers can't seek before metadata loads */
+      }
+    };
+  }, [previewActive]);
+
   return (
     <Card className="group overflow-hidden border-border bg-surface transition hover:border-accent/30 hover:bg-surface-raised">
       {/* Thumbnail */}
       <button
         type="button"
+        onPointerEnter={(event) => {
+          if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return;
+          if (
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          )
+            return;
+          setHovered(true);
+        }}
+        onPointerLeave={() => setHovered(false)}
         onClick={() => {
           if (primary && hasVideo) onPlay(primary);
           else if (canResolve) onResolve();
@@ -655,6 +803,21 @@ function HighlightCard({
           <div className="absolute inset-0 flex items-center justify-center">
             <span className="section-title text-3xl text-white/20 sm:text-4xl">FT</span>
           </div>
+        )}
+        {hovered && previewActive && !previewFailed && primary && (
+          <video
+            ref={previewRef}
+            data-testid={`card-hover-preview-${match.id}`}
+            src={primary.url}
+            muted
+            loop
+            playsInline
+            autoPlay
+            preload="none"
+            aria-hidden="true"
+            onError={() => setPreviewFailed(true)}
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+          />
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
         <div className="absolute left-3 top-3 flex gap-2">
@@ -759,14 +922,38 @@ function HighlightCard({
 function VideoPlayerModal({
   state,
   onClose,
+  onSelect,
 }: {
   state: PlayerSelection;
   onClose: () => void;
+  /** Filmstrip action: swap the player onto another clip of the same fixture. */
+  onSelect: (video: HighlightVideo) => void;
 }) {
   const { title, subtitle, video } = state;
   const directMedia = isDirectMediaUrl(video.url);
   const embeddable = !directMedia && isEmbeddable(video.url);
   const embedUrl = embeddable ? toEmbedUrl(video.url) : '';
+  const [copied, setCopied] = useState(false);
+
+  // Clip playlist: every playable video the caller collected for this
+  // fixture. Hidden for single-clip and search-fallback selections.
+  const queue = (state.queue ?? []).filter((v) => v.url);
+  const showStrip = queue.length > 1 && video.category !== 'search';
+  const activeIndex = queue.findIndex((v) => v.url === video.url);
+  const playNext = () => {
+    if (activeIndex >= 0 && activeIndex < queue.length - 1) onSelect(queue[activeIndex + 1]);
+  };
+
+  const copyShare = async () => {
+    if (!state.shareUrl) return;
+    try {
+      await navigator.clipboard.writeText(state.shareUrl);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      /* clipboard unavailable (permissions) — the button simply does nothing */
+    }
+  };
 
   return (
     <div
@@ -785,13 +972,24 @@ function VideoPlayerModal({
             <h2 className="truncate text-lg font-bold text-white">{title}</h2>
             <p className="truncate text-sm text-white">{subtitle}</p>
           </div>
-          <button
-            onClick={onClose}
-            aria-label="Close highlights player"
-            className="rounded-lg p-2 text-white hover:bg-white/10 hover:text-white"
-          >
-            <X className="h-5 w-5" />
-          </button>
+          <div className="flex shrink-0 items-center gap-1">
+            {state.shareUrl && (
+              <button
+                onClick={copyShare}
+                aria-label={copied ? 'Clip link copied' : 'Copy clip link'}
+                className="rounded-lg p-2 text-white hover:bg-white/10 hover:text-white"
+              >
+                {copied ? <Check className="h-5 w-5 text-emerald-400" /> : <Share2 className="h-5 w-5" />}
+              </button>
+            )}
+            <button
+              onClick={onClose}
+              aria-label="Close highlights player"
+              className="rounded-lg p-2 text-white hover:bg-white/10 hover:text-white"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
         <div className="aspect-video w-full bg-black">
           {directMedia ? (
@@ -803,6 +1001,7 @@ function VideoPlayerModal({
               autoPlay
               playsInline
               poster={video.thumbnail}
+              onEnded={playNext}
             >
               Your browser can't play this video.{' '}
               <a href={video.url} target="_blank" rel="noreferrer noopener">
@@ -844,6 +1043,49 @@ function VideoPlayerModal({
             </div>
           )}
         </div>
+        {showStrip && (
+          <div className="border-t border-border" aria-label="More clips for this match">
+            <div className="flex items-center gap-2 px-3 pt-2 text-[10px] font-bold uppercase tracking-wider text-white">
+              More clips{activeIndex >= 0 && ` · ${activeIndex + 1} of ${queue.length}`}
+            </div>
+            <div className="flex gap-2 overflow-x-auto p-3">
+              {queue.map((v, i) => (
+                <button
+                  key={v.url}
+                  type="button"
+                  onClick={() => onSelect(v)}
+                  aria-pressed={i === activeIndex}
+                  aria-label={`Play clip: ${v.title}`}
+                  className={`relative w-36 shrink-0 overflow-hidden rounded-lg border text-left transition ${
+                    i === activeIndex
+                      ? 'border-accent ring-1 ring-accent'
+                      : 'border-border hover:border-accent/60'
+                  }`}
+                >
+                  {v.thumbnail ? (
+                    <img
+                      src={v.thumbnail}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      className="h-20 w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-20 w-full items-center justify-center bg-black/50">
+                      <Film className="h-6 w-6 text-white/40" />
+                    </div>
+                  )}
+                  <span className="block p-1.5">
+                    <span className="block truncate text-[11px] font-semibold text-white">{v.title}</span>
+                    {v.duration && (
+                      <span className="block text-[10px] text-white/60">{v.duration}</span>
+                    )}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

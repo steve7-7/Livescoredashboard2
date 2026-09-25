@@ -1,6 +1,7 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { fetchEspnMatches } from '@/app/services/espnMatches';
 import { fetchEspnClipVideos, fetchEspnVideoHighlights } from '@/app/services/espnVideos';
 import { LiveMatch } from '@/app/data/sportsData';
@@ -94,7 +95,7 @@ describe('HighlightsPage ESPN finals', () => {
       ),
     );
 
-    render(<HighlightsPage />);
+    render(<MemoryRouter><HighlightsPage /></MemoryRouter>);
 
     // Both finals show under the default "All finished" tab…
     const arsenalHeading = await screen.findByText(/Arsenal/, { selector: 'div' });
@@ -150,7 +151,7 @@ describe('HighlightsPage ESPN finals', () => {
       }),
     );
 
-    render(<HighlightsPage />);
+    render(<MemoryRouter><HighlightsPage /></MemoryRouter>);
 
     const findButton = await screen.findByRole('button', { name: /Find match highlights/i });
     fireEvent.click(findButton);
@@ -192,7 +193,7 @@ describe('HighlightsPage ESPN finals', () => {
       }),
     );
 
-    render(<HighlightsPage />);
+    render(<MemoryRouter><HighlightsPage /></MemoryRouter>);
 
     fireEvent.click(await screen.findByRole('button', { name: /Find match highlights/i }));
 
@@ -219,7 +220,7 @@ describe('HighlightsPage ESPN finals', () => {
       }),
     );
 
-    render(<HighlightsPage />);
+    render(<MemoryRouter><HighlightsPage /></MemoryRouter>);
 
     fireEvent.click(await screen.findByRole('button', { name: /Find match highlights/i }));
 
@@ -265,7 +266,7 @@ describe('HighlightsPage ESPN rail play button', () => {
       },
     ]);
 
-    render(<HighlightsPage />);
+    render(<MemoryRouter><HighlightsPage /></MemoryRouter>);
 
     // The rail card exposes a play button (not just a link to ESPN).
     fireEvent.click(
@@ -308,7 +309,7 @@ describe('HighlightsPage ESPN rail play button', () => {
       ),
     );
 
-    render(<HighlightsPage />);
+    render(<MemoryRouter><HighlightsPage /></MemoryRouter>);
     fireEvent.click(
       await screen.findByRole('button', { name: /Play Real Madrid v Girona — Recap/i }),
     );
@@ -318,5 +319,92 @@ describe('HighlightsPage ESPN rail play button', () => {
     const openLink = within(dialog).getByRole('link', { name: /Open in new tab/i }) as HTMLAnchorElement;
     expect(openLink.href).toBe('https://www.espn.com/soccer/video-clip/_/id/888');
     expect(openLink.target).toBe('_blank');
+  });
+});
+
+describe('HighlightsPage clip playlist', () => {
+  it('offers a filmstrip of all playable clips and swaps the player', async () => {
+    fetchEspnMock.mockResolvedValue({ matches: [live()], leaguesServed: 1 });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).includes('/highlights/finished')
+          ? jsonResponse({
+              success: true,
+              matches: [
+                {
+                  id: 'provider-1',
+                  homeTeam: 'Arsenal',
+                  awayTeam: 'Chelsea',
+                  league: 'Premier League',
+                  videos: [
+                    { title: 'Match Highlights', url: 'https://youtu.be/first', duration: '6:12' },
+                    { title: 'All Goals', url: 'https://youtu.be/second', duration: '2:40' },
+                  ],
+                },
+              ],
+            })
+          : jsonResponse({ success: true, highlights: [] }),
+      ),
+    );
+
+    render(<MemoryRouter><HighlightsPage /></MemoryRouter>);
+
+    const playButton = await screen.findByRole('button', {
+      name: /Play Match Highlights for Arsenal versus Chelsea/i,
+    });
+    fireEvent.click(playButton);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByTitle('Match Highlights').getAttribute('src')).toBe(
+      'https://www.youtube.com/embed/first',
+    );
+
+    // The second clip sits in the filmstrip; selecting it swaps the player.
+    const allGoals = within(dialog).getByRole('button', { name: /Play clip: All Goals/i });
+    fireEvent.click(allGoals);
+    expect(within(dialog).queryByTitle('Match Highlights')).toBeNull();
+    const frame = within(dialog).getByTitle('All Goals') as HTMLIFrameElement;
+    expect(frame.getAttribute('src')).toBe('https://www.youtube.com/embed/second');
+
+    // A copy-clip-link affordance is offered for this fixture.
+    expect(within(dialog).getByRole('button', { name: /Copy clip link/i })).toBeTruthy();
+  });
+
+  it('re-opens the exact clip from a ?match=&clip= deep link', async () => {
+    fetchEspnMock.mockResolvedValue({ matches: [live()], leaguesServed: 1 });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).includes('/highlights/finished')
+          ? jsonResponse({
+              success: true,
+              matches: [
+                // Provider-only fixture (no matching ESPN final) keeps its own id.
+                {
+                  id: 'provider-1',
+                  homeTeam: 'Everton',
+                  awayTeam: 'Fulham',
+                  league: 'Premier League',
+                  videos: [
+                    { title: 'Match Highlights', url: 'https://youtu.be/first' },
+                    { title: 'All Goals', url: 'https://youtu.be/second' },
+                  ],
+                },
+              ],
+            })
+          : jsonResponse({ success: true, highlights: [] }),
+      ),
+    );
+
+    render(
+      <MemoryRouter initialEntries={[`/highlights?match=provider-1&clip=${encodeURIComponent('https://youtu.be/second')}`]}>
+        <HighlightsPage />
+      </MemoryRouter>,
+    );
+
+    // No click needed — the deep-linked clip is already playing.
+    const dialog = await screen.findByRole('dialog');
+    const frame = within(dialog).getByTitle('All Goals') as HTMLIFrameElement;
+    expect(frame.getAttribute('src')).toBe('https://www.youtube.com/embed/second');
   });
 });
