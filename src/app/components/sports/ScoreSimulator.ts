@@ -44,7 +44,9 @@ function setCacheMatches(matches: LiveMatch[]) {
 }
 
 export function useScoreSimulator() {
-  const [matches, setMatches] = useState<LiveMatch[]>(fallbackMatches);
+  // Do not flash invented live scores before the first real fetch finishes.
+  // Demo rows are only applied (and labelled) after every usable source fails.
+  const [matches, setMatches] = useState<LiveMatch[]>([]);
   const [source, setSource] = useState<string>('loading');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -374,7 +376,7 @@ export function useScoreSimulator() {
   // stats bar surfaces, so "Last refresh" is when these exact rows last moved.
   const [lastUpdated, setLastUpdated] = useState<number | null>(null);
   useEffect(() => {
-    setLastUpdated(Date.now());
+    if (matches.length > 0) setLastUpdated(Date.now());
   }, [matches]);
 
   return { matches, source, loading, error, lastUpdated };

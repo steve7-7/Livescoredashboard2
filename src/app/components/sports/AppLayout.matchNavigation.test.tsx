@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import AppLayout, { useMatchModal } from './AppLayout';
 import type { LiveMatch } from '../../data/sportsData';
 
@@ -32,4 +32,33 @@ describe('score-card destination', () => {
     expect(screen.getByText('/match/123|Home|true')).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+});
+
+function DeferredFixtures() {
+  const [ready, setReady] = useState(false);
+  return <>
+    <button onClick={() => setReady(true)}>Mount fixtures</button>
+    {ready && <section id="upcoming-fixtures">Fixture section</section>}
+  </>;
+}
+
+it('scrolls to the upcoming section even when it mounts after navigation', async () => {
+  vi.stubGlobal('scrollTo', vi.fn());
+  const previousScroll = HTMLElement.prototype.scrollIntoView;
+  const scrollIntoView = vi.fn();
+  HTMLElement.prototype.scrollIntoView = scrollIntoView;
+  try {
+    render(<MemoryRouter><Routes><Route element={<AppLayout />}>
+      <Route path="/" element={<Link to="/matches#upcoming-fixtures">Upcoming fixtures</Link>} />
+      <Route path="/matches" element={<DeferredFixtures />} />
+    </Route></Routes></MemoryRouter>);
+
+    fireEvent.click(screen.getByRole('link', { name: 'Upcoming fixtures' }));
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Mount fixtures' }));
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' }));
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  } finally {
+    HTMLElement.prototype.scrollIntoView = previousScroll;
+  }
 });

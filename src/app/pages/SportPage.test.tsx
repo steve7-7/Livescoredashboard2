@@ -56,18 +56,18 @@ afterEach(() => {
 });
 
 describe('SportPage', () => {
-  it('renders one h1 naming the sport and its seed matches instantly', () => {
+  it('renders one h1 and only shows demo matches after the feed responds', async () => {
     fetchEspnMock.mockResolvedValue({ matches: [], leaguesServed: 0 });
     renderAt('/sport/hockey');
 
     const headings = screen.getAllByRole('heading', { level: 1 });
     expect(headings).toHaveLength(1);
     expect(headings[0].textContent).toMatch(/hockey scores/i);
-    expect(
-      screen.getByRole('link', {
-        name: /View match centre for Edmonton Oilers versus Colorado Avalanche/i,
-      }),
-    ).toBeDefined();
+    expect(screen.queryByRole('link', { name: /Edmonton Oilers versus Colorado Avalanche/i })).toBeNull();
+    expect(await screen.findByRole('link', {
+      name: /View match centre for Edmonton Oilers versus Colorado Avalanche/i,
+    })).toBeDefined();
+    expect(screen.getByText('Demo data — live feed unavailable')).toBeTruthy();
   });
 
   it('shows an unknown sport as a 404', () => {

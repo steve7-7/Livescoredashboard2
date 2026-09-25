@@ -161,7 +161,7 @@ const CookiePolicy: React.FC = () => {
               If you have questions about this Cookie Policy or wish to withdraw your consent to certain cookies, please contact us:
             </p>
             <div className="bg-white/5 border border-white/10 rounded-lg p-4 ml-4">
-              <p className="text-white"><strong>Email:</strong> <a href="mailto:support@scorehub.com" className="text-accent hover:text-accent/80 transition-colors">support@scorehub.com</a></p>
+              <p className="text-white"><strong>Email:</strong> <a href="mailto:support@scorehub.app" className="text-accent hover:text-accent/80 transition-colors">support@scorehub.app</a></p>
               <p className="text-white mt-2"><strong>Address:</strong> ScoreHub Support Team</p>
             </div>
           </section>

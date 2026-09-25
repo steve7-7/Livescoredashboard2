@@ -1,7 +1,7 @@
 import React from 'react';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { fireEvent } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * The premium page must never claim a pass was granted unless the server
@@ -27,6 +27,8 @@ vi.mock('react-router', () => ({
   useNavigate: () => mockNavigate,
 }));
 
+// Use a harmless test key even when the local .env is not present in CI.
+vi.stubEnv('VITE_PAYSTACK_PUBLIC_KEY', 'pk_test_checkout');
 const { PremiumUpgrade } = await import('./PremiumUpgrade');
 
 beforeEach(() => {
@@ -41,7 +43,8 @@ beforeEach(() => {
   mockNavigate.mockReset();
 });
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterAll(() => { vi.unstubAllEnvs(); });
 
 describe('PremiumUpgrade — activation feedback', () => {
   it('shows a recoverable error with the reference when the server rejects the payment', async () => {
@@ -74,6 +77,27 @@ describe('PremiumUpgrade — activation feedback', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toMatch(/SECURITY PROBLEM/i);
+  });
+
+  it('charges USD when the USD checkout button is clicked even if KES was selected', () => {
+    const openIframe = vi.fn();
+    const setup = vi.fn(() => ({ openIframe }));
+    vi.stubGlobal('PaystackPop', { setup });
+    render(<PremiumUpgrade />);
+
+    // KES is the selected plan on first render. Checkout must use the button's
+    // plan, not that state (which would otherwise charge KSh 100 for a $0.99 click).
+    fireEvent.click(screen.getByRole('button', { name: /Unlock with \$0\.99/i }));
+    expect(setup).toHaveBeenCalledTimes(1);
+    expect(setup).toHaveBeenCalledWith(expect.objectContaining({
+      amount: 99,
+      currency: 'USD',
+      metadata: expect.objectContaining({
+        user_id: 'user-1',
+        custom_fields: expect.arrayContaining([expect.objectContaining({ variable_name: 'plan_id', value: 'daily_usd' })]),
+      }),
+    }));
+    expect(openIframe).toHaveBeenCalledOnce();
   });
 
   it('blocks checkout and explains why when nobody is signed in', async () => {

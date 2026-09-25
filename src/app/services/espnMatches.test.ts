@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { toDetailMatch } from './matchNavigation';
 import {
   ESPN_MATCH_LEAGUES,
   clearEspnMatchesCache,
@@ -114,6 +115,17 @@ describe('espnEventToLiveMatch', () => {
       espnEventId: '401879276',
       espnLeagueSlug: 'soccer/eng.1',
     });
+  });
+
+  it('preserves published live venue and broadcast through match-detail navigation', () => {
+    const event = { ...liveEvent, competitions: [{ ...liveEvent.competitions[0],
+      venue: { fullName: 'Vitality Stadium' },
+      broadcasts: [{ names: ['Sky Sports', 'ESPN+'] }],
+    }] };
+    const match = espnEventToLiveMatch(event, SOCCER)!;
+    expect(match.venue).toBe('Vitality Stadium');
+    expect(match.broadcast).toBe('Sky Sports, ESPN+');
+    expect(toDetailMatch(match)).toMatchObject({ venue: 'Vitality Stadium', broadcast: 'Sky Sports, ESPN+' });
   });
 
   it('labels scheduled fixtures with the kickoff time and no minute', () => {
@@ -488,6 +500,7 @@ describe('espnEventToUpcomingMatch', () => {
       {
         ...scheduledEvent.competitions[0],
         venue: { fullName: 'Emirates Stadium' },
+        broadcasts: [{ names: ['ESPN+'] }],
       },
     ],
   };
@@ -504,6 +517,7 @@ describe('espnEventToUpcomingMatch', () => {
       homeAbbr: 'ARS',
       awayAbbr: 'CHE',
       venue: 'Emirates Stadium',
+      broadcast: 'ESPN+',
       leagueLogo: 'https://example.com/epl.png',
       espnEventId: '401879300',
       espnLeagueSlug: 'soccer/eng.1',

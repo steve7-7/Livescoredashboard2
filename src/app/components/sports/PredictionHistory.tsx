@@ -6,6 +6,7 @@
  * fixtures but the component renders settled betigolo results, so anyone
  * searching for the upcoming-matches section found prediction history instead.
  * The heading was always "History Predictions"; only the filename lied.
+ * The section now lives on /predictions, below the date-filtered picks.
  *
  * Real upcoming fixtures now live in `sports/UpcomingFixtures.tsx` (on
  * /matches), which consumes `useUpcomingMatches()`.
@@ -42,10 +43,14 @@ const PredictionHistory: React.FC = () => {
     const loadHistory = async () => {
       const response = await getBetigoloHistory();
 
-      if (response.data?.length) {
+      // The service supplies sample results when the provider is unavailable.
+      // Do not present those examples as a real win/loss record on this page.
+      if (response.error) {
+        setError('Prediction history is currently unavailable. Please try again later.');
+      } else if (response.data?.length) {
         setPredictions(response.data.map(normalizeBetigoloResult));
       } else {
-        setError(response.error || 'No prediction history is available yet.');
+        setError('No prediction history is available yet.');
       }
 
       setLoading(false);
@@ -71,11 +76,11 @@ const PredictionHistory: React.FC = () => {
   const profitStreak = firstLoss === -1 ? filteredPredictions.length : firstLoss;
 
   return (
-    <section id="prediction-history" className="py-12">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6">
+    <section id="prediction-history" aria-labelledby="prediction-history-heading" className="scroll-mt-24 border-t border-border pt-8">
+      <div className="mx-auto max-w-7xl">
         <div className="mb-8">
-          <div className="flex items-center justify-between mb-2">
-            <h2 className="section-title flex items-center gap-3 text-2xl text-foreground">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h2 id="prediction-history-heading" className="section-title flex items-center gap-3 text-2xl text-foreground">
               <Clock3 className="w-6 h-6 text-accent" />
               History Predictions
             </h2>
@@ -98,7 +103,10 @@ const PredictionHistory: React.FC = () => {
               )}
             </div>
           </div>
-          <p className="text-premium text-sm">
+          <p className="text-sm text-text-secondary">
+            Settled tips from the BetiGolo history feed, separate from the date-filtered picks above.
+          </p>
+          <p className="mt-2 text-sm text-premium">
             {loading ? 'Loading completed predictions' : `${filteredPredictions.length} of ${predictions.length} completed predictions`}
           </p>
           {!loading && predictions.length > 0 && (
@@ -172,7 +180,7 @@ const PredictionHistory: React.FC = () => {
                     <div className="flex items-center gap-2 mb-2">
                       <p className="text-xs text-accent-success uppercase tracking-wider">{prediction.country} • {prediction.league} • {formatMatchDate(prediction.date)}</p>
                     </div>
-                    <div className="flex items-center gap-4">
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-4">
                       <div className="flex items-center gap-2">
                         <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-white/5 border border-white/10 text-white text-[10px] font-black flex-shrink-0">
                           {getTeamCode(prediction.homeTeam)}

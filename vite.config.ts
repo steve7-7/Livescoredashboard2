@@ -6,6 +6,8 @@ import fs from 'fs'
 import { generateSitemap } from './src/utils/sitemapGenerator'
 import { SITE_URL } from './src/utils/siteUrl'
 import { SEO_PAGE_DEFINITIONS, type SeoPageDefinition } from './src/utils/seoPages'
+import latestHighlights from './api/highlights/latest'
+import trendingMatches from './api/matches/trending'
 
 
 function figmaAssetResolver() {
@@ -204,6 +206,39 @@ function seoPrerenderer(siteUrl: string) {
   }
 }
 
+// Vercel discovers root api/*.ts handlers in production. Vite mounts the
+// same handlers locally so both the browser and the Arena preview use relative
+// URLs; the SPA fallback must not swallow API errors as HTML.
+function localApiRoutes() {
+  return {
+    name: 'local-api-routes',
+    configureServer(server: import('vite').ViteDevServer) {
+      const mount = (
+        route: string,
+        handler: (req: { method?: string }, res: {
+          status: (code: number) => any;
+          setHeader: (name: string, value: string) => any;
+          json: (body: any) => unknown;
+        }) => Promise<unknown>,
+      ) => server.middlewares.use(route, async (req, res, next) => {
+        if (req.url && req.url !== '/' && !req.url.startsWith('/?')) return next()
+        const reply = {
+          status(code: number) { res.statusCode = code; return reply },
+          setHeader(name: string, value: string) { res.setHeader(name, value); return reply },
+          json(body: unknown) {
+            res.setHeader('Content-Type', 'application/json; charset=utf-8')
+            res.end(JSON.stringify(body))
+            return reply
+          },
+        }
+        await handler({ method: req.method }, reply)
+      })
+      mount('/api/highlights/latest', latestHighlights)
+      mount('/api/matches/trending', trendingMatches)
+    },
+  }
+}
+
 export default defineConfig(({ mode }) => {
   // VITE_SITE_URL optionally overrides the canonical domain used by
   // src/utils/siteUrl.ts — and therefore the sitemap, og:url and canonical
@@ -214,6 +249,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [
+      localApiRoutes(),
       figmaAssetResolver(),
       sitemapGenerator(siteUrl),
       seoPrerenderer(siteUrl),

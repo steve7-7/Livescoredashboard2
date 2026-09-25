@@ -107,24 +107,30 @@ const Footer: React.FC = () => {
     <footer className="bg-background-deep border-t border-white/5">
       {/* Newsletter */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12">
-        <div className="rounded-2xl border border-border bg-surface p-6 sm:p-8 mb-12">
-          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-            <div>
-              <h3 className="font-display mb-1 text-2xl font-semibold uppercase tracking-wide text-foreground">Never Miss a Score</h3>
-              <p className="text-white text-sm">Get live score alerts and breaking sports news delivered to your inbox.</p>
+        <div id="newsletter" className="relative mb-12 scroll-mt-24 overflow-hidden rounded-2xl border border-accent-deep/30 bg-surface p-6 shadow-lg shadow-accent-deep/5 sm:p-8">
+          <img src="/home-stadium.jpg" alt="" loading="lazy" className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[75%_60%] opacity-20" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-surface via-surface/95 to-surface/65" />
+          <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+            <div className="max-w-md">
+              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-accent">Stay in the game</p>
+              <h3 className="font-display mt-1 text-2xl font-semibold uppercase tracking-wide text-foreground sm:text-3xl">Never miss a score.</h3>
+              <p className="mt-2 text-sm leading-6 text-text-secondary">Get ScoreHub updates and sports stories in your inbox. Sign up with your email below.</p>
             </div>
-            <form onSubmit={handleSubscribe} className="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
-              <div className="relative">
+            <form onSubmit={handleSubscribe} className="flex w-full flex-col gap-3 sm:flex-row lg:w-auto">
+              <div className="min-w-0 flex-1">
                 <input
                   type="email"
+                  aria-label="Email address for ScoreHub updates"
+                  aria-invalid={Boolean(emailError)}
+                  aria-describedby={emailError ? 'newsletter-error' : undefined}
                   placeholder="Enter your email"
                   value={email}
                   onChange={(e) => { setEmail(e.target.value); setEmailError(''); }}
-                  className={`w-full sm:w-64 px-4 py-3 bg-white/5 border rounded-xl text-sm text-white placeholder-white/80 focus:outline-none transition-all ${
+                  className={`w-full rounded-xl border bg-white/5 px-4 py-3 text-sm text-white placeholder-white/70 transition-all focus:outline-none sm:min-w-64 ${
                     emailError ? 'border-red-500/50' : 'border-white/10 focus:border-accent/50'
                   }`}
                 />
-                {emailError && <p className="text-red-400 text-xs mt-1 absolute">{emailError}</p>}
+                {emailError && <p id="newsletter-error" role="alert" className="mt-1 text-xs text-red-400">{emailError}</p>}
               </div>
               <button
                 type="submit"
@@ -193,6 +199,15 @@ const Footer: React.FC = () => {
                   className="text-white text-sm hover:text-accent transition-colors"
                 >
                   Match Center
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => navigate('/transfers')}
+                  className="text-white text-sm hover:text-accent transition-colors"
+                >
+                  Transfer News
                 </button>
               </li>
               <li>

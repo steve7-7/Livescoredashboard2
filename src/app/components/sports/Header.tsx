@@ -148,7 +148,7 @@ const Header: React.FC = () => {
                             className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-white hover:text-white hover:bg-white/10 transition-all"
                           >
                             <CreditCard className="w-4 h-4" />
-                            My Subscription
+                            My Premium Pass
                           </Link>
                           <button
                             onClick={handleSignOut}

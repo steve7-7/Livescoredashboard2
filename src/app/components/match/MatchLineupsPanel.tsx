@@ -19,8 +19,8 @@ type LineupState = 'loading' | 'ready' | 'unavailable';
 function SideColumn({ side, align, soccer }: { side: TeamLineup; align: 'left' | 'right'; soccer: boolean }) {
   const right = align === 'right';
   return (
-    <div className={right ? 'text-right' : ''}>
-      <p className="mb-1 truncate text-sm font-bold text-foreground">{side.teamName}</p>
+    <div className={`min-w-0 ${right ? 'sm:text-right' : ''}`}>
+      <p className="mb-1 break-words text-sm font-bold text-foreground">{side.teamName}</p>
       {side.formation && (
         <p className="mb-3 inline-block rounded-md bg-accent/10 px-2 py-0.5 font-mono text-xs font-bold text-accent">
           {side.formation}
@@ -34,7 +34,7 @@ function SideColumn({ side, align, soccer }: { side: TeamLineup; align: 'left' |
         {side.starters.map((p, i) => (
           <li
             key={`${p.name}-${i}`}
-            className={`flex items-center gap-2 text-sm ${right ? 'flex-row-reverse' : ''}`}
+            className={`flex items-center gap-2 text-sm ${right ? 'sm:flex-row-reverse' : ''}`}
           >
             <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/10 font-mono text-[11px] font-bold text-foreground">
               {p.number ?? '—'}
@@ -57,7 +57,7 @@ function SideColumn({ side, align, soccer }: { side: TeamLineup; align: 'left' |
             {side.substitutes.map((p, i) => (
               <li
                 key={`${p.name}-${i}`}
-                className={`flex items-center gap-2 text-sm text-text-secondary ${right ? 'flex-row-reverse' : ''}`}
+                className={`flex items-center gap-2 text-sm text-text-secondary ${right ? 'sm:flex-row-reverse' : ''}`}
               >
                 <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/5 font-mono text-[10px] font-semibold text-muted-foreground">
                   {p.number ?? '–'}

@@ -141,10 +141,26 @@ export function useEspnSummary(
   }, [id, homeTeam, awayTeam, kickoffAt, status, espnEventId, espnLeagueSlug, disabled, resolveScheduled]);
 
   const refresh = useCallback(async () => {
-    if (!resolved) return;
-    const generation = generationRef.current;
+    if (disabled || id == null || !homeTeam || !awayTeam) return;
+    const generation = ++generationRef.current;
     setState('loading');
-    const fresh = await fetchEspnSummary({ ...resolved, force: true });
+    // A scheduled match may have been absent from the scoreboard on first
+    // load. Retry event discovery too, rather than only refreshing summaries
+    // for matches that already had an ESPN event id.
+    const target = resolved ?? (espnEventId && espnLeagueSlug
+      ? { eventId: String(espnEventId), sportSlug: espnLeagueSlug }
+      : resolveScheduled || (status !== 'upcoming' && status !== 'scheduled')
+        ? await resolveEspnEvent({ homeTeam, awayTeam, kickoffAt, force: true })
+        : null);
+    if (generation !== generationRef.current) return;
+    if (!target) {
+      setSummary(null);
+      setState('unavailable');
+      setError("ESPN doesn't catalogue this match yet.");
+      return;
+    }
+    setResolved(target);
+    const fresh = await fetchEspnSummary({ ...target, force: true });
     if (generation !== generationRef.current) return;
     if (fresh) {
       setSummary(fresh);
@@ -155,7 +171,7 @@ export function useEspnSummary(
       setState('unavailable');
       setError('ESPN summary unavailable for this event.');
     }
-  }, [resolved]);
+  }, [resolved, disabled, id, homeTeam, awayTeam, kickoffAt, status, espnEventId, espnLeagueSlug, resolveScheduled]);
 
   // Live-match polling — refresh while in-play.
   useEffect(() => {

@@ -4,7 +4,6 @@ import { LiveMatch, Sport } from '@/app/data/sportsData';
 
 interface QuickLinksProps {
   matches: LiveMatch[];
-  onSportChange: (sport: Sport) => void;
 }
 
 /**
@@ -47,22 +46,26 @@ const QuickLinks: React.FC<QuickLinksProps> = ({ matches }) => {
   }, [matches]);
 
   return (
-    <section className="py-8">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6">
-        <div className="flex items-center justify-between mb-6">
-          <h3 className="section-title text-lg text-foreground">Popular Leagues</h3>
-          <Link to="/matches" className="text-accent text-sm font-medium hover:underline">
-            View All
-          </Link>
+    <section id="popular-leagues" aria-labelledby="popular-leagues-heading" className="py-6 sm:py-8">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6">
+        <div className="mb-4">
+          <h2 id="popular-leagues-heading" className="section-title text-lg text-foreground">Popular Leagues</h2>
+          <p className="mt-1 text-xs text-text-tertiary">Shortcuts to scores by competition and sport.</p>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+        <p className="mb-2 text-xs text-text-tertiary lg:hidden">Swipe to explore more leagues.</p>
+        <div
+          role="region"
+          aria-label="Popular league shortcuts"
+          tabIndex={0}
+          className="-mx-4 flex gap-3 overflow-x-auto overscroll-x-contain px-4 pb-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent sm:-mx-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-6 lg:overflow-visible lg:px-0"
+        >
           {leagues.map((league) => {
             const count = league.slugs.reduce((n, s) => n + (counts.get(s) ?? 0), 0);
             return (
               <Link
                 key={league.name}
                 to={league.href}
-                className="group flex flex-col items-center gap-2 p-4 bg-surface border border-white/5 rounded-xl hover:border-white/20 hover:bg-surface-raised transition-all"
+                className="group flex w-32 shrink-0 flex-col items-center gap-2 rounded-xl border border-white/5 bg-surface p-4 transition-all hover:border-white/20 hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent lg:w-auto lg:shrink"
               >
                 <div
                   className="w-12 h-12 rounded-xl flex items-center justify-center text-white text-[10px] font-black shadow-lg group-hover:scale-110 transition-transform"

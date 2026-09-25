@@ -45,6 +45,10 @@ export interface LiveMatch {
   minute?: string;
   /** Kickoff instant (ISO), when the provider supplies one. */
   kickoffAt?: string;
+  /** Published stadium/venue for a fixture, when supplied. */
+  venue?: string;
+  /** Provider-published broadcast listing; availability varies by region. */
+  broadcast?: string;
   homeColor: string;
   awayColor: string;
   homeAbbr: string;
@@ -89,6 +93,7 @@ export interface UpcomingMatch {
       seed data below only carries `date` + `time`. */
   scheduledTime?: string;
   venue?: string;
+  broadcast?: string;
   homeAbbr: string;
   awayAbbr: string;
   odds?: MatchOddsTriple;

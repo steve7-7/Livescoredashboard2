@@ -1,32 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { Clock, Film, Loader2, Play, X } from 'lucide-react';
-import {
-  fetchEspnClipVideos,
-  fetchEspnVideoHighlights,
-  type EspnVideoHighlight,
-} from '@/app/services/espnVideos';
+import { Film, Loader2, Play, X } from 'lucide-react';
+import { fetchLatestHighlights } from '@/app/services/latestHighlights';
+import { fetchEspnClipVideos, fetchEspnVideoHighlights, type EspnVideoHighlight } from '@/app/services/espnVideos';
 import { isDirectMediaUrl, type HighlightVideo } from '@/app/services/matchHighlights';
 
-/**
- * "Match highlights" strip for the dashboard — ESPN's own video clips,
- * pulled through the same client the /highlights page uses (which shares a
- * five-minute cache, so visiting one refreshes the other). Six clips max,
- * same card footprint as a scorecard: thumbnail strip, league + teams,
- * headline.
- *
- * Clicking a card plays the clip HERE. The clip's content.core.api record
- * exposes a direct .mp4 (verified against the live feed); the player resolves
- * it lazily on open and drops it into a <video> tag, so browsing the strip
- * costs nothing extra. Streams that turn out unplayable (geo-walls, expired
- * encodes, a host refusing the load) say so plainly and offer the ESPN clip
- * page instead — never a silent dead player.
- *
- * Thumbnails are the provider's own; when one is missing or dead the strip
- * shows the brand gradient band instead — no stock stand-ins.
- */
-
-const MAX_CLIPS = 6;
+/** Homepage: one featured ESPN video and up to four smaller, provider-backed clips. */
+const SMALL_CLIPS = 4;
+const MAX_CLIPS = SMALL_CLIPS + 1;
 
 function clipAge(iso: string): string {
   const t = new Date(iso).getTime();
@@ -37,11 +18,7 @@ function clipAge(iso: string): string {
   return `${Math.floor(mins / 1440)}d`;
 }
 
-/**
- * In-app clip player. Resolves the playable source on open; shows a <video>
- * only when one exists, and an honest fallback panel (with the ESPN clip page
- * as the escape hatch) otherwise. Escape or an outside click closes it.
- */
+/** Full player on click, with a published ESPN link if media fails or is geofenced. */
 const ClipPlayerModal: React.FC<{
   clip: EspnVideoHighlight;
   onClose: () => void;
@@ -53,13 +30,10 @@ const ClipPlayerModal: React.FC<{
     let alive = true;
     setVideos(null);
     setMediaFailed(false);
-    // The resolver never rejects — [] means "no playable source was found".
     fetchEspnClipVideos(clip).then((list) => {
       if (alive) setVideos(list);
     });
-    return () => {
-      alive = false;
-    };
+    return () => { alive = false; };
   }, [clip]);
 
   useEffect(() => {
@@ -106,8 +80,8 @@ const ClipPlayerModal: React.FC<{
         <div className="relative aspect-video w-full bg-black">
           {videos === null ? (
             <div role="status" className="flex h-full flex-col items-center justify-center gap-3 text-text-secondary">
-              <Loader2 className="h-8 w-8 animate-spin text-accent" />
-              <p className="text-sm">Loading the stream from ESPN…</p>
+              <Loader2 className="h-8 w-8 animate-spin text-accent" aria-hidden="true" />
+              <p className="text-sm">Loading the video from ESPN…</p>
             </div>
           ) : direct && !mediaFailed ? (
             <video
@@ -122,10 +96,10 @@ const ClipPlayerModal: React.FC<{
             />
           ) : (
             <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
-              <Film className="h-10 w-10 text-text-tertiary" />
+              <Film className="h-10 w-10 text-text-tertiary" aria-hidden="true" />
               <p className="max-w-md text-sm text-text-secondary">
                 {mediaFailed
-                  ? "The stream refused to play here — ESPN geofences or expires some clips. The clip itself is fine on their site."
+                  ? "The video refused to play here — ESPN geofences or expires some clips. You can try the clip on ESPN."
                   : "ESPN hasn't published a playable file for this clip yet."}
               </p>
               <a
@@ -134,7 +108,7 @@ const ClipPlayerModal: React.FC<{
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-background hover:opacity-90"
               >
-                Open on ESPN <span aria-hidden>↗</span>
+                Open on ESPN <span aria-hidden="true">↗</span>
               </a>
             </div>
           )}
@@ -151,17 +125,54 @@ const ClipPlayerModal: React.FC<{
   );
 };
 
-const HighlightCard: React.FC<{
+/** Hover starts a silent preview only after the pointer settles; touch never preloads media. */
+function ClipArtwork({ clip, featured, hovered }: {
   clip: EspnVideoHighlight;
-  onPlay: (clip: EspnVideoHighlight) => void;
-}> = ({ clip, onPlay }) => (
-  <button
-    type="button"
-    onClick={() => onPlay(clip)}
-    data-testid={`highlight-card-${clip.id}`}
-    className="group flex w-72 shrink-0 snap-start flex-col overflow-hidden rounded-xl border border-border bg-surface text-left transition-colors hover:border-accent/40 hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent sm:w-auto sm:shrink"
-  >
-    <span className="relative block h-40 overflow-hidden bg-gradient-to-br from-accent/20 to-accent-deep/20">
+  featured: boolean;
+  hovered: boolean;
+}) {
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewFailed, setPreviewFailed] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    if (!hovered || !clip.clipApiHref || previewUrl || previewFailed) return;
+    let alive = true;
+    const timer = window.setTimeout(() => {
+      fetchEspnClipVideos(clip)
+        .then((videos) => {
+          if (!alive) return;
+          const direct = videos.find((video) => isDirectMediaUrl(video.url));
+          if (direct) setPreviewUrl(direct.url);
+          else setPreviewFailed(true);
+        })
+        .catch(() => { if (alive) setPreviewFailed(true); });
+    }, 250);
+    return () => { alive = false; window.clearTimeout(timer); };
+  }, [clip, hovered, previewUrl, previewFailed]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!hovered || !video || !previewUrl || previewFailed) return;
+    try {
+      // Muted is required by autoplay policy; no audio or controls on hover.
+      const playback = video.play();
+      playback?.catch((error) => {
+        // Leaving a card can interrupt play before it starts; that is not a
+        // broken clip, so let the next hover try again.
+        if (error?.name !== 'AbortError') setPreviewFailed(true);
+      });
+    } catch {
+      setPreviewFailed(true);
+    }
+    return () => {
+      video.pause();
+      try { video.currentTime = 0; } catch { /* Some browsers cannot seek before metadata loads. */ }
+    };
+  }, [hovered, previewUrl, previewFailed]);
+
+  return (
+    <span className={`relative block w-full shrink-0 overflow-hidden bg-gradient-to-br from-accent-deep/35 to-surface ${featured ? 'aspect-video lg:h-96 lg:aspect-auto' : 'aspect-video'}`}>
       {clip.image && (
         <img
           src={clip.image}
@@ -169,113 +180,154 @@ const HighlightCard: React.FC<{
           loading="lazy"
           decoding="async"
           width="800"
-          height="480"
+          height="450"
           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-          onError={(e) => {
-            e.currentTarget.style.display = 'none';
-          }}
+          onError={(event) => { event.currentTarget.style.display = 'none'; }}
         />
       )}
-      <span className="absolute inset-0 bg-gradient-to-t from-background via-background/30 to-transparent" aria-hidden />
-      <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white/90 backdrop-blur">
-        <Play className="h-3 w-3" aria-hidden /> ESPN
-      </span>
-      {clip.publishedAt && (
-        <span className="absolute right-3 top-3 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-white/80 backdrop-blur">
-          <Clock className="mr-1 inline h-3 w-3 align-[-2px]" aria-hidden />
-          {clipAge(clip.publishedAt)} ago
+      {hovered && previewUrl && !previewFailed && (
+        <video
+          ref={videoRef}
+          data-testid={`hover-preview-${clip.id}`}
+          src={previewUrl}
+          muted
+          loop
+          playsInline
+          autoPlay
+          preload="none"
+          poster={clip.image || undefined}
+          aria-hidden="true"
+          onError={() => setPreviewFailed(true)}
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      )}
+      <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-background-deep/60 via-transparent to-transparent" aria-hidden="true" />
+      {featured && (
+        <span className="absolute left-4 top-4 rounded-md bg-background-deep/85 px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-accent backdrop-blur">
+          Featured video
         </span>
       )}
-      <span className="absolute bottom-3 right-3 flex h-9 w-9 items-center justify-center rounded-full bg-accent text-background opacity-90 shadow transition-transform group-hover:scale-110">
-        <Play className="h-4 w-4 fill-current" aria-hidden />
+      <span className={`absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-accent-deep/95 text-white shadow-xl shadow-black/40 transition-transform group-hover:scale-110 ${featured ? 'h-16 w-16' : 'h-10 w-10 sm:h-12 sm:w-12'}`} aria-hidden="true">
+        <Play className={featured ? 'h-7 w-7 fill-current' : 'h-4 w-4 fill-current sm:h-5 sm:w-5'} />
       </span>
     </span>
-    <span className="block p-4">
-      <span className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-text-tertiary">
-        <span className="shrink-0 text-red-400">{clip.leagueLabel}</span>
-        {clip.teamLabels.length > 0 && (
-          <>
-            <span aria-hidden>•</span>
-            <span className="min-w-0 truncate">{clip.teamLabels.slice(0, 2).join(' vs ')}</span>
-          </>
-        )}
-      </span>
-      <span className="block text-sm font-bold leading-snug text-foreground transition-colors group-hover:text-accent">
-        {clip.title}
-      </span>
-      <span className="mt-3 flex items-center gap-1 border-t border-border pt-2.5 text-[11px] font-semibold text-accent">
-        <Play className="h-3 w-3" aria-hidden /> Play clip here
-      </span>
-    </span>
-  </button>
-);
+  );
+}
 
-export function DashboardHighlights() {
-  const [clips, setClips] = useState<EspnVideoHighlight[] | null>(null);
-  const [playing, setPlaying] = useState<EspnVideoHighlight | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-    fetchEspnVideoHighlights()
-      .then((list) => {
-        if (alive) setClips(list.slice(0, MAX_CLIPS));
-      })
-      .catch(() => {
-        // The client already swallows per-league failures; a rejection means
-        // nothing answered at all. Keep the section honest, not empty-looking.
-        if (alive) setClips([]);
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
+function HighlightCard({ clip, featured = false, onPlay }: {
+  clip: EspnVideoHighlight;
+  featured?: boolean;
+  onPlay: (clip: EspnVideoHighlight) => void;
+}) {
+  const [hovered, setHovered] = useState(false);
 
   return (
-    <section id="highlights" aria-labelledby="dashboard-highlights-heading" className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-      <div className="mb-4 flex items-end justify-between gap-3">
+    <button
+      type="button"
+      onPointerEnter={(event) => {
+        if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return;
+        if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        setHovered(true);
+      }}
+      onPointerLeave={() => setHovered(false)}
+      onClick={() => { setHovered(false); onPlay(clip); }}
+      aria-label={`Play ${clip.title} video`}
+      data-testid={`highlight-card-${clip.id}`}
+      className={`group min-w-0 overflow-hidden rounded-xl border border-border bg-card text-left transition-colors hover:border-accent/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${featured ? 'grid w-full lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]' : 'flex w-full flex-col'}`}
+    >
+      <ClipArtwork clip={clip} featured={featured} hovered={hovered} />
+      <span className={`flex min-w-0 flex-1 flex-col ${featured ? 'p-5 sm:p-7' : 'p-3 sm:p-4'}`}>
+        <span className="text-[10px] font-bold uppercase tracking-wider text-accent">ESPN · {clip.leagueLabel}</span>
+        <span className={`mt-2 line-clamp-2 block font-bold leading-snug text-white ${featured ? 'text-xl sm:text-2xl' : 'text-sm sm:text-base'}`}>{clip.title}</span>
+        {featured && clip.description && <span className="mt-3 line-clamp-3 text-sm leading-6 text-text-secondary">{clip.description}</span>}
+        {clip.teamLabels.length > 0 && <span className="mt-2 block truncate text-xs text-text-secondary">{clip.teamLabels.slice(0, 2).join(' vs ')}</span>}
+        <span className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-4 text-xs font-semibold text-accent">
+          <span className="inline-flex items-center gap-1.5"><Play className="h-3.5 w-3.5" aria-hidden="true" /> {featured ? 'Play featured clip' : 'Play clip here'}</span>
+          {clip.publishedAt && <span className="font-normal text-text-tertiary">{clipAge(clip.publishedAt)} ago</span>}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+interface LoadedClips {
+  clips: EspnVideoHighlight[];
+  source: 'espn' | 'cached' | 'direct' | 'unavailable';
+}
+
+export function DashboardHighlights() {
+  const [result, setResult] = useState<LoadedClips | null>(null);
+  const [playing, setPlaying] = useState<EspnVideoHighlight | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let alive = true;
+    const load = async () => {
+      try {
+        const feed = await fetchLatestHighlights(controller.signal);
+        if (alive) setResult({ clips: feed.highlights.slice(0, MAX_CLIPS), source: feed.source });
+      } catch {
+        if (controller.signal.aborted) return;
+        // The public ESPN client is a real, no-key fallback if the serverless
+        // route is unreachable. Never replace missing clips with demo videos.
+        try {
+          const direct = await fetchEspnVideoHighlights(attempt > 0);
+          if (alive) setResult({ clips: direct.slice(0, MAX_CLIPS), source: direct.length ? 'direct' : 'unavailable' });
+        } catch {
+          if (alive) setResult({ clips: [], source: 'unavailable' });
+        }
+      }
+    };
+    void load();
+    return () => { alive = false; controller.abort(); };
+  }, [attempt]);
+
+  return (
+    <section id="highlights" aria-labelledby="dashboard-highlights-heading" className="mx-auto max-w-7xl scroll-mt-24 px-4 py-10 sm:px-6">
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="section-title text-xs text-accent">From the ESPN desks</p>
-          <h2 id="dashboard-highlights-heading" className="mt-1 text-xl font-semibold text-foreground">
-            Match highlights
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-accent">On screen</p>
+          <h2 id="dashboard-highlights-heading" className="font-display mt-1 text-2xl font-semibold uppercase tracking-wide text-foreground">
+            Watch the action
           </h2>
-          <p className="mt-1 text-xs text-text-tertiary">
-            Latest published clips across the covered leagues — tap a card to play it right here.
+          <p className="mt-1 text-sm text-text-secondary">
+            Published ESPN highlights. Hover to preview silently when available, or play a clip here.
           </p>
+          {result?.source === 'cached' && <p className="mt-1 text-xs text-yellow-300">Recently cached ESPN clips — live feed temporarily unavailable.</p>}
         </div>
-        <Link
-          to="/highlights"
-          className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-accent hover:underline"
-        >
-          All highlights <span aria-hidden>→</span>
-        </Link>
+        <div className="flex items-center gap-4 text-xs font-bold">
+          <Link to="/streams" className="text-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">Live streams →</Link>
+          <Link to="/highlights" className="text-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">All highlights →</Link>
+        </div>
       </div>
 
-      {clips === null ? (
-        <div className="flex gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <div
-              key={i}
-              data-testid="highlight-skeleton"
-              className="w-72 shrink-0 animate-pulse rounded-xl border border-border bg-surface sm:w-auto"
-            >
-              <div className="h-40 rounded-t-xl bg-white/5" />
-              <div className="space-y-2 p-4">
-                <div className="h-3 w-1/3 rounded bg-white/10" />
-                <div className="h-4 w-5/6 rounded bg-white/10" />
-              </div>
-            </div>
-          ))}
+      {result === null ? (
+        <div role="status" aria-label="Loading highlights" className="space-y-4">
+          <div data-testid="highlight-skeleton" className="h-64 animate-pulse rounded-xl border border-border bg-surface sm:h-80" />
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+            {Array.from({ length: SMALL_CLIPS }).map((_, i) => (
+              <div key={i} data-testid="highlight-skeleton" className="aspect-video animate-pulse rounded-xl border border-border bg-surface" />
+            ))}
+          </div>
         </div>
-      ) : clips.length === 0 ? (
+      ) : result.clips.length === 0 ? (
         <div className="rounded-xl border border-border bg-surface px-5 py-6 text-sm text-text-secondary">
-          No clips right now — highlights usually land a few minutes after the final whistle.
-          Nothing is invented here, so an empty desk shows as empty.
+          <p>{result.source === 'unavailable'
+            ? 'Highlights are unavailable right now. Please try again shortly.'
+            : 'No clips right now — the connected ESPN feed has no recent highlights to show.'}</p>
+          <button type="button" className="mt-3 text-sm font-semibold text-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent" onClick={() => { setResult(null); setAttempt((n) => n + 1); }}>Try again</button>
         </div>
       ) : (
-        <div className="flex snap-x gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
-          {clips.map((clip) => (
-            <HighlightCard key={clip.id} clip={clip} onPlay={setPlaying} />
-          ))}
+        <div className="space-y-4">
+          <HighlightCard key={result.clips[0].id} clip={result.clips[0]} featured onPlay={setPlaying} />
+          {result.clips.length > 1 && (
+            <div aria-label="More highlight clips" className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+              {result.clips.slice(1).map((clip) => (
+                <HighlightCard key={clip.id} clip={clip} onPlay={setPlaying} />
+              ))}
+            </div>
+          )}
         </div>
       )}
 

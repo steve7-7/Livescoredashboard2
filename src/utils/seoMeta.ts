@@ -46,19 +46,19 @@ export const seoMetaData: Record<string, SEOMeta> = {
     twitterCard: 'summary_large_image',
   },
   leaderboard: {
-    title: 'Prediction Leaderboard & Accuracy Rankings | ScoreHub',
+    title: 'Prediction Leaderboard Preview | ScoreHub',
     description:
-      'View ScoreHub prediction leaderboard rankings, published accuracy figures and performance context for sports predictors.',
-    keywords: 'leaderboard, rankings, predictions accuracy, top predictors',
+      'Preview the ScoreHub leaderboard layout with clearly labelled sample profiles. Verified predictor rankings and accuracy figures are not available yet.',
+    keywords: 'prediction leaderboard preview, sample rankings, accuracy tracking',
     ogType: 'website',
     canonicalUrl: `${DOMAIN}/leaderboard`,
     twitterCard: 'summary_large_image',
   },
   premium: {
-    title: 'ScoreHub Premium Sports Predictions & Alerts',
+    title: 'ScoreHub Premium 24-Hour Pass',
     description:
-      'Learn what ScoreHub Premium includes: expanded sports predictions, match analysis and alerts, with clear pricing and no guaranteed-outcome claims.',
-    keywords: 'premium, daily pass, expert picks, predictions, KSh 100, betting alerts',
+      'Review the one-time 24-hour ScoreHub Premium pass for pending prediction selections. Account-linked access starts after payment verification; no outcome is guaranteed.',
+    keywords: 'premium daily pass, sports predictions, pending picks, KSh 100',
     ogType: 'website',
     canonicalUrl: `${DOMAIN}/premium`,
     twitterCard: 'summary_large_image',
@@ -209,9 +209,9 @@ export const seoMetaData: Record<string, SEOMeta> = {
     robots: 'noindex, nofollow',
   },
   subscription: {
-    title: 'Subscription Management | ScoreHub',
-    description: 'Manage your private ScoreHub subscription and billing settings.',
-    keywords: 'ScoreHub subscription management',
+    title: 'Premium Pass & Payments | ScoreHub',
+    description: 'View your private one-time premium pass and payment history.',
+    keywords: 'ScoreHub premium pass payments',
     ogType: 'website',
     canonicalUrl: `${DOMAIN}/subscription`,
     twitterCard: 'summary_large_image',
@@ -233,6 +233,15 @@ export const seoMetaData: Record<string, SEOMeta> = {
     keywords: 'sports news, match previews, sports analysis, football news, basketball news, match reports',
     ogType: 'website',
     canonicalUrl: `${DOMAIN}/sports-news`,
+    twitterCard: 'summary_large_image',
+  },
+  transfers: {
+    title: 'Football Transfer News & Rumours from ESPN | ScoreHub',
+    description:
+      'Browse ESPN football news headlines about transfers, rumours, bids, loans and signings. These stories are not a verified record of completed deals.',
+    keywords: 'football transfer news, soccer transfer rumours, signing news, ESPN football',
+    ogType: 'website',
+    canonicalUrl: `${DOMAIN}/transfers`,
     twitterCard: 'summary_large_image',
   },
   about: {

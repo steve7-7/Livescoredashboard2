@@ -13,6 +13,7 @@ interface StatsBarProps {
   matches: LiveMatch[];
   /** Epoch ms of the most recent feed refresh, null while never fetched. */
   lastUpdated?: number | null;
+  source?: string;
 }
 
 const timeFmt = new Intl.DateTimeFormat(undefined, {
@@ -20,7 +21,7 @@ const timeFmt = new Intl.DateTimeFormat(undefined, {
   minute: '2-digit',
 });
 
-const StatsBar: React.FC<StatsBarProps> = ({ matches, lastUpdated }) => {
+const StatsBar: React.FC<StatsBarProps> = ({ matches, lastUpdated, source }) => {
   const { live, scheduled } = useMemo(() => {
     let live = 0;
     let scheduled = 0;
@@ -34,14 +35,14 @@ const StatsBar: React.FC<StatsBarProps> = ({ matches, lastUpdated }) => {
   const stats = [
     {
       icon: <Radio className="h-4 w-4" />,
-      label: 'In play now',
-      value: live > 0 ? String(live) : '—',
+      label: source === 'fallback-demo' ? 'Demo matches' : source === 'cache' ? 'Cached in-play' : 'In play now',
+      value: source === 'fallback-demo' ? String(matches.length) : live > 0 ? String(live) : '—',
       accent: true,
     },
     {
       icon: <CalendarClock className="h-4 w-4" />,
-      label: 'On the slate',
-      value: scheduled > 0 ? String(scheduled) : 'Match days ahead',
+      label: source === 'fallback-demo' ? 'Demo fixtures' : source === 'cache' ? 'Cached fixtures' : 'On the slate',
+      value: source === 'fallback-demo' ? String(scheduled) : scheduled > 0 ? String(scheduled) : 'Match days ahead',
     },
     {
       icon: <Database className="h-4 w-4" />,
@@ -50,8 +51,8 @@ const StatsBar: React.FC<StatsBarProps> = ({ matches, lastUpdated }) => {
     },
     {
       icon: <RefreshCw className="h-4 w-4" />,
-      label: 'Last refresh',
-      value: lastUpdated ? timeFmt.format(lastUpdated) : '30s cycle',
+      label: source === 'fallback-demo' ? 'Demo loaded' : source === 'cache' ? 'Cache loaded' : 'Last refresh',
+      value: lastUpdated ? timeFmt.format(lastUpdated) : source === 'loading' ? 'Checking…' : '30s cycle',
     },
   ];
 

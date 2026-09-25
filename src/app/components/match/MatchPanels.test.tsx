@@ -1,8 +1,10 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MatchStatsPanel } from './MatchStatsPanel';
 import { MatchLineupsPanel } from './MatchLineupsPanel';
+import { MatchFormPanel } from './MatchFormPanel';
+import { MatchTablePanel } from './MatchTablePanel';
 import { fetchMatchLineups } from '@/app/services/matchLineups';
 import type { LiveMatch } from '@/app/data/sportsData';
 import type { EspnSummary } from '@/app/services/espnSummary';
@@ -75,5 +77,37 @@ describe('lineups panel', () => {
     await screen.findByText('Lineups unavailable');
     await act(async () => { resolve(lineups); });
     expect(screen.queryByText('No Jersey')).toBeNull();
+  });
+  it('left-aligns the away team when the lineup columns stack on phones', () => {
+    render(<MatchLineupsPanel match={{ ...match, espnEventId: '7' }} summary={summary} summaryState="ready" />);
+    expect(screen.getByText('Away').parentElement?.className).toContain('sm:text-right');
+    expect(screen.getByText('Away').parentElement?.className).not.toMatch(/(?:^| )text-right(?: |$)/);
+  });
+});
+
+describe('small-screen match context', () => {
+  it('wraps long head-to-head names instead of truncating them', () => {
+    const homeTeam = 'Oklahoma City Thunder';
+    const awayTeam = 'Golden State Warriors';
+    const game = { id: 'meeting-1', date: '2026-09-20T12:00:00Z', completed: true,
+      homeTeam, awayTeam, homeScore: 103, awayScore: 99 };
+    render(<MatchFormPanel match={{ ...match, homeTeam, awayTeam }} formHome={[]} formAway={[]}
+      formState="ready" h2h={{ games: [game], homeWins: 1, draws: 0, awayWins: 0 }} />);
+    expect(screen.getByText(`${homeTeam} wins`).className).toContain('break-words');
+    const meeting = screen.getByText('103 - 99').closest('li');
+    expect(meeting?.className).toContain('grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]');
+    expect(within(meeting as HTMLElement).getByText(awayTeam).className).toContain('break-words');
+  });
+
+  it('keeps the standings table scrollable and keyboard-accessible on narrow screens', () => {
+    const row = { rank: 1, team: 'Home', shortName: 'Home', abbr: 'HOM', played: 12,
+      won: 8, drawn: 2, lost: 2, gf: 21, ga: 9, gd: 12, points: 26 };
+    render(<MatchTablePanel match={match} summary={null} formHome={[]} formAway={[]}
+      table={{ rows: [row], seasonLabel: '2026' }}
+      tableRef={{ sportPath: 'soccer', slug: 'eng.1', label: 'Premier League' }} tableState="ready" />);
+    expect(screen.getByText(/Swipe sideways to see all standings columns/)).toBeTruthy();
+    const region = screen.getByRole('region', { name: 'Scrollable league standings' });
+    expect(region.getAttribute('tabindex')).toBe('0');
+    expect(region.className).toContain('overflow-x-auto');
   });
 });

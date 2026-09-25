@@ -6,20 +6,18 @@ import { useScoreSimulator } from '@/app/components/sports/ScoreSimulator';
 import { useSportFilter } from '@/app/hooks/useSportFilter';
 import { useBoardDay } from '@/app/hooks/useBoardDay';
 import HeroSection from '@/app/components/sports/HeroSection';
+import HomeOverview from '@/app/components/sports/HomeOverview';
+import HomeDiscovery from '@/app/components/sports/HomeDiscovery';
 import CoverageBar from '@/app/components/sports/CoverageBar';
 import SportTiles from '@/app/components/sports/SportTiles';
-import SportNewsRail from '@/app/components/sports/SportNewsRail';
 import StatsBar from '@/app/components/sports/StatsBar';
 import BoardDayBar from '@/app/components/sports/BoardDayBar';
-import QuickLinks from '@/app/components/sports/QuickLinks';
 import LiveScores from '@/app/components/sports/LiveScores';
 import DashboardHighlights from '@/app/components/sports/DashboardHighlights';
+import TrendingMatchTicker from '@/app/components/sports/TrendingMatchTicker';
 import MobileJumpBar from '@/app/components/sports/MobileJumpBar';
-const PredictionHistory = lazy(() => import('@/app/components/sports/PredictionHistory'));
 const TopScorers = lazy(() => import('@/app/components/sports/TopScorers'));
 const Standings = lazy(() => import('@/app/components/sports/Standings'));
-const NewsFeed = lazy(() => import('@/app/components/sports/NewsFeed'));
-const TransfersFeed = lazy(() => import('@/app/components/sports/TransfersFeed'));
 import { ScoreUpdates } from '@/app/components/ScoreUpdates';
 import MyMatches from '@/app/components/sports/MyMatches';
 import { useAlerts } from '@/app/context/AlertsContext';
@@ -73,10 +71,13 @@ export function Dashboard() {
   const onMatchClick = (match: import("../data/sportsData").LiveMatch) => openMatch(match, { demo: dayDate ? false : source === "fallback-demo" });
   const { setFeed } = useAlerts();
 
-  // Push the live feed into the app-wide alert engine (followed teams)
+  // Only real, fresh feeds can trigger followed-team alerts. Demo or cached
+  // scores would otherwise create notifications for invented or stale goals.
   useEffect(() => {
-    setFeed(matches);
-  }, [matches, setFeed]);
+    if (source !== 'loading' && source !== 'fallback-demo' && source !== 'cache') {
+      setFeed(matches);
+    }
+  }, [matches, source, setFeed]);
 
   return (
     <>
@@ -121,11 +122,25 @@ export function Dashboard() {
       </div>
       )}
 
-      <HeroSection featuredMatches={matches} onMatchClick={onMatchClick} />
-      <CoverageBar matches={matches} sport={sport} onSportChange={setSport} />
+      {source === 'fallback-demo' && (
+        <div role="status" className="mx-auto max-w-7xl px-4 pt-3 sm:px-6">
+          <p className="rounded-lg border border-yellow-500/30 bg-yellow-500/10 px-4 py-3 text-sm font-semibold text-yellow-300">
+            Demo data — live scores are unavailable. Match results below are examples, not current results.
+          </p>
+        </div>
+      )}
+      <TrendingMatchTicker
+        fallbackMatches={matches}
+        fallbackSource={source}
+        onMatchClick={(match) => openMatch(match, { demo: false })}
+      />
+      <HeroSection featuredMatches={matches} onMatchClick={onMatchClick} source={source} />
+      <HomeOverview matches={matches} source={source} onMatchClick={onMatchClick} />
+      <DashboardHighlights />
       <SportTiles matches={matches} sport={sport} onSportChange={setSport} />
-      <SportNewsRail />
-      <StatsBar matches={matches} lastUpdated={lastUpdated} />
+      <CoverageBar matches={matches} sport={sport} onSportChange={setSport} />
+      <HomeDiscovery matches={matches} source={source} />
+      <StatsBar matches={matches} lastUpdated={lastUpdated} source={source} />
       <BoardDayBar dateKey={dayDate} onSelect={setDayDate} loading={day.loading} />
       <LiveScores
         matches={dayDate ? day.matches : matches}
@@ -137,25 +152,14 @@ export function Dashboard() {
       />
       <ScoreUpdates matches={matches} onMatchClick={onMatchClick} />
       <MyMatches matches={matches} onMatchClick={onMatchClick} />
-      <QuickLinks matches={matches} onSportChange={setSport} />
-      <DashboardHighlights />
-      {/* Anchored groups: the phone jump bar lands on these ids (plus the
-          id inside DashboardHighlights itself). */}
+      {/* The phone jump bar lands on the board, standings, the new headlines
+          column, and the highlights feature. */}
       <div id="standings">
         <Suspense fallback={<TailFallback label="Loading standings" />}>
           <TopScorers />
           <Standings standings={standings} />
         </Suspense>
       </div>
-      <div id="news">
-        <Suspense fallback={<TailFallback label="Loading news feeds" />}>
-          <TransfersFeed />
-          <NewsFeed />
-        </Suspense>
-      </div>
-      <Suspense fallback={<TailFallback label="Loading predictions" />}>
-        <PredictionHistory />
-      </Suspense>
       <MobileJumpBar onJump={jumpTo} />
       {/* Thumb room so the fixed bar never sits on top of the last row. */}
       <div className="h-14 sm:hidden" aria-hidden="true" />

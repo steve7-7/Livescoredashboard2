@@ -12,9 +12,9 @@ import { orderSportsWithPins, usePinnedSports } from '@/app/hooks/usePinnedSport
  * scorelines (in-play first, then the next to start, then the latest
  * results). A quiet slate says so plainly instead of faking numbers.
  *
- * Two renderings of the same data: full cards from `sm` up, and a compact
- * horizontal chip strip on phones so nine cards never stack into three
- * screens of scrolling. Same actions everywhere: the body filters the
+ * Two renderings of the same data: full horizontally scrollable cards from
+ * `sm` up, and a compact chip strip on phones so nine sports never push the
+ * match board multiple screens down. Same actions everywhere: the body filters the
  * scoreboard below (again to clear), the sport name opens its hub page, and
  * the pin keeps that sport at the front of the grid — and of the news rail —
  * across visits (shared pin store, see usePinnedSports).
@@ -108,14 +108,14 @@ const SportTiles: React.FC<SportTilesProps> = ({ matches, sport, onSportChange }
   });
 
   return (
-    <section aria-labelledby="sport-tiles-heading" className="mx-auto max-w-7xl px-4 pt-8 sm:px-6">
-      <div className="mb-3">
-        <h2 id="sport-tiles-heading" className="text-lg font-semibold text-foreground">
+    <section aria-labelledby="sport-tiles-heading" className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+      <div className="mb-4">
+        <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-accent">Find your game</p>
+        <h2 id="sport-tiles-heading" className="font-display mt-1 text-2xl font-semibold uppercase tracking-wide text-foreground">
           Today&apos;s sports
         </h2>
-        <p className="text-xs text-text-tertiary">
-          Tap a card to filter the scoreboard — pin the sports you follow, click the name to
-          open its hub.
+        <p className="mt-1 text-sm text-text-secondary">
+          Explore every sport we cover. Filter the board, open a sport hub, or pin your favorites.
         </p>
       </div>
 
@@ -190,14 +190,14 @@ const SportTiles: React.FC<SportTilesProps> = ({ matches, sport, onSportChange }
         ))}
       </div>
 
-      <div className="hidden gap-3 sm:grid sm:grid-cols-2 lg:grid-cols-3" data-testid="sport-tiles-grid">
+      <div role="region" aria-label="Today's sports cards" tabIndex={0} className="hidden snap-x gap-3 overflow-x-auto pb-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent sm:flex" data-testid="sport-tiles-grid">
         {tiles.map((t) => {
           const { entry } = t;
           return (
             <article
               key={entry.key}
               data-testid={`sport-tile-${entry.key}`}
-              className={`group relative rounded-xl border p-4 transition-all hover:-translate-y-0.5 ${
+              className={`group relative w-72 shrink-0 snap-start rounded-xl border p-4 transition-all hover:-translate-y-0.5 ${
                 t.active
                   ? 'border-accent/60 bg-accent/10'
                   : t.isPinned

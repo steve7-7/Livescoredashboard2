@@ -72,13 +72,16 @@ afterEach(() => {
 });
 
 describe('SportsLandingPage match cards', () => {
-  it('links snapshot cards to their match centre page', () => {
+  it('shows loading before explicitly labelled sample cards appear', async () => {
     fetchEspnMock.mockResolvedValue({ matches: [], leaguesServed: 0 });
     renderAt('/football-live-scores');
 
-    const card = screen.getByRole('link', {
+    expect(screen.getByText('Updating live data…')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Manchester City versus Liverpool/i })).toBeNull();
+    const card = await screen.findByRole('link', {
       name: /View match centre for Manchester City versus Liverpool/i,
     });
+    expect(screen.getByText('Demo data — live feed unavailable')).toBeTruthy();
 
     expect(card).toBeTruthy();
     expect(card.getAttribute('href')).toMatch(/^\/match\//);
@@ -100,8 +103,7 @@ describe('SportsLandingPage match cards', () => {
     });
     renderAt('/nhl-scores');
 
-    // The seed renders instantly with the same matchup — wait for the feed
-    // row (id 9001) to replace it.
+    // The real feed must be the first result; never flash seed matches before it resolves.
     await waitFor(() => {
       const card = screen.getByRole('link', {
         name: /View match centre for Edmonton Oilers versus Colorado Avalanche/i,
@@ -163,8 +165,7 @@ describe('SportsLandingPage match cards', () => {
     });
     renderAt('/nfl-scores');
 
-    // The seed renders instantly with the same matchup — wait for the feed
-    // row (id 9005) to replace it.
+    // No seed matchup appears while the real feed is loading.
     await waitFor(() => {
       const card = screen.getByRole('link', {
         name: /View match centre for Kansas City Chiefs versus Buffalo Bills/i,

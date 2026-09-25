@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
+import { Link } from 'react-router';
 import { PageShell } from '../components/ui/PageShell';
 
 interface FAQItem {
@@ -16,32 +17,32 @@ const HelpCenter: React.FC = () => {
       answer: "To create an account, click the 'Sign Up' button in the header and fill in your email and password. You'll receive a confirmation email to verify your account."
     },
     {
-      question: "How do I subscribe to score alerts?",
-      answer: "Once logged in, navigate to your preferences and select your favorite teams and leagues. You'll receive notifications for live scores, match updates, and important events."
+      question: "How do I get score alerts?",
+      answer: "Follow teams in Settings to see in-app match alerts. If supported by your browser, you can also enable browser notifications while the site is open. Email and SMS match alerts are not available yet."
     },
     {
       question: "Is ScoreHub free to use?",
-      answer: "ScoreHub offers a free tier with basic score tracking and statistics. Premium features are available through our subscription plans for advanced analytics and predictions."
+      answer: "Live scores and basic match information are free. Premium access is a one-time 24-hour pass (KSh 100 or $0.99); it does not renew automatically."
     },
     {
       question: "How often are scores updated?",
-      answer: "Live scores are updated in real-time during matches. We refresh data every few seconds to ensure you have the most current information."
+      answer: "Where live providers are available, the match board checks for updates about every 30 seconds. We label cached or demo data if the live feed is unavailable."
     },
     {
       question: "Can I customize which sports I see?",
-      answer: "Yes! In your settings, you can select your preferred sports and leagues. Your dashboard will display only the content you're interested in."
+      answer: "Use the sport and status filters on the match board, and follow teams in Settings to see their matches first. Find league-specific pages in Popular Leagues on the Match Center page."
     },
     {
       question: "How do I reset my password?",
-      answer: "Click 'Forgot Password' on the login page. Enter your email address, and we'll send you instructions to reset your password."
+      answer: "While signed in, open Settings and use Change under Security. If you cannot sign in, use the Forgot Password link on the sign-in form to request a reset email."
     },
     {
       question: "What payment methods do you accept?",
-      answer: "We accept all major credit cards, PayPal, and other popular payment methods. Your payment information is encrypted and secure."
+      answer: "Premium checkout is handled by Paystack. Available payment methods are shown by Paystack at checkout; ScoreHub does not collect your card details."
     },
     {
-      question: "How can I cancel my subscription?",
-      answer: "You can cancel your subscription anytime from your account settings under 'Subscription Management'. Your access will continue until the end of your billing period."
+      question: "Do I need to cancel my premium pass?",
+      answer: "No. The premium pass is a one-time purchase that expires after 24 hours. It does not auto-renew, so there is nothing to cancel. View your access and payment history from Settings."
     },
     {
       question: "Why isn't my team showing in the app?",
@@ -49,7 +50,7 @@ const HelpCenter: React.FC = () => {
     },
     {
       question: "How do I report a technical issue?",
-      answer: "If you encounter a bug or technical issue, please contact us at support@scorehub.com with details about what happened. We'll investigate and get back to you as soon as possible."
+      answer: "Use the Contact page's form or email support@scorehub.app with details of the issue."
     }
   ];
 
@@ -86,16 +87,9 @@ const HelpCenter: React.FC = () => {
           <p className="text-white mb-6">
             If you couldn't find the answer you're looking for, our support team is here to help. Reach out to us through any of these channels:
           </p>
-          <div className="space-y-3">
-            <p className="text-white">
-              <span className="font-semibold text-white">Email:</span> support@scorehub.com
-            </p>
-            <p className="text-white">
-              <span className="font-semibold text-white">Response Time:</span> We aim to respond within 24 business hours
-            </p>
-            <p className="text-white">
-              <span className="font-semibold text-white">Availability:</span> Monday to Friday, 9 AM - 6 PM EST
-            </p>
+          <div className="space-y-3 text-white">
+            <p><span className="font-semibold">Email:</span> <a href="mailto:support@scorehub.app" className="text-accent hover:underline">support@scorehub.app</a></p>
+            <p><Link to="/contact" className="text-accent hover:underline">Send a message through the Contact page</Link></p>
           </div>
         </div>
       </PageShell>

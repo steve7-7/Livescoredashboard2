@@ -71,7 +71,7 @@ const TermsOfService: React.FC = () => {
           <section>
             <h2 className="text-2xl font-bold text-white mb-4">9. Contact Us</h2>
             <p className="text-white leading-relaxed">
-              If you have any questions about these Terms of Service, please contact us at support@scorehub.com or visit our contact page.
+              If you have any questions about these Terms of Service, please contact us at support@scorehub.app or visit our contact page.
             </p>
           </section>
         </div>

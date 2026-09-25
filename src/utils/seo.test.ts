@@ -33,6 +33,8 @@ describe('sitemap', () => {
 
   it('emits an entry for every route it claims', () => {
     expect(locs.length).toBeGreaterThan(10);
+    expect(locs).toContain(`${SITE_URL}/transfers`);
+    expect(seoMetaData.transfers.canonicalUrl).toBe(`${SITE_URL}/transfers`);
   });
 
   it('uses the canonical origin for every <loc>', () => {
@@ -79,6 +81,12 @@ describe('per-page SEO metadata', () => {
         `${key} canonical is off-domain: ${meta.canonicalUrl}`,
       ).toBe(true);
     }
+  });
+
+  it('does not advertise unverified rankings or premium alerts', () => {
+    expect(seoMetaData.leaderboard.description).toMatch(/not available yet/i);
+    expect(seoMetaData.premium.description).toMatch(/one-time 24-hour/i);
+    expect(seoMetaData.premium.description).not.toMatch(/alerts/i);
   });
 
   it('gives every page a unique title and description', () => {

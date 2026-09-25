@@ -1,6 +1,6 @@
 import React from 'react';
-import { describe, expect, it } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { AppProviders } from './AppProviders';
 
@@ -24,11 +24,46 @@ async function renderAt(path: string) {
   return memoryRouter;
 }
 
+afterEach(cleanup);
+
 describe('route smoke tests', () => {
   it('renders the dashboard at /', async () => {
     await renderAt('/');
-    // The dashboard section heading (h2) is unique vs the nav tab link
+    // The new editorial layout keeps the live board and navigation below it.
     await waitFor(() => expect(screen.getByRole('heading', { name: /Live Scores/i })).toBeTruthy());
+    expect(screen.getByRole('heading', { level: 1, name: /Live sports/i })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Live matches' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Top headlines' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: "Today's sports" })).toBeTruthy();
+    const tickerHeading = document.getElementById('trending-ticker-heading');
+    expect(tickerHeading).toBeTruthy();
+    const hero = screen.getByRole('region', { name: 'Featured sports' });
+    expect(tickerHeading!.compareDocumentPosition(hero) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Match Center' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Predictions' })).toBeTruthy();
+    expect(document.getElementById('newsletter')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Popular Leagues' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'History Predictions' })).toBeNull();
+  });
+
+  it('renders Popular Leagues on the Match Center route', async () => {
+    await renderAt('/matches');
+    expect(await screen.findByRole('heading', { level: 2, name: 'Popular Leagues' }, { timeout: 5000 })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Premier League/ }).getAttribute('href')).toBe('/premier-league-live-scores');
+  });
+
+  it('renders History Predictions on the Predictions route', async () => {
+    await renderAt('/predictions');
+    // The route is code-split; let the chunk settle even on a busy CI worker.
+    expect(await screen.findByRole('heading', { level: 1, name: 'Predictions' }, { timeout: 5000 })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'History Predictions' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'History predictions' }).getAttribute('href')).toBe('#prediction-history');
+  });
+
+  it('renders the dedicated transfers route', async () => {
+    await renderAt('/transfers');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Football transfer news' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Transfers' }).getAttribute('aria-selected')).toBe('true');
   });
 
   it('renders the 404 page for unknown paths', async () => {

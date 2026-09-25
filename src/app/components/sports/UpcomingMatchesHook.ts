@@ -108,7 +108,8 @@ function mapApiMatchToUpcomingMatch(dbMatch: any): UpcomingMatch | null {
  * filter the returned fixtures themselves).
  */
 export function useUpcomingMatches() {
-  const [matches, setMatches] = useState<UpcomingMatch[]>(fallbackMatches);
+  // Do not show an invented schedule before the first provider response.
+  const [matches, setMatches] = useState<UpcomingMatch[]>([]);
   const [source, setSource] = useState<string>('loading');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

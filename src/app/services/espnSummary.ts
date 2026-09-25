@@ -1,4 +1,5 @@
 import { espnTeamStatistics, espnStatRows, espnLineups, type EspnStatRow } from "./espnMatchData";
+import { publishedEspnBroadcast } from './espnBroadcast';
 import type { MatchLineups } from "./matchLineups";
 
 // ESPN public match-summary client.
@@ -166,7 +167,7 @@ function asArray(v: unknown): unknown[] {
 export function americanToDecimal(v: unknown): number | null {
   if (v == null) return null;
   const n = typeof v === 'number' ? v : parseInt(String(v), 10);
-  if (!Number.isFinite(n)) return null;
+  if (!Number.isFinite(n) || n === 0) return null;
   const dec = n > 0 ? 1 + n / 100 : 1 + 100 / Math.abs(n);
   return Math.round(dec * 100) / 100;
 }
@@ -257,27 +258,10 @@ function extractScorers(
     const teamId = teamRec?.id != null ? String(teamRec.id) : undefined;
     if (teamId && teamId === homeTeamId) home.push(entry);
     else if (teamId && teamId === awayTeamId) away.push(entry);
-    else home.push(entry); // fallback — push to home so we don't lose the name
+    // A scorer without a matching team id cannot be attributed to either side.
+    // Commentary may still show the event without guessing a team.
   }
   return { home, away };
-}
-
-function extractBroadcast(comp: Record<string, unknown>): string | undefined {
-  const broadcasts = asArray(comp.broadcasts) as Array<Record<string, unknown>>;
-  if (broadcasts[0]) {
-    const names = broadcasts[0].names;
-    if (Array.isArray(names) && names.length) return names.join(', ');
-  }
-  const geo = asArray(comp.geoBroadcasts) as Array<Record<string, unknown>>;
-  const g0 = geo[0];
-  if (isRecord(g0)) {
-    const media = isRecord(g0.media) ? (g0.media as Record<string, unknown>) : null;
-    if (media) {
-      const label = media.shortName ?? media.displayName;
-      if (typeof label === 'string' && label) return label;
-    }
-  }
-  return undefined;
 }
 
 function extractTopScorer(competitor: Record<string, unknown>): EspnTopScorer | null {
@@ -294,10 +278,20 @@ function extractTopScorer(competitor: Record<string, unknown>): EspnTopScorer | 
     ? String(athlete.displayName ?? athlete.shortName ?? '').trim()
     : '';
   if (!name) return null;
-  const goals =
-    parseInt(String(leader.displayValue ?? ''), 10) ||
-    Math.round(typeof leader.value === 'number' ? leader.value : parseFloat(String(leader.value ?? 0)) || 0);
-  return { name, goals };
+  const displayed = String(leader.displayValue ?? '').trim();
+  const displayGoals = /^\d+(?:\s+goals?)?$/i.test(displayed) ? parseInt(displayed, 10) : null;
+  const rawValue = leader.value;
+  const numericGoals = typeof rawValue === 'number' && Number.isFinite(rawValue)
+    ? rawValue
+    : typeof rawValue === 'string' && /^\d+(?:\.\d+)?$/.test(rawValue.trim())
+      ? Number(rawValue)
+      : null;
+  const goals = displayGoals ?? numericGoals;
+  // No numeric total means the provider hasn't published a season tally. An
+  // absent value is not zero goals, and should never be shown as one.
+  return goals != null && Number.isFinite(goals) && goals >= 0
+    ? { name, goals: Math.round(goals) }
+    : null;
 }
 
 // ─── Stat extraction ────────────────────────────────────────────────────────
@@ -464,9 +458,9 @@ export function parseSummary(raw: unknown, eventId: string, sportSlug: string): 
     eventId,
     sportSlug,
     leagueName: league0?.name ? String(league0.name) : undefined,
-    venue: venue?.fullName ? String(venue.fullName) : undefined,
-    city: addr?.city ? String(addr.city) : undefined,
-    broadcast: comp ? extractBroadcast(comp) : undefined,
+    venue: typeof venue?.fullName === 'string' ? venue.fullName.trim() || undefined : undefined,
+    city: typeof addr?.city === 'string' ? addr.city.trim() || undefined : undefined,
+    broadcast: comp ? publishedEspnBroadcast(comp) : undefined,
     statusState:
       statusType?.state === 'post' ? 'post' : statusType?.state === 'in' ? 'in' : 'pre',
     clock: status?.displayClock ? String(status.displayClock) : undefined,
@@ -562,6 +556,8 @@ export async function resolveEspnEvent(opts: {
   kickoffAt?: string;
   /** Map of our sport/league labels to ESPN sport-path slugs to try. */
   candidateSlugs?: string[];
+  /** Explicit user refresh should check the latest scoreboard, not a cached miss. */
+  force?: boolean;
 }): Promise<{ eventId: string; sportSlug: string } | null> {
   const { homeTeam, awayTeam, kickoffAt } = opts;
   const candidateSlugs = opts.candidateSlugs ?? [
@@ -581,7 +577,7 @@ export async function resolveEspnEvent(opts: {
   for (const slug of candidateSlugs) {
     try {
       let sb = scoreboardCache.get(slug);
-      if (!sb || Date.now() - sb.ts > SCOREBOARD_TTL_MS) {
+      if (opts.force || !sb || Date.now() - sb.ts > SCOREBOARD_TTL_MS) {
         const raw = await fetchJson(`${ESPN_BASE}/${slug}/scoreboard`);
         sb = { data: raw, ts: Date.now() };
         scoreboardCache.set(slug, sb);

@@ -15,6 +15,7 @@ describe('ESPN summary helpers', () => {
       expect(americanToDecimal(null)).toBeNull();
       expect(americanToDecimal(undefined)).toBeNull();
       expect(americanToDecimal('abc')).toBeNull();
+      expect(americanToDecimal(0)).toBeNull();
     });
   });
 

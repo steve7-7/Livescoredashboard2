@@ -36,7 +36,7 @@ function FormCard({ team, games }: { team: string; games: TeamFormGame[] }) {
     <section aria-label={`${team} recent form`} className="rounded-xl border border-border bg-card p-5">
       <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold text-foreground">
         <TrendingUp className="h-4 w-4 text-accent" />
-        <span className="truncate">{team}</span>
+        <span className="min-w-0 break-words">{team}</span>
       </h3>
       {games.length === 0 ? (
         <p className="mt-2 text-xs text-muted-foreground">No recent results found.</p>
@@ -57,7 +57,10 @@ function FormCard({ team, games }: { team: string; games: TeamFormGame[] }) {
                 <span className="w-4 shrink-0 text-center font-mono text-[11px] font-bold text-muted-foreground">
                   {g.homeAway}
                 </span>
-                <span className="min-w-0 flex-1 truncate text-foreground">{g.opponent}</span>
+                <span className="min-w-0 flex-1 text-foreground">
+                  <span className="block break-words">{g.opponent}</span>
+                  <span className="block text-[11px] text-muted-foreground sm:hidden">{shortDate(g.date)}</span>
+                </span>
                 <span className="shrink-0 font-mono text-xs font-bold tabular-nums text-foreground">
                   {g.goalsFor}-{g.goalsAgainst}
                 </span>
@@ -91,7 +94,7 @@ export function MatchFormPanel({ match, formHome, formAway, formState, h2h }: Pr
         <History className="mx-auto h-8 w-8 text-muted-foreground" />
         <p className="mt-2 text-sm font-semibold text-foreground">Form guide unavailable</p>
         <p className="mt-1 text-xs text-muted-foreground">
-          ESPN has no schedule history for these clubs in this competition.
+          ESPN has no schedule history for these teams in this competition.
         </p>
       </div>
     );
@@ -112,17 +115,17 @@ export function MatchFormPanel({ match, formHome, formAway, formState, h2h }: Pr
         ) : (
           <>
             <div className="mb-4 grid grid-cols-3 gap-2 text-center">
-              <div className="rounded-lg bg-surface p-3">
+              <div className="min-w-0 rounded-lg bg-surface px-1 py-3 sm:px-3" aria-label={`${match.homeTeam} wins: ${h2h?.homeWins ?? 0}`}>
                 <p className="font-mono text-2xl font-black text-foreground">{h2h?.homeWins ?? 0}</p>
-                <p className="mt-0.5 truncate text-[11px] font-semibold text-muted-foreground">{match.homeTeam} wins</p>
+                <p className="mt-0.5 break-words text-[11px] font-semibold leading-tight text-muted-foreground">{match.homeTeam} wins</p>
               </div>
-              <div className="rounded-lg bg-surface p-3">
+              <div className="min-w-0 rounded-lg bg-surface px-1 py-3 sm:px-3">
                 <p className="font-mono text-2xl font-black text-foreground">{h2h?.draws ?? 0}</p>
                 <p className="mt-0.5 text-[11px] font-semibold text-muted-foreground">Draws</p>
               </div>
-              <div className="rounded-lg bg-surface p-3">
+              <div className="min-w-0 rounded-lg bg-surface px-1 py-3 sm:px-3" aria-label={`${match.awayTeam} wins: ${h2h?.awayWins ?? 0}`}>
                 <p className="font-mono text-2xl font-black text-foreground">{h2h?.awayWins ?? 0}</p>
-                <p className="mt-0.5 truncate text-[11px] font-semibold text-muted-foreground">{match.awayTeam} wins</p>
+                <p className="mt-0.5 break-words text-[11px] font-semibold leading-tight text-muted-foreground">{match.awayTeam} wins</p>
               </div>
             </div>
             <ol className="space-y-2">
@@ -130,17 +133,17 @@ export function MatchFormPanel({ match, formHome, formAway, formState, h2h }: Pr
                 const homeWon = (g.homeScore ?? 0) > (g.awayScore ?? 0);
                 const awayWon = (g.awayScore ?? 0) > (g.homeScore ?? 0);
                 return (
-                  <li key={g.id} className="flex items-center gap-2 text-sm">
-                    <span className="w-[72px] shrink-0 text-[11px] text-muted-foreground">
-                      {shortDate(g.date)}
-                    </span>
-                    <span className={`min-w-0 flex-1 truncate text-right ${homeWon ? 'font-bold text-foreground' : 'text-text-secondary'}`}>
+                  <li key={g.id} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 rounded-lg bg-surface p-2.5 text-sm sm:grid-cols-[5rem_minmax(0,1fr)_auto_minmax(0,1fr)] sm:p-3">
+                    <time dateTime={g.date} className="col-span-3 text-[11px] text-muted-foreground sm:col-span-1">
+                      {shortDate(g.date) || 'Date unavailable'}
+                    </time>
+                    <span className={`min-w-0 break-words text-right ${homeWon ? 'font-bold text-foreground' : 'text-text-secondary'}`}>
                       {g.homeTeam}
                     </span>
                     <span className="shrink-0 rounded bg-white/5 px-2 py-0.5 font-mono text-xs font-black tabular-nums text-foreground">
-                      {g.homeScore} - {g.awayScore}
+                      {g.homeScore ?? '—'} - {g.awayScore ?? '—'}
                     </span>
-                    <span className={`min-w-0 flex-1 truncate ${awayWon ? 'font-bold text-foreground' : 'text-text-secondary'}`}>
+                    <span className={`min-w-0 break-words ${awayWon ? 'font-bold text-foreground' : 'text-text-secondary'}`}>
                       {g.awayTeam}
                     </span>
                   </li>

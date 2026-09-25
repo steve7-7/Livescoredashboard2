@@ -3,14 +3,15 @@ import { standings } from '@/app/data/sportsData';
 import { useScoreSimulator } from '@/app/components/sports/ScoreSimulator';
 import { useSportFilter } from '@/app/hooks/useSportFilter';
 import LiveScores from '@/app/components/sports/LiveScores';
+import QuickLinks from '@/app/components/sports/QuickLinks';
 import UpcomingFixtures from '@/app/components/sports/UpcomingFixtures';
 import Standings from '@/app/components/sports/Standings';
 import { useAlerts } from '@/app/context/AlertsContext';
 import { useMatchModal } from '@/app/components/sports/AppLayout';
 
 /**
- * Match Center (/matches) — the all-in-one browse view: live scores with status
- * filters, upcoming fixtures and league standings.
+ * Match Center (/matches) — the all-in-one browse view: popular league
+ * shortcuts, live scores with status filters, upcoming fixtures and standings.
  *
  * Fixtures were the missing third: `seoMeta` for this route has always promised
  * "live scores, upcoming fixtures, finished matches, statistics and league
@@ -46,8 +47,10 @@ export function MatchCenter() {
   // Feed the app-wide alert engine so followed-team alerts fire even when a
   // visitor lands directly on /matches instead of the dashboard.
   useEffect(() => {
-    setFeed(matches);
-  }, [matches, setFeed]);
+    if (source !== 'loading' && source !== 'fallback-demo' && source !== 'cache') {
+      setFeed(matches);
+    }
+  }, [matches, source, setFeed]);
 
   return (
     <>
@@ -57,9 +60,11 @@ export function MatchCenter() {
           Match Center
         </h1>
         <p className="mt-3 max-w-3xl text-base leading-7 text-text-secondary">
-          Live scores, match status and league standings across every sport we cover.
+          Explore popular leagues, live scores, upcoming fixtures and standings across the sports we cover.
         </p>
       </header>
+
+      <QuickLinks matches={matches} />
 
       <LiveScores
         matches={matches}

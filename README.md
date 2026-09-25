@@ -10,7 +10,7 @@ payments, and live API data (with demo fallback).
 ## Stack
 
 - **Frontend:** Vite 6 · React 18 · TypeScript · Tailwind CSS 4 · shadcn-style UI components · react-router 7
-- **Backend:** Supabase (auth, Postgres, edge functions) — the Express `server/` was retired in Phase 3
+- **Backend:** Supabase (auth, Postgres, edge functions) and a Vercel function for public ESPN highlights — the Express `server/` was retired in Phase 3
 - **Payments:** Paystack (premium subscriptions)
 - **Data:** RapidAPI sports feeds via Supabase edge-function proxy · demo fallback data
 
@@ -34,6 +34,27 @@ cp .env.example .env   # optional local runtime vars (see .env.example)
 > Supabase edge-function environment; the browser holds no API keys. If you ever committed
 > real keys, **rotate them** in the provider dashboards.
 
+## Highlights feed
+
+`GET /api/highlights/latest` serves published ESPN videos (newest first, no invented
+clips). Vercel runs `api/highlights/latest.ts` in production; `npm run dev`
+mounts the same handler in Vite, so the browser always uses a relative URL.
+Responses include `success`, `highlights`, `source` (`espn` or `cached`), and
+`fetchedAt`. The server caches successful feeds for five minutes; when ESPN is
+unreachable it returns a labeled cached result or a 503 JSON response. The
+homepage falls back to ESPN's public feed directly if this route is down.
+Muted hover previews request playable media only on hover, not when listing clips.
+
+`GET /api/matches/trending` serves the scrolling match ticker above the
+homepage hero from ESPN scoreboards. "Trending" is a transparent editorial sort (in-play/close
+scores, then near-term fixtures and recent results), **not** a viewer-count
+metric. It refreshes every 30 seconds, uses a five-minute labeled stale cache
+if ESPN is down, and returns an empty/503 JSON response instead of demo scores.
+Vite mounts the same Vercel handler locally; the ticker may fall back to the
+page's independently verified score feed, but never to seeded demo matches.
+The CSS marquee repeats verified items to fill wide screens, pauses on hover/focus,
+and stops for reduced-motion users. A short real feed still scrolls without gaps.
+
 ## Project structure
 
 ```
@@ -47,6 +68,8 @@ src/                    # live app (the only app tree)
     hooks/              # data hooks
     services/           # API clients
     routes.tsx          # route table
+api/highlights/latest.ts # Vercel function + Vite dev handler for public ESPN clips
+api/matches/trending.ts  # Vercel function + Vite dev handler for ESPN scoreboards
 supabase/functions/     # edge functions (API proxy, paystack webhook, contact email, …)
 server/src/             # optional Express backend
 public/                 # static assets + Netlify SPA fallback

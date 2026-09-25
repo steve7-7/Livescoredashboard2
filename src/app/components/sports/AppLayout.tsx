@@ -33,6 +33,7 @@ const PATH_META = {
   '/f1-scores': 'f1Scores',
   '/nfl-scores': 'nflScores',
   '/sports-news': 'news',
+  '/transfers': 'transfers',
   '/settings': 'settings',
   '/subscription': 'subscription',
   '/webhook': 'webhook',
@@ -104,10 +105,36 @@ const AppLayout: React.FC = () => {
     setPageMeta(key);
   }, [location.pathname]);
 
-  // Scroll to top on navigation
+  // Scroll to the requested section even when its route is lazy-loaded.
+  // React Router updates the URL before <LazyPage> inserts its content, so a
+  // plain /matches#upcoming-fixtures link cannot rely on the browser's native
+  // fragment jump alone.
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [location.pathname]);
+    if (!location.hash) return;
+
+    let id: string;
+    try {
+      id = decodeURIComponent(location.hash.slice(1));
+    } catch {
+      return; // malformed URL fragment
+    }
+    const scrollToTarget = () => {
+      const target = document.getElementById(id);
+      if (!target || typeof target.scrollIntoView !== 'function') return false;
+      target.scrollIntoView({ block: 'start' });
+      return true;
+    };
+    if (scrollToTarget()) return;
+
+    const main = document.getElementById('main-content');
+    if (!main) return;
+    const observer = new MutationObserver(() => {
+      if (scrollToTarget()) observer.disconnect();
+    });
+    observer.observe(main, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [location.pathname, location.hash]);
 
   const matchModalContext: MatchModalContextValue = {
     onMatchClick: (match, options) => navigate(`/match/${encodeURIComponent(String(match.id))}`, {

@@ -21,8 +21,9 @@ const TAB_LABELS: Record<string, string> = {
   '/tennis-scores': 'Tennis Scores',
   '/nfl-scores': 'NFL Scores',
   '/sports-news': 'Sports News',
+  '/transfers': 'Transfers',
   '/settings': 'Settings',
-  '/subscription': 'Subscription Management',
+  '/subscription': 'Premium Pass & Payments',
   '/webhook': 'Webhook Simulator',
   '/about': 'About',
   '/careers': 'Careers',
@@ -41,6 +42,10 @@ const Breadcrumb: React.FC = () => {
   const location = useLocation();
   const { sport } = useSportFilter();
   const pathname = location.pathname;
+
+  // The homepage hero is the top-level destination; avoid a redundant
+  // "Home > Dashboard" row between its navigation and stadium image.
+  if (pathname === '/' && (!sport || sport === 'all')) return null;
 
   const crumbs: { label: string; to?: string }[] = [{ label: 'Home', to: '/' }];
 

@@ -8,18 +8,18 @@ const Partners: React.FC = () => {
   const benefits = [
     {
       icon: Globe2,
-      title: 'Global Reach',
-      description: 'Connect your organization with a worldwide community of engaged sports fans.',
+      title: 'Sports Coverage',
+      description: 'Explore how your organization could contribute to useful match-day coverage.',
     },
     {
       icon: BarChart3,
-      title: 'Actionable Insights',
-      description: 'Use rich audience and performance data to make smarter partnership decisions.',
+      title: 'Shared Goals',
+      description: 'Discuss concrete outcomes and what data could be available for a collaboration.',
     },
     {
       icon: ShieldCheck,
-      title: 'Trusted Platform',
-      description: 'Build lasting relationships through a reliable, fan-first sports experience.',
+      title: 'Fan-first Approach',
+      description: 'Keep transparency and the needs of sports fans at the center of any project.',
     },
   ];
 
@@ -28,7 +28,7 @@ const Partners: React.FC = () => {
 
         <section className="mb-12">
           <p className="text-white leading-relaxed">
-            ScoreHub works with leagues, teams, media organizations, data providers, and technology companies to make sports information more useful and accessible. Our partners help us bring fans closer to the games they love.
+            We welcome conversations with leagues, teams, media organizations, data providers, and technology companies about making sports information more useful and accessible.
           </p>
         </section>
 
@@ -45,7 +45,7 @@ const Partners: React.FC = () => {
         <section className="bg-gradient-to-r from-accent/10 to-accent-deep/10 border border-accent/20 rounded-2xl p-8">
           <h2 className="text-2xl font-bold text-white mb-4">Let’s explore a partnership</h2>
           <p className="text-white mb-6">
-            Tell us about your organization and what you want to build for sports fans. Our partnerships team will be in touch.
+            Tell us about your organization and what you want to build for sports fans. We will review your enquiry.
           </p>
           <button
             type="button"

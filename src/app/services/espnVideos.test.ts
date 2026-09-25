@@ -83,6 +83,22 @@ describe('fetchEspnClipVideos — on-demand clip resolution', () => {
     }
   });
 
+  it('reuses a successful clip lookup when hover leads into the full player', async () => {
+    const spy = vi.fn(() => Promise.resolve(new Response(JSON.stringify({
+      videos: [{ headline: 'Goal', links: { source: { href: 'https://media.espn.com/goal.mp4' } } }],
+    }), { status: 200 })));
+    vi.stubGlobal('fetch', spy);
+    try {
+      const clip = { id: 'espn-eng.1-50012', clipApiHref: 'https://content.core.api.espn.com/v1/video/clips/50012' };
+      const [hover, play] = await Promise.all([fetchEspnClipVideos(clip), fetchEspnClipVideos(clip)]);
+      expect(hover).toEqual(play);
+      expect(await fetchEspnClipVideos(clip)).toEqual(play);
+      expect(spy).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('never fetches without a clip record url', async () => {
     const spy = vi.fn();
     vi.stubGlobal('fetch', spy);

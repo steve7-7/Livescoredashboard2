@@ -529,7 +529,11 @@ export function SportMatchBrowser({
         </div>
       </div>
 
-      {groups.groups.length > 0 ? (
+      {source === 'loading' && groups.groups.length === 0 ? (
+        <div className="rounded-xl border border-border bg-surface px-4 py-12 text-center text-sm text-text-secondary">
+          Checking the match feed…
+        </div>
+      ) : groups.groups.length > 0 ? (
         <div className="space-y-8">
           {groups.kind === 'league'
             ? groups.groups.map(([league, leagueMatches]) => (

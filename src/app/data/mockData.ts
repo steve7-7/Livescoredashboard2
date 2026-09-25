@@ -27,6 +27,9 @@ export interface Match {
   minute?: string;
   /** Kickoff instant (ISO) when the provider supplied one. */
   kickoffAt?: string;
+  /** Stadium and broadcast listing when published in the scores feed. */
+  venue?: string;
+  broadcast?: string;
   prediction?: PredictionOdds;
   /**
    * The opaque stream-provider id to use when requesting the HLS URL from the

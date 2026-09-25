@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../context/AuthContext';
 import { format } from 'date-fns';
@@ -11,6 +11,7 @@ import { usePushNotifications } from '../hooks/usePushNotifications';
 import { getKnownTeams } from '../data/sportsData';
 import { normalizeTeamName } from '../services/matchAlerts';
 import { ReferralsSection } from '../components/ReferralsSection';
+import { supabase } from '@/lib/supabase';
 
 export function Settings() {
   const { user, updateProfile } = useAuth();
@@ -19,6 +20,11 @@ export function Settings() {
   const { favorites, isFavorite, toggleFavorite, clearFavorites } = useFavoriteTeams();
   const push = usePushNotifications();
   const [teamSearch, setTeamSearch] = useState('');
+  const [showPasswordForm, setShowPasswordForm] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordSaving, setPasswordSaving] = useState(false);
+  const [passwordFeedback, setPasswordFeedback] = useState<{ message: string; error: boolean } | null>(null);
 
   const knownTeams = useMemo(() => getKnownTeams(), []);
   const filteredTeams = useMemo(() => {
@@ -31,28 +37,17 @@ export function Settings() {
     country: user?.country || '',
     bio: user?.bio || '',
   });
-  const [notifs, setNotifs] = useState(user?.preferences || {
-    email_notifications: true,
-    push_notifications: true,
-    sms_notifications: false,
-    favorite_teams: [],
-    favorite_leagues: [],
-    dark_mode: false,
-    language: 'en',
-  });
 
   if (!user) return null;
+
+  const expiry = user.plan_expires_at ? new Date(user.plan_expires_at) : null;
+  const validExpiry = expiry && Number.isFinite(expiry.getTime()) ? expiry : null;
+  const hasPremium = user.plan === 'premium' && (!validExpiry || validExpiry.getTime() > Date.now());
 
   const handleSave = async () => {
     setSaving(true);
     try {
-      await updateProfile({
-        ...form,
-        preferences: {
-          email_notifications: notifs.email_notifications,
-          sms_notifications: notifs.sms_notifications,
-        },
-      });
+      await updateProfile(form);
       setEditMode(false);
     } catch (error) {
       console.error('Failed to update profile:', error);
@@ -63,16 +58,36 @@ export function Settings() {
 
   const handleCancel = () => {
     setForm({ name: user.name || '', country: user.country || '', bio: user.bio || '' });
-    setNotifs(user.preferences || {
-      email_notifications: true,
-      push_notifications: true,
-      sms_notifications: false,
-      favorite_teams: [],
-      favorite_leagues: [],
-      dark_mode: false,
-      language: 'en',
-    });
     setEditMode(false);
+  };
+
+  const handlePasswordChange = async (event: FormEvent) => {
+    event.preventDefault();
+    setPasswordFeedback(null);
+    if (newPassword.length < 8) {
+      setPasswordFeedback({ message: 'Use at least 8 characters for your new password.', error: true });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordFeedback({ message: 'The passwords do not match.', error: true });
+      return;
+    }
+    setPasswordSaving(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) throw error;
+      setNewPassword('');
+      setConfirmPassword('');
+      setShowPasswordForm(false);
+      setPasswordFeedback({ message: 'Password updated successfully.', error: false });
+    } catch (error) {
+      setPasswordFeedback({
+        message: error instanceof Error ? error.message : 'Could not update your password. Please try again.',
+        error: true,
+      });
+    } finally {
+      setPasswordSaving(false);
+    }
   };
 
   const initials = (user.name || 'U').split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
@@ -121,7 +136,7 @@ export function Settings() {
               </div>
               <h2 className="text-lg font-bold text-white">{user.name}</h2>
               <p className="text-sm text-white mb-3">{user.email}</p>
-              {user.plan === 'premium' ? (
+              {hasPremium ? (
                 <span className="inline-flex items-center gap-1 px-3 py-1 bg-amber-500/20 text-amber-400 text-sm font-medium rounded-full border border-amber-500/30">
                   <Crown className="w-3.5 h-3.5" /> Premium Member
                 </span>
@@ -130,9 +145,9 @@ export function Settings() {
                   Free Tier
                 </span>
               )}
-              {user.plan_expires_at && (
+              {hasPremium && validExpiry && (
                 <p className="text-xs text-white mt-3">
-                  Premium until {format(new Date(user.plan_expires_at), 'MMM d, yyyy')}
+                  Premium until {format(validExpiry, 'MMM d, yyyy')}
                 </p>
               )}
             </div>
@@ -208,24 +223,10 @@ export function Settings() {
               <Bell className="w-5 h-5 text-blue-400" /> Notification Preferences
             </h3>
             <div className="space-y-4">
-              {[
-                { key: 'email_notifications' as const, label: 'Email Alerts', desc: 'Get updates sent to your email.' },
-                { key: 'sms_notifications' as const, label: 'SMS Alerts', desc: 'Receive urgent updates via SMS.' },
-              ].map(item => (
-                <div key={item.key} className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-slate-200">{item.label}</p>
-                    <p className="text-xs text-white">{item.desc}</p>
-                  </div>
-                  <button
-                    disabled={!editMode}
-                    onClick={() => editMode && setNotifs(n => ({ ...n, [item.key]: !n[item.key] }))}
-                    className={`relative w-12 h-6 rounded-full transition-colors focus:outline-none ${notifs[item.key] ? 'bg-blue-600' : 'bg-slate-600'} ${!editMode ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
-                  >
-                    <span className={`absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-transform ${notifs[item.key] ? 'translate-x-7' : 'translate-x-1'}`} />
-                  </button>
-                </div>
-              ))}
+              <p className="text-sm text-slate-300">
+                Email and SMS match alerts are not available yet. Follow teams for in-app
+                alerts, or enable browser notifications below while the site is open.
+              </p>
               {/* Browser push lives outside edit mode: enabling it fires the
                   browser permission prompt, which is its own explicit gesture. */}
               <div className="flex items-center justify-between">
@@ -333,23 +334,64 @@ export function Settings() {
               <Lock className="w-5 h-5 text-blue-400" /> Security
             </h3>
             <div className="space-y-3">
-              <div className="flex items-center justify-between py-3 border-b border-slate-700">
+              <div className="flex items-center justify-between gap-3 py-3 border-b border-slate-700">
                 <div>
                   <p className="text-sm font-medium text-slate-200">Password</p>
-                  <p className="text-xs text-white">Change your account password</p>
+                  <p className="text-xs text-white">Update the password for your signed-in account.</p>
                 </div>
-                <button className="px-3 py-1.5 text-sm font-medium text-blue-400 hover:text-blue-300 transition-colors">
-                  Change
+                <button
+                  type="button"
+                  onClick={() => { setShowPasswordForm((value) => !value); setPasswordFeedback(null); }}
+                  aria-expanded={showPasswordForm}
+                  aria-controls={showPasswordForm ? 'change-password-form' : undefined}
+                  className="px-3 py-1.5 text-sm font-medium text-blue-400 hover:text-blue-300 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                >
+                  {showPasswordForm ? 'Close' : 'Change'}
                 </button>
               </div>
-              <div className="flex items-center justify-between py-3">
+              {showPasswordForm && (
+                <form id="change-password-form" onSubmit={handlePasswordChange} className="space-y-3 rounded-lg border border-slate-700 bg-slate-900 p-4">
+                  <div>
+                    <label htmlFor="settings-new-password" className="mb-1 block text-sm text-white">New password</label>
+                    <input
+                      id="settings-new-password"
+                      type="password"
+                      autoComplete="new-password"
+                      minLength={8}
+                      required
+                      value={newPassword}
+                      onChange={(event) => setNewPassword(event.target.value)}
+                      className="w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="settings-confirm-password" className="mb-1 block text-sm text-white">Confirm new password</label>
+                    <input
+                      id="settings-confirm-password"
+                      type="password"
+                      autoComplete="new-password"
+                      required
+                      value={confirmPassword}
+                      onChange={(event) => setConfirmPassword(event.target.value)}
+                      className="w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                    />
+                  </div>
+                  <button type="submit" disabled={passwordSaving} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+                    {passwordSaving ? 'Updating…' : 'Update password'}
+                  </button>
+                </form>
+              )}
+              {passwordFeedback && (
+                <p role={passwordFeedback.error ? 'alert' : 'status'} className={`text-sm ${passwordFeedback.error ? 'text-red-400' : 'text-green-400'}`}>
+                  {passwordFeedback.message}
+                </p>
+              )}
+              <div className="flex items-center justify-between gap-3 py-3">
                 <div>
                   <p className="text-sm font-medium text-slate-200">Two-Factor Authentication</p>
-                  <p className="text-xs text-white">Add extra security to your account</p>
+                  <p className="text-xs text-white">Not available yet for ScoreHub accounts.</p>
                 </div>
-                <button className="px-3 py-1.5 text-sm font-medium text-blue-400 hover:text-blue-300 transition-colors">
-                  Enable
-                </button>
+                <span className="text-xs text-slate-400">Coming soon</span>
               </div>
             </div>
           </div>
@@ -357,21 +399,21 @@ export function Settings() {
           {/* Subscription */}
           <div className="bg-slate-800 rounded-lg p-6 border border-slate-700">
             <h3 className="text-lg font-bold text-white flex items-center gap-2 mb-4">
-              <CreditCard className="w-5 h-5 text-blue-400" /> Subscription
+              <CreditCard className="w-5 h-5 text-blue-400" /> Premium Pass
             </h3>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                {user.plan === 'premium' ? (
+                {hasPremium ? (
                   <p className="text-sm text-slate-200">
                     <span className="font-semibold text-amber-400">Premium pass active</span>
-                    {user.plan_expires_at && (
-                      <> — expires {format(new Date(user.plan_expires_at), 'MMM d, yyyy, h:mm a')}</>
-                    )}
+                    {validExpiry ? (
+                      <> — expires {format(validExpiry, 'MMM d, yyyy, h:mm a')}</>
+                    ) : <> — expiry time unavailable</>}
                   </p>
                 ) : (
                   <p className="text-sm text-slate-200">
                     You&apos;re on the <span className="font-semibold">free plan</span>. Upgrade for a 24-hour
-                    premium pass with unlimited predictions.
+                    premium pass to reveal pending prediction selections.
                   </p>
                 )}
               </div>
@@ -380,7 +422,7 @@ export function Settings() {
                 className="inline-flex items-center gap-2 shrink-0 px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 transition-colors"
               >
                 <CreditCard className="w-4 h-4" />
-                {user.plan === 'premium' ? 'Manage Subscription' : 'View Plans'}
+                View Pass &amp; Payments
               </Link>
             </div>
           </div>
