@@ -40,6 +40,20 @@ describe('homepage trending match ticker', () => {
     expect(signal.aborted).toBe(true);
   });
 
+  it('fades text in when loading changes to an honest unavailable state', async () => {
+    let rejectRequest: (error: Error) => void = () => {};
+    api.mockImplementationOnce(() => new Promise((_, reject) => { rejectRequest = reject; }));
+    mount();
+    const loading = screen.getByText('Checking the latest matches…');
+    expect(loading.className).toContain('trending-ticker-text');
+    expect(screen.getByRole('heading', { name: 'Match pulse' }).className).toContain('trending-ticker-text');
+    await act(async () => { rejectRequest(new Error('503')); });
+    const unavailable = await screen.findByText('Match feed unavailable right now.');
+    expect(unavailable).not.toBe(loading);
+    expect(unavailable.className).toContain('trending-ticker-text');
+    expect(screen.getByRole('link', { name: /Open Match Center/ }).className).toContain('trending-ticker-text');
+  });
+
   it('refreshes on a 30-second tick and ignores a late abort from an older request', async () => {
     let rejectOld: (error: Error) => void = () => {};
     api.mockImplementationOnce(() => new Promise((_, reject) => { rejectOld = reject; }));
@@ -59,15 +73,16 @@ describe('homepage trending match ticker', () => {
   it('renders verified live scores and opens the provider-backed match details', async () => {
     api.mockResolvedValue({ matches: [live], source: 'espn', selection: 'live' });
     const { onMatchClick } = mount();
-    expect(await screen.findByRole('heading', { name: 'Trending matches' })).toBeTruthy();
-    expect(screen.getByText('2 : 1')).toBeTruthy();
+    expect((await screen.findByRole('heading', { name: 'Trending matches' })).className).toContain('trending-ticker-text');
+    expect(screen.getByText('2 : 1').closest('.trending-ticker-text')).toBeTruthy();
+    expect(screen.getByText('Live', { exact: true }).className).toContain('trending-ticker-text');
     const card = screen.getByRole('button', { name: /Live match: Arsenal 2 to 1 Chelsea/ });
     fireEvent.click(card);
     expect(onMatchClick).toHaveBeenCalledWith(expect.objectContaining({
       id: 21, status: 'live', homeScore: 2, awayScore: 1,
       espnEventId: '21', espnLeagueSlug: 'soccer/eng.1',
     }));
-    expect(screen.getByText(/ranked by score and match time/)).toBeTruthy();
+    expect(screen.getByText(/ranked by score and match time/).className).toContain('trending-ticker-text');
   });
 
   it('loops overflowing cards without adding duplicate keyboard tab stops', async () => {

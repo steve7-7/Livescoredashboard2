@@ -84,7 +84,7 @@ function TickerCard({ match, cached, onOpen, duplicate }: {
         </span>
       </span>
       <span className={`flex max-w-20 shrink-0 flex-col items-end gap-0.5 text-[10px] font-bold ${cached ? 'text-yellow-300' : inPlay ? 'text-accent-success' : 'text-white/75'}`}>
-        <span className="inline-flex items-center gap-1 uppercase">
+        <span key={`${match.id}-${label}`} className="trending-ticker-text inline-flex items-center gap-1 uppercase">
           {inPlay && !cached && <span className="h-1.5 w-1.5 rounded-full bg-accent-success" aria-hidden="true" />}
           {label}
         </span>
@@ -179,6 +179,12 @@ export function TrendingMatchTicker({
   });
   const heading = cached ? 'Cached match pulse' : selection === 'live' ? 'Trending matches'
     : selection === 'upcoming' ? 'Coming up' : 'Recent results';
+  const title = matches.length ? heading : 'Match pulse';
+  const caption = cached ? 'Cached ESPN scores'
+    : selection === 'live' && matches.length ? 'Live games first · ranked by score and match time'
+      : 'Provider-backed scores and fixtures';
+  const emptyMessage = failed ? 'Match feed unavailable right now.'
+    : result ? 'No verified matches to feature right now.' : 'Checking the latest matches…';
 
   return (
     <section aria-labelledby="trending-ticker-heading" className="relative z-10 border-b border-white/10 bg-background-deep">
@@ -186,13 +192,13 @@ export function TrendingMatchTicker({
         <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <div className="flex items-center gap-2">
             <Radio className={`h-4 w-4 ${cached ? 'text-yellow-300' : 'text-accent-success'}`} aria-hidden="true" />
-            <h2 id="trending-ticker-heading" className="font-display text-sm font-semibold uppercase tracking-wide text-white">
-              {matches.length ? heading : 'Match pulse'}
+            <h2 key={title} id="trending-ticker-heading" className="trending-ticker-text font-display text-sm font-semibold uppercase tracking-wide text-white">
+              {title}
             </h2>
-            {useBackup && <span className="text-[10px] font-medium text-white/60">Scoreboard feed</span>}
+            {useBackup && <span className="trending-ticker-text text-[10px] font-medium text-white/60">Scoreboard feed</span>}
           </div>
-          <span className="text-[11px] text-white/60">
-            {cached ? 'Cached ESPN scores' : selection === 'live' && matches.length ? 'Live games first · ranked by score and match time' : 'Provider-backed scores and fixtures'}
+          <span key={caption} className="trending-ticker-text text-[11px] text-white/60">
+            {caption}
           </span>
         </div>
 
@@ -229,8 +235,8 @@ export function TrendingMatchTicker({
           </div>
         ) : (
           <div role="status" className="flex min-h-12 flex-wrap items-center gap-2 text-xs text-white/75">
-            <span>{failed ? 'Match feed unavailable right now.' : result ? 'No verified matches to feature right now.' : 'Checking the latest matches…'}</span>
-            {(failed || result) && <Link to="/matches" className="font-semibold text-accent hover:underline">Open Match Center <ArrowRight className="inline h-3 w-3" aria-hidden="true" /></Link>}
+            <span key={emptyMessage} className="trending-ticker-text">{emptyMessage}</span>
+            {(failed || result) && <Link to="/matches" className="trending-ticker-text font-semibold text-accent hover:underline">Open Match Center <ArrowRight className="inline h-3 w-3" aria-hidden="true" /></Link>}
           </div>
         )}
       </div>
