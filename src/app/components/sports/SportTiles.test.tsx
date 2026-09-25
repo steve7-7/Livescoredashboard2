@@ -157,6 +157,23 @@ describe('SportTiles', () => {
     expect(crest?.textContent).toBe('UFC');
     expect(crest?.getAttribute('style')).toContain('background-color');
   });
+
+  it('swaps a failed league logo for the tint badge instead of a broken image', () => {
+    renderTiles([m({ id: 7, leagueLogo: 'https://cdn.example/stale-logo.png' })]);
+    const soccer = tileEl('soccer');
+    const img = soccer.querySelector('img') as HTMLImageElement;
+    expect(img?.getAttribute('src')).toBe('https://cdn.example/stale-logo.png');
+
+    fireEvent.error(img);
+
+    // The stale URL is dropped and the initials badge takes its place.
+    expect(soccer.querySelector('img')).toBeNull();
+    const crest = soccer.querySelector('span[aria-hidden]');
+    expect(crest?.textContent).toBe('SOC');
+    expect(crest?.getAttribute('style')).toContain('background-color');
+    // The chip strip follows the same fallback.
+    expect(screen.getByTestId('sport-chip-soccer').querySelector('img')).toBeNull();
+  });
 });
 
 describe('SportTiles — mobile chip strip', () => {

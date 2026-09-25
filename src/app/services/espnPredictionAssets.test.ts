@@ -78,7 +78,22 @@ describe('attachPredictionAssets', () => {
     expect(enriched.homeLogo).toBe('https://a.espncdn.com/arsenal.png');
     expect(enriched.awayLogo).toBe('https://a.espncdn.com/chelsea.png');
     expect(enriched.leagueLogo).toBe('https://a.espncdn.com/epl.png');
+    // Country flag comes from flagcdn.com, not the ESPN image.
+    expect(enriched.leagueFlag).toBe('https://flagcdn.com/w20/gb-eng.png');
+  });
+
+  it('falls back to the ESPN flag when flagcdn has no code for the league', async () => {
+    stubEspn();
+    // Finland is in the ESPN directory but not in the static country table.
+    const [enriched] = await attachPredictionAssets([{ ...PRED, league: 'Finnish 1. Division' }]);
     expect(enriched.leagueFlag).toBe('https://a.espncdn.com/eng.png');
+  });
+
+  it('resolves the flagcdn flag for any league in the country table', async () => {
+    stubEspn();
+    // "Ligue 2" maps to France in the static table.
+    const [enriched] = await attachPredictionAssets([{ ...PRED, league: 'Ligue 2' }]);
+    expect(enriched.leagueFlag).toBe('https://flagcdn.com/w20/fr.png');
   });
 
   it('keeps placeholders when the league or teams are unknown', async () => {

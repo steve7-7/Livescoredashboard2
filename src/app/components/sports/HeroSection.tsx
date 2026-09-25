@@ -42,25 +42,25 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick, sourc
         width="1600"
         height="900"
         decoding="async"
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[70%_center]"
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[70%_center] brightness-110"
       />
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-background-deep via-background-deep/85 to-background-deep/35" />
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-background-deep via-transparent to-background-deep/20" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-background-deep via-background-deep/70 to-background-deep/10" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-background-deep/80 via-transparent to-transparent" />
 
-      <div className="relative mx-auto max-w-7xl px-4 pb-8 pt-12 sm:px-6 sm:pb-10 sm:pt-16 lg:pt-20">
-        <div className="grid gap-9 lg:grid-cols-[minmax(0,1.15fr)_minmax(340px,0.85fr)] lg:items-end lg:gap-12">
+      <div className="relative mx-auto max-w-7xl px-4 pb-5 pt-6 sm:px-6 sm:pb-6 sm:pt-8 lg:pt-10">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(300px,0.85fr)] lg:items-end lg:gap-8">
           <div className="max-w-2xl">
             <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-accent">Your front-row seat to every game</p>
-            <h1 className="mt-4 font-display text-[clamp(2.9rem,6vw,5.75rem)] font-semibold uppercase leading-[0.99] tracking-tight text-white">
+            <h1 className="mt-3 font-display text-[clamp(2.25rem,4vw,3.5rem)] font-semibold uppercase leading-[0.99] tracking-tight text-white">
               Live sports.<br />Real-time <span className="text-accent">action.</span>
             </h1>
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-white/80 sm:text-lg">
+            <p className="mt-4 max-w-xl text-base leading-relaxed text-white/80 sm:text-lg">
               Scores, stories &amp; streams — all in one place. Follow the action across the sports you love.
             </p>
 
             <div
               role="status"
-              className={`mt-6 inline-flex flex-wrap items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold ${
+              className={`mt-5 inline-flex flex-wrap items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold ${
                 demo || loading || cached
                   ? 'border-yellow-500/30 bg-background-deep/75 text-yellow-300'
                   : 'border-accent-success/30 bg-background-deep/75 text-accent-success'
@@ -71,7 +71,7 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick, sourc
               {!loading && <span className="font-normal text-white/70">{demo ? 'Examples only' : `${liveMatches.length} ${liveMatches.length === 1 ? 'match' : 'matches'}`}</span>}
             </div>
 
-            <div className="mt-6 flex flex-wrap gap-3">
+            <div className="mt-5 flex flex-wrap gap-3">
               <a
                 href="#match-snapshot"
                 className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent-deep px-5 py-3 text-sm font-bold text-white shadow-lg shadow-accent-deep/20 transition-colors hover:bg-accent-deep/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
@@ -85,7 +85,7 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick, sourc
                 <Bell className="h-4 w-4" aria-hidden="true" /> Join for alerts
               </a>
             </div>
-            <Link to="/matches#upcoming-fixtures" className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-white/75 hover:text-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+            <Link to="/matches#upcoming-fixtures" className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-white/75 hover:text-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
               Upcoming fixtures <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
@@ -96,9 +96,9 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick, sourc
                 type="button"
                 onClick={() => onMatchClick(currentMatch)}
                 aria-label={`Open match details: ${currentMatch.homeTeam} vs ${currentMatch.awayTeam}`}
-                className="group block w-full p-5 text-left transition-colors hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent sm:p-6"
+                className="group block w-full p-4 text-left transition-colors hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent sm:p-5"
               >
-                <span className="flex items-center justify-between gap-3 border-b border-white/10 pb-4">
+                <span className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
                   <span className="min-w-0 truncate text-[11px] font-bold uppercase tracking-[0.14em] text-white/70">{currentMatch.league}</span>
                   <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider ${
                     demo || cached ? 'bg-yellow-500/15 text-yellow-300' : matchIsLive ? 'bg-accent-success/15 text-accent-success' : 'bg-white/10 text-white/80'
@@ -107,13 +107,13 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick, sourc
                     {matchBadge}
                   </span>
                 </span>
-                <span className="mt-5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-4">
+                <span className="mt-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                   <span className="min-w-0 text-center">
-                    <Crest src={currentMatch.homeLogo} alt={currentMatch.homeTeam} fallback={currentMatch.homeAbbr} bgColor={currentMatch.homeColor} size={48} shape="rounded" className="mx-auto mb-2" />
+                    <Crest src={currentMatch.homeLogo} alt={currentMatch.homeTeam} fallback={currentMatch.homeAbbr} bgColor={currentMatch.homeColor} size={36} shape="rounded" className="mx-auto mb-2" />
                     <span className="block truncate text-xs font-semibold text-white sm:text-sm" title={currentMatch.homeTeam}>{currentMatch.homeTeam}</span>
                   </span>
                   <span className="text-center">
-                    <span className="font-display text-3xl font-bold tabular-nums text-white sm:text-4xl">
+                    <span className="font-display text-2xl font-bold tabular-nums text-white sm:text-3xl">
                       {currentMatch.status === 'scheduled' ? '–' : currentMatch.homeScore}
                       <span className="mx-1.5 text-white/40">:</span>
                       {currentMatch.status === 'scheduled' ? '–' : currentMatch.awayScore}
@@ -121,11 +121,11 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick, sourc
                     <span className="mt-1 block text-xs font-semibold uppercase tracking-wide text-accent">{currentMatch.time || currentMatch.sport}</span>
                   </span>
                   <span className="min-w-0 text-center">
-                    <Crest src={currentMatch.awayLogo} alt={currentMatch.awayTeam} fallback={currentMatch.awayAbbr} bgColor={currentMatch.awayColor} size={48} shape="rounded" className="mx-auto mb-2" />
+                    <Crest src={currentMatch.awayLogo} alt={currentMatch.awayTeam} fallback={currentMatch.awayAbbr} bgColor={currentMatch.awayColor} size={36} shape="rounded" className="mx-auto mb-2" />
                     <span className="block truncate text-xs font-semibold text-white sm:text-sm" title={currentMatch.awayTeam}>{currentMatch.awayTeam}</span>
                   </span>
                 </span>
-                <span className="mt-5 flex items-center justify-between border-t border-white/10 pt-4 text-xs font-semibold text-white/75">
+                <span className="mt-4 flex items-center justify-between border-t border-white/10 pt-3 text-xs font-semibold text-white/75">
                   Featured {currentMatch.sport} match
                   <span className="inline-flex items-center gap-1 text-accent transition-colors group-hover:text-white">Match details <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></span>
                 </span>
@@ -143,11 +143,11 @@ const HeroSection: React.FC<HeroProps> = ({ featuredMatches, onMatchClick, sourc
               )}
             </div>
           ) : (
-            <div className="flex min-h-48 flex-col justify-center rounded-2xl border border-white/15 bg-background-deep/75 p-6 backdrop-blur-md">
-              <Radio className="h-6 w-6 text-accent" aria-hidden="true" />
-              <p className="mt-3 text-lg font-semibold text-white">The next game starts here.</p>
+            <div className="flex min-h-40 flex-col justify-center rounded-2xl border border-white/15 bg-background-deep/75 p-5 backdrop-blur-md">
+              <Radio className="h-5 w-5 text-accent" aria-hidden="true" />
+              <p className="mt-2 text-base font-semibold text-white">The next game starts here.</p>
               <p className="mt-1 text-sm leading-6 text-white/70">We&apos;ll show a featured match as soon as the scoreboard has a fixture.</p>
-              <Link to="/matches" className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-accent hover:underline">Open Match Center <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+              <Link to="/matches" className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-accent hover:underline">Open Match Center <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
             </div>
           )}
         </div>

@@ -19,6 +19,10 @@ export interface TrendingMatch {
   status: TrendingStatus;
   time: string;
   kickoffAt?: string;
+  homeLogo?: string;
+  awayLogo?: string;
+  homeColor?: string;
+  awayColor?: string;
   espnEventId?: string;
   espnLeagueSlug?: string;
 }
@@ -65,6 +69,8 @@ function competitor(value: unknown) {
     name,
     abbr: text(team?.abbreviation) || name.slice(0, 3).toUpperCase(),
     score: score(side?.score),
+    logo: text(side?.logo),
+    color: text(team?.color) || text(team?.altColor),
   };
 }
 
@@ -115,6 +121,8 @@ export function parseTrendingScoreboard(
       id, sport: league.sport, league: league.label,
       homeTeam: home.name, awayTeam: away.name,
       homeAbbr: home.abbr, awayAbbr: away.abbr,
+      homeLogo: home.logo || undefined, awayLogo: away.logo || undefined,
+      homeColor: home.color || undefined, awayColor: away.color || undefined,
       homeScore: status === 'scheduled' ? null : home.score,
       awayScore: status === 'scheduled' ? null : away.score,
       status, time, kickoffAt,

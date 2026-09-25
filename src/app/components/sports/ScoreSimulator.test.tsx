@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { useScoreSimulator } from './ScoreSimulator';
+import { boardSignature, useScoreSimulator } from './ScoreSimulator';
 import { clearEspnMatchesCache } from '@/app/services/espnMatches';
+import type { LiveMatch } from '@/app/data/sportsData';
+import { clearStreamListingCache } from '@/app/services/streamMatches';
 
 /**
  * The live-scores fallback chain.
@@ -146,11 +148,15 @@ beforeEach(() => {
   // Same for ESPN's in-memory scoreboard cache: an empty result cached by one
   // test must not shadow a stubbed scoreboard in the next.
   clearEspnMatchesCache();
+  // And the shared stream-listing TTL cache, which now supplements the
+  // ESPN/primary paths — one test's listing must not leak into the next.
+  clearStreamListingCache();
 });
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
   localStorage.clear();
 });
 
@@ -169,11 +175,16 @@ describe('useScoreSimulator fallback chain', () => {
     expect(screen.getByTestId('source').textContent).toBe('loading');
     expect(screen.getByTestId('teams').textContent).toBe('');
     await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('espn-live'));
-    expect(screen.getByTestId('teams').textContent).toBe('AFC Bournemouth');
-    expect(screen.getByTestId('clocks').textContent).toBe("live:67'");
+    expect(screen.getByTestId('clocks').textContent).toContain("live:67'");
     expect(callsTo(PRIMARY)).toBe(0);
-    expect(callsTo(STREAMS)).toBe(0);
     expect(screen.getByTestId('error').textContent).toBe('');
+
+    // The stream listing supplements the ESPN board with the leagues ESPN
+    // does not carry — one shared, cached call, ESPN rows still first.
+    await waitFor(() =>
+      expect(screen.getByTestId('teams').textContent).toBe('AFC Bournemouth,Roma,Bayern Munich'),
+    );
+    expect(callsTo(STREAMS)).toBe(1);
   });
 
   it('serves ESPN basketball when the sport filter is basketball', async () => {
@@ -194,13 +205,17 @@ describe('useScoreSimulator fallback chain', () => {
     expect(callsTo('sport-matches')).toBe(0);
   });
 
-  it('uses the primary feed when it works, without touching the stream listing', async () => {
+  it('supplements a healthy primary feed with the stream listing', async () => {
     stubRoutes({ [PRIMARY]: { body: primaryPayload }, [STREAMS]: { body: streamPayload } });
     render(<MemoryRouter><Probe /></MemoryRouter>);
 
     await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('api-live'));
-    expect(screen.getByTestId('teams').textContent).toBe('Arsenal');
-    expect(callsTo(STREAMS)).toBe(0);
+    expect(screen.getByTestId('teams').textContent).toContain('Arsenal');
+    // Listing rows join the applied board (shared, cached fetch).
+    await waitFor(() =>
+      expect(screen.getByTestId('teams').textContent).toBe('Arsenal,Roma,Bayern Munich'),
+    );
+    expect(callsTo(STREAMS)).toBe(1);
   });
 
   it('falls back to the live stream listing when the primary is rate-limited', async () => {
@@ -402,5 +417,122 @@ describe('useScoreSimulator fallback chain', () => {
       'Roma',
       'Bayern Munich',
     ]);
+  });
+});
+
+/**
+ * The 30s background refresh is the path the user sees on the homepage.
+ * It must be *invisible* when nothing changed — no dip to the 'cache' source,
+ * no full-board re-render — while still applying a real goal the next cycle.
+ */
+describe('boardSignature', () => {
+  const row = (over: Partial<LiveMatch> = {}) =>
+    ({ id: 1, homeScore: 1, awayScore: 0, status: 'live', time: "45'", ...over } as LiveMatch);
+
+  it('is stable for identical rows and sensitive to scores, status, clock and order', () => {
+    const a = [row(), row({ id: 2, time: "67'" })];
+    expect(boardSignature(a)).toBe(boardSignature([...a]));
+    expect(boardSignature([row({ homeScore: 2 })])).not.toBe(boardSignature([row()]));
+    expect(boardSignature([row({ awayScore: 1 })])).not.toBe(boardSignature([row()]));
+    expect(boardSignature([row({ status: 'final', time: 'FT' })])).not.toBe(boardSignature([row()]));
+    expect(boardSignature([row({ time: "67'" })])).not.toBe(boardSignature([row()]));
+    expect(boardSignature([row(), row({ id: 2 })])).not.toBe(boardSignature([row({ id: 2 }), row()]));
+  });
+});
+
+describe('30s background refresh (homepage)', () => {
+  /** Same as the file's Probe but records every `source` it renders. */
+  let sourceLog: string[] = [];
+  function TracingProbe() {
+    const { matches, source } = useScoreSimulator();
+    useEffect(() => {
+      sourceLog.push(source);
+    });
+    return (
+      <div>
+        <span data-testid="source">{source}</span>
+        <span data-testid="teams">{matches.map((m) => m.homeTeam).join(',')}</span>
+        <span data-testid="clocks">{matches.map((m) => `${m.status}:${m.time}`).join(',')}</span>
+      </div>
+    );
+  }
+
+  beforeEach(() => {
+    sourceLog = [];
+    vi.useFakeTimers();
+  });
+
+  it('is invisible when nothing changed: no cache flash, no re-render', async () => {
+    stubRoutes({
+      ['soccer/eng.1/scoreboard']: { body: espnPayload },
+      [ESPN]: { body: emptyScoreboard },
+      [STREAMS]: { body: streamPayload },
+    });
+    render(<MemoryRouter><TracingProbe /></MemoryRouter>);
+
+    // First load settles (ESPN paint + stream-listing supplement).
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(screen.getByTestId('source').textContent).toBe('espn-live');
+    expect(screen.getByTestId('teams').textContent).toBe('AFC Bournemouth,Roma,Bayern Munich');
+
+    // Fire the 30s background refresh (ESPN + listing both inside their TTL).
+    await vi.advanceTimersByTimeAsync(30_000);
+    await vi.advanceTimersByTimeAsync(1000);
+
+    const firstEspn = sourceLog.indexOf('espn-live');
+    const postLoad = sourceLog.slice(firstEspn);
+    // The board never dipped to 'cache' after the initial load…
+    expect(postLoad).not.toContain('cache');
+    // …and an unchanged refresh re-applied nothing, so the source never moved
+    // away from espn-live either.
+    expect(screen.getByTestId('source').textContent).toBe('espn-live');
+    expect(screen.getByTestId('teams').textContent).toBe('AFC Bournemouth,Roma,Bayern Munich');
+  });
+
+  it('still applies a new goal on the next background cycle', async () => {
+    const goalPayload = JSON.stringify({
+      leagues: [{ name: 'English Premier League', logos: [{ href: 'https://example.com/epl.png' }] }],
+      events: [
+        {
+          id: '401879276',
+          date: '2026-09-20T13:00Z',
+          name: 'Liverpool at AFC Bournemouth',
+          competitions: [
+            {
+              status: { displayClock: "80'", period: 2, type: { state: 'in', detail: "80'", shortDetail: "80'" } },
+              competitors: [
+                { homeAway: 'home', score: '1', team: { displayName: 'AFC Bournemouth', abbreviation: 'BOU', color: 'f42727' } },
+                { homeAway: 'away', score: '1', team: { displayName: 'Liverpool', abbreviation: 'LIV', color: 'd11317' } },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+
+    stubRoutes({
+      ['soccer/eng.1/scoreboard']: { body: espnPayload },
+      [ESPN]: { body: emptyScoreboard },
+      [STREAMS]: { body: streamPayload },
+    });
+    render(<MemoryRouter><TracingProbe /></MemoryRouter>);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(screen.getByTestId('clocks').textContent).toBe("live:67',live:71',final:FT");
+
+    // A goal goes in: bust the ESPN cache so the refresh re-fetches, and point
+    // the eng.1 slate at the new scoreline.
+    clearEspnMatchesCache();
+    stubRoutes({
+      ['soccer/eng.1/scoreboard']: { body: goalPayload },
+      [ESPN]: { body: emptyScoreboard },
+      [STREAMS]: { body: streamPayload },
+    });
+    await vi.advanceTimersByTimeAsync(30_000);
+    await vi.advanceTimersByTimeAsync(1000);
+
+    // The board reflects the fresh score and keeps the supplemented rows.
+    expect(screen.getByTestId('source').textContent).toBe('espn-live');
+    expect(screen.getByTestId('teams').textContent).toBe('AFC Bournemouth,Roma,Bayern Munich');
+    expect(screen.getByTestId('clocks').textContent).toContain("live:80'");
   });
 });

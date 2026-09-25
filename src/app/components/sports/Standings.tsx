@@ -45,7 +45,7 @@ function ZoneLegend({ rows }: { rows: TableRow[] }) {
   }, [rows]);
   if (zones.length === 0) return null;
   return (
-    <div className="flex flex-wrap gap-x-4 gap-y-1 px-6 py-3 text-xs text-white">
+    <div className="flex flex-wrap gap-x-4 gap-y-1 px-4 py-3 text-xs text-white sm:px-6">
       {zones.map(([zone, color]) => (
         <span key={zone} className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: color }} />
@@ -116,7 +116,7 @@ const Standings: React.FC<StandingsProps> = ({ standings }) => {
         </div>
 
         <div className="bg-surface border border-white/5 rounded-xl overflow-hidden">
-          <div className="px-6 py-4 bg-white/5 border-b border-white/5 flex flex-wrap items-center justify-between gap-2">
+          <div className="px-4 py-4 sm:px-6 bg-white/5 border-b border-white/5 flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-white font-bold text-lg">{league.label}</h3>
             <span className="text-xs text-white">
               {loading ? (
@@ -136,25 +136,25 @@ const Standings: React.FC<StandingsProps> = ({ standings }) => {
           {rows ? (
             <>
               <div className="overflow-x-auto">
-                <table className="w-full">
+                <table className="w-full min-w-[430px] sm:min-w-0">
                   <thead>
                     <tr className="border-b border-white/5 bg-white/[2%]">
-                      <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Pos</th>
-                      <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Team</th>
-                      <th className="px-6 py-3 text-center text-xs font-semibold text-white uppercase tracking-wider">P</th>
-                      <th className="px-6 py-3 text-center text-xs font-semibold text-white uppercase tracking-wider">W</th>
-                      <th className="px-6 py-3 text-center text-xs font-semibold text-white uppercase tracking-wider">{isHockey ? 'OT' : 'D'}</th>
-                      <th className="px-6 py-3 text-center text-xs font-semibold text-white uppercase tracking-wider">L</th>
-                      <th className="px-6 py-3 text-center text-xs font-semibold text-white uppercase tracking-wider">GF</th>
-                      <th className="px-6 py-3 text-center text-xs font-semibold text-white uppercase tracking-wider">GA</th>
-                      <th className="px-6 py-3 text-center text-xs font-semibold text-white uppercase tracking-wider">GD</th>
-                      <th className="px-6 py-3 text-center text-xs font-semibold text-white uppercase tracking-wider">Pts</th>
+                      <th className="px-2 py-2.5 text-left text-xs font-semibold text-white uppercase tracking-wider sm:px-6 sm:py-3">Pos</th>
+                      <th className="px-2 py-2.5 text-left text-xs font-semibold text-white uppercase tracking-wider sm:px-6 sm:py-3">Team</th>
+                      <th className="px-2 py-2.5 text-center text-xs font-semibold text-white uppercase tracking-wider sm:px-6 sm:py-3">P</th>
+                      <th className="px-2 py-2.5 text-center text-xs font-semibold text-white uppercase tracking-wider sm:px-6 sm:py-3">W</th>
+                      <th className="px-2 py-2.5 text-center text-xs font-semibold text-white uppercase tracking-wider sm:px-6 sm:py-3">{isHockey ? 'OT' : 'D'}</th>
+                      <th className="px-2 py-2.5 text-center text-xs font-semibold text-white uppercase tracking-wider sm:px-6 sm:py-3">L</th>
+                      <th className="hidden px-2 py-2.5 text-center text-xs font-semibold text-white uppercase tracking-wider sm:table-cell sm:px-6 sm:py-3">GF</th>
+                      <th className="hidden px-2 py-2.5 text-center text-xs font-semibold text-white uppercase tracking-wider sm:table-cell sm:px-6 sm:py-3">GA</th>
+                      <th className="px-2 py-2.5 text-center text-xs font-semibold text-white uppercase tracking-wider sm:px-6 sm:py-3">GD</th>
+                      <th className="px-2 py-2.5 text-center text-xs font-semibold text-white uppercase tracking-wider sm:px-6 sm:py-3">Pts</th>
                     </tr>
                   </thead>
                   <tbody>
                     {rows.map((row) => (
                       <tr key={`${row.rank}-${row.team}`} className="border-b border-white/5 hover:bg-white/5 transition-all">
-                        <td className="px-6 py-3">
+                        <td className="px-2 py-2 sm:px-6 sm:py-3">
                           <span className="inline-flex items-center gap-1.5">
                             {row.zoneColor ? (
                               <span
@@ -168,8 +168,8 @@ const Standings: React.FC<StandingsProps> = ({ standings }) => {
                             </span>
                           </span>
                         </td>
-                        <td className="px-6 py-3">
-                          <div className="flex items-center gap-2">
+                        <td className="px-2 py-2 sm:px-6 sm:py-3">
+                          <div className="flex min-w-0 items-center gap-2">
                             {row.logo ? (
                               <img decoding="async"
                                 src={row.logo}
@@ -181,23 +181,23 @@ const Standings: React.FC<StandingsProps> = ({ standings }) => {
                                 }}
                               />
                             ) : (
-                              <div className="w-2 h-2 rounded-full" style={{ backgroundColor: row.color || '#64748B' }} />
+                              <div className="w-2 h-2 shrink-0 rounded-full" style={{ backgroundColor: row.color || '#64748B' }} />
                             )}
-                            <p className="text-white font-semibold text-sm">{row.team}</p>
+                            <p className="min-w-0 max-w-[9rem] truncate text-white font-semibold text-sm sm:max-w-none">{row.team}</p>
                           </div>
                         </td>
-                        <td className="px-6 py-3 text-center text-white text-sm">{row.played}</td>
-                        <td className="px-6 py-3 text-center text-white text-sm">{row.won}</td>
-                        <td className="px-6 py-3 text-center text-white text-sm">{isHockey ? row.otl ?? 0 : row.drawn}</td>
-                        <td className="px-6 py-3 text-center text-white text-sm">{row.lost}</td>
-                        <td className="px-6 py-3 text-center text-white text-sm">{row.gf}</td>
-                        <td className="px-6 py-3 text-center text-white text-sm">{row.ga}</td>
-                        <td className="px-6 py-3 text-center text-sm font-semibold">
+                        <td className="px-2 py-2 text-center text-white text-sm sm:px-6 sm:py-3">{row.played}</td>
+                        <td className="px-2 py-2 text-center text-white text-sm sm:px-6 sm:py-3">{row.won}</td>
+                        <td className="px-2 py-2 text-center text-white text-sm sm:px-6 sm:py-3">{isHockey ? row.otl ?? 0 : row.drawn}</td>
+                        <td className="px-2 py-2 text-center text-white text-sm sm:px-6 sm:py-3">{row.lost}</td>
+                        <td className="hidden px-2 py-2 text-center text-white text-sm sm:table-cell sm:px-6 sm:py-3">{row.gf}</td>
+                        <td className="hidden px-2 py-2 text-center text-white text-sm sm:table-cell sm:px-6 sm:py-3">{row.ga}</td>
+                        <td className="px-2 py-2 text-center text-sm font-semibold sm:px-6 sm:py-3">
                           <span className={row.gd > 0 ? 'text-green-400' : row.gd < 0 ? 'text-red-400' : 'text-white'}>
                             {row.gd > 0 ? '+' : ''}{row.gd}
                           </span>
                         </td>
-                        <td className="px-6 py-3 text-center">
+                        <td className="px-2 py-2 text-center sm:px-6 sm:py-3">
                           <span className="inline-flex items-center justify-center px-2.5 py-0.5 bg-accent/20 text-accent font-bold rounded text-sm">
                             {row.points}
                           </span>
@@ -210,11 +210,11 @@ const Standings: React.FC<StandingsProps> = ({ standings }) => {
               <ZoneLegend rows={rows} />
             </>
           ) : !loading ? (
-            <p className="px-6 py-8 text-center text-sm text-white">
+            <p className="px-4 py-8 text-center text-sm text-white sm:px-6">
               Couldn't load the {league.label} table. Try another league or check back later.
             </p>
           ) : (
-            <div className="space-y-2 px-6 py-4" aria-hidden="true">
+            <div className="space-y-2 px-4 py-4 sm:px-6" aria-hidden="true">
               {Array.from({ length: 6 }).map((_, i) => (
                 <div key={i} className="h-9 animate-pulse rounded bg-white/5" />
               ))}

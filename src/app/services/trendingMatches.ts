@@ -26,6 +26,10 @@ function isMatch(value: unknown): value is TrendingMatch {
     && typeof match.time === 'string'
     && (match.homeScore === null || (typeof match.homeScore === 'number' && Number.isFinite(match.homeScore) && match.homeScore >= 0))
     && (match.awayScore === null || (typeof match.awayScore === 'number' && Number.isFinite(match.awayScore) && match.awayScore >= 0))
+    && (match.homeLogo === undefined || typeof match.homeLogo === 'string')
+    && (match.awayLogo === undefined || typeof match.awayLogo === 'string')
+    && (match.homeColor === undefined || typeof match.homeColor === 'string')
+    && (match.awayColor === undefined || typeof match.awayColor === 'string')
     && (match.status === 'scheduled' || (match.homeScore !== null && match.awayScore !== null));
 }
 

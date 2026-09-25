@@ -288,7 +288,7 @@ describe('fetchEspnMatches', () => {
         'motorsport',
       ]),
     );
-    expect(ESPN_MATCH_LEAGUES.length).toBe(184);
+    expect(ESPN_MATCH_LEAGUES.length).toBe(185);
   });
 
   it('includes the expanded league set', () => {
@@ -310,6 +310,7 @@ describe('fetchEspnMatches', () => {
       'soccer/gre.1',
       'soccer/col.1',
       'soccer/nor.1',
+      'soccer/fin.2',
       'hockey/nhl',
       'hockey/mens-college-hockey',
       'hockey/womens-college-hockey',

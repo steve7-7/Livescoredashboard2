@@ -9,6 +9,7 @@ import {
   type TrendingSport,
 } from '@/app/services/trendingMatchFeed';
 import { fetchTrendingMatches, type TrendingResult } from '@/app/services/trendingMatches';
+import { Crest } from '@/app/components/ui/Crest';
 
 const VERIFIED_FEEDS = new Set(['espn-live', 'api-live', 'allsports-api', 'live-streams', 'sport-highlights-nba']);
 const VALID_SPORTS = new Set<TrendingSport>(['soccer', 'basketball', 'football', 'baseball', 'hockey']);
@@ -34,6 +35,10 @@ function fromScoreboard(match: LiveMatch): TrendingMatch | null {
     awayTeam: match.awayTeam,
     homeAbbr: match.homeAbbr,
     awayAbbr: match.awayAbbr,
+    homeLogo: match.homeLogo,
+    awayLogo: match.awayLogo,
+    homeColor: match.homeColor,
+    awayColor: match.awayColor,
     homeScore: match.status === 'scheduled' ? null : homeScore,
     awayScore: match.status === 'scheduled' ? null : awayScore,
     status: match.status,
@@ -71,16 +76,18 @@ function TickerCard({ match, cached, onOpen, duplicate }: {
       onClick={() => onOpen(match)}
       tabIndex={duplicate ? -1 : 0}
       aria-label={`${label} match: ${match.homeTeam} ${accessibleScore} ${match.awayTeam}, ${clock}. Open match details`}
-      className="group flex w-56 shrink-0 items-center gap-2.5 rounded-lg border border-white/10 bg-surface/80 px-3 py-2 text-left transition-colors hover:border-accent/50 hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent sm:w-64"
+      className="group flex w-48 shrink-0 items-center gap-2 rounded-lg border border-white/10 bg-surface/80 px-2.5 py-1.5 text-left transition-colors hover:border-accent/50 hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent sm:w-56"
     >
       <span key={`${match.id}-${match.homeScore}-${match.awayScore}-${clock}`} className="trending-ticker-text min-w-0 flex-1">
         <span className="block truncate text-[10px] font-semibold uppercase tracking-wide text-white/60">{match.league}</span>
-        <span className="mt-0.5 flex items-center gap-1.5 text-xs font-bold text-foreground">
+        <span className="mt-0.5 flex items-center gap-1 text-xs font-bold text-foreground">
+          <Crest src={match.homeLogo} alt={match.homeTeam} fallback={match.homeAbbr} bgColor={match.homeColor} size={18} shape="circle" />
           <span title={match.homeTeam} className="min-w-0 truncate">{match.homeAbbr}</span>
           <span className="shrink-0 tabular-nums text-accent">
             {hasScore ? `${match.homeScore} : ${match.awayScore}` : 'vs'}
           </span>
           <span title={match.awayTeam} className="min-w-0 truncate">{match.awayAbbr}</span>
+          <Crest src={match.awayLogo} alt={match.awayTeam} fallback={match.awayAbbr} bgColor={match.awayColor} size={18} shape="circle" />
         </span>
       </span>
       <span className={`flex max-w-20 shrink-0 flex-col items-end gap-0.5 text-[10px] font-bold ${cached ? 'text-yellow-300' : inPlay ? 'text-accent-success' : 'text-white/75'}`}>
@@ -188,8 +195,8 @@ export function TrendingMatchTicker({
 
   return (
     <section aria-labelledby="trending-ticker-heading" className="relative z-10 border-b border-white/10 bg-background-deep">
-      <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+      <div className="mx-auto max-w-7xl px-4 py-2 sm:px-6">
+        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <div className="flex items-center gap-2">
             <Radio className={`h-4 w-4 ${cached ? 'text-yellow-300' : 'text-accent-success'}`} aria-hidden="true" />
             <h2 key={title} id="trending-ticker-heading" className="trending-ticker-text font-display text-sm font-semibold uppercase tracking-wide text-white">
@@ -215,7 +222,7 @@ export function TrendingMatchTicker({
                     key={index}
                     ref={index === 0 ? groupRef : undefined}
                     data-testid={index === 0 ? 'trending-ticker-group' : 'trending-ticker-extra'}
-                    className={`flex shrink-0 gap-3 pr-3 ${index > 0 ? 'trending-ticker-duplicate' : ''}`}
+                    className={`flex shrink-0 gap-2.5 pr-2.5 ${index > 0 ? 'trending-ticker-duplicate' : ''}`}
                     aria-hidden={index > 0 ? true : undefined}
                   >
                     {matches.map((match) => <TickerCard key={`${match.sport}-${match.id}`} match={match} cached={cached} onOpen={onOpen} duplicate={index > 0} />)}
@@ -225,7 +232,7 @@ export function TrendingMatchTicker({
               {repeatCount > 0 && (
                 <div className="trending-ticker-duplicate flex shrink-0" aria-hidden="true" data-testid="trending-ticker-copy">
                   {repeats.map((index) => (
-                    <div key={index} className="flex shrink-0 gap-3 pr-3">
+                    <div key={index} className="flex shrink-0 gap-2.5 pr-2.5">
                       {matches.map((match) => <TickerCard key={`${match.sport}-${match.id}`} match={match} cached={cached} onOpen={onOpen} duplicate />)}
                     </div>
                   ))}

@@ -3,7 +3,11 @@ import { LiveMatch, liveMatches as fallbackMatches } from '@/app/data/sportsData
 import { getAllSportsLiveMatches } from '@/app/services/allSportsApi';
 import { normalizeMatch, extractMatchArray, ApiMatch } from '@/app/services/normalizers';
 import { getLiveStreamMatches } from '@/app/services/streamApi';
-import { streamPayloadToLiveMatches } from '@/app/services/streamMatches';
+import {
+  fetchStreamListingMatches,
+  mergeStreamListingMatches,
+  streamPayloadToLiveMatches,
+} from '@/app/services/streamMatches';
 import { fetchSportMatches } from '@/app/services/sportMatches';
 import { fetchEspnMatches, ESPN_MATCH_LEAGUES, type EspnMatchLeague } from '@/app/services/espnMatches';
 import { useSportFilter } from '@/app/hooks/useSportFilter';
@@ -11,7 +15,35 @@ import { useSportFilter } from '@/app/hooks/useSportFilter';
 const POLL_INTERVAL = 30000; // Poll every 30 seconds
 const CACHE_KEY = 'scorehub_matches_cache';
 const CACHE_DURATION = 5 * 60 * 1000; // Cache for 5 minutes
+const FETCH_TIMEOUT_MS = 10_000; // Hard cap per upstream request
 const LIVE_SPORTS_API_ENABLED = import.meta.env.VITE_ENABLE_LIVE_SPORTS_API === 'true';
+
+/**
+ * Hard cap for one upstream request. Without it a single blackholed
+ * connection hangs `fetchLiveScores` forever: the board stays stuck on
+ * "Fetching live data..." and every 30-second tick piles another request on.
+ */
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<never>((_, reject) => {
+      setTimeout(() => reject(new Error(`${label} timed out after ${ms / 1000}s`)), ms);
+    }),
+  ]);
+}
+
+/**
+ * A lightweight identity of a board's rows for change detection across
+ * background refreshes: per row it covers exactly what the board renders
+ * (ids, scores, status, displayed clock), in order. Two lists with equal
+ * signatures render identically, so a refresh that changed nothing can skip
+ * the state swap — and the whole-homepage re-render that comes with it.
+ */
+export function boardSignature(
+  rows: Array<Pick<LiveMatch, 'id' | 'homeScore' | 'awayScore' | 'status' | 'time'>>,
+): string {
+  return rows.map((r) => `${r.id}|${r.homeScore}|${r.awayScore}|${r.status}|${r.time}`).join(',');
+}
 
 // Get cached matches if available and not expired
 function getCachedMatches(): LiveMatch[] | null {
@@ -51,10 +83,33 @@ export function useScoreSimulator() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  /** One poll at a time: a slow cycle must not stack a second request on top. */
+  const inFlightRef = useRef(false);
   const unavailableUntilRef = useRef(0);
   /** Why the stream listing was unusable last time, for the demo-data notice. */
   const streamFailureRef = useRef<string | null>(null);
+  /** The board currently holds real (non-demo) rows. */
+  const realBoardRef = useRef(false);
+  /** Signature of the rows currently on screen (see `boardSignature`). */
+  const lastSignatureRef = useRef<string | null>(null);
   const { sport: activeSport } = useSportFilter();
+
+  /**
+   * The single state-swap point for the board. A background refresh that
+   * resolves to rows that render identically to what is already on screen is
+   * dropped: no re-render of the homepage sections, no "Last refresh" bump,
+   * no localStorage write. This is what keeps the 30s poll invisible when
+   * nothing has actually changed.
+   */
+  const applyRows = useCallback((rows: LiveMatch[], source: string) => {
+    const signature = boardSignature(rows);
+    if (signature === lastSignatureRef.current) return;
+    lastSignatureRef.current = signature;
+    realBoardRef.current = source !== 'fallback-demo';
+    setMatches(rows);
+    setCacheMatches(rows);
+    setSource(source);
+  }, []);
 
   /**
    * Try the live stream listing — a different RapidAPI product with its own key
@@ -70,11 +125,11 @@ export function useScoreSimulator() {
    */
   const applyStreamFallback = useCallback(async (): Promise<boolean> => {
     try {
-      const streamMatches = streamPayloadToLiveMatches(await getLiveStreamMatches());
+      const streamMatches = streamPayloadToLiveMatches(
+        await withTimeout(getLiveStreamMatches(), FETCH_TIMEOUT_MS, 'Live stream listing'),
+      );
       if (streamMatches.length > 0) {
-        setMatches(streamMatches);
-        setCacheMatches(streamMatches);
-        setSource('live-streams');
+        applyRows(streamMatches, 'live-streams');
         setError(null);
         streamFailureRef.current = null;
         return true;
@@ -86,30 +141,69 @@ export function useScoreSimulator() {
       console.warn('Live stream fallback unavailable:', streamError);
     }
     return false;
+  }, [applyRows]);
+
+  /**
+   * Fetch-only ESPN pull. Background refreshes merge the (TTL-cached) stream
+   * listing with the result BEFORE applying, so the board updates in one
+   * atomic swap instead of ESPN rows flashing in and listing rows out.
+   */
+  const fetchEspnLiveRows = useCallback(async (leagues?: EspnMatchLeague[]): Promise<LiveMatch[] | null> => {
+    try {
+      const espn = await fetchEspnMatches({
+        ...(leagues ? { leagues } : {}),
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      });
+      return espn.matches.length > 0 ? espn.matches : null;
+    } catch (err) {
+      console.warn('ESPN matches unavailable:', err);
+      return null;
+    }
   }, []);
 
   /**
-   * Try ESPN's public scoreboards — keyless, quota-free, and covering 12
-   * soccer leagues plus the NBA, NFL and MLB. This is the primary live source:
-   * every match it returns carries its ESPN event id, so the MatchCentre can
-   * pull commentary/boxscore stats directly. Returns true when real matches
-   * were applied.
+   * Try ESPN's public scoreboards — keyless and quota-free, covering the full
+   * `ESPN_MATCH_LEAGUES` slate. This is the primary live source: every match
+   * it returns carries its ESPN event id, so the MatchCentre can pull
+   * commentary/boxscore stats directly. Resolves to the applied matches (the
+   * stream listing is unioned onto them afterwards) or null when nothing was
+   * applied.
    */
-  const applyEspnLive = useCallback(async (leagues?: EspnMatchLeague[]): Promise<boolean> => {
-    try {
-      const espn = await fetchEspnMatches(leagues ? { leagues } : undefined);
-      if (espn.matches.length > 0) {
-        setMatches(espn.matches);
-        setCacheMatches(espn.matches);
-        setSource('espn-live');
-        setError(null);
-        return true;
-      }
-    } catch (err) {
-      console.warn('ESPN matches unavailable:', err);
+  const applyEspnLive = useCallback(async (leagues?: EspnMatchLeague[]): Promise<LiveMatch[] | null> => {
+    const rows = await fetchEspnLiveRows(leagues);
+    if (rows) {
+      applyRows(rows, 'espn-live');
+      setError(null);
     }
-    return false;
-  }, []);
+    return rows;
+  }, [applyRows, fetchEspnLiveRows]);
+
+  /**
+   * Union the live stream listing onto an already-applied real list.
+   *
+   * The listing carries the lower-division leagues ESPN's public scoreboard
+   * does not (Swedish/Finnish/Norwegian regional divisions, Gulf and Baltic
+   * leagues, …), so its rows complete the board. The stream *page* itself is
+   * untouched — this only supplements the scores feeds. Quota-safe: the
+   * listing fetch is shared and TTL-cached, and a failed listing must never
+   * disturb the applied list, so the call is fire-and-forget.
+   */
+  const applyStreamListingSupplement = useCallback((base: LiveMatch[], baseSource: string) => {
+    fetchStreamListingMatches()
+      .then((listing) => {
+        const merged = mergeStreamListingMatches(base, listing);
+        if (merged.length > base.length) {
+          // The merged rows are the same source wearing more leagues — keep
+          // the base's badge (a listing supplement to 'api-live' is still
+          // 'api-live').
+          applyRows(merged, baseSource);
+        }
+      })
+      .catch(() => {
+        // fetchStreamListingMatches never throws; belt and braces for a
+        // merge error — the applied list stays as-is either way.
+      });
+  }, [applyRows]);
 
   /**
    * Seeded demo data — the last resort. Carries the reason it was reached, so
@@ -117,6 +211,10 @@ export function useScoreSimulator() {
    * user to guess.
    */
   const applyDemoMatches = useCallback((reason?: string | null) => {
+    realBoardRef.current = false;
+    // Seeded demo rows never go to localStorage; the signature keeps repeated
+    // demo applies (e.g. every backoff cycle) from re-rendering the page.
+    lastSignatureRef.current = boardSignature(fallbackMatches);
     setMatches(fallbackMatches);
     setSource('fallback-demo');
 
@@ -131,7 +229,7 @@ export function useScoreSimulator() {
     setError(parts.length > 0 ? `No live source available — ${parts.join('; ')}` : null);
   }, []);
 
-  const fetchLiveScores = useCallback(async () => {
+  const runFetchLiveScores = useCallback(async (background: boolean) => {
     // Sport-specific feeds. Currently wired for NBA (2026 season pinned
     // server-side). Other non-football sports fall through to demo data until
     // their own endpoints are wired up.
@@ -140,7 +238,9 @@ export function useScoreSimulator() {
 
     if (isBasketball) {
       try {
-        setLoading(true);
+        // A board that already has rows must not blink to skeletons on every
+        // poll — only the very first load does.
+        if (!realBoardRef.current) setLoading(true);
         // ESPN's NBA scoreboard first (one request, no quota); the pinned
         // Highlightly season feed below is the backup.
         const hoopsLeagues = ESPN_MATCH_LEAGUES.filter((l) => l.sport === 'basketball');
@@ -148,22 +248,26 @@ export function useScoreSimulator() {
           setLoading(false);
           return;
         }
-        const res = await fetchSportMatches({ sport: 'nba', limit: 100 });
+        const res = await withTimeout(fetchSportMatches({ sport: 'nba', limit: 100 }), FETCH_TIMEOUT_MS, 'NBA highlights feed');
         if (res.success && res.matches.length > 0) {
-          setMatches(res.matches);
-          setCacheMatches(res.matches);
-          setSource('sport-highlights-nba');
+          applyRows(res.matches, 'sport-highlights-nba');
           setError(null);
           setLoading(false);
           return;
         }
         // No real matches yet — show basketball fallback (from seeded data)
-        const basketballDemo = fallbackMatches.filter((m) => m.sport === 'basketball');
-        setMatches(basketballDemo.length > 0 ? basketballDemo : fallbackMatches);
+        const demoRows = fallbackMatches.filter((m) => m.sport === 'basketball');
+        const demo = demoRows.length > 0 ? demoRows : fallbackMatches;
+        realBoardRef.current = false;
+        lastSignatureRef.current = boardSignature(demo);
+        setMatches(demo);
         setSource('fallback-demo');
         setError(res.error ? `NBA feed unavailable — ${res.error}` : null);
       } catch (e) {
-        setMatches(fallbackMatches.filter((m) => m.sport === 'basketball'));
+        const demo = fallbackMatches.filter((m) => m.sport === 'basketball');
+        realBoardRef.current = false;
+        lastSignatureRef.current = boardSignature(demo);
+        setMatches(demo);
         setSource('fallback-demo');
         setError(e instanceof Error ? e.message : 'NBA feed unavailable');
       } finally {
@@ -177,11 +281,13 @@ export function useScoreSimulator() {
       // for live fetching, so the stream listing is deliberately NOT consulted
       // here — that would spend the stream provider's quota against the
       // operator's wishes. Demo data is still reached silently in that case, so
-      // it is labelled as configured-off rather than as an outage.
+      // it is labelled as configured-off rather than as an outage. Polls just
+      // keep the current board — re-running it would only flash the cache or
+      // demo over whatever is already showing.
+      if (background) return;
       const cached = getCachedMatches();
       if (cached && cached.length > 0) {
-        setMatches(cached);
-        setSource('cache');
+        applyRows(cached, 'cache');
         setLoading(false);
         return;
       }
@@ -191,18 +297,33 @@ export function useScoreSimulator() {
     }
 
     if (Date.now() < unavailableUntilRef.current) {
-      const cached = getCachedMatches();
-      if (cached && cached.length > 0) {
-        setMatches(cached);
-        setSource('cache');
+      // The backoff only gates the quota-limited primary — ESPN is free, so
+      // it is still worth one attempt (its own TTL cache absorbs the polls).
+      const backoffRows = await fetchEspnLiveRows();
+      if (backoffRows) {
+        const rows = background
+          ? mergeStreamListingMatches(backoffRows, await fetchStreamListingMatches())
+          : backoffRows;
+        applyRows(rows, 'espn-live');
+        setError(null);
+        setLoading(false);
+        if (!background) applyStreamListingSupplement(backoffRows, 'espn-live');
+        return;
+      }
+      // A failed background refresh must not disturb a board that already
+      // holds real rows.
+      if (background && realBoardRef.current) {
+        setError('Live refresh is backing off — showing the last loaded feed.');
         setLoading(false);
         return;
       }
-      // The backoff only gates the quota-limited primary — ESPN is free, so
-      // it is still worth one attempt (its own TTL cache absorbs the polls).
-      if (await applyEspnLive()) {
-        setLoading(false);
-        return;
+      if (!background) {
+        const cached = getCachedMatches();
+        if (cached && cached.length > 0) {
+          applyRows(cached, 'cache');
+          setLoading(false);
+          return;
+        }
       }
       // The primary is in its backoff window and there is nothing cached to
       // serve, so this is a demo-data moment: ask the stream listing first.
@@ -216,20 +337,34 @@ export function useScoreSimulator() {
     }
 
     try {
-      // Serve cached data immediately, then refresh in the background
-      const cachedMatches = getCachedMatches();
-      if (cachedMatches && cachedMatches.length > 0) {
-        setMatches(cachedMatches);
-        setSource('cache');
-        setLoading(false);
-        setError(null);
+      // Serve cached data immediately, then refresh — first load only. On a
+      // background poll the board already has rows; flashing them out for
+      // the localStorage copy (and back) is the 30s jank that used to
+      // shake the homepage.
+      if (!background) {
+        const cachedMatches = getCachedMatches();
+        if (cachedMatches && cachedMatches.length > 0) {
+          applyRows(cachedMatches, 'cache');
+          setLoading(false);
+          setError(null);
+        }
       }
 
       // ESPN first: keyless and quota-free, all sports — including tennis,
       // whose boards the feed flattens out of tournament-shaped events.
       // The edge feed below is the backup.
-      if (await applyEspnLive()) {
+      const espnRows = await fetchEspnLiveRows();
+      if (espnRows) {
+        // First load: paint the ESPN board immediately and let the listing
+        // rows join in as they arrive. Polls merge the (TTL-cached) listing
+        // first so the board updates in one atomic swap — no row churn.
+        const rows = background
+          ? mergeStreamListingMatches(espnRows, await fetchStreamListingMatches())
+          : espnRows;
+        applyRows(rows, 'espn-live');
+        setError(null);
         setLoading(false);
+        if (!background) applyStreamListingSupplement(espnRows, 'espn-live');
         return;
       }
 
@@ -249,6 +384,8 @@ export function useScoreSimulator() {
           },
           mode: 'cors',
           credentials: 'omit',
+          // A blackholed edge function must not freeze the refresh cycle.
+          signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
         }
       ).catch(() => null);
 
@@ -290,10 +427,12 @@ export function useScoreSimulator() {
           .filter((m): m is LiveMatch => m !== null);
 
         if (mappedMatches.length > 0) {
-          setMatches(mappedMatches);
-          setCacheMatches(mappedMatches);
-          setSource('api-live');
+          const rows = background
+            ? mergeStreamListingMatches(mappedMatches, await fetchStreamListingMatches())
+            : mappedMatches;
+          applyRows(rows, 'api-live');
           setError(null);
+          if (!background) applyStreamListingSupplement(mappedMatches, 'api-live');
         } else if (!(await applyStreamFallback())) {
           // Rows came back but none mapped to a usable match.
           applyDemoMatches('the live score feed returned no usable matches');
@@ -307,6 +446,17 @@ export function useScoreSimulator() {
     } catch (err: any) {
       unavailableUntilRef.current = Date.now() + POLL_INTERVAL;
 
+      // A failed background refresh keeps the last good board untouched: no
+      // narrowing to the stream listing, no cache swap, no demo. The rows
+      // already on screen are real and fresher than anything the fallback
+      // chain below could serve right now.
+      if (background && realBoardRef.current) {
+        setError(
+          `Live refresh failed (${err?.message || 'network error'}) — showing the last loaded feed.`,
+        );
+        return;
+      }
+
       // Real source before fabricated data. Attempted on *any* primary failure,
       // not only a quota one — an unreachable host or a misconfigured key is
       // exactly when a second real source matters.
@@ -315,16 +465,14 @@ export function useScoreSimulator() {
       // Quota exceeded → try the AllSports fallback via the edge proxy (no client key)
       if (err?.quotaExceeded) {
         try {
-          const backupResponse = await getAllSportsLiveMatches();
+          const backupResponse = await withTimeout(getAllSportsLiveMatches(), FETCH_TIMEOUT_MS, 'AllSportsAPI backup');
           if (backupResponse.data && backupResponse.data.length > 0) {
             const backupMatches = backupResponse.data
               .map((raw) => normalizeMatch(raw as ApiMatch))
               .filter((match): match is LiveMatch => match !== null);
 
             if (backupMatches.length > 0) {
-              setMatches(backupMatches);
-              setCacheMatches(backupMatches);
-              setSource('allsports-api');
+              applyRows(backupMatches, 'allsports-api');
               setError('Primary live API quota exceeded; using AllSportsAPI.');
               return;
             }
@@ -342,8 +490,7 @@ export function useScoreSimulator() {
       // Fall back to cache, then demo data
       const cachedMatches = getCachedMatches();
       if (cachedMatches && cachedMatches.length > 0) {
-        setMatches(cachedMatches);
-        setSource('cache');
+        applyRows(cachedMatches, 'cache');
         setError('Using cached data (API unavailable)');
       } else {
         // A network-shaped failure used to null the error out, which hid the
@@ -356,14 +503,34 @@ export function useScoreSimulator() {
     } finally {
       setLoading(false);
     }
-  }, [activeSport, applyEspnLive]);
+  }, [
+    activeSport,
+    applyEspnLive,
+    applyDemoMatches,
+    applyRows,
+    applyStreamFallback,
+    applyStreamListingSupplement,
+    fetchEspnLiveRows,
+  ]);
+
+  const fetchLiveScores = useCallback(async (background: boolean) => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
+    try {
+      await runFetchLiveScores(background);
+    } finally {
+      inFlightRef.current = false;
+    }
+  }, [runFetchLiveScores]);
 
   useEffect(() => {
-    // Initial fetch
-    fetchLiveScores();
+    // Initial fetch, then a 30s background refresh. Background runs never
+    // flash the board (cache swaps are first-load only, unchanged data is
+    // dropped by `applyRows`, and a failed poll keeps the last good feed).
+    fetchLiveScores(false);
 
     // Set up polling
-    intervalRef.current = setInterval(fetchLiveScores, POLL_INTERVAL);
+    intervalRef.current = setInterval(() => fetchLiveScores(true), POLL_INTERVAL);
 
     return () => {
       if (intervalRef.current) {

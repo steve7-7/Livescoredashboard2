@@ -62,7 +62,7 @@ const TopScorers: React.FC = () => {
         </div>
 
         <div className="bg-surface border border-white/5 rounded-xl overflow-hidden">
-          <div className="px-6 py-4 bg-white/5 border-b border-white/5 flex flex-wrap items-center justify-between gap-2">
+          <div className="px-4 py-4 sm:px-6 bg-white/5 border-b border-white/5 flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-white font-bold text-lg">{league.label}</h3>
             <span className="text-xs text-white">
               {loading ? (
@@ -78,35 +78,35 @@ const TopScorers: React.FC = () => {
           </div>
 
           {loading ? (
-            <div className="space-y-2 px-6 py-4" aria-hidden="true">
+            <div className="space-y-2 px-4 py-4 sm:px-6" aria-hidden="true">
               {Array.from({ length: 6 }).map((_, i) => (
                 <div key={i} className="h-12 animate-pulse rounded bg-white/5" />
               ))}
             </div>
           ) : live ? (
             <div className="overflow-x-auto">
-              <table className="w-full">
+              <table className="w-full min-w-[430px] sm:min-w-0">
                 <thead>
                   <tr className="border-b border-white/5 bg-white/5">
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-white uppercase tracking-wider">Rank</th>
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-white uppercase tracking-wider">Player</th>
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-white uppercase tracking-wider">Team</th>
-                    <th className="px-6 py-4 text-center text-xs font-semibold text-white uppercase tracking-wider">Apps</th>
-                    <th className="px-6 py-4 text-center text-xs font-semibold text-white uppercase tracking-wider">Assists</th>
-                    <th className="px-6 py-4 text-center text-xs font-semibold text-white uppercase tracking-wider">Goals</th>
+                    <th className="px-3 py-2.5 text-left text-xs font-semibold text-white uppercase tracking-wider sm:px-6 sm:py-4">Rank</th>
+                    <th className="px-3 py-2.5 text-left text-xs font-semibold text-white uppercase tracking-wider sm:px-6 sm:py-4">Player</th>
+                    <th className="px-3 py-2.5 text-left text-xs font-semibold text-white uppercase tracking-wider sm:px-6 sm:py-4">Team</th>
+                    <th className="px-3 py-2.5 text-center text-xs font-semibold text-white uppercase tracking-wider sm:px-6 sm:py-4">Apps</th>
+                    <th className="hidden px-3 py-2.5 text-center text-xs font-semibold text-white uppercase tracking-wider sm:table-cell sm:px-6 sm:py-4">Assists</th>
+                    <th className="px-3 py-2.5 text-center text-xs font-semibold text-white uppercase tracking-wider sm:px-6 sm:py-4">Goals</th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows!.map((row) => (
                     <tr key={row.athleteId} className="border-b border-white/5 hover:bg-white/5 transition-all">
-                      <td className="px-6 py-4">
+                      <td className="px-3 py-2.5 sm:px-6 sm:py-4">
                         <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-accent/20 text-accent font-bold text-sm">
                           {row.rank}
                         </span>
                       </td>
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-3">
-                          <span className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-accent/20 text-sm font-bold text-accent">
+                      <td className="px-3 py-2.5 sm:px-6 sm:py-4">
+                        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+                          <span className="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-accent/20 text-xs font-bold text-accent sm:h-10 sm:w-10 sm:text-sm">
                             {initials(row.name)}
                             <img decoding="async"
                               src={row.headshot}
@@ -118,11 +118,11 @@ const TopScorers: React.FC = () => {
                               }}
                             />
                           </span>
-                          <p className="text-white font-semibold">{row.name}</p>
+                          <p className="min-w-0 max-w-[9rem] truncate text-white font-semibold sm:max-w-none">{row.name}</p>
                         </div>
                       </td>
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-2">
+                      <td className="px-3 py-2.5 sm:px-6 sm:py-4">
+                        <div className="flex min-w-0 items-center gap-2">
                           {row.teamLogo ? (
                             <img decoding="async"
                               src={row.teamLogo}
@@ -134,12 +134,12 @@ const TopScorers: React.FC = () => {
                               }}
                             />
                           ) : null}
-                          <p className="text-white text-sm">{row.team}</p>
+                          <p className="min-w-0 max-w-[6.5rem] truncate text-white text-sm sm:max-w-none">{row.team}</p>
                         </div>
                       </td>
-                      <td className="px-6 py-4 text-center text-white text-sm">{row.matches ?? '–'}</td>
-                      <td className="px-6 py-4 text-center text-white text-sm">{row.assists ?? '–'}</td>
-                      <td className="px-6 py-4 text-center">
+                      <td className="px-3 py-2.5 text-center text-white text-sm sm:px-6 sm:py-4">{row.matches ?? '–'}</td>
+                      <td className="hidden px-3 py-2.5 text-center text-white text-sm sm:table-cell sm:px-6 sm:py-4">{row.assists ?? '–'}</td>
+                      <td className="px-3 py-2.5 text-center sm:px-6 sm:py-4">
                         <span className="inline-flex items-center justify-center px-3 py-1 bg-green-500/20 text-green-400 font-bold rounded-lg text-sm">
                           {row.goals}
                         </span>
@@ -151,34 +151,34 @@ const TopScorers: React.FC = () => {
             </div>
           ) : usingFallback ? (
             <div className="overflow-x-auto">
-              <table className="w-full">
+              <table className="w-full min-w-[380px] sm:min-w-0">
                 <thead>
                   <tr className="border-b border-white/5 bg-white/5">
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-white uppercase tracking-wider">Rank</th>
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-white uppercase tracking-wider">Player</th>
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-white uppercase tracking-wider">Team</th>
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-white uppercase tracking-wider">League</th>
-                    <th className="px-6 py-4 text-center text-xs font-semibold text-white uppercase tracking-wider">Goals</th>
+                    <th className="px-3 py-2.5 text-left text-xs font-semibold text-white uppercase tracking-wider sm:px-6 sm:py-4">Rank</th>
+                    <th className="px-3 py-2.5 text-left text-xs font-semibold text-white uppercase tracking-wider sm:px-6 sm:py-4">Player</th>
+                    <th className="px-3 py-2.5 text-left text-xs font-semibold text-white uppercase tracking-wider sm:px-6 sm:py-4">Team</th>
+                    <th className="hidden px-3 py-2.5 text-left text-xs font-semibold text-white uppercase tracking-wider sm:table-cell sm:px-6 sm:py-4">League</th>
+                    <th className="px-3 py-2.5 text-center text-xs font-semibold text-white uppercase tracking-wider sm:px-6 sm:py-4">Goals</th>
                   </tr>
                 </thead>
                 <tbody>
                   {topScorers.map((scorer, i) => (
                     <tr key={scorer.id} className="border-b border-white/5 hover:bg-white/5 transition-all">
-                      <td className="px-6 py-4">
+                      <td className="px-3 py-2.5 sm:px-6 sm:py-4">
                         <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-accent/20 text-accent font-bold text-sm">
                           {i + 1}
                         </span>
                       </td>
-                      <td className="px-6 py-4">
-                        <p className="text-white font-semibold">{scorer.name}</p>
+                      <td className="px-3 py-2.5 sm:px-6 sm:py-4">
+                        <p className="min-w-0 max-w-[9rem] truncate text-white font-semibold sm:max-w-none">{scorer.name}</p>
                       </td>
-                      <td className="px-6 py-4">
-                        <p className="text-white text-sm">{scorer.team}</p>
+                      <td className="px-3 py-2.5 sm:px-6 sm:py-4">
+                        <p className="min-w-0 max-w-[6.5rem] truncate text-white text-sm sm:max-w-none">{scorer.team}</p>
                       </td>
-                      <td className="px-6 py-4">
+                      <td className="hidden px-3 py-2.5 sm:table-cell sm:px-6 sm:py-4">
                         <p className="text-white text-sm">{scorer.league}</p>
                       </td>
-                      <td className="px-6 py-4 text-center">
+                      <td className="px-3 py-2.5 text-center sm:px-6 sm:py-4">
                         <span className="inline-flex items-center justify-center px-3 py-1 bg-green-500/20 text-green-400 font-bold rounded-lg text-sm">
                           {scorer.goals}
                         </span>

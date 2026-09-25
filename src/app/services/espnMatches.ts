@@ -136,6 +136,11 @@ export const ESPN_MATCH_LEAGUES: EspnMatchLeague[] = [
   { slug: 'soccer/sgp.1', sport: 'soccer', label: 'Singapore Premier League' },
   { slug: 'soccer/usa.nwsl', sport: 'soccer', label: 'NWSL' },
   { slug: 'soccer/mex.2', sport: 'soccer', label: 'Liga de Expansión MX' },
+  // Verified live 2026-09-25 while auditing the coverage list: ESPN carries
+  // the Finnish 1. Division (Ykkösliiga) but none of its neighbours
+  // (fin.3–fin.7, swe.3+, nor.4, ger.3/ger.4, pol.4+ all 400 on the
+  // scoreboard endpoint), so this is the only one of that batch that exists.
+  { slug: 'soccer/fin.2', sport: 'soccer', label: 'Finnish 1. Division (Ykkösliiga)' },
 
   // ── Continental club tournaments (UEFA cups + CONMEBOL cups already sit at
   //    the top of this list) ────────────────────────────────────────────────
