@@ -86,6 +86,21 @@ describe('home matchday panels', () => {
     expect(predictLinks[1].getAttribute('href')).toBe(`/predictions?date=${toIsoDate(new Date(Date.now() + 2 * 86_400_000).toISOString())}&match=12`);
   });
 
+  it('keeps fixture rows compact and labels an unknown kickoff clearly on mobile', () => {
+    const homeTeam = 'Club Atlético Independiente del Valle';
+    const awayTeam = 'Sporting Clube de Portugal';
+    const { container } = mount([
+      { ...fixture, homeTeam, awayTeam, time: '' },
+    ], 'espn-live');
+
+    const teamLine = container.querySelector(`[title="${homeTeam} vs ${awayTeam}"]`);
+    expect(teamLine).not.toBeNull();
+    expect(teamLine?.className).toContain('truncate');
+    const unknownKickoff = container.querySelector('time[aria-label="Kickoff time to be confirmed"]');
+    expect(unknownKickoff?.textContent).toBe('Time TBC');
+    expect(screen.getByRole('link', { name: `Predict on ${homeTeam} vs ${awayTeam}` })).toBeTruthy();
+  });
+
   it('falls back to the predictions page when there is nothing to predict', () => {
     mount([], 'espn-live');
     expect(screen.getByText(/No upcoming fixtures to predict/)).toBeTruthy();

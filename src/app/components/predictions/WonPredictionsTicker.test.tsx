@@ -104,12 +104,28 @@ describe('prediction pulse ticker (wins, then today’s picks)', () => {
     expect(within(group).getByText('Won +0.85 @ 1.85')).toBeTruthy();
     // Each win card opens the full graded record on the predictions page.
     const wonLink = screen.getByRole('link', { name: /Won prediction: Arsenal/ });
-    expect(wonLink).toBeTruthy();
+    expect(wonLink.className).toContain('w-[calc(100vw-2rem)]');
+    expect(wonLink.className).toContain('max-w-80');
     expect(wonLink.getAttribute('href')).toBe('/predictions#prediction-history');
     // The loss is graded out of the strip entirely.
     expect(within(group).queryByText('Milan')).toBeNull();
     expect(within(group).queryByText(/Lost/)).toBeNull();
     expect(screen.queryAllByRole('region', { name: 'Prediction pulse ticker' })).toHaveLength(1);
+  });
+
+  it('shows up to twenty real wins before today’s picks', async () => {
+    const wins = Array.from({ length: 25 }, (_, index) => settledRow({
+      id: index + 1,
+      home_team: `Home Team ${index + 1}`,
+      away_team: `Away Team ${index + 1}`,
+    }));
+    historyApi.mockResolvedValue({ data: wins, error: null, rawResponse: null });
+    picksApi.mockResolvedValue({ data: [], error: null, rawResponse: null });
+    mount();
+
+    const group = await screen.findByTestId('won-ticker-group');
+    expect(screen.getByText('20 won')).toBeTruthy();
+    expect(within(group).getAllByRole('link', { name: /Won prediction:/ })).toHaveLength(20);
   });
 
   it('shows today’s pending picks after the wins in the same scroll pass', async () => {
@@ -139,6 +155,7 @@ describe('prediction pulse ticker (wins, then today’s picks)', () => {
     expect(within(group).queryByText('Roma')).toBeNull();
     // Today’s cards deep-link to that exact pick on the predictions page.
     const madrid = screen.getByRole('link', { name: /Upcoming prediction: Real Madrid/ });
+    expect(madrid.className).toContain('w-[calc(100vw-2rem)]');
     expect(madrid.getAttribute('href')).toBe('/predictions?date=2026-09-25&match=api-100');
     expect(screen.getByRole('link', { name: /Upcoming prediction: PSV/ }).getAttribute('href')).toContain('match=api-101');
 

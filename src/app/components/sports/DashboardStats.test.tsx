@@ -49,8 +49,12 @@ describe('StatsBar', () => {
     expect(screen.queryByText(/fans online|updates\/min|trending/i)).toBeNull();
   });
 
-  it('degrades to honest placeholders when the slate is empty', () => {
-    render(<StatsBar matches={[]} />);
+  it('degrades to honest placeholders when the slate is empty and keeps stat tiles compact on phones', () => {
+    const { container } = render(<StatsBar matches={[]} />);
+    const grid = container.querySelector('.grid.grid-cols-2');
+    expect(grid).not.toBeNull();
+    expect(grid?.className).toContain('sm:grid-cols-4');
+    expect(grid?.className).toContain('gap-2.5');
     expect(screen.getByText('In play now').parentElement?.textContent).toContain('—');
     expect(screen.getByText('Last refresh').parentElement?.textContent).toContain('30s cycle');
   });

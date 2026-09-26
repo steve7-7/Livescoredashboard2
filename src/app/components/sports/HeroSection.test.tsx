@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import type { LiveMatch } from '@/app/data/sportsData';
 
@@ -15,7 +15,7 @@ vi.mock('@/app/services/betigoloApi', () => ({
   getBetigoloHistory: () => getBetigoloHistory(),
 }));
 
-import HeroSection from './HeroSection';
+import HeroSection, { LiveMatchTicker } from './HeroSection';
 import { LiveTickerStrip } from '../LiveTickerStrip';
 
 /**
@@ -31,7 +31,7 @@ import { LiveTickerStrip } from '../LiveTickerStrip';
  * on measured overlap.
  */
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 const renderHero = (featuredMatches: LiveMatch[] = [], source = 'loading') => render(
   <MemoryRouter>
@@ -124,6 +124,49 @@ describe('hero fallback and navigation', () => {
     expect(screen.getByText(fixture.homeAbbr)).toBeTruthy();
     expect(screen.getByText('Demo scores')).toBeTruthy();
     expect(container.querySelector('img[src="x"]')).toBeNull();
+  });
+});
+
+describe('responsive live match ticker', () => {
+  it('uses a phone-safe card width and scrolls to the active card instead of a fixed desktop offset', async () => {
+    vi.useFakeTimers();
+    const mobileMatch: LiveMatch = {
+      id: 404,
+      sport: 'soccer',
+      league: 'Premier League',
+      homeTeam: 'Home FC',
+      awayTeam: 'Away FC',
+      homeAbbr: 'HOM',
+      awayAbbr: 'AWY',
+      homeLogo: '',
+      awayLogo: '',
+      homeColor: '#123456',
+      awayColor: '#654321',
+      homeScore: 2,
+      awayScore: 1,
+      status: 'live',
+      time: "44'",
+    };
+    const matches = [mobileMatch, { ...mobileMatch, id: 405, homeTeam: 'Manchester City', awayTeam: 'Tottenham' }];
+    const { container } = render(
+      <LiveMatchTicker matches={matches} onMatchClick={vi.fn()} />,
+    );
+    const viewport = container.querySelector('[data-testid="live-match-ticker-viewport"]') as HTMLDivElement;
+    const cards = viewport.querySelectorAll('button');
+    expect(viewport.className).toContain('snap-x');
+    expect(cards[0].className).toContain('w-56');
+    expect(cards[0].className).toContain('max-w-full');
+
+    const scrollTo = vi.fn();
+    Object.defineProperty(viewport, 'scrollTo', { configurable: true, value: scrollTo });
+    vi.spyOn(viewport, 'getBoundingClientRect').mockReturnValue({ left: 20 } as DOMRect);
+    vi.spyOn(cards[1], 'getBoundingClientRect').mockReturnValue({ left: 254 } as DOMRect);
+    viewport.scrollLeft = 15;
+
+    await act(async () => { vi.advanceTimersByTime(3000); });
+
+    expect(scrollTo).toHaveBeenCalledWith({ left: 249, behavior: 'smooth' });
+    vi.useRealTimers();
   });
 });
 

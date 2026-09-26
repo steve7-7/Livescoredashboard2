@@ -56,7 +56,7 @@ describe('DashboardHighlights', () => {
     expect(listMock).toHaveBeenCalledWith(expect.any(AbortSignal));
   });
 
-  it('shows a featured video and a 2-mobile/4-desktop grid of four smaller clips', async () => {
+  it('shows a featured video and lets smaller clips use full width on narrow phones', async () => {
     showClips(Array.from({ length: 7 }, (_, i) => clip(i)));
     renderSection();
     await waitFor(() => expect(screen.getByTestId('highlight-card-v0')).toBeTruthy());
@@ -67,7 +67,8 @@ describe('DashboardHighlights', () => {
     expect(screen.getAllByTestId(/highlight-card-/)).toHaveLength(5);
     const grid = screen.getByLabelText('More highlight clips');
     expect(grid.children).toHaveLength(4);
-    expect(grid.className).toContain('grid-cols-2');
+    expect(grid.className).toContain('grid-cols-1');
+    expect(grid.className).toContain('min-[400px]:grid-cols-2');
     expect(grid.className).toContain('lg:grid-cols-4');
     expect(screen.getByTestId('highlight-card-v1').textContent).toContain('Chelsea vs Arsenal');
     expect(fallbackMock).not.toHaveBeenCalled();

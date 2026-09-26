@@ -32,7 +32,7 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
     switch (match.status) {
       case 'live':
         return (
-          <span className="flex items-center gap-1.5 px-2 py-0.5 bg-red-500/20 rounded-full">
+          <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-red-500/20 px-2 py-0.5">
             <span className="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse" />
             <span className="text-red-300 text-[10px] font-bold uppercase">
               Live{match.minute ? ` · ${match.minute}` : ''}
@@ -41,19 +41,19 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
         );
       case 'halftime':
         return (
-          <span className="px-2 py-0.5 bg-yellow-500/20 rounded-full text-yellow-300 text-[10px] font-bold uppercase">
+          <span className="shrink-0 whitespace-nowrap rounded-full bg-yellow-500/20 px-2 py-0.5 text-[10px] font-bold uppercase text-yellow-300">
             Half Time
           </span>
         );
       case 'final':
         return (
-          <span className="px-2 py-0.5 bg-gray-400/15 rounded-full text-white text-[10px] font-bold uppercase">
+          <span className="shrink-0 whitespace-nowrap rounded-full bg-gray-400/15 px-2 py-0.5 text-[10px] font-bold uppercase text-white">
             Final
           </span>
         );
       case 'scheduled':
         return (
-          <span className="px-2 py-0.5 bg-accent/15 rounded-full text-accent text-[10px] font-bold uppercase">
+          <span className="shrink-0 whitespace-nowrap rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-bold uppercase text-accent">
             Upcoming
           </span>
         );
@@ -66,13 +66,13 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
       onClick={() => onClick(match)}
     >
       {/* Top row */}
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
+      <div className="mb-4 flex min-w-0 items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden sm:gap-2">
           {match.leagueLogo && (
             <img loading="lazy" decoding="async"
               src={match.leagueLogo}
               alt={match.league}
-              className="w-4 h-4 object-contain"
+              className="h-4 w-4 shrink-0 object-contain"
               onError={(e) => {
                 e.currentTarget.style.display = 'none';
               }}
@@ -82,17 +82,17 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
             <img loading="lazy" decoding="async"
               src={match.countryLogo}
               alt="Country"
-              className="w-4 h-4 object-contain"
+              className="h-4 w-4 shrink-0 object-contain"
               onError={(e) => {
                 e.currentTarget.style.display = 'none';
               }}
             />
           )}
-          <span className="text-[10px] font-bold text-white uppercase tracking-wider">{match.league}</span>
-          <span className="text-white" aria-hidden="true">|</span>
-          <span className="text-[10px] text-white capitalize">{match.sport}</span>
+          <span title={match.league} className="min-w-0 truncate text-[10px] font-bold uppercase tracking-wider text-white">{match.league}</span>
+          <span className="shrink-0 text-white" aria-hidden="true">|</span>
+          <span title={match.sport} className="shrink-0 truncate text-[10px] capitalize text-white">{match.sport}</span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           {statusBadge()}
           <button
             onClick={(e) => {
@@ -153,11 +153,11 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
           try to auto-open the same match; Details opens the match centre. */}
       <div className="mt-4 border-t border-white/5 pt-3">
         <div className="flex items-center justify-between gap-2">
-          <span className="truncate text-xs text-white">
+          <span className="min-w-0 flex-1 truncate text-xs text-white">
             {formatKickoffLabel(match.kickoffAt) ?? 'Kickoff TBD'}
           </span>
-          <span className="flex flex-shrink-0 items-center gap-2">
-            <span className="text-accent text-xs font-mono font-semibold">{match.time}</span>
+          <span className="flex shrink-0 items-center gap-2">
+            <span className="text-xs font-mono font-semibold text-accent">{match.time}</span>
           </span>
         </div>
         <div className="mt-2 flex items-center justify-end gap-2">

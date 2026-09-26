@@ -12,10 +12,10 @@ interface StatProps {
  */
 export function Stat({ label, value, icon, accent }: StatProps) {
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-border bg-surface px-4 py-3">
+    <div className="flex min-w-0 items-center gap-2.5 rounded-lg border border-border bg-surface px-3 py-3 sm:gap-3 sm:px-4">
       {icon && (
         <span
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg sm:h-9 sm:w-9 ${
             accent ? 'bg-accent/10 text-accent' : 'bg-surface-raised text-text-secondary'
           }`}
         >
@@ -23,8 +23,8 @@ export function Stat({ label, value, icon, accent }: StatProps) {
         </span>
       )}
       <div className="min-w-0">
-        <p className="truncate text-[11px] font-semibold uppercase tracking-widest text-text-tertiary">{label}</p>
-        <p className={`truncate text-sm font-bold tabular-nums ${accent ? 'text-accent' : 'text-foreground'}`}>
+        <p className="truncate text-[10px] font-semibold uppercase tracking-widest text-text-tertiary sm:text-[11px]">{label}</p>
+        <p className={`truncate text-[13px] font-bold tabular-nums sm:text-sm ${accent ? 'text-accent' : 'text-foreground'}`}>
           {value}
         </p>
       </div>

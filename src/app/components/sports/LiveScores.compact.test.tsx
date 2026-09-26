@@ -1,9 +1,11 @@
 import React from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import LiveScores from './LiveScores';
 import { LiveMatch } from '@/app/data/sportsData';
+import { WORLD_COUNTRIES } from '@/app/data/worldCountries';
+import { formatKickoffTime, formatMatchDay } from '@/app/services/matchTime';
 
 // The board's favoriting flows through the favorites context; stand in with
 // an empty list plus a spy so star clicks are observable without a provider.
@@ -50,9 +52,30 @@ function renderBoard() {
   return { onMatchClick, ...utils };
 }
 
+function makeHomepageMatch(overrides: Partial<LiveMatch>): LiveMatch {
+  return {
+    ...makeMatches(1)[0],
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  HTMLElement.prototype.scrollIntoView = vi.fn();
+  if (typeof globalThis.ResizeObserver === 'undefined') {
+    class ResizeObserverMock implements ResizeObserver {
+      constructor(_callback: ResizeObserverCallback) {}
+      observe(_target: Element): void {}
+      unobserve(_target: Element): void {}
+      disconnect(): void {}
+    }
+    globalThis.ResizeObserver = ResizeObserverMock;
+  }
+});
+
 afterEach(() => {
   cleanup();
   favState.replaceFavorites.mockClear();
+  localStorage.clear();
 });
 
 describe('LiveScores — compact mobile board', () => {
@@ -137,4 +160,144 @@ describe('LiveScores — compact mobile board', () => {
     expect(imgs[0].getAttribute('src')).toBe('https://example.com/home-crest.png');
     expect(firstRow.textContent).toContain('A1'); // abbreviation chip fallback
   });
+
+  it('renders the homepage as Live, Upcoming, Finished lists with countries A–Z in each group', () => {
+    const matches = [
+      makeHomepageMatch({ id: 601, status: 'final', league: 'Bundesliga', homeTeam: 'Finished Germany' }),
+      makeHomepageMatch({
+        id: 602,
+        status: 'scheduled',
+        league: 'La Liga',
+        homeTeam: 'Upcoming Spain',
+        kickoffAt: '2026-09-27T16:30:00Z',
+      }),
+      makeHomepageMatch({ id: 603, status: 'live', league: 'Bundesliga', homeTeam: 'Live Germany' }),
+      makeHomepageMatch({ id: 607, status: 'live', league: 'Unlisted Cup', country: 'Albania', homeTeam: 'Live Albania' }),
+      makeHomepageMatch({ id: 604, status: 'halftime', league: 'Premier League', homeTeam: 'Live England' }),
+      makeHomepageMatch({ id: 605, status: 'scheduled', league: 'Premier League', homeTeam: 'Upcoming England' }),
+      makeHomepageMatch({ id: 606, status: 'final', league: 'Ligue 1', homeTeam: 'Finished France' }),
+    ];
+
+    render(
+      <MemoryRouter>
+        <LiveScores
+          matches={matches}
+          activeSport="all"
+          searchQuery=""
+          onMatchClick={vi.fn()}
+          presentation="homepage"
+        />
+      </MemoryRouter>
+    );
+
+    const list = screen.getByTestId('board-home-country-list');
+    expect(screen.queryByTestId('board-cards')).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Filter by country' })).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Filter by league' })).toBeTruthy();
+    expect(
+      Array.from(list.querySelectorAll('[data-testid^="home-section-"]')).map((section) => section.getAttribute('data-testid'))
+    ).toEqual(['home-section-live', 'home-section-upcoming', 'home-section-finished']);
+    expect(
+      Array.from(list.querySelectorAll('[data-testid="home-country-group"]')).map((group) => group.getAttribute('data-country'))
+    ).toEqual(['Albania', 'England', 'Germany', 'England', 'Spain', 'France', 'Germany']);
+    expect(
+      Array.from(list.querySelectorAll('[data-testid^="home-match-row-"]')).map((row) => row.textContent?.match(/(?:Live|Upcoming|Finished) (?:Albania|England|Germany|Spain|France)/)?.[0])
+    ).toEqual([
+      'Live Albania',
+      'Live England',
+      'Live Germany',
+      'Upcoming England',
+      'Upcoming Spain',
+      'Finished France',
+      'Finished Germany',
+    ]);
+
+    const upcomingSpainRow = screen.getByTestId('home-match-row-602');
+    expect(upcomingSpainRow.textContent).toContain('Upcoming');
+    expect(upcomingSpainRow.textContent).toContain(formatKickoffTime('2026-09-27T16:30:00Z'));
+    expect(upcomingSpainRow.textContent).toContain(formatMatchDay('2026-09-27T16:30:00Z'));
+    expect(screen.getByRole('button', { name: 'All' }).getAttribute('aria-pressed')).toBe('true');
+
+    const navigation = screen.getByRole('navigation', { name: 'Jump to match status' });
+    const liveSection = screen.getByTestId('home-section-live');
+    const scrollSpy = vi.fn();
+    liveSection.scrollIntoView = scrollSpy;
+    fireEvent.click(within(navigation).getByRole('button', { name: 'Jump to Live Now section, 3 matches' }));
+    expect(scrollSpy).toHaveBeenCalledWith(expect.objectContaining({ block: 'start' }));
+    expect(within(navigation).getByRole('button', { name: 'Jump to Upcoming section, 2 matches' })).toBeTruthy();
+    expect(within(navigation).getByRole('button', { name: 'Jump to Finished section, 2 matches' })).toBeTruthy();
+
+    const liveEnglandGroup = liveSection.querySelector('[data-testid="home-country-group"][data-country="England"]') as HTMLElement;
+    const upcomingEnglandGroup = screen
+      .getByTestId('home-section-upcoming')
+      .querySelector('[data-testid="home-country-group"][data-country="England"]') as HTMLElement;
+    const collapseEngland = within(liveEnglandGroup).getByRole('button', { name: 'Collapse England matches in Live Now, 1 match' });
+    const liveMatchesId = collapseEngland.getAttribute('aria-controls')!;
+
+    fireEvent.click(collapseEngland);
+    expect(collapseEngland.getAttribute('aria-expanded')).toBe('false');
+    expect(collapseEngland.getAttribute('aria-label')).toBe('Expand England matches in Live Now, 1 match');
+    expect(document.getElementById(liveMatchesId)?.hidden).toBe(true);
+    expect(within(upcomingEnglandGroup).getByRole('button', { name: 'Collapse England matches in Upcoming, 1 match' }).getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('filters by country and league, then keeps pinned leagues as quick filters', async () => {
+    const matches = [
+      makeHomepageMatch({ id: 701, status: 'live', league: 'Premier League', country: 'England', homeTeam: 'English match' }),
+      makeHomepageMatch({ id: 702, status: 'live', league: 'Bundesliga', country: 'Germany', homeTeam: 'German match' }),
+      makeHomepageMatch({ id: 703, status: 'live', league: 'La Liga', country: 'Spain', homeTeam: 'Spanish match' }),
+    ];
+    const mount = () => render(
+      <MemoryRouter>
+        <LiveScores
+          matches={matches}
+          activeSport="all"
+          searchQuery=""
+          onMatchClick={vi.fn()}
+          presentation="homepage"
+        />
+      </MemoryRouter>
+    );
+
+    mount();
+    const list = screen.getByTestId('board-home-country-list');
+    const countryFilter = screen.getByRole('combobox', { name: 'Filter by country' });
+    const leagueFilter = screen.getByRole('combobox', { name: 'Filter by league' });
+    expect(list.querySelectorAll('[data-testid^="home-match-row-"]')).toHaveLength(3);
+
+    fireEvent.click(countryFilter);
+    const countrySearch = screen.getByPlaceholderText('Search countries and regions…');
+    const countryListbox = screen.getByRole('listbox', { name: 'Suggestions' });
+    fireEvent.change(countrySearch, { target: { value: 'Kenya' } });
+    const kenyaOption = within(countryListbox).getByRole('option', { name: /Kenya/ });
+    expect(kenyaOption.querySelector('img')?.getAttribute('src')).toBe('https://flagcdn.com/w20/ke.png');
+    expect(within(countryListbox).getAllByRole('option')).toHaveLength(1);
+
+    fireEvent.change(countrySearch, { target: { value: '' } });
+    const allCountryOptions = within(countryListbox).getAllByRole('option');
+    expect(WORLD_COUNTRIES).toHaveLength(250);
+    expect(allCountryOptions.length).toBeGreaterThanOrEqual(WORLD_COUNTRIES.length + 1);
+    fireEvent.click(within(countryListbox).getByRole('option', { name: /Germany/ }));
+    expect(list.querySelectorAll('[data-testid^="home-match-row-"]')).toHaveLength(1);
+    expect(list.querySelector('[data-testid^="home-match-row-"]')?.textContent).toContain('German match');
+
+    fireEvent.click(countryFilter);
+    const resetListbox = screen.getByRole('listbox', { name: 'Suggestions' });
+    fireEvent.click(within(resetListbox).getByRole('option', { name: /All countries/ }));
+    fireEvent.change(leagueFilter, { target: { value: 'Bundesliga' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Pin Bundesliga' }));
+    expect(JSON.parse(localStorage.getItem('scorehub.pinned-leagues') ?? '[]')).toEqual(['Bundesliga']);
+
+    cleanup();
+    mount();
+    const pinned = screen.getByRole('group', { name: 'Pinned league quick filters' });
+    const pinnedLeagueFilter = within(pinned).getByRole('button', { name: 'Bundesliga' });
+    fireEvent.click(pinnedLeagueFilter);
+    expect(pinnedLeagueFilter.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('board-home-country-list').querySelectorAll('[data-testid^="home-match-row-"]')).toHaveLength(1);
+
+    fireEvent.click(within(pinned).getByRole('button', { name: 'Unpin Bundesliga' }));
+    expect(JSON.parse(localStorage.getItem('scorehub.pinned-leagues') ?? '[]')).toEqual([]);
+    expect(screen.queryByRole('group', { name: 'Pinned league quick filters' })).toBeNull();
+  }, 15_000);
 });

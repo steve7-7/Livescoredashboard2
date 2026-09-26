@@ -13,9 +13,19 @@
  */
 import { CheckCircle2, Clock3, Loader2, Radio, TrendingUp, XCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { getBetigoloHistory, normalizeBetigoloResult } from '@/app/services/betigoloApi';
+import {
+  getBetigoloHistory,
+  normalizeBetigoloResult,
+  summarizeBetigoloHistory,
+  type NormalizedBetigoloResult,
+} from '@/app/services/betigoloApi';
 
-type HistoryPrediction = ReturnType<typeof normalizeBetigoloResult>;
+type HistoryPrediction = NormalizedBetigoloResult;
+
+interface PredictionHistoryProps {
+  /** Shares the verified settled rows with the Predictions hero summary. */
+  onPredictionsLoaded?: (predictions: HistoryPrediction[] | null) => void;
+}
 
 const getTeamCode = (team: string) => team
   .split(' ')
@@ -31,7 +41,7 @@ const formatMatchDate = (date: string) => {
     : matchDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 };
 
-const PredictionHistory: React.FC = () => {
+const PredictionHistory: React.FC<PredictionHistoryProps> = ({ onPredictionsLoaded }) => {
   const [predictions, setPredictions] = useState<HistoryPrediction[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -40,24 +50,38 @@ const PredictionHistory: React.FC = () => {
   const [visibleCount, setVisibleCount] = useState(20);
 
   useEffect(() => {
+    let active = true;
+
     const loadHistory = async () => {
-      const response = await getBetigoloHistory();
+      try {
+        const response = await getBetigoloHistory();
+        if (!active) return;
 
-      // The service supplies sample results when the provider is unavailable.
-      // Do not present those examples as a real win/loss record on this page.
-      if (response.error) {
+        // The service supplies sample results when the provider is unavailable.
+        // Do not present those examples as a real win/loss record on this page.
+        if (response.error) {
+          setError('Prediction history is currently unavailable. Please try again later.');
+          onPredictionsLoaded?.(null);
+        } else if (response.data?.length) {
+          const normalized = response.data.map(normalizeBetigoloResult);
+          setPredictions(normalized);
+          onPredictionsLoaded?.(normalized);
+        } else {
+          setError('No prediction history is available yet.');
+          onPredictionsLoaded?.(null);
+        }
+      } catch {
+        if (!active) return;
         setError('Prediction history is currently unavailable. Please try again later.');
-      } else if (response.data?.length) {
-        setPredictions(response.data.map(normalizeBetigoloResult));
-      } else {
-        setError('No prediction history is available yet.');
+        onPredictionsLoaded?.(null);
+      } finally {
+        if (active) setLoading(false);
       }
-
-      setLoading(false);
     };
 
-    loadHistory();
-  }, []);
+    void loadHistory();
+    return () => { active = false; };
+  }, [onPredictionsLoaded]);
 
   const countries = Array.from(new Set(predictions.map((prediction) => prediction.country))).sort();
   const leagues = Array.from(new Set(predictions.map((prediction) => prediction.league))).sort();
@@ -66,14 +90,7 @@ const PredictionHistory: React.FC = () => {
     (selectedLeague === 'all' || prediction.league === selectedLeague)
   );
   const visiblePredictions = filteredPredictions.slice(0, visibleCount);
-  const wins = filteredPredictions.filter((prediction) => prediction.outcome === 'win').length;
-  const losses = filteredPredictions.filter((prediction) => prediction.outcome === 'loss').length;
-  const totalReturn = filteredPredictions.reduce((total, prediction) => total + prediction.profitNum, 0);
-  const averageOdds = filteredPredictions.length
-    ? filteredPredictions.reduce((total, prediction) => total + (parseFloat(prediction.odds) || 0), 0) / filteredPredictions.length
-    : 0;
-  const firstLoss = filteredPredictions.findIndex((prediction) => prediction.outcome !== 'win');
-  const profitStreak = firstLoss === -1 ? filteredPredictions.length : firstLoss;
+  const { wins, losses, netProfit, totalReturn, averageOdds } = summarizeBetigoloHistory(filteredPredictions);
 
   return (
     <section id="prediction-history" aria-labelledby="prediction-history-heading" className="scroll-mt-24 border-t border-border pt-8">
@@ -105,6 +122,9 @@ const PredictionHistory: React.FC = () => {
           </div>
           <p className="text-sm text-text-secondary">
             Settled tips from the BetiGolo history feed, separate from the date-filtered picks above.
+          </p>
+          <p className="mt-1 text-xs text-text-secondary">
+            Performance assumes a flat 1-unit stake per settled pick; net profit is after stakes, total return includes winning stakes.
           </p>
           <p className="mt-2 text-sm text-premium">
             {loading ? 'Loading completed predictions' : `${filteredPredictions.length} of ${predictions.length} completed predictions`}
@@ -147,19 +167,21 @@ const PredictionHistory: React.FC = () => {
                 <p className="text-xs text-white uppercase tracking-wider">Losses</p>
                 <p className="mt-1 text-lg font-bold text-red-400">{losses}</p>
               </div>
-              <div className="p-3 bg-white/5 border border-white/5 rounded-lg">
-                <p className="text-xs text-white uppercase tracking-wider">Profit streak</p>
-                <p className="mt-1 text-lg font-bold text-accent">{profitStreak}</p>
+              <div className="p-3 bg-white/5 border border-white/5 rounded-lg" title="Net profit assumes a flat 1-unit stake on every settled pick.">
+                <p className="text-xs text-white uppercase tracking-wider">Net profit (1u)</p>
+                <p className={`mt-1 text-lg font-bold ${netProfit >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                  {netProfit > 0 ? '+' : ''}{netProfit.toFixed(2)}u
+                </p>
               </div>
               <div className="p-3 bg-white/5 border border-white/5 rounded-lg">
                 <p className="text-xs text-white uppercase tracking-wider">Average odds</p>
                 <p className="mt-1 text-lg font-bold text-white">{averageOdds.toFixed(2)}</p>
               </div>
-              <div className="p-3 bg-white/5 border border-white/5 rounded-lg">
-                <p className="text-xs text-white uppercase tracking-wider">Total return</p>
-                <p className={`mt-1 text-lg font-bold flex items-center gap-1 ${totalReturn >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+              <div className="p-3 bg-white/5 border border-white/5 rounded-lg" title="Total return includes the original 1-unit stake returned on winning picks.">
+                <p className="text-xs text-white uppercase tracking-wider">Total return (1u)</p>
+                <p className="mt-1 text-lg font-bold flex items-center gap-1 text-white">
                   <TrendingUp className="w-4 h-4" />
-                  {totalReturn >= 0 ? '+' : ''}{totalReturn.toFixed(2)}
+                  {totalReturn.toFixed(2)}u
                 </p>
               </div>
             </div>
@@ -204,7 +226,7 @@ const PredictionHistory: React.FC = () => {
                     <p className="text-accent font-mono font-semibold text-sm">{prediction.prediction}</p>
                     <span className={`mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg ${isWin ? 'bg-emerald-500/10 text-emerald-400' : 'bg-red-500/10 text-red-400'}`}>
                       {isWin ? <CheckCircle2 className="w-3.5 h-3.5" /> : <XCircle className="w-3.5 h-3.5" />}
-                      {isWin ? `Won ${prediction.profit}` : 'Lost -1.00'}
+                      {isWin ? `Won ${prediction.profit}u` : 'Lost -1.00u'}
                     </span>
                   </div>
                 </div>

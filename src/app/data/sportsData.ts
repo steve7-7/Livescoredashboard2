@@ -27,6 +27,8 @@ export interface LiveMatch {
   id: number;
   sport: Sport;
   league: string;
+  /** Competition country when supplied by the feed (league metadata is the fallback). */
+  country?: string;
   homeTeam: string;
   awayTeam: string;
   homeScore: number;

@@ -83,11 +83,9 @@ export const router = createBrowserRouter([
       {
         path: "predictions",
         element: (
-          <PageContainer>
-            <LazyPage>
-              <PredictionsList />
-            </LazyPage>
-          </PageContainer>
+          <LazyPage>
+            <PredictionsList />
+          </LazyPage>
         ),
       },
       {

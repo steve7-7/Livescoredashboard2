@@ -59,7 +59,7 @@ const StatsBar: React.FC<StatsBarProps> = ({ matches, lastUpdated, source }) => 
   return (
     <section className="border-y border-border bg-surface/50 py-6">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-4">
           {stats.map((stat, i) => (
             <Stat key={i} label={stat.label} value={stat.value} icon={stat.icon} accent={stat.accent} />
           ))}

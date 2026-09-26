@@ -305,7 +305,7 @@ export function DashboardHighlights() {
       {result === null ? (
         <div role="status" aria-label="Loading highlights" className="space-y-4">
           <div data-testid="highlight-skeleton" className="h-64 animate-pulse rounded-xl border border-border bg-surface sm:h-80" />
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+          <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 lg:grid-cols-4 lg:gap-4">
             {Array.from({ length: SMALL_CLIPS }).map((_, i) => (
               <div key={i} data-testid="highlight-skeleton" className="aspect-video animate-pulse rounded-xl border border-border bg-surface" />
             ))}
@@ -322,7 +322,7 @@ export function DashboardHighlights() {
         <div className="space-y-4">
           <HighlightCard key={result.clips[0].id} clip={result.clips[0]} featured onPlay={setPlaying} />
           {result.clips.length > 1 && (
-            <div aria-label="More highlight clips" className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+            <div aria-label="More highlight clips" className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 lg:grid-cols-4 lg:gap-4">
               {result.clips.slice(1).map((clip) => (
                 <HighlightCard key={clip.id} clip={clip} onPlay={setPlaying} />
               ))}

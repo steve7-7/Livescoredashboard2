@@ -5,6 +5,9 @@ import { useAuth } from "@/app/context/AuthContext";
 import { motion } from "motion/react";
 import { fetchSupabaseApi } from '@/app/services/supabaseApi';
 import { getPredictions, type ApiPrediction } from '@/app/services/footballApi';
+import { attachPredictionAssets, type PredictionAssets } from '@/app/services/espnPredictionAssets';
+import { guessLeagueRef } from '@/app/services/espnLeagueMeta';
+import { Crest } from '@/app/components/ui/Crest';
 import PredictionTrustPanel from '@/app/components/PredictionTrustPanel';
 
 const CACHE_DURATION = {
@@ -126,13 +129,51 @@ interface ApiResponse {
   matches: Match[];
 }
 
-interface League {
-  id: string;
-  name: string;
+function normalizeLeagueNames(result: unknown): Record<string, string> {
+  if (!result || typeof result !== 'object') return {};
+  const payload = result as { league?: unknown; data?: unknown };
+  const nested = payload.data && typeof payload.data === 'object'
+    ? payload.data as { league?: unknown }
+    : null;
+  const rows = Array.isArray(payload.league)
+    ? payload.league
+    : Array.isArray(nested?.league)
+      ? nested.league
+      : Array.isArray(payload.data)
+        ? payload.data
+        : [];
+  const names: Record<string, string> = {};
+  rows.forEach((row: unknown) => {
+    if (!row || typeof row !== 'object') return;
+    const item = row as Record<string, unknown>;
+    const id = String(item.id ?? item.league_id ?? item.key ?? '').trim();
+    const name = String(item.name ?? item.league_name ?? item.displayName ?? '').trim();
+    if (id && name) names[id] = name;
+  });
+  return names;
 }
 
-interface LeaguesResponse {
-  league: League[];
+function isLeagueIdentifier(value: string): boolean {
+  return /^\d+$/.test(value) || /^[a-z]{2,6}\.\d+$/i.test(value);
+}
+
+function resolveLeagueName(match: Match, leagues: Record<string, string>): string {
+  const providedName = String(match.league_name ?? '').trim();
+  const leagueId = String(match.league ?? '').trim();
+  const mappedName = leagues[leagueId] || leagues[providedName] || '';
+  const candidate = [providedName, mappedName, leagueId]
+    .find((value) => value && !isLeagueIdentifier(value));
+  if (candidate) return guessLeagueRef(candidate)?.label || candidate;
+
+  const knownRef = [providedName, mappedName, leagueId]
+    .map((value) => value && guessLeagueRef(value))
+    .find(Boolean);
+  return knownRef?.label || (leagueId ? `League ${leagueId}` : 'Football');
+}
+
+function teamFallback(name: string): string {
+  const initials = (name || '').trim().split(/\s+/).slice(0, 3).map((part) => part[0]).join('');
+  return initials || '?';
 }
 
 const getPredictionLabel = (prediction: string) => {
@@ -284,6 +325,7 @@ export function SureBets() {
   const [currentPage, setCurrentPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [leagues, setLeagues] = useState<{ [key: string]: string }>({});
+  const [matchAssets, setMatchAssets] = useState<Record<string, PredictionAssets>>({});
   const [searchTerm, setSearchTerm] = useState("");
   const [filterPrediction, setFilterPrediction] = useState<string>("");
   const [filterStatus, setFilterStatus] = useState<string>("");
@@ -314,13 +356,10 @@ export function SureBets() {
 
     try {
       leaguesRequestInFlightRef.current = true;
-      const result = await fetchSupabaseApi<LeaguesResponse>('sureBetsLeagues');
-      const leagueMap: { [key: string]: string } = {};
+      const result = await fetchSupabaseApi<unknown>('sureBetsLeagues');
+      const leagueMap = normalizeLeagueNames(result);
 
-      if (result && result.league && Array.isArray(result.league)) {
-        result.league.forEach((league) => {
-          leagueMap[league.id] = league.name;
-        });
+      if (Object.keys(leagueMap).length > 0) {
         setLeagues(leagueMap);
         cacheManager.set(cacheKey, leagueMap, CACHE_DURATION.LEAGUES);
         setCacheInfo("Leagues loaded (cached for 24 hours)");
@@ -423,6 +462,39 @@ export function SureBets() {
   }, [currentPage]);
 
   useEffect(() => {
+    const matches = data?.matches ?? [];
+    if (matches.length === 0) {
+      setMatchAssets({});
+      return;
+    }
+
+    let alive = true;
+    const predictions = matches.map((match) => ({
+      homeTeam: match.home_team,
+      awayTeam: match.away_team,
+      league: resolveLeagueName(match, leagues),
+      homeLogo: '',
+      awayLogo: '',
+    }));
+    void attachPredictionAssets(predictions)
+      .then((enriched) => {
+        if (!alive) return;
+        setMatchAssets(Object.fromEntries(enriched.map((assets, index) => [matches[index].id, {
+          homeLogo: assets.homeLogo,
+          awayLogo: assets.awayLogo,
+          leagueLogo: assets.leagueLogo,
+          leagueFlag: assets.leagueFlag,
+        }])));
+      })
+      .catch(() => {
+        // Artwork is progressive enhancement; feed data remains usable if ESPN is down.
+        if (alive) setMatchAssets({});
+      });
+
+    return () => { alive = false; };
+  }, [data?.matches, leagues]);
+
+  useEffect(() => {
     if (data?.pagination) {
       const matchCount = data.pagination.no_of_docs_total;
       updateMetaTags({
@@ -442,7 +514,7 @@ export function SureBets() {
       const searchLower = searchTerm.toLowerCase();
       const homeTeam = String(match.home_team ?? "");
       const awayTeam = String(match.away_team ?? "");
-      const leagueName = match.league_name ?? leagues[String(match.league)] ?? "";
+      const leagueName = resolveLeagueName(match, leagues);
       const matchesSearch =
         !searchTerm ||
         homeTeam.toLowerCase().includes(searchLower) ||
@@ -730,6 +802,8 @@ export function SureBets() {
             <motion.div className="space-y-4" variants={containerVariants} initial="hidden" animate="show">
               {Array.isArray(displayMatches) && displayMatches.map((match) => {
                 const isLocked = !isPremium && !match.is_finished;
+                const leagueName = resolveLeagueName(match, leagues);
+                const assets = matchAssets[match.id];
                 return (
                 <motion.div
                   key={match.id}
@@ -738,48 +812,79 @@ export function SureBets() {
                   whileHover={{ y: -2 }}
                 >
                   <div className="p-4 sm:p-6">
-                    <div className="flex items-center justify-between mb-4">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-white uppercase">{formatDate(match.date_time)}</span>
-                        <span className="text-xs text-white">•</span>
-                        <span className="text-xs font-semibold text-cyan-400">{match.league_name || leagues[match.league] || `League ${match.league}`}</span>
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="shrink-0 text-xs font-semibold uppercase text-white">{formatDate(match.date_time)}</span>
+                        <span className="shrink-0 text-xs text-white">•</span>
+                        <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold text-cyan-400">
+                          {assets?.leagueLogo ? (
+                            <img
+                              src={assets.leagueLogo}
+                              alt=""
+                              aria-hidden="true"
+                              loading="lazy"
+                              className="h-4 w-4 shrink-0 object-contain"
+                              onError={(event) => { event.currentTarget.style.display = 'none'; }}
+                            />
+                          ) : null}
+                          {assets?.leagueFlag ? (
+                            <img
+                              src={assets.leagueFlag}
+                              alt={`${leagueName} country flag`}
+                              loading="lazy"
+                              className="h-3 w-4 shrink-0 rounded-[2px] object-cover"
+                              onError={(event) => { event.currentTarget.style.display = 'none'; }}
+                            />
+                          ) : null}
+                          <span className="truncate">{leagueName}</span>
+                        </span>
                       </div>
                       {match.is_finished && (
                         <span className="text-xs font-bold text-white bg-slate-700/50 px-2 py-1 rounded">FINISHED</span>
                       )}
                     </div>
 
-                    <div className="grid grid-cols-12 gap-4 items-center mb-4">
-                      <div className="col-span-5 sm:col-span-4">
-                        <p className="text-sm font-semibold text-white truncate">{match.home_team}</p>
-                        <p className="text-xs text-white mt-1">Home</p>
+                    <div className="mb-4 grid grid-cols-12 items-center gap-3 sm:gap-4">
+                      <div className="col-span-5 min-w-0 sm:col-span-4">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <Crest src={assets?.homeLogo} alt={`${match.home_team} crest`} fallback={teamFallback(match.home_team)} size={32} />
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-white">{match.home_team}</p>
+                            <p className="mt-1 text-xs text-white">Home</p>
+                          </div>
+                        </div>
                       </div>
 
                       <div className="col-span-2 sm:col-span-4">
                         <div className="text-center">
                           {match.is_finished ? (
                             <div>
-                              <p className="text-base sm:text-lg font-bold text-white">{match.result_score}</p>
-                              <p className="text-xs text-white mt-1">
+                              <p className="text-base font-bold text-white sm:text-lg">{match.result_score}</p>
+                              <p className="mt-1 text-xs text-white">
                                 {match.is_prediction_correct ? (
                                   // `text-success-DEFAULT` was a Tailwind v3 config key; under the v4
                                   // @theme system the token is `--color-accent-success`, so the old
                                   // class compiled to nothing and this rendered colourless.
-                                  <span className="text-accent-success font-semibold">✓ Correct</span>
+                                  <span className="font-semibold text-accent-success">✓ Correct</span>
                                 ) : (
-                                  <span className="text-red-400 font-semibold">✗ Wrong</span>
+                                  <span className="font-semibold text-red-400">✗ Wrong</span>
                                 )}
                               </p>
                             </div>
                           ) : (
-                            <p className="text-xs text-white uppercase font-semibold">{formatTime(match.date_time)}</p>
+                            <p className="text-xs font-semibold uppercase text-white">{formatTime(match.date_time)}</p>
                           )}
                         </div>
                       </div>
 
-                      <div className="col-span-5 sm:col-span-4 text-right">
-                        <p className="text-sm font-semibold text-white truncate">{match.away_team}</p>
-                        <p className="text-xs text-white mt-1">Away</p>
+                      <div className="col-span-5 min-w-0 text-right sm:col-span-4">
+                        <div className="flex min-w-0 items-center justify-end gap-2">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-white">{match.away_team}</p>
+                            <p className="mt-1 text-xs text-white">Away</p>
+                          </div>
+                          <Crest src={assets?.awayLogo} alt={`${match.away_team} crest`} fallback={teamFallback(match.away_team)} size={32} />
+                        </div>
                       </div>
                     </div>
 

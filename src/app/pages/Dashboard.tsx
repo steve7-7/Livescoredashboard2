@@ -12,11 +12,11 @@ import CoverageBar from '@/app/components/sports/CoverageBar';
 import SportTiles from '@/app/components/sports/SportTiles';
 import StatsBar from '@/app/components/sports/StatsBar';
 import BoardDayBar from '@/app/components/sports/BoardDayBar';
-import LiveScores from '@/app/components/sports/LiveScores';
 import DashboardHighlights from '@/app/components/sports/DashboardHighlights';
 import TrendingMatchTicker from '@/app/components/sports/TrendingMatchTicker';
-import WonPredictionsTicker from '@/app/components/predictions/WonPredictionsTicker';
 import MobileJumpBar from '@/app/components/sports/MobileJumpBar';
+const WonPredictionsTicker = lazy(() => import('@/app/components/predictions/WonPredictionsTicker'));
+const LiveScores = lazy(() => import('@/app/components/sports/LiveScores'));
 const TopScorers = lazy(() => import('@/app/components/sports/TopScorers'));
 const Standings = lazy(() => import('@/app/components/sports/Standings'));
 import { ScoreUpdates } from '@/app/components/ScoreUpdates';
@@ -139,21 +139,26 @@ export function Dashboard() {
       <HomeOverview matches={matches} source={source} onMatchClick={onMatchClick} />
       {/* Settled wins under the match/headline snapshot — the track record
           behind the picks, quiet when the history feed is unavailable. */}
-      <WonPredictionsTicker />
+      <Suspense fallback={null}>
+        <WonPredictionsTicker />
+      </Suspense>
       <DashboardHighlights />
       <SportTiles matches={matches} sport={sport} onSportChange={setSport} />
       <CoverageBar matches={matches} sport={sport} onSportChange={setSport} />
       <HomeDiscovery matches={matches} source={source} />
       <StatsBar matches={matches} lastUpdated={lastUpdated} source={source} />
       <BoardDayBar dateKey={dayDate} onSelect={setDayDate} loading={day.loading} />
-      <LiveScores
-        matches={dayDate ? day.matches : matches}
-        activeSport={sport}
-        searchQuery={searchQuery}
-        onMatchClick={onMatchClick}
-        source={dayDate ? 'espn-day' : source}
-        sourceError={dayDate ? null : error}
-      />
+      <Suspense fallback={<TailFallback label="Loading live scores" />}>
+        <LiveScores
+          matches={dayDate ? day.matches : matches}
+          activeSport={sport}
+          searchQuery={searchQuery}
+          onMatchClick={onMatchClick}
+          source={dayDate ? 'espn-day' : source}
+          sourceError={dayDate ? null : error}
+          presentation="homepage"
+        />
+      </Suspense>
       <ScoreUpdates matches={matches} onMatchClick={onMatchClick} />
       <MyMatches matches={matches} onMatchClick={onMatchClick} />
       {/* The phone jump bar lands on the board, standings, the new headlines

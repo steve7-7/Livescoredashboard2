@@ -253,3 +253,29 @@ export function normalizeBetigoloResult(r: BetigoloResult, index: number) {
     source: 'betigolo-api' as const,
   };
 }
+
+/** Normalized settled-history row shared by the history table and hero summary. */
+export type NormalizedBetigoloResult = ReturnType<typeof normalizeBetigoloResult>;
+
+export interface BetigoloHistorySummary {
+  wins: number;
+  losses: number;
+  settled: number;
+  netProfit: number;
+  averageOdds: number;
+  totalReturn: number;
+}
+
+/** One-unit flat-stake history metrics; gross return adds stake back to each row. */
+export function summarizeBetigoloHistory(rows: readonly NormalizedBetigoloResult[]): BetigoloHistorySummary {
+  return {
+    wins: rows.filter((row) => row.outcome === 'win').length,
+    losses: rows.filter((row) => row.outcome === 'loss').length,
+    settled: rows.length,
+    netProfit: rows.reduce((total, row) => total + row.profitNum, 0),
+    averageOdds: rows.length
+      ? rows.reduce((total, row) => total + (parseFloat(row.odds) || 0), 0) / rows.length
+      : 0,
+    totalReturn: rows.reduce((total, row) => total + row.profitNum + 1, 0),
+  };
+}

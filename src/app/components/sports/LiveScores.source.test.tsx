@@ -18,7 +18,7 @@ vi.mock('@/app/hooks/useFavoriteTeams', () => ({
   useFavoriteTeams: () => ({ favorites: [], replaceFavorites: vi.fn() }),
 }));
 
-function renderScores(source?: string) {
+function renderScores(source?: string, sourceError?: string | null, presentation?: 'homepage') {
   return render(
     <MemoryRouter>
       <LiveScores
@@ -27,6 +27,8 @@ function renderScores(source?: string) {
         searchQuery=""
         onMatchClick={vi.fn()}
         source={source}
+        sourceError={sourceError}
+        presentation={presentation}
       />
     </MemoryRouter>,
   );
@@ -52,6 +54,11 @@ describe('LiveScores source badge', () => {
     // A user must be able to tell these are real matches from another source,
     // not demo data.
     expect(badge.textContent).not.toMatch(/demo/i);
+  });
+
+  it('warns when a background refresh is delayed but keeps the last loaded matches', () => {
+    renderScores('espn-live', 'Live refresh failed (network error) — showing the last loaded feed.', 'homepage');
+    expect(screen.getByText(/live refresh delayed — showing the last loaded scores/i)).toBeTruthy();
   });
 
   it('labels cached data as cached', () => {
