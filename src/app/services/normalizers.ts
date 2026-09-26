@@ -320,6 +320,7 @@ export function normalizeMatch(match: ApiMatch): LiveMatch | null {
     const kickoffAt = readKickoffAt(match);
 
     const country = asRecord(match.country);
+    const countryName = readName(match.country).trim();
 
     const rawId = match.id ?? match.match_id;
     const numericId = typeof rawId === 'number' ? rawId : parseInt(String(rawId), 10);
@@ -328,6 +329,7 @@ export function normalizeMatch(match: ApiMatch): LiveMatch | null {
       id: Number.isFinite(numericId) ? numericId : matchFallbackId(match),
       sport: determineSport(league),
       league,
+      country: countryName || undefined,
       homeTeam,
       awayTeam,
       homeScore,

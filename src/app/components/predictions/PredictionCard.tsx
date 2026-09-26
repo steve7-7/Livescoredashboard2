@@ -54,20 +54,20 @@ export function PredictionCard({
     <article
       ref={cardRef}
       data-prediction-id={prediction.id}
-      className={`flex h-full flex-col overflow-hidden rounded-lg border bg-card transition-colors hover:border-accent/40 ${
+      className={`flex h-full min-w-0 flex-col overflow-hidden rounded-lg border bg-card transition-colors hover:border-accent/40 ${
         highlighted ? 'border-accent ring-1 ring-accent' : 'border-border'
       }`}
     >
-      <div className="flex h-full flex-col p-5">
-        <div className="mb-4 flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+      <div className="flex h-full min-w-0 flex-col p-4 sm:p-5">
+        <div className="mb-4 flex min-w-0 items-start justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <span className="inline-flex max-w-full min-w-0 items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               {prediction.leagueLogo ? (
                 <img decoding="async"
                   src={prediction.leagueLogo}
                   alt=""
                   loading="lazy"
-                  className="h-4 w-4 object-contain"
+                  className="h-4 w-4 shrink-0 object-contain"
                   onError={(e) => {
                     e.currentTarget.style.display = 'none';
                   }}
@@ -78,13 +78,13 @@ export function PredictionCard({
                   src={prediction.leagueFlag}
                   alt=""
                   loading="lazy"
-                  className="h-3 w-4 rounded-[2px] object-cover"
+                  className="h-3 w-4 shrink-0 rounded-[2px] object-cover"
                   onError={(e) => {
                     e.currentTarget.style.display = 'none';
                   }}
                 />
               ) : null}
-              {prediction.league}
+              <span className="truncate">{prediction.league}</span>
             </span>
             <div className="mt-0.5 text-sm text-foreground/80">
               {format(new Date(prediction.date), 'MMM d, HH:mm')}
@@ -118,43 +118,43 @@ export function PredictionCard({
           </div>
         </div>
 
-        <div className="mb-6 flex items-center justify-between gap-3">
-          <div className="flex flex-1 flex-col items-center">
+        <div className="mb-6 grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-2 sm:gap-3">
+          <div className="flex min-w-0 flex-col items-center">
             {prediction.homeLogo ? (
               <img loading="lazy" decoding="async"
                 src={prediction.homeLogo}
                 alt=""
-                className="mb-2 h-12 w-12 object-contain"
+                className="mb-2 h-12 w-12 shrink-0 object-contain"
                 onError={(e) => {
                   e.currentTarget.style.display = 'none';
                 }}
               />
             ) : (
-              <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-full border border-border bg-surface-raised font-display text-lg font-semibold">
+              <div className="mb-2 flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-border bg-surface-raised font-display text-lg font-semibold">
                 {teamInitial(prediction.homeTeam)}
               </div>
             )}
-            <span className="text-center text-sm font-semibold leading-tight text-foreground">
+            <span className="line-clamp-2 w-full break-words px-1 text-center text-sm font-semibold leading-tight text-foreground">
               {prediction.homeTeam}
             </span>
           </div>
-          <div className="font-display text-sm font-semibold text-muted-foreground">VS</div>
-          <div className="flex flex-1 flex-col items-center">
+          <div className="self-center font-display text-sm font-semibold text-muted-foreground">VS</div>
+          <div className="flex min-w-0 flex-col items-center">
             {prediction.awayLogo ? (
               <img loading="lazy" decoding="async"
                 src={prediction.awayLogo}
                 alt=""
-                className="mb-2 h-12 w-12 object-contain"
+                className="mb-2 h-12 w-12 shrink-0 object-contain"
                 onError={(e) => {
                   e.currentTarget.style.display = 'none';
                 }}
               />
             ) : (
-              <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-full border border-border bg-surface-raised font-display text-lg font-semibold">
+              <div className="mb-2 flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-border bg-surface-raised font-display text-lg font-semibold">
                 {teamInitial(prediction.awayTeam)}
               </div>
             )}
-            <span className="text-center text-sm font-semibold leading-tight text-foreground">
+            <span className="line-clamp-2 w-full break-words px-1 text-center text-sm font-semibold leading-tight text-foreground">
               {prediction.awayTeam}
             </span>
           </div>
@@ -175,9 +175,9 @@ export function PredictionCard({
               </button>
             </div>
           ) : (
-            <div className="flex items-center justify-between rounded-md border border-accent/30 bg-accent/10 px-3 py-2">
-              <span className="text-sm font-medium text-muted-foreground">Pick</span>
-              <span className="text-right text-sm font-bold text-accent">
+            <div className="flex min-w-0 items-center justify-between gap-3 rounded-md border border-accent/30 bg-accent/10 px-3 py-2">
+              <span className="shrink-0 text-sm font-medium text-muted-foreground">Pick</span>
+              <span className="min-w-0 break-words text-right text-sm font-bold text-accent">
                 {prediction.prediction}
                 {prediction.pickCode ? (
                   <span className="ml-1.5 text-[11px] font-semibold text-muted-foreground">
@@ -218,7 +218,7 @@ export function PredictionCard({
           </div>
 
           {!pickLocked && prediction.rationale && (
-            <div className="flex items-start gap-2 rounded-md border border-border bg-surface p-2 text-xs text-muted-foreground">
+            <div className="flex min-w-0 items-start gap-2 rounded-md border border-border bg-surface p-2 text-xs text-muted-foreground">
               <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
               <p>{prediction.rationale}</p>
             </div>

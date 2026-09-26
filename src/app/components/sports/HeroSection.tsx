@@ -189,27 +189,29 @@ export const LiveMatchTicker: React.FC<LiveMatchTickerProps> = ({
   }, [tickerMatches.length]);
 
   useEffect(() => {
-    if (!tickerRef.current || tickerMatches.length === 0) return;
+    const viewport = tickerRef.current;
+    const activeCard = viewport?.children.item(tickerIndex) as HTMLElement | null;
+    if (!viewport || !activeCard || typeof viewport.scrollTo !== 'function') return;
 
-    if (typeof tickerRef.current.scrollTo === 'function') {
-      tickerRef.current.scrollTo({
-        left: tickerIndex * 200,
-        behavior: 'smooth',
-      });
-    }
+    // Card widths vary with viewport and team-name lengths. Scroll to the
+    // actual active card instead of assuming a desktop-only 200px stride.
+    const viewportLeft = viewport.getBoundingClientRect().left;
+    const cardLeft = activeCard.getBoundingClientRect().left;
+    const left = viewport.scrollLeft + cardLeft - viewportLeft;
+    viewport.scrollTo({ left, behavior: 'smooth' });
   }, [tickerIndex, tickerMatches.length]);
 
   if (tickerMatches.length === 0) return null;
 
   return (
-    <div className={className}>
-      <div ref={tickerRef} className="scrollbar-hide flex gap-3 overflow-x-auto pb-2">
+    <div className={`min-w-0 ${className}`}>
+      <div ref={tickerRef} data-testid="live-match-ticker-viewport" className="scrollbar-hide flex min-w-0 snap-x snap-mandatory touch-pan-x overscroll-x-contain gap-2 overflow-x-auto pb-2 sm:gap-3">
         {tickerMatches.map((match) => (
           <button
             key={match.id}
             type="button"
             onClick={() => onMatchClick(match)}
-            className={`flex flex-shrink-0 items-center gap-3 rounded-lg border px-4 py-2.5 transition-all ${
+            className={`flex w-56 max-w-full flex-shrink-0 snap-start items-center gap-2 rounded-lg border px-2.5 py-2 transition-all sm:w-auto sm:gap-3 sm:px-4 sm:py-2.5 ${
               match.id === tickerMatches[tickerIndex]?.id
                 ? 'border-accent/50 bg-accent/15'
                 : 'border-border bg-card hover:border-accent/30'

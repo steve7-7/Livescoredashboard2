@@ -10,7 +10,7 @@ import type { Prediction } from '@/app/data/mockData';
 type SettledPrediction = ReturnType<typeof normalizeBetigoloResult>;
 type TodayPick = Prediction & { pickCode?: string; source?: 'mock' | 'live-api' };
 
-const MAX_WINS = 10;
+const MAX_WINS = 20;
 const MAX_TODAYS = 8;
 
 const formatMatchDate = (date: string) => {
@@ -44,7 +44,7 @@ function WonCard({ win, duplicate, onHoverChange }: { win: SettledPrediction; du
       onFocus={() => onHoverChange(true)}
       onBlur={() => onHoverChange(false)}
       aria-label={`Won prediction: ${win.homeTeam} ${win.homeScore} to ${win.awayScore} ${win.awayTeam}. Pick ${win.prediction}, won ${win.profit} at odds ${win.odds}. View the full record.`}
-      className="flex w-72 shrink-0 items-center gap-2.5 rounded-lg border border-accent-success/25 bg-surface/80 px-3 py-2 transition-colors hover:border-accent-success/50 hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent sm:w-80"
+      className="flex w-[calc(100vw-2rem)] max-w-80 shrink-0 items-center gap-2 rounded-lg border border-accent-success/25 bg-surface/80 px-2.5 py-2 transition-colors hover:border-accent-success/50 hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent sm:gap-2.5 sm:px-3 sm:w-80"
     >
       <span className="trending-ticker-text flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-accent-success/10 text-accent-success">
         <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
@@ -59,7 +59,7 @@ function WonCard({ win, duplicate, onHoverChange }: { win: SettledPrediction; du
           <span className="min-w-0 truncate" title={win.awayTeam}>{win.awayTeam}</span>
         </span>
       </span>
-      <span className="trending-ticker-text flex max-w-32 shrink-0 flex-col items-end gap-0.5 text-[10px] font-bold">
+      <span className="trending-ticker-text flex max-w-24 shrink-0 flex-col sm:max-w-32 items-end gap-0.5 text-[10px] font-bold">
         <span className="truncate text-foreground">{win.prediction}</span>
         <span className="tabular-nums text-accent-success">Won {win.profit} @ {win.odds}</span>
       </span>
@@ -83,7 +83,7 @@ function TodayCard({ pick, duplicate, onHoverChange }: { pick: TodayPick; duplic
       onFocus={() => onHoverChange(true)}
       onBlur={() => onHoverChange(false)}
       aria-label={`Upcoming prediction: ${pick.homeTeam} versus ${pick.awayTeam}. Pick ${pick.prediction}, kickoff ${formatKickoff(pick.date)}. Open on the predictions page.`}
-      className="flex w-72 shrink-0 items-center gap-2.5 rounded-lg border border-border bg-surface/80 px-3 py-2 transition-colors hover:border-accent/40 hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent sm:w-80"
+      className="flex w-[calc(100vw-2rem)] max-w-80 shrink-0 items-center gap-2 rounded-lg border border-border bg-surface/80 px-2.5 py-2 transition-colors hover:border-accent/40 hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent sm:gap-2.5 sm:px-3 sm:w-80"
     >
       <span className="trending-ticker-text flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-accent/10 text-accent">
         <Target className="h-4 w-4" aria-hidden="true" />
@@ -98,7 +98,7 @@ function TodayCard({ pick, duplicate, onHoverChange }: { pick: TodayPick; duplic
           <span className="min-w-0 truncate" title={pick.awayTeam}>{pick.awayTeam}</span>
         </span>
       </span>
-      <span className="trending-ticker-text flex max-w-32 shrink-0 flex-col items-end gap-0.5 text-[10px] font-bold">
+      <span className="trending-ticker-text flex max-w-24 shrink-0 flex-col sm:max-w-32 items-end gap-0.5 text-[10px] font-bold">
         <span className="truncate text-foreground">{pick.prediction}</span>
         <span className="tabular-nums text-muted-foreground">{pick.odds && pick.odds !== '—' ? `@ ${pick.odds}` : 'Odds TBC'}</span>
       </span>
@@ -200,8 +200,8 @@ export function WonPredictionsTicker() {
   return (
     <section aria-label="Prediction pulse" className="rounded-lg border border-border bg-card/60">
       <div className="mx-auto max-w-7xl px-4 py-2.5 sm:px-6">
-        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          <div className="flex items-center gap-2">
+        <div className="mb-1.5 flex min-w-0 flex-col items-start gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-4 sm:gap-y-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <Trophy className="h-4 w-4 text-accent-success" aria-hidden="true" />
             <h2 className="trending-ticker-text font-display text-sm font-semibold uppercase tracking-wide text-foreground">
               Prediction pulse
@@ -210,12 +210,12 @@ export function WonPredictionsTicker() {
               {counts}
             </span>
           </div>
-          <span className="trending-ticker-text text-[11px] text-muted-foreground">
+          <span className="trending-ticker-text max-w-full break-words text-[11px] text-muted-foreground sm:text-right">
             Settled wins first, then today&apos;s picks
           </span>
         </div>
 
-        <div role="region" aria-label="Prediction pulse ticker" ref={viewportRef} className="prediction-ticker-viewport overflow-x-auto" tabIndex={0}>
+        <div role="region" aria-label="Prediction pulse ticker" ref={viewportRef} className="prediction-ticker-viewport min-w-0 max-w-full touch-pan-x overscroll-x-contain overflow-x-auto" tabIndex={0}>
           <div
             data-testid="won-ticker-track"
             className={`trending-ticker-track trending-ticker-scrolling flex w-max ${paused ? 'trending-ticker-paused' : ''}`}

@@ -153,6 +153,7 @@ export function Dashboard() {
         onMatchClick={onMatchClick}
         source={dayDate ? 'espn-day' : source}
         sourceError={dayDate ? null : error}
+        presentation="homepage"
       />
       <ScoreUpdates matches={matches} onMatchClick={onMatchClick} />
       <MyMatches matches={matches} onMatchClick={onMatchClick} />

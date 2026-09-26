@@ -76,7 +76,7 @@ function TickerCard({ match, cached, onOpen, duplicate }: {
       onClick={() => onOpen(match)}
       tabIndex={duplicate ? -1 : 0}
       aria-label={`${label} match: ${match.homeTeam} ${accessibleScore} ${match.awayTeam}, ${clock}. Open match details`}
-      className="group flex w-48 shrink-0 items-center gap-2 rounded-lg border border-white/10 bg-surface/80 px-2.5 py-1.5 text-left transition-colors hover:border-accent/50 hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent sm:w-56"
+      className="group flex w-[calc(100vw-2rem)] max-w-72 shrink-0 items-center gap-2 rounded-lg border border-white/10 bg-surface/80 px-2.5 py-1.5 text-left transition-colors hover:border-accent/50 hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent sm:w-56 sm:max-w-none"
     >
       <span key={`${match.id}-${match.homeScore}-${match.awayScore}-${clock}`} className="trending-ticker-text min-w-0 flex-1">
         <span className="block truncate text-[10px] font-semibold uppercase tracking-wide text-white/60">{match.league}</span>
@@ -196,7 +196,7 @@ export function TrendingMatchTicker({
   return (
     <section aria-labelledby="trending-ticker-heading" className="relative z-10 border-b border-white/10 bg-background-deep">
       <div className="mx-auto max-w-7xl px-4 py-2 sm:px-6">
-        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <div className="mb-1.5 flex min-w-0 flex-col items-start gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-4 sm:gap-y-1">
           <div className="flex items-center gap-2">
             <Radio className={`h-4 w-4 ${cached ? 'text-yellow-300' : 'text-accent-success'}`} aria-hidden="true" />
             <h2 key={title} id="trending-ticker-heading" className="trending-ticker-text font-display text-sm font-semibold uppercase tracking-wide text-white">
@@ -204,13 +204,13 @@ export function TrendingMatchTicker({
             </h2>
             {useBackup && <span className="trending-ticker-text text-[10px] font-medium text-white/60">Scoreboard feed</span>}
           </div>
-          <span key={caption} className="trending-ticker-text text-[11px] text-white/60">
+          <span key={caption} className="trending-ticker-text max-w-full break-words text-[11px] text-white/60 sm:text-right">
             {caption}
           </span>
         </div>
 
         {matches.length > 0 ? (
-          <div role="region" aria-label="Match pulse ticker" ref={viewportRef} className="trending-ticker-viewport overflow-x-auto" tabIndex={0}>
+          <div role="region" aria-label="Match pulse ticker" ref={viewportRef} className="trending-ticker-viewport min-w-0 max-w-full touch-pan-x overscroll-x-contain overflow-x-auto" tabIndex={0}>
             <div
               data-testid="trending-ticker-track"
               className={`trending-ticker-track flex w-max ${repeatCount > 0 ? 'trending-ticker-scrolling' : ''}`}

@@ -53,6 +53,17 @@ function renderCard(match: LiveMatch) {
 afterEach(cleanup);
 
 describe('LiveScoreCard', () => {
+  it('keeps long league metadata from crowding the mobile match status', () => {
+    const league = 'International Champions League Qualifying';
+    renderCard({ ...base, league, status: 'live', time: "44'", minute: "44'" });
+
+    const leagueLabel = screen.getByText(league);
+    expect(leagueLabel.className).toContain('min-w-0');
+    expect(leagueLabel.className).toContain('truncate');
+    expect(leagueLabel.getAttribute('title')).toBe(league);
+    expect(screen.getByText(/live · 44'/i)).toBeTruthy();
+  });
+
   it('escapes provider abbreviations on a failed crest rather than inserting HTML', () => {
     const hostile = '<svg onload=alert(1) data-injected="true">';
     const { container } = renderCard({

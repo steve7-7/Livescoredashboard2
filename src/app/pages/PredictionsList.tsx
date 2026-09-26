@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { PredictionCard } from '../components/predictions/PredictionCard';
 import PredictionHistory from '../components/sports/PredictionHistory';
 import { PredictionFilters, PredictionFilterOptions } from '../components/PredictionFilters';
@@ -10,11 +10,13 @@ import { useAuth } from '../context/AuthContext';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useSavedPredictions } from '../hooks/useSavedPredictions';
 import { parseOddsNumber } from '../utils/formatOdds';
+import type { NormalizedBetigoloResult } from '../services/betigoloApi';
 import { toIsoDate } from '../utils/predictionShare';
 import type { Prediction } from '../data/mockData';
 import PredictionTrustPanel from '../components/PredictionTrustPanel';
 import SureBetsSection from '../components/predictions/SureBetsSection';
 import WonPredictionsTicker from '../components/predictions/WonPredictionsTicker';
+import PredictionsHero from '../components/predictions/PredictionsHero';
 
 type PredictionT = Prediction & {
   source?: 'mock' | 'live-api';
@@ -62,6 +64,10 @@ export function PredictionsList() {
   });
 
   const [livePredictions, setLivePredictions] = useState<PredictionT[]>([]);
+  const [sureBetPreview, setSureBetPreview] = useState<Prediction[]>([]);
+  const [sureBetPreviewLoading, setSureBetPreviewLoading] = useState(true);
+  const [historyPreview, setHistoryPreview] = useState<NormalizedBetigoloResult[] | null>(null);
+  const [historyPreviewLoading, setHistoryPreviewLoading] = useState(true);
   const [federations, setFederations] = useState<{ key: string; name: string }[]>([]);
   const [markets, setMarkets] = useState<{ key: string; name: string }[]>([]);
   const [loading, setLoading] = useState(false);
@@ -74,6 +80,14 @@ export function PredictionsList() {
   const [copied, setCopied] = useState(false);
 
   const isPremium = user?.plan === 'premium';
+  const handleSureBetsLoaded = useCallback((predictions: Prediction[]) => {
+    setSureBetPreview(predictions);
+    setSureBetPreviewLoading(false);
+  }, []);
+  const handleHistoryLoaded = useCallback((predictions: NormalizedBetigoloResult[] | null) => {
+    setHistoryPreview(predictions);
+    setHistoryPreviewLoading(false);
+  }, []);
 
   const fetchLive = async () => {
     setLoading(true);
@@ -217,69 +231,82 @@ export function PredictionsList() {
   };
 
   return (
-    <div className="space-y-8">
-      <header className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="section-title text-xs text-accent">Picks</p>
-          <h1 className="font-display mt-1 text-3xl font-semibold uppercase tracking-wide text-foreground sm:text-4xl">
-            Predictions
-          </h1>
-          <p className="mt-2 max-w-xl text-sm text-text-secondary">
-            Finished matches are open to everyone. Pending picks stay locked until you upgrade — odds and confidence stay visible.
-          </p>
+    <>
+      <PredictionsHero
+        featured={livePredictions[0] ?? null}
+        sureBets={sureBetPreview}
+        sureBetsLoading={sureBetPreviewLoading}
+        history={historyPreview}
+        historyLoading={historyPreviewLoading}
+        isPremium={isPremium}
+        count={livePredictions.length}
+        selectedDate={selectedDate}
+        loading={loading}
+        apiFailed={apiFailed}
+      />
+      <div className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6">
+        <PredictionTrustPanel />
+
+        {/* Settled wins up top — the track record the picks below are judged by. */}
+        <WonPredictionsTicker />
+
+        <div data-testid="prediction-summary-stats" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[
+            { label: 'Showing', value: String(allPredictions.length) },
+            { label: 'Finished', value: String(finishedCount) },
+            { label: 'Avg odds', value: String(avgOdds) },
+            { label: 'Avg confidence', value: `${avgConfidence}%` },
+          ].map((stat) => (
+            <div key={stat.label} className="rounded-lg border border-border bg-card px-4 py-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{stat.label}</p>
+              <p className="font-display mt-1 text-xl font-semibold tabular-nums text-foreground">{stat.value}</p>
+            </div>
+          ))}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <a
-            href="#prediction-history"
-            className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
-          >
-            <Clock3 className="h-4 w-4" aria-hidden="true" />
-            History predictions
-          </a>
-          <button
-            type="button"
-            onClick={fetchLive}
-            disabled={loading}
-            className="inline-flex items-center gap-2 rounded-lg border border-accent-success/40 bg-accent-success/15 px-4 py-2 text-sm font-semibold text-accent-success disabled:opacity-50"
-          >
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-            {loading ? 'Fetching…' : 'Fetch matches'}
-          </button>
-          {lastRawResponse && import.meta.env.DEV && (
+
+        <header id="prediction-board" className="scroll-mt-24 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <p className="section-title text-xs text-accent">Picks</p>
+            <h2 className="font-display mt-1 text-3xl font-semibold uppercase tracking-wide text-foreground sm:text-4xl">
+              Prediction board
+            </h2>
+            <p className="mt-2 max-w-xl text-sm text-text-secondary">
+              Finished matches are open to everyone. Pending picks stay locked until you upgrade — odds and confidence stay visible.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href="#prediction-history"
+              className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              <Clock3 className="h-4 w-4" aria-hidden="true" />
+              History predictions
+            </a>
             <button
               type="button"
-              onClick={() => setShowApiResponse((s) => !s)}
-              className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold ${
-                showApiResponse
-                  ? 'bg-accent text-background'
-                  : 'border border-border bg-card text-foreground hover:bg-surface-raised'
-              }`}
+              onClick={fetchLive}
+              disabled={loading}
+              className="inline-flex items-center gap-2 rounded-lg border border-accent-success/40 bg-accent-success/15 px-4 py-2 text-sm font-semibold text-accent-success disabled:opacity-50"
             >
-              <Code className="h-4 w-4" />
-              {showApiResponse ? 'Hide JSON' : 'Show API JSON'}
+              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+              {loading ? 'Fetching…' : 'Fetch matches'}
             </button>
-          )}
-        </div>
-      </header>
-
-      <PredictionTrustPanel />
-
-      {/* Settled wins up top — the track record the picks below are judged by. */}
-      <WonPredictionsTicker />
-
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[
-          { label: 'Showing', value: String(allPredictions.length) },
-          { label: 'Finished', value: String(finishedCount) },
-          { label: 'Avg odds', value: String(avgOdds) },
-          { label: 'Avg confidence', value: `${avgConfidence}%` },
-        ].map((stat) => (
-          <div key={stat.label} className="rounded-lg border border-border bg-card px-4 py-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{stat.label}</p>
-            <p className="font-display mt-1 text-xl font-semibold tabular-nums text-foreground">{stat.value}</p>
+            {lastRawResponse && import.meta.env.DEV && (
+              <button
+                type="button"
+                onClick={() => setShowApiResponse((s) => !s)}
+                className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold ${
+                  showApiResponse
+                    ? 'bg-accent text-background'
+                    : 'border border-border bg-card text-foreground hover:bg-surface-raised'
+                }`}
+              >
+                <Code className="h-4 w-4" />
+                {showApiResponse ? 'Hide JSON' : 'Show API JSON'}
+              </button>
+            )}
           </div>
-        ))}
-      </div>
+        </header>
 
       {showApiResponse && lastRawResponse && import.meta.env.DEV && (
         <div className="space-y-3 rounded-lg border border-border bg-card p-4">
@@ -496,9 +523,11 @@ export function PredictionsList() {
         isPremium={isPremium}
         onUpgrade={() => navigate('/premium')}
         sharedMatchId={sharedMatchId}
+        onPredictionsLoaded={handleSureBetsLoaded}
       />
 
-      <PredictionHistory />
-    </div>
+      <PredictionHistory onPredictionsLoaded={handleHistoryLoaded} />
+      </div>
+    </>
   );
 }

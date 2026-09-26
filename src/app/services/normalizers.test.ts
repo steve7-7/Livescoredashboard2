@@ -26,6 +26,7 @@ describe('normalizeMatch', () => {
     expect(match!.homeScore).toBe(2);
     expect(match!.awayScore).toBe(1);
     expect(match!.league).toBe('Premier League');
+    expect(match!.country).toBe('England');
     expect(match!.status).toBe('live');
     expect(match!.time).toBe("67'");
     expect(match!.homeLogo).toBe('https://x/ars.png');

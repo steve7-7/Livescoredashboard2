@@ -77,6 +77,8 @@ describe('homepage trending match ticker', () => {
     expect(screen.getByText('2 : 1').closest('.trending-ticker-text')).toBeTruthy();
     expect(screen.getByText('Live', { exact: true }).className).toContain('trending-ticker-text');
     const card = screen.getByRole('button', { name: /Live match: Arsenal 2 to 1 Chelsea/ });
+    expect(card.className).toContain('w-[calc(100vw-2rem)]');
+    expect(card.className).toContain('max-w-72');
     fireEvent.click(card);
     expect(onMatchClick).toHaveBeenCalledWith(expect.objectContaining({
       id: 21, status: 'live', homeScore: 2, awayScore: 1,

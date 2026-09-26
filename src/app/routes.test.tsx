@@ -56,8 +56,23 @@ describe('route smoke tests', () => {
     await renderAt('/predictions');
     // The route is code-split; let the chunk settle even on a busy CI worker.
     expect(await screen.findByRole('heading', { level: 1, name: 'Predictions' }, { timeout: 5000 })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'Prediction board' })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: 'History Predictions' })).toBeTruthy();
+    const hero = document.querySelector('section[aria-labelledby="predictions-hero-title"]');
+    const board = document.getElementById('prediction-board');
+    const summary = document.querySelector('[data-testid="prediction-summary-stats"]');
+    expect(hero).not.toBeNull();
+    expect(board).not.toBeNull();
+    expect(summary).not.toBeNull();
+    expect(hero!.compareDocumentPosition(board!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(summary!.compareDocumentPosition(board!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole('link', { name: 'History predictions' }).getAttribute('href')).toBe('#prediction-history');
+  });
+
+  it('renders the dedicated Sure Bets route', async () => {
+    await renderAt('/sure-bets');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sure Bets' }, { timeout: 5000 })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Sure Bets' }).getAttribute('aria-selected')).toBe('true');
   });
 
   it('renders the dedicated transfers route', async () => {

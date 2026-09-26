@@ -49,6 +49,24 @@ describe('PredictionCard ESPN artwork', () => {
     expect(screen.getByText('Premier League')).toBeTruthy();
   });
 
+  it('wraps long team names inside narrow prediction cards', () => {
+    const homeTeam = 'Club Atlético Independiente del Valle';
+    const awayTeam = 'Sporting Clube de Portugal';
+    render(
+      <PredictionCard
+        prediction={{ ...PREDICTION, homeTeam, awayTeam }}
+        onUpgrade={() => {}}
+      />,
+    );
+
+    expect(screen.getByRole('article').className).toContain('min-w-0');
+    for (const team of [homeTeam, awayTeam]) {
+      const label = screen.getByText(team);
+      expect(label.className).toContain('line-clamp-2');
+      expect(label.className).toContain('break-words');
+    }
+  });
+
   it('renders text-only league labels when ESPN artwork is missing', () => {
     const { leagueLogo: _l, leagueFlag: _f, ...bare } = PREDICTION;
     void _l;

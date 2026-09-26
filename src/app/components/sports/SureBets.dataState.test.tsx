@@ -14,6 +14,16 @@ vi.mock('@/app/services/footballApi', () => ({
   getPredictions: () => getPredictions(),
 }));
 
+vi.mock('@/app/services/espnPredictionAssets', () => ({
+  attachPredictionAssets: async (predictions: any[]) => predictions.map((prediction) => ({
+    ...prediction,
+    homeLogo: 'https://assets.test/arsenal.png',
+    awayLogo: 'https://assets.test/chelsea.png',
+    leagueLogo: 'https://assets.test/premier-league.png',
+    leagueFlag: 'https://flagcdn.com/w20/gb-eng.png',
+  })),
+}));
+
 vi.mock('@/app/context/AuthContext', () => ({
   useAuth: () => ({ user: null }),
 }));
@@ -69,11 +79,29 @@ describe('SureBets data states', () => {
       service === 'sureBetsLeagues' ? Promise.resolve(LEAGUES_OK) : Promise.resolve(PREDICTIONS_OK),
     );
 
-    render(<SureBets />);
+    const { container } = render(<SureBets />);
 
     await waitFor(() => expect(screen.getByText('Arsenal')).toBeTruthy());
     expect(screen.getByText('Chelsea')).toBeTruthy();
     expect(screen.getByText('Premier League')).toBeTruthy();
+    await waitFor(() => {
+      expect(container.querySelector('img[alt="Arsenal crest"]')?.getAttribute('src')).toBe('https://assets.test/arsenal.png');
+      expect(container.querySelector('img[alt="Chelsea crest"]')?.getAttribute('src')).toBe('https://assets.test/chelsea.png');
+      expect(container.querySelector('img[alt="Premier League country flag"]')?.getAttribute('src')).toBe('https://flagcdn.com/w20/gb-eng.png');
+    });
+  });
+
+  it('resolves league names from a nested league lookup response', async () => {
+    fetchSupabaseApi.mockImplementation((service: string) =>
+      service === 'sureBetsLeagues'
+        ? Promise.resolve({ data: { league: [{ league_id: '47', displayName: 'Premier League' }] } })
+        : Promise.resolve(PREDICTIONS_OK),
+    );
+
+    render(<SureBets />);
+
+    await waitFor(() => expect(screen.getByText('Premier League')).toBeTruthy());
+    expect(screen.queryByText('League 47')).toBeNull();
   });
 
   it('still renders predictions when the leagues lookup fails', async () => {

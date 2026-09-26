@@ -4,6 +4,7 @@ import type { Prediction } from '@/app/data/mockData';
 import { fetchSupabaseApi } from '@/app/services/supabaseApi';
 import { getPredictions, normalizeApiPrediction, type ApiPrediction } from '@/app/services/footballApi';
 import { attachPredictionAssets } from '@/app/services/espnPredictionAssets';
+import { guessLeagueRef } from '@/app/services/espnLeagueMeta';
 import { PredictionCard } from './PredictionCard';
 import { isPendingPrediction } from '@/app/pages/PredictionsList';
 
@@ -48,15 +49,56 @@ function normalizePayload(result: unknown): SureBetsRow[] {
   return Array.isArray(payload.matches) ? payload.matches : [];
 }
 
+function normalizeLeagueNames(result: unknown): Record<string, string> {
+  if (!result || typeof result !== 'object') return {};
+  const payload = result as { league?: unknown; data?: unknown };
+  const nested = payload.data && typeof payload.data === 'object'
+    ? payload.data as { league?: unknown }
+    : null;
+  const rows = Array.isArray(payload.league)
+    ? payload.league
+    : Array.isArray(nested?.league)
+      ? nested.league
+      : Array.isArray(payload.data)
+        ? payload.data
+        : [];
+  const names: Record<string, string> = {};
+  rows.forEach((row: any) => {
+    if (!row || typeof row !== 'object') return;
+    const id = String(row.id ?? row.league_id ?? row.key ?? '').trim();
+    const name = String(row.name ?? row.league_name ?? row.displayName ?? '').trim();
+    if (id && name) names[id] = name;
+  });
+  return names;
+}
+
+function isLeagueIdentifier(value: string): boolean {
+  return /^\d+$/.test(value) || /^[a-z]{2,6}\.\d+$/i.test(value);
+}
+
+function resolveLeagueName(row: SureBetsRow, leagueNames: Record<string, string>): string {
+  const providedName = String(row.league_name ?? '').trim();
+  const leagueId = String(row.league ?? '').trim();
+  const mappedName = leagueNames[leagueId] || leagueNames[providedName] || '';
+  const candidate = [providedName, mappedName, leagueId].find((value) => value && !isLeagueIdentifier(value));
+  if (candidate) return guessLeagueRef(candidate)?.label || candidate;
+
+  const knownRef = [providedName, mappedName, leagueId]
+    .map((value) => value && guessLeagueRef(value))
+    .find(Boolean);
+  return knownRef?.label || (leagueId ? 'League name unavailable' : 'Football');
+}
+
 /** Project a sure-bets row onto the shared ApiPrediction shape so the same
  *  normalizer (1X2 labels, odds, confidence clamp) both feeds already use. */
-function toApiPrediction(row: SureBetsRow): ApiPrediction {
+function toApiPrediction(row: SureBetsRow, leagueNames: Record<string, string>): ApiPrediction {
+  const leagueName = resolveLeagueName(row, leagueNames);
   return {
     id: row.id,
     home_team: row.home_team,
     away_team: row.away_team,
-    competition_name: row.league_name || row.league,
-    league: row.league_name || row.league,
+    competition_name: leagueName,
+    league: leagueName,
     start_date: row.date_time || row.date,
     prediction: row.prediction,
     odds: row.prediction_odd,
@@ -77,6 +119,8 @@ interface SureBetsSectionProps {
   isPremium: boolean;
   onUpgrade: () => void;
   sharedMatchId: string;
+  /** Makes the same loaded feed available to the hero without fetching it twice. */
+  onPredictionsLoaded?: (predictions: Prediction[]) => void;
 }
 
 /**
@@ -85,11 +129,27 @@ interface SureBetsSectionProps {
  * page. Loaded independently (page 1, "today's picks") so the main date/market
  * query never has to wait for it.
  */
-export function SureBetsSection({ existing, isPremium, onUpgrade, sharedMatchId }: SureBetsSectionProps) {
+export function SureBetsSection({ existing, isPremium, onUpgrade, sharedMatchId, onPredictionsLoaded }: SureBetsSectionProps) {
   const [rows, setRows] = useState<SureBetsRow[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
-  const [enriched, setEnriched] = useState<PredictionT[] | null>(null);
+  const [leagueNames, setLeagueNames] = useState<Record<string, string>>({});
+  const [enrichedFeed, setEnrichedFeed] = useState<{
+    source: PredictionT[];
+    predictions: PredictionT[];
+  } | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void fetchSupabaseApi<unknown>('sureBetsLeagues')
+      .then((result) => {
+        if (alive) setLeagueNames(normalizeLeagueNames(result));
+      })
+      .catch(() => {
+        // The pick feed remains useful without this optional ID-to-name map.
+      });
+    return () => { alive = false; };
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -141,27 +201,35 @@ export function SureBetsSection({ existing, isPremium, onUpgrade, sharedMatchId 
     return () => { alive = false; };
   }, [existing.length]);
 
-  const predictions = useMemo<PredictionT[]>(() => {
-    if (!rows) return [];
-    const seen = new Set(existing.map((pred) => teamPair(pred.homeTeam, pred.awayTeam)));
-    const fresh: PredictionT[] = [];
-    rows.forEach((row, index) => {
-      if (seen.has(teamPair(row.home_team, row.away_team))) return;
-      fresh.push(normalizeApiPrediction(toApiPrediction(row), index) as PredictionT);
-    });
-    return fresh;
-  }, [rows, existing]);
+  const feedPredictions = useMemo<PredictionT[]>(() =>
+    (rows ?? []).map((row, index) => normalizeApiPrediction(toApiPrediction(row, leagueNames), index) as PredictionT),
+  [rows, leagueNames]);
 
   useEffect(() => {
     let alive = true;
-    if (predictions.length === 0) { setEnriched(null); return; }
-    void attachPredictionAssets(predictions).then((enrichedRows) => {
-      if (alive) setEnriched(enrichedRows);
+    const source = feedPredictions;
+    if (source.length === 0) {
+      setEnrichedFeed({ source, predictions: source });
+      return () => { alive = false; };
+    }
+    void attachPredictionAssets(source).then((predictions) => {
+      if (alive) setEnrichedFeed({ source, predictions });
     });
     return () => { alive = false; };
-  }, [predictions]);
+  }, [feedPredictions]);
 
-  const visible = enriched ?? predictions;
+  const heroPredictions = enrichedFeed?.source === feedPredictions
+    ? enrichedFeed.predictions
+    : feedPredictions;
+  const visible = useMemo(() => {
+    const seen = new Set(existing.map((prediction) => teamPair(prediction.homeTeam, prediction.awayTeam)));
+    return heroPredictions.filter((prediction) => !seen.has(teamPair(prediction.homeTeam, prediction.awayTeam)));
+  }, [heroPredictions, existing]);
+
+  useEffect(() => {
+    if (!loading) onPredictionsLoaded?.(heroPredictions);
+  }, [loading, heroPredictions, onPredictionsLoaded]);
+
   if (!loading && (visible.length === 0 || failed)) {
     // Quiet by design: the Sure Bets feed is a supplement to the main list,
     // so an empty or broken feed must not paint an alarming banner here.
