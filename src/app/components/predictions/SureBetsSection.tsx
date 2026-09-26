@@ -6,7 +6,7 @@ import { getPredictions, normalizeApiPrediction, type ApiPrediction } from '@/ap
 import { attachPredictionAssets } from '@/app/services/espnPredictionAssets';
 import { guessLeagueRef } from '@/app/services/espnLeagueMeta';
 import { PredictionCard } from './PredictionCard';
-import { isPendingPrediction } from '@/app/pages/PredictionsList';
+import { isPendingPrediction } from '@/app/utils/predictionStatus';
 
 type PredictionT = Prediction & {
   source?: 'mock' | 'live-api';

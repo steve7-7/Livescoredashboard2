@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { CheckCircle2, Target, Trophy } from 'lucide-react';
 import { getBetigoloHistory, normalizeBetigoloResult } from '@/app/services/betigoloApi';
 import { getPredictions, normalizeApiPrediction } from '@/app/services/footballApi';
-import { isPendingPrediction } from '@/app/pages/PredictionsList';
+import { isPendingPrediction } from '@/app/utils/predictionStatus';
 import { toIsoDate } from '@/app/utils/predictionShare';
 import type { Prediction } from '@/app/data/mockData';
 

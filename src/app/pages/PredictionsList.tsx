@@ -12,7 +12,9 @@ import { useSavedPredictions } from '../hooks/useSavedPredictions';
 import { parseOddsNumber } from '../utils/formatOdds';
 import type { NormalizedBetigoloResult } from '../services/betigoloApi';
 import { toIsoDate } from '../utils/predictionShare';
+import { isFinishedPrediction, isPendingPrediction } from '../utils/predictionStatus';
 import type { Prediction } from '../data/mockData';
+export { isFinishedPrediction, isPendingPrediction };
 import PredictionTrustPanel from '../components/PredictionTrustPanel';
 import SureBetsSection from '../components/predictions/SureBetsSection';
 import WonPredictionsTicker from '../components/predictions/WonPredictionsTicker';
@@ -28,17 +30,6 @@ function startOfDay(d: Date) {
   const x = new Date(d);
   x.setHours(0, 0, 0, 0);
   return x.getTime();
-}
-
-export function isFinishedPrediction(pred: PredictionT) {
-  if (pred.result) return true;
-  const status = (pred.status || '').toLowerCase();
-  if (['won', 'lost', 'win', 'loss', 'expired', 'finished'].includes(status)) return true;
-  return false;
-}
-
-export function isPendingPrediction(pred: PredictionT) {
-  return !isFinishedPrediction(pred);
 }
 
 export function PredictionsList() {

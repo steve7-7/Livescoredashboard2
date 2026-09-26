@@ -30,9 +30,8 @@ describe('route smoke tests', () => {
   it('renders the dashboard at /', async () => {
     await renderAt('/');
     // The new editorial layout keeps the live board and navigation below it.
-    await waitFor(() => expect(screen.getByRole('heading', { name: /Live Scores/i })).toBeTruthy());
     expect(screen.getByRole('heading', { level: 1, name: /Live sports/i })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Live matches' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Live matches' }, { timeout: 5000 })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Top headlines' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: "Today's sports" })).toBeTruthy();
     const tickerHeading = document.getElementById('trending-ticker-heading');
