@@ -9,6 +9,7 @@ import { PredictionPulseRail } from './PredictionPulseRail';
 import { TopHeadlinesRail } from './TopHeadlinesRail';
 import { useFavoriteTeams } from '@/app/hooks/useFavoriteTeams';
 import { usePinnedLeagues } from '@/app/hooks/usePinnedLeagues';
+import { useIsPhone } from '@/app/hooks/useIsPhone';
 import { matchInvolvesFavorite, nextFavoritesForMatch } from '@/app/services/matchAlerts';
 import { flagUrl, getLeagueMeta } from '@/app/services/leagueMeta';
 import {
@@ -23,6 +24,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/app/components/ui/pop
 
 /** Phones see this many compact rows before the list caps to a "Show all". */
 const MOBILE_VISIBLE_COUNT = 6;
+/** Rows each homepage lifecycle panel shows before its phone "Show all". */
+const PANEL_VISIBLE_COUNT = 6;
 const ALL_COUNTRIES_FILTER_VALUE = '__all_countries__';
 
 interface LiveScoresProps {
@@ -217,6 +220,23 @@ function groupByCountry(matches: LiveMatch[]): CountryMatchGroup[] {
     .sort((a, b) => compareCountries(a.country, b.country));
 }
 
+/**
+ * Trim a panel's country groups to a row budget, walking groups in order and
+ * slicing the last one — the phone feed cap. Group chrome (header, collapse
+ * toggle, counts) stays for every group with a visible row.
+ */
+function capCountryGroups(groups: CountryMatchGroup[], budget: number): CountryMatchGroup[] {
+  const capped: CountryMatchGroup[] = [];
+  let remaining = budget;
+  for (const group of groups) {
+    if (remaining <= 0) break;
+    const matches = group.matches.slice(0, remaining);
+    capped.push({ ...group, matches });
+    remaining -= matches.length;
+  }
+  return capped;
+}
+
 const CountryFlagImages: React.FC<Pick<CountryFilterOption, 'countryLogo' | 'flagCodes'> & { className?: string }> = ({
   countryLogo,
   flagCodes,
@@ -264,8 +284,21 @@ const LiveScores: React.FC<LiveScoresProps> = ({
   // The phone list caps itself by default; any filter/sort change collapses
   // it again so the top of the new result set is what you land on.
   const [mobileShowAll, setMobileShowAll] = useState(false);
+  // The homepage lifecycle panels cap the same way on phones — one "Show all"
+  // per panel keeps the stacked board scrollable.
+  const [homePanelsExpanded, setHomePanelsExpanded] = useState<Set<HomeSectionKey>>(() => new Set());
+  const isPhone = useIsPhone();
+  const toggleHomePanelExpanded = (key: HomeSectionKey) => {
+    setHomePanelsExpanded((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
   useEffect(() => {
     setMobileShowAll(false);
+    setHomePanelsExpanded(new Set());
     setCountryFilter('');
     setLeagueFilter('');
   }, [activeSport, searchQuery, statusFilter, showFavoritesOnly, sortBy]);
@@ -735,7 +768,13 @@ const LiveScores: React.FC<LiveScoresProps> = ({
               {/* Lifecycle panels stack in the dashboard's feed column so the
                   home | score | away match cards always keep their width. */}
               <div className="space-y-4">
-                {homepageSections.map((section) => (
+                {homepageSections.map((section) => {
+                  const panelExpanded = homePanelsExpanded.has(section.key);
+                  const panelCapped = isPhone && !panelExpanded;
+                  const visibleCountries = panelCapped
+                    ? capCountryGroups(section.countries, PANEL_VISIBLE_COUNT)
+                    : section.countries;
+                  return (
                   <section
                     key={section.key}
                     id={`live-scores-${section.key}`}
@@ -758,7 +797,7 @@ const LiveScores: React.FC<LiveScoresProps> = ({
                       </span>
                     </div>
                     <div className="space-y-3">
-                      {section.countries.map((country) => {
+                      {visibleCountries.map((country) => {
                         const groupId = `live-scores-country-${section.key}-${encodeURIComponent(country.country.toLocaleLowerCase())}`;
                         const matchesId = `${groupId}-matches`;
                         const isCollapsed = collapsedCountryGroups.has(groupId);
@@ -828,8 +867,19 @@ const LiveScores: React.FC<LiveScoresProps> = ({
                         );
                       })}
                     </div>
+                    {isPhone && section.matches.length > PANEL_VISIBLE_COUNT && (
+                      <button
+                        type="button"
+                        onClick={() => toggleHomePanelExpanded(section.key)}
+                        aria-expanded={panelExpanded}
+                        className="mt-2 w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-xs font-bold text-accent transition-colors active:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                      >
+                        {panelExpanded ? 'Show less' : `Show all ${section.matches.length} matches`}
+                      </button>
+                    )}
                   </section>
-                ))}
+                  );
+                })}
               </div>
             </div>
           ) : (
@@ -890,13 +940,14 @@ const LiveScores: React.FC<LiveScoresProps> = ({
     <section id="live-scores" className="py-12">
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
         {isHomepage ? (
-          /* The dashboard layout: leagues rail | match feed | widgets. */
+          /* The dashboard layout: leagues rail | match feed | widgets. On
+             phones the feed jumps first — order classes, DOM unchanged. */
           <div data-testid="live-scores-dashboard" className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <aside className="min-w-0 lg:col-span-3">
+            <aside className="order-2 min-w-0 lg:order-1 lg:col-span-3">
               <PopularLeaguesRail />
             </aside>
-            <div className="min-w-0 space-y-4 lg:col-span-6">{board}</div>
-            <aside className="min-w-0 space-y-4 lg:col-span-3">
+            <div className="order-1 min-w-0 space-y-4 lg:order-2 lg:col-span-6">{board}</div>
+            <aside className="order-3 min-w-0 space-y-4 lg:col-span-3">
               <PredictionPulseRail />
               <TopHeadlinesRail />
             </aside>

@@ -1,46 +1,75 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { Trophy } from 'lucide-react';
+import { Target, Trophy } from 'lucide-react';
 import { getBetigoloHistory, normalizeBetigoloResult } from '@/app/services/betigoloApi';
+import { getPredictions, normalizeApiPrediction } from '@/app/services/footballApi';
+import { isPendingPrediction } from '@/app/utils/predictionStatus';
 
 type SettledPrediction = ReturnType<typeof normalizeBetigoloResult>;
 
 const MAX_ROWS = 4;
 
+interface SettledRecord {
+  wins: number;
+  losses: number;
+}
+
 /**
- * The dashboard's right-rail Prediction Pulse: the settled win record in
- * compact widget form (count badge + the latest wins). Same honesty gate as
- * the prediction ticker — demo rows from an unavailable provider always
- * arrive with an error and are never presented as a real record, so the
- * widget stays quiet instead.
+ * The dashboard's right-rail Prediction Pulse: the settled record as one
+ * badge (W · L · win rate over the whole history feed), the latest wins as
+ * rows, and a today's-picks line into the predictions page. Same honesty
+ * gate as the prediction ticker — demo rows from an unavailable provider
+ * always arrive with an error and are never presented as a real record, so
+ * the widget stays quiet instead. The picks count only ever reflects the
+ * real feed (it has no demo fallback).
  */
 export function PredictionPulseRail() {
   const [wins, setWins] = useState<SettledPrediction[]>([]);
+  const [record, setRecord] = useState<SettledRecord | null>(null);
+  const [openPicks, setOpenPicks] = useState(0);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     let alive = true;
     (async () => {
-      const history = await getBetigoloHistory().catch(() => null);
-      if (!alive || !history) {
-        if (alive) setReady(true);
-        return;
-      }
-      const { data, error } = history;
-      if (!error && data) {
-        setWins(
-          data
+      const [history, picks] = await Promise.all([
+        getBetigoloHistory().catch(() => null),
+        getPredictions().catch(() => null),
+      ]);
+      if (!alive) return;
+
+      if (history) {
+        const { data, error } = history;
+        if (!error && data) {
+          const settled = data
             .map((row, index) => normalizeBetigoloResult(row, index))
-            .filter((row) => row.outcome === 'win')
-            .slice(0, MAX_ROWS),
+            .filter((row) => row.outcome === 'win' || row.outcome === 'loss');
+          setRecord({
+            wins: settled.filter((row) => row.outcome === 'win').length,
+            losses: settled.filter((row) => row.outcome === 'loss').length,
+          });
+          setWins(settled.filter((row) => row.outcome === 'win').slice(0, MAX_ROWS));
+        }
+      }
+
+      if (picks?.data && picks.data.length > 0) {
+        setOpenPicks(
+          picks.data
+            .map((row, index) => normalizeApiPrediction(row, index))
+            .filter((row) => isPendingPrediction(row)).length,
         );
       }
+
       setReady(true);
     })();
     return () => {
       alive = false;
     };
   }, []);
+
+  const settledTotal = record ? record.wins + record.losses : 0;
+  const winRate = settledTotal > 0 ? Math.round((record!.wins / settledTotal) * 100) : 0;
+  const hasRecord = ready && settledTotal > 0;
 
   return (
     <section aria-labelledby="prediction-pulse-heading" className="rounded-xl border border-border bg-card p-4">
@@ -49,18 +78,18 @@ export function PredictionPulseRail() {
           <Trophy className="h-3.5 w-3.5 text-accent-success" aria-hidden="true" />
           Prediction Pulse
         </h3>
-        {ready && wins.length > 0 && (
-          <span className="rounded-md bg-accent-success/10 px-2 py-0.5 text-xs font-semibold text-accent-success">
-            {wins.length === MAX_ROWS ? `${MAX_ROWS}+ ` : ''}{wins.length} Won
+        {hasRecord && (
+          <span className="rounded-md bg-accent-success/10 px-2 py-0.5 text-xs font-semibold tabular-nums text-accent-success">
+            {record!.wins}W · {record!.losses}L · {winRate}%
           </span>
         )}
       </div>
 
-      {ready && wins.length === 0 ? (
+      {hasRecord && wins.length === 0 ? (
         <p className="text-xs leading-5 text-text-tertiary">
-          No settled wins to show yet — the record stays quiet until results land.
+          The record is settled — no winning rows in the latest history window.
         </p>
-      ) : (
+      ) : !ready || wins.length > 0 ? (
         <ul className="space-y-2">
           {wins.map((win) => (
             <li key={win.id}>
@@ -80,7 +109,27 @@ export function PredictionPulseRail() {
               </Link>
             </li>
           ))}
+          {!ready && wins.length === 0 && (
+            <li aria-hidden="true" className="h-14 animate-pulse rounded-xl border border-border/80 bg-surface" />
+          )}
         </ul>
+      ) : (
+        <p className="text-xs leading-5 text-text-tertiary">
+          No settled wins to show yet — the record stays quiet until results land.
+        </p>
+      )}
+
+      {ready && openPicks > 0 && (
+        <Link
+          to="/predictions"
+          className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-border/80 bg-surface px-3 py-2 text-xs transition-colors hover:border-accent/40 hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+        >
+          <span className="flex items-center gap-1.5 font-medium text-text-secondary">
+            <Target className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+            Today&apos;s picks
+          </span>
+          <span className="font-bold text-accent">{openPicks} open</span>
+        </Link>
       )}
 
       <Link

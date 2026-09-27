@@ -86,6 +86,7 @@ afterEach(() => {
   cleanup();
   favState.replaceFavorites.mockClear();
   localStorage.clear();
+  vi.unstubAllGlobals();
 });
 
 describe('LiveScores — compact mobile board', () => {
@@ -275,6 +276,15 @@ describe('LiveScores — compact mobile board', () => {
     expect(within(shell).getByRole('heading', { name: 'Prediction Pulse' })).toBeTruthy();
     expect(within(shell).getByRole('heading', { name: 'Top headlines' })).toBeTruthy();
 
+    // On phones the feed jumps first (order classes); desktop keeps the
+    // DOM order (leagues | feed | widgets).
+    const [leaguesRail, feedColumn, widgetsRail] = Array.from(shell.children);
+    expect(leaguesRail.className).toContain('order-2');
+    expect(leaguesRail.className).toContain('lg:order-1');
+    expect(feedColumn.className).toContain('order-1');
+    expect(feedColumn.className).toContain('lg:order-2');
+    expect(widgetsRail.className).toContain('order-3');
+
     // The lifecycle feed stays in the center — panels stacked so the
     // home | score | away match cards always keep their full width.
     const liveSection = screen.getByTestId('home-section-live');
@@ -286,6 +296,49 @@ describe('LiveScores — compact mobile board', () => {
       'home-section-upcoming',
       'home-section-finished',
     ]);
+  });
+
+  it('caps each homepage panel at six rows on phones with a Show all control', () => {
+    // Pin the phone viewport by shadowing window.matchMedia directly (the
+    // hook reads window.matchMedia and treats "no matchMedia" as desktop).
+    const originalMatchMedia = window.matchMedia;
+    Object.defineProperty(window, 'matchMedia', {
+      value: vi.fn(() => ({
+        matches: true,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+      writable: true,
+      configurable: true,
+    });
+
+    render(
+      <MemoryRouter>
+        <LiveScores
+          matches={makeMatches(10)}
+          activeSport="all"
+          searchQuery=""
+          onMatchClick={vi.fn()}
+          presentation="homepage"
+        />
+      </MemoryRouter>
+    );
+
+    const livePanel = screen.getByTestId('home-section-live');
+    const rowCount = () => livePanel.querySelectorAll('[data-testid^="home-match-row-"]').length;
+    expect(rowCount()).toBe(6);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 10 matches' }));
+    expect(screen.getByRole('button', { name: 'Show less' }).getAttribute('aria-expanded')).toBe('true');
+    expect(rowCount()).toBe(10);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show less' }));
+    expect(rowCount()).toBe(6);
+    Object.defineProperty(window, 'matchMedia', {
+      value: originalMatchMedia,
+      writable: true,
+      configurable: true,
+    });
   });
 
   it('lays homepage rows out as a strict home | score | away 3-column grid', () => {
