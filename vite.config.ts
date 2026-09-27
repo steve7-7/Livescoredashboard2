@@ -235,6 +235,22 @@ function localApiRoutes() {
       })
       mount('/api/highlights/latest', latestHighlights)
       mount('/api/matches/trending', trendingMatches)
+      // Vite's static middleware skips dot-directories, but RFC 8615 puts
+      // discovery files like /.well-known/ai-catalog.json there. Serve
+      // public/.well-known/* in dev for parity with production, where the
+      // build copies the folder into dist and the filesystem wins over the
+      // SPA rewrite.
+      server.middlewares.use('/.well-known', (req, res, next) => {
+        const name = (req.url ?? '').split('?')[0].replace(/^\/+/, '')
+        if (!/^[\w.-]+$/.test(name)) return next()
+        const file = path.resolve(__dirname, 'public/.well-known', name)
+        if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return next()
+        res.setHeader(
+          'Content-Type',
+          name.endsWith('.json') ? 'application/json; charset=utf-8' : 'text/plain; charset=utf-8',
+        )
+        res.end(fs.readFileSync(file))
+      })
     },
   }
 }
