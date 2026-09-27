@@ -194,6 +194,35 @@ describe('sport groups (news-page chooser)', () => {
     expect(articleSportKey(articles[0])).toBe('mma');
   });
 
+  it('extracts provider team tags for team-news pages', async () => {
+    // Mirrors the shape ESPN sends: categories entries with type "team",
+    // carrying both a top-level teamId and a nested team.id.
+    const tagged = {
+      ...makeArticle(42, 'Arsenal, Liverpool eye winger', new Date().toISOString()),
+      categories: [
+        { type: 'league', league: { description: 'English Premier League' } },
+        { type: 'team', description: 'Liverpool', teamId: 364, team: { id: 364, description: 'Liverpool' } },
+        { type: 'team', description: 'Arsenal', team: { id: 359, description: 'Arsenal' } },
+      ],
+    };
+    vi.stubGlobal(
+      'fetch',
+      () =>
+        Promise.resolve(
+          new Response(mockLeagueResponse('eng.1', [tagged]), {
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        ),
+    );
+    const epl = ESPN_NEWS_ALL_FEEDS.find((f) => f.slug === 'eng.1')!;
+    const { articles } = await fetchEspnNews(undefined, [epl]);
+    expect(articles).toHaveLength(1);
+    expect(articles[0].teamTags).toEqual([
+      { id: '364', name: 'Liverpool' },
+      { id: '359', name: 'Arsenal' },
+    ]);
+  });
+
   it('resolves seed articles from their category label', () => {
     expect(articleSportKey({ category: 'UFC' } as NewsArticle)).toBe('mma');
     expect(articleSportKey({ category: 'F1' } as NewsArticle)).toBe('motorsport');

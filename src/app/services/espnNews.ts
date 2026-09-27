@@ -5,7 +5,7 @@
 // slugs, dedupe by ESPN's numeric article id, sort newest first, and normalize into the app's
 // NewsArticle shape.
 
-import { NewsArticle, Sport } from '@/app/data/sportsData';
+import { NewsArticle, NewsTeamTag, Sport } from '@/app/data/sportsData';
 import { normalizeNewsArticle, ApiNewsItem } from '@/app/services/normalizers';
 
 export interface EspnNewsLeague {
@@ -150,6 +150,8 @@ interface EspnArticle {
   categories?: Array<{
     type?: string;
     description?: string;
+    teamId?: number | string;
+    team?: { id?: number | string; description?: string };
     league?: { description?: string; abbreviation?: string };
   }>;
   links?: {
@@ -175,6 +177,24 @@ function espnUrl(a: EspnArticle): string | undefined {
 function espnLeagueLabel(a: EspnArticle): string | undefined {
   const leagueCat = a.categories?.find((c) => c.type === 'league' && c.league?.description);
   return leagueCat?.league?.description ?? leagueCat?.description;
+}
+
+/**
+ * Teams tagged on the story ("categories" entries with type "team"). These
+ * power team-news pages (/team/arsenal) and the club chips on the news hub —
+ * an article about Arsenal at Man City carries both tags, so both club feeds
+ * surface it. Never throws; untagged stories simply get an empty list.
+ */
+export function espnTeamTags(a: EspnArticle): NewsTeamTag[] {
+  const out: NewsTeamTag[] = [];
+  for (const c of a.categories ?? []) {
+    if (c.type !== 'team') continue;
+    const id = c.team?.id ?? c.teamId;
+    const name = c.description ?? c.team?.description;
+    if (id == null || !name) continue;
+    out.push({ id: String(id), name });
+  }
+  return out;
 }
 
 /** Estimate read time from excerpt length — ESPN doesn't provide one. */
@@ -235,6 +255,7 @@ async function fetchLeague(league: EspnNewsLeague): Promise<NewsArticle[]> {
             sport: league.sport,
             publishedAt,
             readTime: estimateReadTime(excerpt),
+            teamTags: espnTeamTags(a),
           }
         : null;
 

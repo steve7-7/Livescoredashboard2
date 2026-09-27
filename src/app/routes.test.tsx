@@ -80,6 +80,13 @@ describe('route smoke tests', () => {
     expect(screen.getByRole('tab', { name: 'Transfers' }).getAttribute('aria-selected')).toBe('true');
   });
 
+  it('renders the club news hub on /team/:teamSlug', async () => {
+    await renderAt('/team/arsenal');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Arsenal News' }, { timeout: 5000 }),
+    ).toBeTruthy();
+  });
+
   it('renders the 404 page for unknown paths', async () => {
     await renderAt('/does-not-exist');
     await waitFor(() => expect(screen.getByText(/Page Not Found/i)).toBeTruthy());

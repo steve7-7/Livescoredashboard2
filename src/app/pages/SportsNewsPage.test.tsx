@@ -40,6 +40,24 @@ const ARTICLES: NewsArticle[] = [
   article({ id: 3, title: 'Buzzer-beater lifts Lakers', category: 'NBA', leagueCode: 'NBA', league: 'NBA', sport: 'basketball' }),
   article({ id: 4, title: 'Title fight booked for Abu Dhabi', category: 'UFC', leagueCode: 'UFC', league: 'UFC', sport: 'mma' }),
   article({ id: 5, title: 'Presidents Cup rosters set', category: 'Golf', leagueCode: 'PGA', league: 'PGA Tour', sport: 'golf' }),
+  article({
+    id: 6,
+    title: 'Arsenal step up winger interest',
+    category: 'Premier League',
+    leagueCode: 'EPL',
+    league: 'Premier League',
+    sport: 'soccer',
+    teamTags: [{ id: '359', name: 'Arsenal' }],
+  }),
+  article({
+    id: 7,
+    title: 'Chelsea plan January business',
+    category: 'Premier League',
+    leagueCode: 'EPL',
+    league: 'Premier League',
+    sport: 'soccer',
+    teamTags: [{ id: '363', name: 'Chelsea' }],
+  }),
 ];
 
 function renderPage() {
@@ -124,5 +142,59 @@ describe('SportsNewsPage sport chooser', () => {
     // No F1 article in the stub slate — the empty state takes over.
     expect(screen.queryByText(/Lewis|Hamilton/i)).toBeNull();
     expect(screen.getByRole('tab', { name: 'F1' }).getAttribute('aria-selected')).toBe('true');
+  });
+});
+
+describe('SportsNewsPage club drill-down', () => {
+  it('offers club chips in soccer context (and under All sports)', () => {
+    renderPage();
+    expect(screen.getByRole('tab', { name: 'All clubs' })).toBeTruthy();
+    for (const club of ['Arsenal', 'Chelsea', 'Liverpool', 'Man City', 'Man Utd', 'Spurs']) {
+      expect(screen.getByRole('tab', { name: club })).toBeTruthy();
+    }
+  });
+
+  it('narrows to one club via the club chips', () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('tab', { name: 'Soccer' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Arsenal' }));
+
+    expect(screen.getByText('Arsenal step up winger interest')).toBeTruthy();
+    expect(screen.queryByText('Chelsea plan January business')).toBeNull();
+    expect(screen.queryByText('UCL draw: group of death')).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Arsenal' }).getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('hides club chips outside soccer', () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('tab', { name: 'NBA' }));
+    expect(screen.queryByRole('tab', { name: 'Arsenal' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'All clubs' })).toBeNull();
+  });
+
+  it('resets the club drill-down when switching sports', () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('tab', { name: 'Arsenal' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'NBA' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Soccer' }));
+
+    // Back on soccer with no club selected — every soccer story shows again.
+    expect(screen.getByText('Arsenal step up winger interest')).toBeTruthy();
+    expect(screen.getByText('Chelsea plan January business')).toBeTruthy();
+  });
+
+  it('links every club to its own news page', () => {
+    renderPage();
+    const nav = screen.getByRole('navigation', { name: 'Club news pages' });
+    for (const href of [
+      '/team/arsenal',
+      '/team/chelsea',
+      '/team/liverpool',
+      '/team/manchester-city',
+      '/team/manchester-united',
+      '/team/tottenham-hotspur',
+    ]) {
+      expect(nav.querySelector(`a[href="${href}"]`)).toBeTruthy();
+    }
   });
 });

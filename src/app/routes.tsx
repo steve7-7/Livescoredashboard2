@@ -21,6 +21,7 @@ const Advertise = lazy(() => import("./pages/Advertise"));
 const Partners = lazy(() => import("./pages/Partners"));
 const SportsLandingPage = lazy(() => import("./pages/SportsLandingPage"));
 const SportsNewsPage = lazy(() => import("./pages/SportsNewsPage"));
+const TeamNewsPage = lazy(() => import("./pages/TeamNewsPage").then((m) => ({ default: m.TeamNewsPage })));
 const TransfersPage = lazy(() => import("./pages/TransfersPage"));
 
 /**
@@ -35,6 +36,7 @@ const TransfersPage = lazy(() => import("./pages/TransfersPage"));
  *   /subscription     → one-time premium pass and payment history
  *   /webhook          → webhook simulator (dev tool, under Settings)
  *   /match/:id        → match centre page
+ *   /team/:teamSlug   → per-club news hub (e.g. /team/arsenal)
  *   /about, /careers, … → informational pages
  *
  * Secondary pages are code-split with React.lazy and loading boundaries.
@@ -190,6 +192,9 @@ export const router = createBrowserRouter([
       { path: "nhl-scores", element: <LazyPage><SportsLandingPage /></LazyPage> },
       { path: "nfl-scores", element: <LazyPage><SportsLandingPage /></LazyPage> },
       { path: "sports-news", element: <LazyPage><SportsNewsPage /></LazyPage> },
+      // Per-club news hub — /team/arsenal renders "Arsenal News" with the
+      // club's tagged stories from the shared news feeds.
+      { path: "team/:teamSlug", element: <LazyPage><TeamNewsPage /></LazyPage> },
       { path: "transfers", element: <LazyPage><TransfersPage /></LazyPage> },
       // Legacy aliases render the dashboard directly; useSportFilter picks
       // up the sport from these paths as well as from ?sport=.

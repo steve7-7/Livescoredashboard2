@@ -131,6 +131,14 @@ export interface Standing {
   color: string;
 }
 
+/** A team tagged on a news story by the provider. */
+export interface NewsTeamTag {
+  /** Provider team id (ESPN team id as a string, e.g. "359"). */
+  id: string;
+  /** Display name, e.g. "Arsenal". */
+  name: string;
+}
+
 export interface NewsArticle {
   id: number;
   title: string;
@@ -155,6 +163,12 @@ export interface NewsArticle {
   sport?: string;
   /** Raw ISO publish time for sort stability. */
   publishedAt?: string;
+  /**
+   * Teams tagged on the story by the provider (ESPN categories with
+   * type "team"). Powers team-news pages (/team/arsenal) and the club chips
+   * on the news hub — seed articles rely on keyword matching instead.
+   */
+  teamTags?: NewsTeamTag[];
   /**
    * Full article paragraphs, newest-first reading order. Seed (demo) articles
    * carry complete on-site text; live ESPN items only ever have a headline +
