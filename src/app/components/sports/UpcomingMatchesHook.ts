@@ -36,11 +36,13 @@ function mapApiMatchToUpcomingMatch(dbMatch: any): UpcomingMatch | null {
       league = dbMatch.league || 'Unknown League';
     }
 
-    // Determine sport
+    // Determine sport. Match both abbreviations and the full league names the
+    // live feed stamps on rows ("National Football League" never contains
+    // the substring "nfl", but does contain "football").
     let sport: 'football' | 'basketball' | 'soccer' | 'baseball' | 'tennis' | 'hockey' | 'golf' | 'mma' | 'motorsport' = 'soccer';
     const leagueLower = String(league).toLowerCase();
-    if (leagueLower.includes('nfl')) sport = 'football';
-    else if (leagueLower.includes('nba') || leagueLower.includes('basketball')) sport = 'basketball';
+    if (leagueLower.includes('nfl') || leagueLower.includes('national football league') || leagueLower.includes('american football')) sport = 'football';
+    else if (leagueLower.includes('nba') || leagueLower.includes('basketball') || leagueLower.includes('national basketball')) sport = 'basketball';
     else if (leagueLower.includes('mlb') || leagueLower.includes('baseball')) sport = 'baseball';
     else if (leagueLower.includes('atp') || leagueLower.includes('tennis')) sport = 'tennis';
     else if (leagueLower.includes('nhl') || leagueLower.includes('hockey')) sport = 'hockey';

@@ -26,6 +26,15 @@ describe('getLeagueMeta', () => {
     expect(getLeagueMeta('NHL')).toEqual({ country: 'USA & Canada', flagCodes: ['us', 'ca'] });
   });
 
+  it('recognizes the full league names the live feed stamps on rows', () => {
+    // ESPN scoreboards carry leagues[0].name ("National Football League"),
+    // not the abbreviation seed rows use — both must resolve to the same flag.
+    expect(getLeagueMeta('National Football League')).toEqual({ country: 'USA', flagCodes: ['us'] });
+    expect(getLeagueMeta('National Basketball Association')).toEqual({ country: 'USA', flagCodes: ['us'] });
+    expect(getLeagueMeta('National Hockey League')).toEqual({ country: 'USA & Canada', flagCodes: ['us', 'ca'] });
+    expect(getLeagueMeta('Major League Baseball')).toEqual({ country: 'USA', flagCodes: ['us'] });
+  });
+
   it('labels flag-less competitions without a flag', () => {
     expect(getLeagueMeta('Copa Libertadores').country).toBe('South America');
     expect(getLeagueMeta('Copa Libertadores').flagCodes).toEqual([]);
