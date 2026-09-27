@@ -17,6 +17,16 @@ vi.mock('@/app/hooks/useFavoriteTeams', () => ({
   useFavoriteTeams: () => favState,
 }));
 
+// The dashboard shell's rails fetch headlines and settled wins; keep them
+// quiet and deterministic in board tests.
+vi.mock('@/app/components/sports/useNewsHook', () => ({
+  useNews: () => ({ articles: [], source: 'espn-live', loading: false }),
+}));
+vi.mock('@/app/services/betigoloApi', () => ({
+  getBetigoloHistory: async () => ({ data: null, error: null }),
+  normalizeBetigoloResult: (row: unknown) => row,
+}));
+
 function makeMatches(n: number): LiveMatch[] {
   return Array.from({ length: n }, (_, i) => ({
     id: 100 + i,
@@ -76,6 +86,7 @@ afterEach(() => {
   cleanup();
   favState.replaceFavorites.mockClear();
   localStorage.clear();
+  vi.unstubAllGlobals();
 });
 
 describe('LiveScores — compact mobile board', () => {
@@ -239,6 +250,144 @@ describe('LiveScores — compact mobile board', () => {
     expect(collapseEngland.getAttribute('aria-label')).toBe('Expand England matches in Live Now, 1 match');
     expect(document.getElementById(liveMatchesId)?.hidden).toBe(true);
     expect(within(upcomingEnglandGroup).getByRole('button', { name: 'Collapse England matches in Upcoming, 1 match' }).getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('wraps the homepage board in the dashboard shell — leagues | feed | widgets', () => {
+    render(
+      <MemoryRouter>
+        <LiveScores
+          matches={[
+            makeHomepageMatch({ id: 901, status: 'live', homeTeam: 'Panel Live' }),
+            makeHomepageMatch({ id: 902, status: 'scheduled', homeTeam: 'Panel Upcoming', time: '2:00 PM' }),
+            makeHomepageMatch({ id: 903, status: 'final', homeTeam: 'Panel Finished' }),
+          ]}
+          activeSport="all"
+          searchQuery=""
+          onMatchClick={vi.fn()}
+          presentation="homepage"
+        />
+      </MemoryRouter>
+    );
+
+    // The shell is a 12-column grid: leagues rail | match feed | widgets.
+    const shell = screen.getByTestId('live-scores-dashboard');
+    expect(shell.className).toContain('lg:grid-cols-12');
+    expect(within(shell).getByRole('navigation', { name: 'Popular leagues' })).toBeTruthy();
+    expect(within(shell).getByRole('heading', { name: 'Prediction Pulse' })).toBeTruthy();
+    expect(within(shell).getByRole('heading', { name: 'Top headlines' })).toBeTruthy();
+
+    // On phones the feed jumps first (order classes); desktop keeps the
+    // DOM order (leagues | feed | widgets).
+    const [leaguesRail, feedColumn, widgetsRail] = Array.from(shell.children);
+    expect(leaguesRail.className).toContain('order-2');
+    expect(leaguesRail.className).toContain('lg:order-1');
+    expect(feedColumn.className).toContain('order-1');
+    expect(feedColumn.className).toContain('lg:order-2');
+    expect(widgetsRail.className).toContain('order-3');
+    // The widgets ride along while the feed scrolls — an inner wrapper sticks
+    // (grid items stretch, so the sticky can't be the column itself).
+    expect((widgetsRail.firstElementChild as HTMLElement).className).toContain('lg:sticky');
+
+    // The lifecycle feed stays in the center — panels stacked so the
+    // home | score | away match cards always keep their full width.
+    const liveSection = screen.getByTestId('home-section-live');
+    const feed = liveSection.parentElement as HTMLElement;
+    expect(feed.className).toContain('space-y-4');
+    expect(feed.className).not.toContain('grid-cols-3');
+    expect(Array.from(feed.children).map((child) => child.getAttribute('data-testid'))).toEqual([
+      'home-section-live',
+      'home-section-upcoming',
+      'home-section-finished',
+    ]);
+  });
+
+  it('caps each homepage panel at six rows on phones with a Show all control', () => {
+    // Pin the phone viewport by shadowing window.matchMedia directly (the
+    // hook reads window.matchMedia and treats "no matchMedia" as desktop).
+    const originalMatchMedia = window.matchMedia;
+    Object.defineProperty(window, 'matchMedia', {
+      value: vi.fn(() => ({
+        matches: true,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+      writable: true,
+      configurable: true,
+    });
+
+    render(
+      <MemoryRouter>
+        <LiveScores
+          matches={makeMatches(10)}
+          activeSport="all"
+          searchQuery=""
+          onMatchClick={vi.fn()}
+          presentation="homepage"
+        />
+      </MemoryRouter>
+    );
+
+    const livePanel = screen.getByTestId('home-section-live');
+    const rowCount = () => livePanel.querySelectorAll('[data-testid^="home-match-row-"]').length;
+    expect(rowCount()).toBe(6);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 10 matches' }));
+    expect(screen.getByRole('button', { name: 'Show less' }).getAttribute('aria-expanded')).toBe('true');
+    expect(rowCount()).toBe(10);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show less' }));
+    expect(rowCount()).toBe(6);
+    Object.defineProperty(window, 'matchMedia', {
+      value: originalMatchMedia,
+      writable: true,
+      configurable: true,
+    });
+  });
+
+  it('lays homepage rows out as a strict home | score | away 3-column grid', () => {
+    render(
+      <MemoryRouter>
+        <LiveScores
+          matches={[
+            makeHomepageMatch({
+              id: 801,
+              status: 'live',
+              homeTeam: 'Grid Home',
+              awayTeam: 'Grid Away',
+              homeScore: 1,
+              awayScore: 0,
+              league: 'Premier League',
+              country: 'England',
+            }),
+          ]}
+          activeSport="all"
+          searchQuery=""
+          onMatchClick={vi.fn()}
+          presentation="homepage"
+        />
+      </MemoryRouter>
+    );
+
+    const row = screen.getByTestId('home-match-row-801');
+    const grid = row.querySelector('.grid.grid-cols-12') as HTMLElement;
+    expect(grid).toBeTruthy();
+    const [home, score, away] = Array.from(grid.children);
+    // Strict 5/2/5 split of the 12-column grid…
+    expect(home.className).toContain('col-span-5');
+    expect(score.className).toContain('col-span-2');
+    expect(away.className).toContain('col-span-5');
+    // …with each side anchored against the centered score.
+    expect(home.className).toContain('justify-end');
+    expect(away.className).toContain('justify-start');
+    expect(home.textContent).toContain('Grid Home');
+    expect(score.textContent).toContain('1 - 0');
+    expect(away.textContent).toContain('Grid Away');
+    const rowText = row.textContent ?? '';
+    expect(rowText.indexOf('Grid Home')).toBeLessThan(rowText.indexOf('1 - 0'));
+    expect(rowText.indexOf('1 - 0')).toBeLessThan(rowText.indexOf('Grid Away'));
+    // Everything the row already carried is still on it.
+    expect(row.textContent).toContain('Premier League');
+    expect(row.querySelector('button[aria-label="Add to favorites"]')).toBeTruthy();
   });
 
   it('filters by country and league, then keeps pinned leagues as quick filters', async () => {

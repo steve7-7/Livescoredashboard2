@@ -395,3 +395,21 @@
     font-size: 1rem;
   }
 }
+
+/* Goal flash: when a 30s board refresh brings a new score, the match row
+   washes toward the success tint and settles back — a change you can find
+   without hunting. Reduced motion keeps the information (a static wash for
+   the same window) and drops the movement. */
+.goal-flash {
+  animation: goal-flash-wash 2.8s ease-out;
+}
+@keyframes goal-flash-wash {
+  0% { background-color: color-mix(in srgb, var(--accent-success) 15%, var(--surface)); }
+  100% { background-color: var(--surface); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .goal-flash {
+    animation: none !important;
+    background-color: color-mix(in srgb, var(--accent-success) 10%, var(--surface));
+  }
+}

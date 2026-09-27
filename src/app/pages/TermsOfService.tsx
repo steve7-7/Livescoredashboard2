@@ -1,81 +1,183 @@
 import React from 'react';
+import { Link } from 'react-router';
 import { PageShell } from '../components/ui/PageShell';
+import { setPageMeta } from '@/utils/seoMeta';
 
 const TermsOfService: React.FC = () => {
+  React.useEffect(() => {
+    setPageMeta('terms');
+  }, []);
+
   return (
-    <PageShell title="Terms of Service" subtitle="Last updated: January 2026">
-              <div className="space-y-8">
-          <section>
-            <h2 className="text-2xl font-bold text-white mb-4">1. Acceptance of Terms</h2>
-            <p className="text-white leading-relaxed">
-              By accessing and using the ScoreHub website and services, you accept and agree to be bound by the terms and provision of this agreement. If you do not agree to abide by the above, please do not use this service.
-            </p>
-          </section>
+    <PageShell title="Terms of Service" subtitle="Last updated: September 2026">
+      <section>
+        <h2 className="mb-4 text-2xl font-bold text-foreground">1. Acceptance of terms</h2>
+        <p className="leading-relaxed text-text-secondary">
+          By accessing or using the ScoreHub website (the &quot;Service&quot;), you agree to be
+          bound by these Terms of Service and our{' '}
+          <Link to="/privacy" className="font-semibold text-accent hover:underline">
+            Privacy Policy
+          </Link>
+          . If you do not agree, please do not use the Service.
+        </p>
+      </section>
 
-          <section>
-            <h2 className="text-2xl font-bold text-white mb-4">2. Use License</h2>
-            <p className="text-white leading-relaxed mb-3">
-              Permission is granted to temporarily download one copy of the materials (information or software) on ScoreHub for personal, non-commercial transitory viewing only. This is the grant of a license, not a transfer of title, and under this license you may not:
-            </p>
-            <ul className="list-disc list-inside text-white space-y-2 ml-4">
-              <li>Modifying or copying the materials</li>
-              <li>Using the materials for any commercial purpose or for any public display</li>
-              <li>Attempting to decompile or reverse engineer any software contained on the site</li>
-              <li>Removing any copyright or other proprietary notations from the materials</li>
-              <li>Transferring the materials to another person or "mirroring" the materials on any other server</li>
-            </ul>
-          </section>
+      <section>
+        <h2 className="mb-4 text-2xl font-bold text-foreground">2. The service</h2>
+        <p className="leading-relaxed text-text-secondary">
+          ScoreHub provides live sports scores, fixtures, results, standings, sports news,
+          highlights listings, transfer coverage, predictions and related features. Most of the
+          Service is free to browse without an account. An account is only required for features
+          that need to remember you across devices — followed teams, saved predictions, alerts and
+          premium access.
+        </p>
+      </section>
 
-          <section>
-            <h2 className="text-2xl font-bold text-white mb-4">3. Disclaimer</h2>
-            <p className="text-white leading-relaxed">
-              The materials on ScoreHub are provided on an 'as is' basis. ScoreHub makes no warranties, expressed or implied, and hereby disclaims and negates all other warranties including, without limitation, implied warranties or conditions of merchantability, fitness for a particular purpose, or non-infringement of intellectual property or other violation of rights.
-            </p>
-          </section>
+      <section>
+        <h2 className="mb-4 text-2xl font-bold text-foreground">3. Accounts</h2>
+        <ul className="ml-4 list-inside list-disc space-y-2 text-text-secondary">
+          <li>You must provide accurate account information and keep your sign-in credentials secure.</li>
+          <li>You are responsible for activity that happens under your account.</li>
+          <li>Tell us promptly at{' '}
+            <a href="mailto:support@scorehub.app" className="font-semibold text-accent hover:underline">
+              support@scorehub.app
+            </a>{' '}
+            if you believe your account has been used without permission.
+          </li>
+          <li>You must be at least 13 years old to hold an account; premium purchases are limited to adults (18+).</li>
+        </ul>
+      </section>
 
-          <section>
-            <h2 className="text-2xl font-bold text-white mb-4">4. Limitations</h2>
-            <p className="text-white leading-relaxed">
-              In no event shall ScoreHub or its suppliers be liable for any damages (including, without limitation, damages for loss of data or profit, or due to business interruption) arising out of the use or inability to use the materials on the ScoreHub website.
-            </p>
-          </section>
+      <section>
+        <h2 className="mb-4 text-2xl font-bold text-foreground">4. Acceptable use</h2>
+        <p className="mb-3 leading-relaxed text-text-secondary">You agree not to:</p>
+        <ul className="ml-4 list-inside list-disc space-y-2 text-text-secondary">
+          <li>Misuse the Service, attempt to break into it, or interfere with other users&apos; access</li>
+          <li>Scrape, bulk-download or resell the Service or its data in a way that exceeds normal personal use</li>
+          <li>Impersonate others, or use the Service for unlawful, fraudulent or abusive purposes</li>
+          <li>Reverse-engineer the Service except where applicable law expressly allows it</li>
+          <li>Use automated systems to place bets or gambling transactions based on content on the Service</li>
+        </ul>
+      </section>
 
-          <section>
-            <h2 className="text-2xl font-bold text-white mb-4">5. Accuracy of Materials</h2>
-            <p className="text-white leading-relaxed">
-              The materials appearing on ScoreHub could include technical, typographical, or photographic errors. ScoreHub does not warrant that any of the materials on the website are accurate, complete, or current. ScoreHub may make changes to the materials contained on the website at any time without notice.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-bold text-white mb-4">6. Links</h2>
-            <p className="text-white leading-relaxed">
-              ScoreHub has not reviewed all of the sites linked to our website and is not responsible for the contents of any such linked site. The inclusion of any link does not imply endorsement by ScoreHub of the site. Use of any such linked website is at the user's own risk.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-bold text-white mb-4">7. Modifications</h2>
-            <p className="text-white leading-relaxed">
-              ScoreHub may revise these terms of service for the website at any time without notice. By using this website, you are agreeing to be bound by the then current version of these terms of service.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-bold text-white mb-4">8. Governing Law</h2>
-            <p className="text-white leading-relaxed">
-              These terms and conditions are governed by and construed in accordance with the laws of the applicable jurisdiction and you irrevocably submit to the exclusive jurisdiction of the courts located in that location.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-bold text-white mb-4">9. Contact Us</h2>
-            <p className="text-white leading-relaxed">
-              If you have any questions about these Terms of Service, please contact us at support@scorehub.app or visit our contact page.
-            </p>
-          </section>
+      <section>
+        <h2 className="mb-4 text-2xl font-bold text-foreground">5. Predictions, odds and betting</h2>
+        <div className="rounded-lg border border-accent/30 bg-accent/5 p-6">
+          <p className="leading-relaxed text-text-secondary">
+            <span className="font-semibold text-foreground">Important:</span> predictions, picks,
+            odds and statistics on ScoreHub are informational content and analysis. They are
+            <span className="font-semibold text-foreground"> not betting advice</span> and no
+            outcome is guaranteed. You are solely responsible for any decision you make based on
+            this content. Betting involves risk — never stake more than you can afford to lose, and
+            only through licensed operators where you are legally permitted to do so. The Service is
+            not available to anyone under 18.
+          </p>
         </div>
-      </PageShell>
+      </section>
+
+      <section>
+        <h2 className="mb-4 text-2xl font-bold text-foreground">6. Premium pass</h2>
+        <ul className="ml-4 list-inside list-disc space-y-2 text-text-secondary">
+          <li>
+            Premium access is a one-time <span className="font-semibold text-foreground">24-hour pass</span>{' '}
+            (KSh 100 or $0.99, shown at checkout) that unlocks pending prediction selections.
+          </li>
+          <li>The pass does <span className="font-semibold text-foreground">not auto-renew</span>; there is nothing to cancel.</li>
+          <li>
+            Payments are processed by Paystack. Available payment methods are shown at checkout, and
+            ScoreHub never collects or stores your full card details.
+          </li>
+          <li>
+            If a payment is taken in error or your pass is not activated, contact{' '}
+            <a href="mailto:support@scorehub.app" className="font-semibold text-accent hover:underline">
+              support@scorehub.app
+            </a>{' '}
+            with your transaction reference and we will review it. Your statutory rights regarding
+            refunds are unaffected.
+          </li>
+          <li>Pass status and payment history are visible in your account settings.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2 className="mb-4 text-2xl font-bold text-foreground">7. Third-party content and providers</h2>
+        <p className="leading-relaxed text-text-secondary">
+          Scores, statistics and news come from external providers — including ESPN&apos;s public
+          feeds — and news stories link through to their original publishers. Provider availability
+          varies by competition and region; when live data is unavailable we label cached or demo
+          content rather than passing it off as live. We do not control third-party websites and are
+          not responsible for their content, accuracy or availability.
+        </p>
+      </section>
+
+      <section>
+        <h2 className="mb-4 text-2xl font-bold text-foreground">8. Intellectual property</h2>
+        <p className="leading-relaxed text-text-secondary">
+          The ScoreHub name, logo, design and software are ours and are protected by intellectual
+          property law. Sports data, statistics, headlines and media belong to their respective
+          providers and publishers and are used subject to their terms. We grant you a limited,
+          personal, non-transferable licence to use the Service for your own, non-commercial
+          reference — not to republish its content as your own.
+        </p>
+      </section>
+
+      <section>
+        <h2 className="mb-4 text-2xl font-bold text-foreground">9. Disclaimer of warranties</h2>
+        <p className="leading-relaxed text-text-secondary">
+          The Service is provided &quot;as is&quot; and &quot;as available&quot;. We aim for accurate
+          and timely data, but scores and schedules can change and feeds can fail, so we make no
+          warranty that every figure will be complete, current or error-free. Always confirm
+          critical information with the official competition source.
+        </p>
+      </section>
+
+      <section>
+        <h2 className="mb-4 text-2xl font-bold text-foreground">10. Limitation of liability</h2>
+        <p className="leading-relaxed text-text-secondary">
+          To the maximum extent permitted by law, ScoreHub and its operators are not liable for any
+          indirect, incidental or consequential damages arising from your use of the Service —
+          including losses related to betting decisions, missed information or interrupted access.
+          Nothing in these terms limits liability that cannot legally be limited.
+        </p>
+      </section>
+
+      <section>
+        <h2 className="mb-4 text-2xl font-bold text-foreground">11. Suspension and termination</h2>
+        <p className="leading-relaxed text-text-secondary">
+          We may suspend or end accounts that abuse the Service, fraudulently use payments or
+          violate these terms. You can stop using the Service and request account deletion at any
+          time via{' '}
+          <a href="mailto:support@scorehub.app" className="font-semibold text-accent hover:underline">
+            support@scorehub.app
+          </a>
+          .
+        </p>
+      </section>
+
+      <section>
+        <h2 className="mb-4 text-2xl font-bold text-foreground">12. Changes to these terms</h2>
+        <p className="leading-relaxed text-text-secondary">
+          We may update these terms as the Service evolves. The updated version will be posted here
+          with a revised &quot;Last updated&quot; date; continued use of the Service after changes
+          take effect means you accept them.
+        </p>
+      </section>
+
+      <section>
+        <h2 className="mb-4 text-2xl font-bold text-foreground">13. Contact</h2>
+        <p className="leading-relaxed text-text-secondary">
+          Questions about these terms? Email{' '}
+          <a href="mailto:support@scorehub.app" className="font-semibold text-accent hover:underline">
+            support@scorehub.app
+          </a>{' '}
+          or use the{' '}
+          <Link to="/contact" className="font-semibold text-accent hover:underline">
+            contact page
+          </Link>
+          .
+        </p>
+      </section>
+    </PageShell>
   );
 };
 

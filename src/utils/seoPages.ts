@@ -6,6 +6,8 @@
  * prevents the HTML Google receives before JavaScript runs from drifting away
  * from the page users see.
  */
+import { TOP_CLUB_HUBS, teamNewsPath, type TeamHub } from '../app/data/teamHubs';
+
 export interface SeoLink {
   href: string;
   label: string;
@@ -49,6 +51,39 @@ const commonLinks: SeoLink[] = [
     description: 'Read match picks with confidence, odds and methodology notes.',
   },
 ];
+
+/** SEO definition for one club news page, generated from the team registry. */
+function teamSeoDefinition(hub: TeamHub): SeoPageDefinition {
+  return {
+    key: `team-${hub.slug}`,
+    path: teamNewsPath(hub.slug),
+    title: `${hub.name} News — Latest Headlines & Updates | ScoreHub`,
+    description: hub.blurb,
+    heading: `${hub.name} News`,
+    eyebrow: `${hub.leagueLabel} club news`,
+    intro: hub.blurb,
+    keywords: `${hub.name} news, ${hub.shortName} headlines, ${hub.name} transfers, ${hub.leagueLabel} news`,
+    links: [
+      {
+        href: '/sports-news',
+        label: 'All sports news',
+        description: 'Browse the full multi-sport news hub.',
+      },
+      {
+        href: '/transfers',
+        label: 'Transfer coverage',
+        description: 'Follow the latest transfer rumours and completed deals.',
+      },
+      ...commonLinks,
+    ],
+    faqs: [
+      {
+        question: `Where can I read the latest ${hub.name} news?`,
+        answer: `ScoreHub's ${hub.name} news page collects every ${hub.shortName} headline tracked from ESPN's public news feed — transfers, team news and match reaction — sorted with the newest stories first.`,
+      },
+    ],
+  };
+}
 
 export const SEO_PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
   '/': {
@@ -955,6 +990,11 @@ export const SEO_PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
     links: [{ href: '/help', label: 'Help Center', description: 'Find public product support.' }],
     indexable: false,
   },
+  // Per-club news hubs (/team/arsenal → "Arsenal News") — generated from the
+  // shared team registry so routes, chips, prerender and sitemap all agree.
+  ...Object.fromEntries(
+    TOP_CLUB_HUBS.map((hub) => [teamNewsPath(hub.slug), teamSeoDefinition(hub)]),
+  ),
 };
 
 export function getSeoPageDefinition(pathname: string): SeoPageDefinition | undefined {

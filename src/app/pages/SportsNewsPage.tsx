@@ -4,7 +4,6 @@ import {
   ArrowRight,
   CalendarDays,
   Clock3,
-  ExternalLink,
   Loader2,
   Radio,
   RefreshCw,
@@ -13,9 +12,11 @@ import {
   Wifi,
 } from 'lucide-react';
 import { PageContainer } from '../components/ui/PageContainer';
-import { articleReaderPath } from '../data/sportsData';
+import { NewsArticleCard } from '../components/sports/NewsArticleCard';
 import { useNews } from '../components/sports/useNewsHook';
 import { articleSportKey, ESPN_NEWS_SPORT_GROUPS } from '../services/espnNews';
+import { articlesForTeam } from '../services/teamNews';
+import { TOP_CLUB_HUBS, teamNewsPath } from '../data/teamHubs';
 import { setPageMeta } from '@/utils/seoMeta';
 
 type Chip = { code: string; label: string };
@@ -24,6 +25,8 @@ type Chip = { code: string; label: string };
 const SPORT_ALL = 'all';
 /** Sentinel for "this sport, every league". */
 const LEAGUE_ALL = 'All';
+/** Sentinel for "every club" in the club chip row. */
+const TEAM_ALL = 'all';
 
 function chipClass(active: boolean): string {
   return (
@@ -43,12 +46,14 @@ export function SportsNewsPage() {
   const [query, setQuery] = useState('');
   const [activeSport, setActiveSport] = useState<string>(SPORT_ALL);
   const [activeCode, setActiveCode] = useState<string>(LEAGUE_ALL);
+  const [activeTeam, setActiveTeam] = useState<string>(TEAM_ALL);
 
-  // Selecting a sport resets the league drill-down — an "EPL" chip from
-  // soccer would silently empty an NBA view otherwise.
+  // Selecting a sport resets the league and club drill-downs — an "EPL" chip
+  // from soccer would silently empty an NBA view otherwise.
   const pickSport = (key: string) => {
     setActiveSport(key);
     setActiveCode(LEAGUE_ALL);
+    setActiveTeam(TEAM_ALL);
   };
 
   const group =
@@ -66,9 +71,26 @@ export function SportsNewsPage() {
     ];
   }, [group]);
 
+  // Club chips are soccer-only — the hubs are football clubs, so their names
+  // would just confuse the NBA or MMA views.
+  const showTeamChips = activeSport === SPORT_ALL || activeSport === 'soccer';
+
+  const teamChips: Chip[] = useMemo(() => {
+    if (!showTeamChips) return [];
+    return [
+      { code: TEAM_ALL, label: 'All clubs' },
+      ...TOP_CLUB_HUBS.map((t) => ({ code: t.slug, label: t.shortName })),
+    ];
+  }, [showTeamChips]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return articles.filter((a) => {
+    const hub =
+      activeTeam === TEAM_ALL
+        ? null
+        : TOP_CLUB_HUBS.find((t) => t.slug === activeTeam) ?? null;
+    const pool = hub ? articlesForTeam(articles, hub) : articles;
+    return pool.filter((a) => {
       if (activeSport !== SPORT_ALL && articleSportKey(a) !== activeSport) {
         return false;
       }
@@ -83,7 +105,7 @@ export function SportsNewsPage() {
         (a.league ?? a.category).toLowerCase().includes(q)
       );
     });
-  }, [articles, query, activeSport, activeCode, leagueChips]);
+  }, [articles, query, activeSport, activeCode, activeTeam, leagueChips]);
 
   const live = source === 'espn-live';
 
@@ -197,6 +219,31 @@ export function SportsNewsPage() {
                   })}
                 </div>
               )}
+              {teamChips.length > 0 && (
+                <div
+                  className="flex flex-wrap gap-2"
+                  id="news-club-chips"
+                  role="tablist"
+                  aria-label="Filter by club"
+                >
+                  {teamChips.map((chip) => {
+                    const active = activeTeam === chip.code;
+                    return (
+                      <button
+                        key={chip.code}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        data-team={chip.code}
+                        onClick={() => setActiveTeam(chip.code)}
+                        className={chipClass(active)}
+                      >
+                        {chip.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
             <label className="relative inline-flex items-center sm:w-64">
               <Search className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-muted-foreground" />
@@ -211,6 +258,26 @@ export function SportsNewsPage() {
             </label>
           </div>
 
+          {/* Direct links to the per-club pages — "Arsenal news", "Man Utd
+              news" — each with its own shareable URL. */}
+          <nav aria-label="Club news pages" className="mb-6">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Club news pages
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {TOP_CLUB_HUBS.map((hub) => (
+                <Link
+                  key={hub.slug}
+                  to={teamNewsPath(hub.slug)}
+                  className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:border-accent/40 hover:bg-surface-raised"
+                >
+                  <img src={hub.crest} alt="" className="h-4 w-4" loading="lazy" />
+                  {hub.shortName} news
+                </Link>
+              ))}
+            </div>
+          </nav>
+
           {filtered.length === 0 ? (
             <div className="rounded-xl border border-border bg-card p-10 text-center">
               <p className="text-sm text-muted-foreground">
@@ -221,75 +288,9 @@ export function SportsNewsPage() {
             </div>
           ) : (
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-              {filtered.map((article) => {
-                const external = Boolean(article.url);
-                // Every story opens in the on-site reader instead of bouncing
-                // to ESPN: full text for demo stories, the complete summary
-                // plus related stories for live items.
-                const href = articleReaderPath(article);
-                const body = (
-                  <>
-                    <div className="h-44 overflow-hidden bg-surface">
-                      {article.image ? (
-                        <img
-                          src={article.image}
-                          alt=""
-                          loading="lazy"
-                          decoding="async"
-                          width="800"
-                          height="480"
-                          className="h-full w-full object-cover"
-                          onError={(e) => {
-                            e.currentTarget.src =
-                              'https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=800';
-                          }}
-                        />
-                      ) : (
-                        <div className="h-full w-full bg-gradient-to-br from-accent/20 to-accent-deep/20" />
-                      )}
-                    </div>
-                    <div className="p-5">
-                      <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                        <span className="text-accent">{article.league ?? article.category}</span>
-                        <span aria-hidden="true">•</span>
-                        <span>{article.readTime}</span>
-                        {external && (
-                          <>
-                            <span aria-hidden="true">•</span>
-                            <span className="inline-flex items-center gap-1 text-green-400">
-                              ESPN <ExternalLink className="h-3 w-3" />
-                            </span>
-                          </>
-                        )}
-                      </div>
-                      <h3 className="mt-3 text-xl font-semibold leading-tight text-foreground">
-                        {article.title}
-                      </h3>
-                      <p className="mt-3 text-sm leading-6 text-text-secondary">{article.excerpt}</p>
-                      <div className="mt-5 flex items-center justify-between border-t border-border pt-4 text-xs text-muted-foreground">
-                        <span className="inline-flex items-center gap-1.5">
-                          <UserRound className="h-3.5 w-3.5" /> {article.author}
-                        </span>
-                        <span>{article.time}</span>
-                      </div>
-                      <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-accent">
-                        Read story <ArrowRight className="h-3.5 w-3.5" />
-                      </span>
-                    </div>
-                  </>
-                );
-                return (
-                  <Link
-                    id={`article-${article.id}`}
-                    key={article.id}
-                    to={href}
-                    aria-label={`Read "${article.title}"`}
-                    className="overflow-hidden rounded-xl border border-border bg-card transition-colors hover:border-accent/40"
-                  >
-                    {body}
-                  </Link>
-                );
-              })}
+              {filtered.map((article) => (
+                <NewsArticleCard key={article.id} article={article} />
+              ))}
             </div>
           )}
         </section>

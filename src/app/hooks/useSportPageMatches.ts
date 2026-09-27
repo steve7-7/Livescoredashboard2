@@ -106,7 +106,11 @@ export function useSportPageMatches(
     let cancelled = false;
     const load = async () => {
       try {
-        const { matches } = await fetchEspnMatches();
+        // Wider scheduled window than the homepage board: these pages are the
+        // match browser, and sparse sports (F1 race weekends, UFC cards, NHL
+        // slates) must show their real next events instead of falling through
+        // to demo seeds the moment nothing is live *right now*.
+        const { matches } = await fetchEspnMatches({ scheduledHorizonDays: 30 });
         if (cancelled) return;
         setLiveFeed(matches);
         // Union the shared, TTL-cached stream listing — it carries the

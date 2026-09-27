@@ -32,7 +32,7 @@ describe('route smoke tests', () => {
     // The new editorial layout keeps the live board and navigation below it.
     expect(screen.getByRole('heading', { level: 1, name: /Live sports/i })).toBeTruthy();
     expect(await screen.findByRole('heading', { name: 'Live matches' }, { timeout: 5000 })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Top headlines' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Top headlines' }, { timeout: 10000 })).toBeTruthy();
     expect(screen.getByRole('heading', { name: "Today's sports" })).toBeTruthy();
     const tickerHeading = document.getElementById('trending-ticker-heading');
     expect(tickerHeading).toBeTruthy();
@@ -41,9 +41,12 @@ describe('route smoke tests', () => {
     expect(screen.getByRole('tab', { name: 'Match Center' })).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Predictions' })).toBeTruthy();
     expect(document.getElementById('newsletter')).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: 'Popular Leagues' })).toBeNull();
+    // The homepage carries the dashboard's slim Popular Leagues rail (h3),
+    // not Match Center's league-cards section (h2).
+    expect(screen.queryByRole('heading', { level: 2, name: 'Popular Leagues' })).toBeNull();
+    expect(screen.getByRole('navigation', { name: 'Popular leagues' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'History Predictions' })).toBeNull();
-  });
+  }, 15000);
 
   it('renders Popular Leagues on the Match Center route', async () => {
     await renderAt('/matches');
@@ -78,6 +81,13 @@ describe('route smoke tests', () => {
     await renderAt('/transfers');
     expect(await screen.findByRole('heading', { level: 1, name: 'Football transfer news' })).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Transfers' }).getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('renders the club news hub on /team/:teamSlug', async () => {
+    await renderAt('/team/arsenal');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Arsenal News' }, { timeout: 5000 }),
+    ).toBeTruthy();
   });
 
   it('renders the 404 page for unknown paths', async () => {

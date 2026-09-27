@@ -1,0 +1,56 @@
+# ScoreHub
+
+> Free live sports scores, fixtures, results, standings and sports news across football (soccer), basketball, baseball, ice hockey, tennis, golf, MMA and Formula 1. Scores update continuously from connected providers; news headlines are aggregated from ESPN's public feeds, with per-club news hubs for the top Premier League teams.
+
+ScoreHub is a web dashboard, free to browse without an account. Live data availability depends on the connected providers — always confirm critical figures with the official competition source.
+
+## Core pages
+
+- [Live scores dashboard](https://livescoredashboard2.vercel.app/): Real-time scores, fixtures and results across all covered sports
+- [Match center](https://livescoredashboard2.vercel.app/matches): Browse live, upcoming and completed matches with statistics and standings
+- [Sports news](https://livescoredashboard2.vercel.app/sports-news): Multi-sport news hub with sport, league and club filters
+- [Transfer news](https://livescoredashboard2.vercel.app/transfers): Football transfer rumours and completed deals
+- [Highlights](https://livescoredashboard2.vercel.app/highlights): Goal clips and full-time recaps for recently finished matches
+- [Predictions](https://livescoredashboard2.vercel.app/predictions): Match predictions with confidence levels, odds context and published results
+- [Recent results](https://livescoredashboard2.vercel.app/results): Completed scores and recent match outcomes
+- [Live streams listings](https://livescoredashboard2.vercel.app/streams): Available stream listings alongside live match updates
+
+## Team news hubs
+
+- [Arsenal news](https://livescoredashboard2.vercel.app/team/arsenal): Latest Arsenal headlines, transfers and storylines
+- [Chelsea news](https://livescoredashboard2.vercel.app/team/chelsea): Latest Chelsea headlines, transfers and storylines
+- [Liverpool news](https://livescoredashboard2.vercel.app/team/liverpool): Latest Liverpool headlines, transfers and storylines
+- [Manchester City news](https://livescoredashboard2.vercel.app/team/manchester-city): Latest Man City headlines, transfers and storylines
+- [Manchester United news](https://livescoredashboard2.vercel.app/team/manchester-united): Latest Man Utd headlines, transfers and storylines
+- [Tottenham Hotspur news](https://livescoredashboard2.vercel.app/team/tottenham-hotspur): Latest Spurs headlines, transfers and storylines
+
+## Scores landing pages
+
+- [Football live scores](https://livescoredashboard2.vercel.app/football-live-scores): Live football scores and fixtures by competition
+- [Premier League live scores](https://livescoredashboard2.vercel.app/premier-league-live-scores): Premier League scores, fixtures and results
+- [Premier League table](https://livescoredashboard2.vercel.app/premier-league-table): Current Premier League standings and team records
+- [NBA scores](https://livescoredashboard2.vercel.app/nba-scores): NBA games, schedules and results
+- [NFL scores](https://livescoredashboard2.vercel.app/nfl-scores): NFL games, schedules and results
+- [MLB scores](https://livescoredashboard2.vercel.app/mlb-scores): MLB games, schedules and results
+- [NHL scores](https://livescoredashboard2.vercel.app/nhl-scores): NHL games, schedules and results
+- [Tennis scores](https://livescoredashboard2.vercel.app/tennis-scores): ATP and WTA match scores
+- [Golf scores](https://livescoredashboard2.vercel.app/golf-scores): PGA and LPGA tournament coverage
+- [MMA scores](https://livescoredashboard2.vercel.app/mma-scores): UFC event coverage and results
+- [F1 scores](https://livescoredashboard2.vercel.app/f1-scores): Formula 1 race weekends and results
+
+## Machine-readable resources
+
+- [ai-catalog.json](https://livescoredashboard2.vercel.app/ai-catalog.json): Agentic Resource Discovery manifest describing ScoreHub's public resources
+- [Sitemap](https://livescoredashboard2.vercel.app/sitemap.xml): All indexable pages
+- [Trending matches API](https://livescoredashboard2.vercel.app/api/matches/trending): JSON feed of live, close and imminent matches across covered leagues
+- [Latest highlights API](https://livescoredashboard2.vercel.app/api/highlights/latest): JSON feed of the newest goal clips and recaps
+
+## About and policies
+
+- [About ScoreHub](https://livescoredashboard2.vercel.app/about): What ScoreHub covers and how the data works
+- [Help center](https://livescoredashboard2.vercel.app/help): Product support and common questions
+- [Contact](https://livescoredashboard2.vercel.app/contact): Contact form for support and enquiries
+- [Privacy policy](https://livescoredashboard2.vercel.app/privacy): How ScoreHub handles personal data
+- [Terms of service](https://livescoredashboard2.vercel.app/terms): Terms of using ScoreHub
+- [Cookie policy](https://livescoredashboard2.vercel.app/cookies): Cookie usage and controls
+- [Accessibility statement](https://livescoredashboard2.vercel.app/accessibility): Accessibility commitments and known limitations

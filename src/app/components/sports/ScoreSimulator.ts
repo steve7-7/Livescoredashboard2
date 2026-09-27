@@ -16,6 +16,12 @@ const POLL_INTERVAL = 30000; // Poll every 30 seconds
 const CACHE_KEY = 'scorehub_matches_cache';
 const CACHE_DURATION = 5 * 60 * 1000; // Cache for 5 minutes
 const FETCH_TIMEOUT_MS = 10_000; // Hard cap per upstream request
+/**
+ * How long the board waits on the ESPN fan-out before falling through to the
+ * next source. The fan-out itself is self-capped per league (10s each); this
+ * only abandons the wait — the run finishes and warms the shared cache.
+ */
+const ESPN_FANOUT_WAIT_MS = 15_000;
 const LIVE_SPORTS_API_ENABLED = import.meta.env.VITE_ENABLE_LIVE_SPORTS_API === 'true';
 
 /**
@@ -152,7 +158,9 @@ export function useScoreSimulator() {
     try {
       const espn = await fetchEspnMatches({
         ...(leagues ? { leagues } : {}),
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+        // Wait budget only (see ESPN_FANOUT_WAIT_MS): the run self-caps per
+        // league and always finishes, warming the shared cache.
+        signal: AbortSignal.timeout(ESPN_FANOUT_WAIT_MS),
       });
       return espn.matches.length > 0 ? espn.matches : null;
     } catch (err) {

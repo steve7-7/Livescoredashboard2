@@ -1,0 +1,77 @@
+{
+  "specVersion": "1.0",
+  "host": {
+    "displayName": "ScoreHub",
+    "identifier": "livescoredashboard2.vercel.app"
+  },
+  "entries": [
+    {
+      "identifier": "urn:ai:livescoredashboard2.vercel.app:sites:scorehub",
+      "displayName": "ScoreHub live sports scores website",
+      "type": "text/html",
+      "url": "https://livescoredashboard2.vercel.app/",
+      "description": "Free live sports scores, fixtures, results, standings and sports news across football (soccer), basketball, baseball, ice hockey, tennis, golf, MMA and Formula 1. Scores update continuously from connected providers; no account is required to browse.",
+      "capabilities": [
+        "look up live scores for covered sports",
+        "browse fixtures and recent results",
+        "read standings and top scorers",
+        "read multi-sport news headlines"
+      ],
+      "representativeQueries": [
+        "what's the live score in the Arsenal match",
+        "show me today's Premier League fixtures",
+        "who won the Lakers game last night",
+        "latest sports scores and results"
+      ]
+    },
+    {
+      "identifier": "urn:ai:livescoredashboard2.vercel.app:api:trending-matches",
+      "displayName": "Trending matches API",
+      "type": "application/json",
+      "url": "https://livescoredashboard2.vercel.app/api/matches/trending",
+      "description": "JSON feed of editorially selected live, close and imminent matches across the covered leagues (Premier League, La Liga, Bundesliga, Serie A, Ligue 1, Champions League, NBA, NFL, MLB, NHL and more). 'Trending' is a curated ranking of the most watchable games, not popularity metrics. Responses are cached briefly (30 seconds).",
+      "capabilities": [
+        "read a JSON list of notable live and upcoming matches",
+        "get team names, logos, scores, status and competition for trending matches"
+      ],
+      "representativeQueries": [
+        "which matches are live right now",
+        "list the most interesting games on today",
+        "get trending football and basketball matches as JSON"
+      ]
+    },
+    {
+      "identifier": "urn:ai:livescoredashboard2.vercel.app:api:latest-highlights",
+      "displayName": "Latest highlights API",
+      "type": "application/json",
+      "url": "https://livescoredashboard2.vercel.app/api/highlights/latest",
+      "description": "JSON feed of the newest football goal clips and full-time recaps aggregated from ESPN's public video feeds, with titles, thumbnails, durations and source links. Responses are cached for one hour.",
+      "capabilities": [
+        "read a JSON list of the newest match highlight videos",
+        "get highlight titles, thumbnails, durations and source links"
+      ],
+      "representativeQueries": [
+        "latest football highlights",
+        "get the newest goal clips as JSON",
+        "show me match recap videos from today"
+      ]
+    },
+    {
+      "identifier": "urn:ai:livescoredashboard2.vercel.app:knowledge:sports-news",
+      "displayName": "ScoreHub sports news hub",
+      "type": "text/html",
+      "url": "https://livescoredashboard2.vercel.app/sports-news",
+      "description": "Multi-sport news hub aggregating ESPN headlines across soccer, NBA, NFL, MLB, NHL, tennis, golf, MMA and F1, filterable by sport, league and club, with per-club news pages for Arsenal, Chelsea, Liverpool, Manchester City, Manchester United and Tottenham Hotspur.",
+      "capabilities": [
+        "read the latest multi-sport news headlines",
+        "filter news by sport, league or club",
+        "read per-club Premier League news pages"
+      ],
+      "representativeQueries": [
+        "Arsenal news today",
+        "latest Manchester United transfer news",
+        "sports news across all leagues"
+      ]
+    }
+  ]
+}

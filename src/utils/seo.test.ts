@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { absoluteUrl, SITE_URL } from './siteUrl';
 import { generateSitemap } from './sitemapGenerator';
 import { seoMetaData } from './seoMeta';
+import { getSeoPageDefinition } from './seoPages';
 // `?raw` pulls routes.tsx in as source text rather than executing it, so this
 // test needs no Node APIs — tsconfig.json types this tree as `vite/client`
 // only, which has no node:fs / process declarations.
@@ -56,18 +57,45 @@ describe('sitemap', () => {
   it('only advertises paths that exist in routes.tsx', () => {
     // A sitemap pointing at routes that do not exist is worse than no sitemap:
     // crawlers burn budget on 404s and Search Console reports them as errors.
-    const routePaths = new Set(
-      [...routesSource.matchAll(/path:\s*"([^"]+)"/g)].map((m) =>
-        m[1] === '/' ? '/' : `/${m[1]}`,
-      ),
+    const declared = [...routesSource.matchAll(/path:\s*"([^"]+)"/g)].map((m) =>
+      m[1] === '/' ? '/' : `/${m[1]}`,
     );
+    const routePaths = new Set(declared);
+    // Dynamic segments (e.g. /team/:teamSlug) back every concrete URL under
+    // their prefix — /team/arsenal is a real route even though routes.tsx
+    // only names the parameterised form.
+    const dynamicPrefixes = declared
+      .filter((p) => p.includes('/:'))
+      .map((p) => p.slice(0, p.indexOf('/:')) + '/');
+    const isDeclaredRoute = (p: string) =>
+      routePaths.has(p) || dynamicPrefixes.some((prefix) => p.startsWith(prefix));
     expect(routePaths.size).toBeGreaterThan(10);
 
     for (const loc of locs) {
       const locPath = loc.slice(SITE_URL.length) || '/';
-      expect(routePaths.has(locPath), `sitemap lists a route that does not exist: ${locPath}`).toBe(
+      expect(isDeclaredRoute(locPath), `sitemap lists a route that does not exist: ${locPath}`).toBe(
         true,
       );
+    }
+  });
+});
+
+describe('team news pages', () => {
+  it('are prerendered, sitemapped and linked to their club slug', () => {
+    const locs = [...generateSitemap().matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+    for (const slug of [
+      'arsenal',
+      'chelsea',
+      'liverpool',
+      'manchester-city',
+      'manchester-united',
+      'tottenham-hotspur',
+    ]) {
+      const def = getSeoPageDefinition(`/team/${slug}`);
+      expect(def, `/team/${slug} missing from SEO_PAGE_DEFINITIONS`).toBeTruthy();
+      expect(def!.heading).toMatch(/ News$/);
+      expect(def!.indexable).not.toBe(false);
+      expect(locs).toContain(`${SITE_URL}/team/${slug}`);
     }
   });
 });

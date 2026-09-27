@@ -115,12 +115,14 @@ const LEAGUE_RULES: LeagueRule[] = [
   { match: /bolivian/i, country: 'Bolivia', codes: ['bo'] },
   { match: /indonesian/i, country: 'Indonesia', codes: ['id'] },
 
-  // North American leagues.
+  // North American leagues. The live feed stamps rows with ESPN's full
+  // league name ("National Football League" — scoreboard leagues[0].name)
+  // while seeds and labels use the abbreviations — accept both.
   { match: /\bwnba\b/i, country: 'USA', codes: ['us'] },
-  { match: /\bnba\b|college basketball/i, country: 'USA', codes: ['us'] },
-  { match: /\bnfl\b|college football/i, country: 'USA', codes: ['us'] },
-  { match: /\bnhl\b/i, country: 'USA & Canada', codes: ['us', 'ca'] },
-  { match: /\bmlb\b/i, country: 'USA', codes: ['us'] },
+  { match: /\bnba\b|national basketball association|college basketball/i, country: 'USA', codes: ['us'] },
+  { match: /\bnfl\b|national football league|college football/i, country: 'USA', codes: ['us'] },
+  { match: /\bnhl\b|national hockey league/i, country: 'USA & Canada', codes: ['us', 'ca'] },
+  { match: /\bmlb\b|major league baseball/i, country: 'USA', codes: ['us'] },
 
   // Tennis tours carry no country.
   { match: /\batp\b|\bwta\b|indian wells|tennis/i, country: 'International', codes: [] },
