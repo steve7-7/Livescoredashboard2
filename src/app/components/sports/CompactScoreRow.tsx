@@ -2,6 +2,7 @@ import React from 'react';
 import { Activity, Check, Clock3, Pause, Star } from 'lucide-react';
 import { LiveMatch } from '@/app/data/sportsData';
 import { formatKickoffTime, formatMatchDay } from '@/app/services/matchTime';
+import { useScoreFlash } from '@/app/hooks/useScoreFlash';
 
 /**
  * Small team badge for score-list rows. The provider logo rides on top of a
@@ -57,6 +58,8 @@ export const CompactScoreRow: React.FC<{
   /** 'demo' | 'cached' — overrides the status label when the feed is a stand-in. */
   sourceBadge?: 'demo' | 'cached';
 }> = ({ match, isFavorite, onToggleFavorite, onClick, testId, homepage = false, sourceBadge }) => {
+  // A score that moved between refreshes washes green for a beat.
+  const scoreChanged = useScoreFlash(match.homeScore, match.awayScore);
   const showScore = match.status !== 'scheduled';
   const statusCopy = sourceBadge
     ? sourceBadge === 'demo'
@@ -131,7 +134,7 @@ export const CompactScoreRow: React.FC<{
         }
       }}
       data-testid={testId}
-      className="flex w-full items-center gap-2.5 rounded-lg border border-border bg-surface px-3 py-2.5 text-left transition-colors hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent active:bg-surface-raised sm:gap-4 sm:px-4 sm:py-3"
+      className={`flex w-full items-center gap-2.5 rounded-lg border border-border bg-surface px-3 py-2.5 text-left transition-colors hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent active:bg-surface-raised sm:gap-4 sm:px-4 sm:py-3 ${scoreChanged ? 'goal-flash' : ''}`}
     >
       {homepage ? (
         <div className="min-w-0 flex-1">

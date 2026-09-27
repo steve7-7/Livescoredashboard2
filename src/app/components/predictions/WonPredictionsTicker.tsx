@@ -1,14 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { CheckCircle2, Target, Trophy } from 'lucide-react';
-import { getBetigoloHistory, normalizeBetigoloResult } from '@/app/services/betigoloApi';
-import { getPredictions, normalizeApiPrediction } from '@/app/services/footballApi';
-import { isPendingPrediction } from '@/app/utils/predictionStatus';
 import { toIsoDate } from '@/app/utils/predictionShare';
-import type { Prediction } from '@/app/data/mockData';
+import { usePredictionPulse, type OpenPick, type SettledPrediction } from '@/app/hooks/usePredictionPulse';
 
-type SettledPrediction = ReturnType<typeof normalizeBetigoloResult>;
-type TodayPick = Prediction & { pickCode?: string; source?: 'mock' | 'live-api' };
+type TodayPick = OpenPick;
 
 const MAX_WINS = 20;
 const MAX_TODAYS = 8;
@@ -119,9 +115,12 @@ function TodayCard({ pick, duplicate, onHoverChange }: { pick: TodayPick; duplic
  * only. The ticker renders only when at least one card exists.
  */
 export function WonPredictionsTicker() {
-  const [wins, setWins] = useState<SettledPrediction[]>([]);
-  const [todays, setTodays] = useState<TodayPick[]>([]);
-  const [ready, setReady] = useState(false);
+  const { wins, todayPicks: todays, ready } = usePredictionPulse({
+    maxWins: MAX_WINS,
+    maxToday: MAX_TODAYS,
+  });
+  const cardsReady = wins.length > 0 || todays.length > 0;
+
   // Each pass must be at least one viewport wide so translating by exactly
   // half the track never exposes a blank gap (same trick as the trending ticker).
   const [repeatCount, setRepeatCount] = useState(0);
@@ -130,42 +129,6 @@ export function WonPredictionsTicker() {
   const [paused, setPaused] = useState(false);
   const viewportRef = useRef<HTMLDivElement>(null);
   const groupRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      const [history, picks] = await Promise.allSettled([
-        getBetigoloHistory(),
-        getPredictions(),
-      ]);
-      if (!alive) return;
-      if (history.status === 'fulfilled') {
-        const { data, error } = history.value;
-        // Demo/placeholder rows are not a record — keep the wins side quiet.
-        if (!error && data) {
-          setWins(
-            data.map((row, index) => normalizeBetigoloResult(row, index))
-              .filter((row) => row.outcome === 'win')
-              .slice(0, MAX_WINS),
-          );
-        }
-      }
-      if (picks.status === 'fulfilled') {
-        const { data } = picks.value;
-        if (data && data.length > 0) {
-          setTodays(
-            data.map((row, index) => normalizeApiPrediction(row, index) as TodayPick)
-              .filter((row) => isPendingPrediction(row))
-              .slice(0, MAX_TODAYS),
-          );
-        }
-      }
-      setReady(true);
-    })();
-    return () => { alive = false; };
-  }, []);
-
-  const cardsReady = wins.length > 0 || todays.length > 0;
 
   useEffect(() => {
     const viewport = viewportRef.current;

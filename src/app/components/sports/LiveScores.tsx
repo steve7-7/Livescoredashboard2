@@ -944,12 +944,16 @@ const LiveScores: React.FC<LiveScoresProps> = ({
              phones the feed jumps first — order classes, DOM unchanged. */
           <div data-testid="live-scores-dashboard" className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <aside className="order-2 min-w-0 lg:order-1 lg:col-span-3">
-              <PopularLeaguesRail />
+              <PopularLeaguesRail matches={matches} activeSport={activeSport} />
             </aside>
             <div className="order-1 min-w-0 space-y-4 lg:order-2 lg:col-span-6">{board}</div>
-            <aside className="order-3 min-w-0 space-y-4 lg:col-span-3">
-              <PredictionPulseRail />
-              <TopHeadlinesRail />
+            <aside className="order-3 min-w-0 lg:col-span-3">
+              {/* The widgets ride along while the feed scrolls; an inner
+                  wrapper sticks because grid items stretch to column height. */}
+              <div className="space-y-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:overscroll-contain">
+                <PredictionPulseRail />
+                <TopHeadlinesRail />
+              </div>
             </aside>
           </div>
         ) : (

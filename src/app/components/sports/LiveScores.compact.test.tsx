@@ -284,6 +284,9 @@ describe('LiveScores — compact mobile board', () => {
     expect(feedColumn.className).toContain('order-1');
     expect(feedColumn.className).toContain('lg:order-2');
     expect(widgetsRail.className).toContain('order-3');
+    // The widgets ride along while the feed scrolls — an inner wrapper sticks
+    // (grid items stretch, so the sticky can't be the column itself).
+    expect((widgetsRail.firstElementChild as HTMLElement).className).toContain('lg:sticky');
 
     // The lifecycle feed stays in the center — panels stacked so the
     // home | score | away match cards always keep their full width.

@@ -1,71 +1,20 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Link } from 'react-router';
 import { Target, Trophy } from 'lucide-react';
-import { getBetigoloHistory, normalizeBetigoloResult } from '@/app/services/betigoloApi';
-import { getPredictions, normalizeApiPrediction } from '@/app/services/footballApi';
-import { isPendingPrediction } from '@/app/utils/predictionStatus';
-
-type SettledPrediction = ReturnType<typeof normalizeBetigoloResult>;
+import { usePredictionPulse } from '@/app/hooks/usePredictionPulse';
 
 const MAX_ROWS = 4;
-
-interface SettledRecord {
-  wins: number;
-  losses: number;
-}
 
 /**
  * The dashboard's right-rail Prediction Pulse: the settled record as one
  * badge (W · L · win rate over the whole history feed), the latest wins as
- * rows, and a today's-picks line into the predictions page. Same honesty
- * gate as the prediction ticker — demo rows from an unavailable provider
- * always arrive with an error and are never presented as a real record, so
- * the widget stays quiet instead. The picks count only ever reflects the
- * real feed (it has no demo fallback).
+ * rows, and a today's-picks line into the predictions page. All fetching and
+ * the honesty gate live in `usePredictionPulse` (shared with the ticker):
+ * demo history never renders as a record, and the picks count only ever
+ * reflects the real feed.
  */
 export function PredictionPulseRail() {
-  const [wins, setWins] = useState<SettledPrediction[]>([]);
-  const [record, setRecord] = useState<SettledRecord | null>(null);
-  const [openPicks, setOpenPicks] = useState(0);
-  const [ready, setReady] = useState(false);
-
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      const [history, picks] = await Promise.all([
-        getBetigoloHistory().catch(() => null),
-        getPredictions().catch(() => null),
-      ]);
-      if (!alive) return;
-
-      if (history) {
-        const { data, error } = history;
-        if (!error && data) {
-          const settled = data
-            .map((row, index) => normalizeBetigoloResult(row, index))
-            .filter((row) => row.outcome === 'win' || row.outcome === 'loss');
-          setRecord({
-            wins: settled.filter((row) => row.outcome === 'win').length,
-            losses: settled.filter((row) => row.outcome === 'loss').length,
-          });
-          setWins(settled.filter((row) => row.outcome === 'win').slice(0, MAX_ROWS));
-        }
-      }
-
-      if (picks?.data && picks.data.length > 0) {
-        setOpenPicks(
-          picks.data
-            .map((row, index) => normalizeApiPrediction(row, index))
-            .filter((row) => isPendingPrediction(row)).length,
-        );
-      }
-
-      setReady(true);
-    })();
-    return () => {
-      alive = false;
-    };
-  }, []);
+  const { wins, record, openPicksCount, ready } = usePredictionPulse({ maxWins: MAX_ROWS });
 
   const settledTotal = record ? record.wins + record.losses : 0;
   const winRate = settledTotal > 0 ? Math.round((record!.wins / settledTotal) * 100) : 0;
@@ -119,7 +68,7 @@ export function PredictionPulseRail() {
         </p>
       )}
 
-      {ready && openPicks > 0 && (
+      {ready && openPicksCount > 0 && (
         <Link
           to="/predictions"
           className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-border/80 bg-surface px-3 py-2 text-xs transition-colors hover:border-accent/40 hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
@@ -128,7 +77,7 @@ export function PredictionPulseRail() {
             <Target className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
             Today&apos;s picks
           </span>
-          <span className="font-bold text-accent">{openPicks} open</span>
+          <span className="font-bold text-accent">{openPicksCount} open</span>
         </Link>
       )}
 
