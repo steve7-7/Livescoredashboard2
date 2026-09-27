@@ -300,3 +300,12 @@ describe('useSportPageMatches', () => {
     expect(probe.textContent).not.toContain('Georgia Bulldogs');
   });
 });
+
+describe('useSportPageMatches — sparse-sport window', () => {
+  it('asks for a 30-day scheduled window so sparse sports keep their real next events', async () => {
+    fetchEspnMock.mockResolvedValue({ matches: [], leaguesServed: 0 });
+    render(<Probe sport="motorsport" />);
+    await waitFor(() => expect(fetchEspnMock).toHaveBeenCalled());
+    expect(fetchEspnMock).toHaveBeenCalledWith({ scheduledHorizonDays: 30 });
+  });
+});

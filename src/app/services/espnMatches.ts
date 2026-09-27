@@ -312,7 +312,17 @@ export const ESPN_MATCH_LEAGUES: EspnMatchLeague[] = [
 const ESPN_BASE = 'https://site.api.espn.com/apis/site/v2/sports';
 const CACHE_TTL_MS = 60_000;
 const EMPTY_TTL_MS = 30_000;
-const TOTAL_LIMIT = 200;
+/**
+ * Backstop cap for one feed pull. Allocation is fair-share (see
+ * `applyFeedWindow`): every league keeps its best rows first, so a busy
+ * slate can never truncate whole sports out of the board — the failure that
+ * made F1/UFC/hockey pages fall back to demo on peak weekends.
+ */
+const TOTAL_LIMIT = 400;
+/** Rows each league keeps before the leftover slots fill globally. */
+const PER_LEAGUE_FLOOR = 12;
+/** Per-scoreboard request budget — one blackholed league can't hang the fan-out. */
+const LEAGUE_FETCH_TIMEOUT_MS = 10_000;
 /** Fixtures change rarely, so the upcoming feed caches far longer. */
 const UPCOMING_TTL_MS = 10 * 60_000;
 const UPCOMING_EMPTY_TTL_MS = 5 * 60_000;
@@ -816,14 +826,17 @@ interface ScoreboardPayload {
 async function fetchScoreboard(
   league: EspnMatchLeague,
   dates?: string,
-  signal?: AbortSignal,
 ): Promise<ScoreboardPayload | null> {
   const url = `${ESPN_BASE}/${league.slug}/scoreboard${dates ? `?dates=${dates}` : ''}`;
+  // Every scoreboard call gets its OWN budget. A caller-side deadline must
+  // never cancel this shared fan-out: one slow league (the list-calendar
+  // scoreboards — NHL, UFC, F1 — carry whole-season calendars) has to be
+  // free to finish late instead of taking the whole league's rows away.
   const res = await fetch(url, {
     method: 'GET',
     headers: { Accept: 'application/json' },
     credentials: 'omit',
-    signal,
+    signal: AbortSignal.timeout(LEAGUE_FETCH_TIMEOUT_MS),
   });
   if (!res.ok) return null;
   const data: unknown = await res.json();
@@ -844,28 +857,35 @@ async function fetchScoreboard(
 async function fetchLeague(
   league: EspnMatchLeague,
   dates?: string,
-  signal?: AbortSignal,
 ): Promise<LiveMatch[]> {
-  const sb = await fetchScoreboard(league, dates, signal);
+  const sb = await fetchScoreboard(league, dates);
   if (!sb) return [];
-  return sb.events.flatMap((ev) =>
-    espnEventToLiveMatches(ev, league, sb.leagueName, sb.leagueLogo),
-  );
+  return sb.events.flatMap((ev) => {
+    try {
+      return espnEventToLiveMatches(ev, league, sb.leagueName, sb.leagueLogo);
+    } catch {
+      // One malformed event must not sink its whole league's rows.
+      return [];
+    }
+  });
 }
 
 /** Fetch + normalize one league-day's scoreboard into upcoming fixtures. */
 async function fetchLeagueUpcoming(
   league: EspnMatchLeague,
   dates: string,
-  signal?: AbortSignal,
 ): Promise<Array<{ fixture: UpcomingMatch; kickoffMs: number }>> {
-  const sb = await fetchScoreboard(league, dates, signal);
+  const sb = await fetchScoreboard(league, dates);
   if (!sb) return [];
   // kickoffMs comes from the converter (the per-match date) so tournament
   // events sort by their actual match time, not the tournament start.
-  return sb.events.flatMap((ev) =>
-    espnUpcomingFixtureViews(ev, league, sb.leagueName, sb.leagueLogo),
-  );
+  return sb.events.flatMap((ev) => {
+    try {
+      return espnUpcomingFixtureViews(ev, league, sb.leagueName, sb.leagueLogo);
+    } catch {
+      return [];
+    }
+  });
 }
 
 export interface FetchEspnMatchesOptions {
@@ -886,6 +906,7 @@ export interface FetchEspnMatchesOptions {
    * finals without a kickoff are kept.
    */
   finalsHorizonDays?: number;
+  /** Abandons the caller's wait only — the shared fetch continues to cache. */
   signal?: AbortSignal;
   /** Skip the cache read (still writes the fresh result). */
   force?: boolean;
@@ -897,13 +918,155 @@ export interface FetchEspnMatchesResult {
   leaguesServed: number;
 }
 
-interface CacheEntry {
-  data: FetchEspnMatchesResult;
+interface RawFeed {
+  /** Deduped, globally sorted rows — before any caller's window policy. */
+  rows: LiveMatch[];
+  /** How many leagues returned at least one usable match. */
+  leaguesServed: number;
+}
+
+interface CacheEntry extends RawFeed {
   ts: number;
 }
 
+/**
+ * One caller's view of the shared raw slate: horizon trims first, then a
+ * fair-share cap. Every league keeps its best `PER_LEAGUE_FLOOR` rows before
+ * the leftovers compete for the remaining slots — a peak-day flood from the
+ * big leagues can never truncate whole sports (F1/UFC/hockey) out of the
+ * feed. The result is re-sorted so the board still reads live-first.
+ */
+function applyFeedWindow(rows: LiveMatch[], opts: FetchEspnMatchesOptions): LiveMatch[] {
+  const horizonMs =
+    Date.now() + (opts.scheduledHorizonDays ?? SCHEDULED_HORIZON_DAYS) * 86_400_000;
+  const finalsFloorMs =
+    Date.now() - (opts.finalsHorizonDays ?? FINALS_HORIZON_DAYS) * 86_400_000;
+
+  const kept: LiveMatch[] = [];
+  for (const m of rows) {
+    // Off-season/list-calendar slates answer with fixtures weeks out — those
+    // belong to Upcoming Fixtures, not Live Scores. Matches without a
+    // kickoff can't be judged, so they are kept. An explicit day request
+    // (the day navigator) skips both windows — the date itself is the query.
+    if (!opts.dates && m.status === 'scheduled' && m.kickoffAt) {
+      const kickoffMs = new Date(m.kickoffAt).getTime();
+      if (!Number.isNaN(kickoffMs) && kickoffMs > horizonMs) continue;
+    }
+    // Stale pinned finals (abandoned-coverage slates) are dropped; the rest
+    // of the feed is unaffected. Kickoff-less finals are kept.
+    if (!opts.dates && m.status === 'final' && m.kickoffAt) {
+      const kickoffMs = new Date(m.kickoffAt).getTime();
+      if (!Number.isNaN(kickoffMs) && kickoffMs < finalsFloorMs) continue;
+    }
+    kept.push(m);
+  }
+
+  const counts = new Map<string, number>();
+  const guaranteed: LiveMatch[] = [];
+  const rest: LiveMatch[] = [];
+  for (const m of kept) {
+    const leagueKey = m.espnLeagueSlug ?? m.league;
+    const served = counts.get(leagueKey) ?? 0;
+    if (served < PER_LEAGUE_FLOOR) {
+      counts.set(leagueKey, served + 1);
+      guaranteed.push(m);
+    } else {
+      rest.push(m);
+    }
+  }
+  const out = [...guaranteed, ...rest].slice(0, opts.limit ?? TOTAL_LIMIT);
+  out.sort(compareMatches);
+  return out;
+}
+
+function resultFor(raw: RawFeed, opts: FetchEspnMatchesOptions): FetchEspnMatchesResult {
+  return { matches: applyFeedWindow(raw.rows, opts), leaguesServed: raw.leaguesServed };
+}
+
+/** Resolved when the caller's signal fires — see the race in `fetchEspnMatches`. */
+function abandonedWait(signal: AbortSignal): Promise<FetchEspnMatchesResult> {
+  return new Promise((resolve) => {
+    const bail = () => resolve({ matches: [], leaguesServed: 0 });
+    if (signal.aborted) {
+      bail();
+      return;
+    }
+    signal.addEventListener('abort', bail, { once: true });
+  });
+}
+
+/**
+ * Pull every configured league's scoreboard concurrently, flatten, dedupe by
+ * league+event id, sort live-first, and serve each caller its own window of
+ * the shared raw slate (horizons + fair-share cap). Never throws — resolves
+ * `{ matches: [], leaguesServed: 0 }` when ESPN is unreachable so the
+ * caller's fallback chain (edge feed → streams → cache → demo) proceeds.
+ *
+ * The caller's `signal` only abandons *their* wait; the shared run always
+ * finishes and warms the cache. (It used to cancel the whole fan-out — so
+ * the board's short deadline silently deleted the fat list-calendar
+ * scoreboards, NHL/UFC/F1, from every consumer's feed and their pages fell
+ * back to demo data.)
+ */
+export async function fetchEspnMatches(
+  opts: FetchEspnMatchesOptions = {},
+): Promise<FetchEspnMatchesResult> {
+  const leagues = opts.leagues ?? ESPN_MATCH_LEAGUES;
+  const key = cacheKey(leagues, opts.dates);
+
+  if (!opts.force) {
+    const hit = cache.get(key);
+    if (hit) {
+      const ttl = hit.rows.length > 0 ? CACHE_TTL_MS : EMPTY_TTL_MS;
+      if (Date.now() - hit.ts < ttl) return resultFor(hit, opts);
+    }
+    const pending = inFlight.get(key);
+    if (pending) return pending.then((raw) => resultFor(raw, opts));
+  }
+
+  const run = (async (): Promise<RawFeed> => {
+    let leaguesServed = 0;
+    const perLeague = await Promise.all(
+      leagues.map(async (league) => {
+        try {
+          const items = await fetchLeague(league, opts.dates);
+          if (items.length > 0) leaguesServed += 1;
+          return items;
+        } catch {
+          return [];
+        }
+      }),
+    );
+
+    const seen = new Set<string>();
+    const unique: LiveMatch[] = [];
+    for (const m of perLeague.flat()) {
+      // Tournament-derived rows (tennis matches) carry no per-match ESPN
+      // event id; they dedupe on their own row id instead. Card/weekend rows
+      // (MMA fights, F1 sessions) share the parent event id, so the row id
+      // joins the key for those too.
+      const dedupeKey = `${m.espnLeagueSlug}:${m.espnEventId ?? ''}#${m.id}`;
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+      unique.push(m);
+    }
+    unique.sort(compareMatches);
+
+    const raw: RawFeed = { rows: unique, leaguesServed };
+    cache.set(key, { ...raw, ts: Date.now() });
+    return raw;
+  })().finally(() => {
+    inFlight.delete(key);
+  });
+
+  inFlight.set(key, run);
+
+  const settled = run.then((raw) => resultFor(raw, opts));
+  return opts.signal ? Promise.race([settled, abandonedWait(opts.signal)]) : settled;
+}
+
 const cache = new Map<string, CacheEntry>();
-const inFlight = new Map<string, Promise<FetchEspnMatchesResult>>();
+const inFlight = new Map<string, Promise<RawFeed>>();
 
 function cacheKey(leagues: EspnMatchLeague[], dates?: string): string {
   return `${dates ?? 'current'}:${leagues.map((l) => l.slug).join(',')}`;
@@ -923,91 +1086,13 @@ export function clearEspnMatchesCache(): void {
  * resolves `{ matches: [], leaguesServed: 0 }` when ESPN is unreachable so
  * the caller's fallback chain (edge feed → streams → cache → demo) proceeds.
  */
-export async function fetchEspnMatches(
-  opts: FetchEspnMatchesOptions = {},
-): Promise<FetchEspnMatchesResult> {
-  const leagues = opts.leagues ?? ESPN_MATCH_LEAGUES;
-  const key = cacheKey(leagues, opts.dates);
-
-  if (!opts.force) {
-    const hit = cache.get(key);
-    if (hit) {
-      const ttl = hit.data.matches.length > 0 ? CACHE_TTL_MS : EMPTY_TTL_MS;
-      if (Date.now() - hit.ts < ttl) return hit.data;
-    }
-    const pending = inFlight.get(key);
-    if (pending) return pending;
-  }
-
-  const run = (async (): Promise<FetchEspnMatchesResult> => {
-    let leaguesServed = 0;
-    const perLeague = await Promise.all(
-      leagues.map(async (league) => {
-        if (opts.signal?.aborted) return [];
-        try {
-          const items = await fetchLeague(league, opts.dates, opts.signal);
-          if (items.length > 0) leaguesServed += 1;
-          return items;
-        } catch {
-          return [];
-        }
-      }),
-    );
-
-    const seen = new Set<string>();
-    const unique: LiveMatch[] = [];
-    const horizonMs =
-      Date.now() + (opts.scheduledHorizonDays ?? SCHEDULED_HORIZON_DAYS) * 86_400_000;
-    const finalsFloorMs =
-      Date.now() - (opts.finalsHorizonDays ?? FINALS_HORIZON_DAYS) * 86_400_000;
-    for (const m of perLeague.flat()) {
-      // Tournament-derived rows (tennis matches) carry no per-match ESPN
-      // event id; they dedupe on their own row id instead. Card/weekend rows
-      // (MMA fights, F1 sessions) share the parent event id, so the row id
-      // joins the key for those too.
-      const dedupeKey = `${m.espnLeagueSlug}:${m.espnEventId ?? ''}#${m.id}`;
-      if (seen.has(dedupeKey)) continue;
-      seen.add(dedupeKey);
-      // Off-season/list-calendar slates answer with fixtures weeks out — those
-      // belong to Upcoming Fixtures, not Live Scores. Matches without a
-      // kickoff can't be judged, so they are kept. An explicit day request
-      // (the day navigator) skips both windows — the date itself is the query.
-      if (!opts.dates && m.status === 'scheduled' && m.kickoffAt) {
-        const kickoffMs = new Date(m.kickoffAt).getTime();
-        if (!Number.isNaN(kickoffMs) && kickoffMs > horizonMs) continue;
-      }
-      // Stale pinned finals (abandoned-coverage slates) are dropped; the rest
-      // of the feed is unaffected. Kickoff-less finals are kept.
-      if (!opts.dates && m.status === 'final' && m.kickoffAt) {
-        const kickoffMs = new Date(m.kickoffAt).getTime();
-        if (!Number.isNaN(kickoffMs) && kickoffMs < finalsFloorMs) continue;
-      }
-      unique.push(m);
-    }
-    unique.sort(compareMatches);
-
-    const out: FetchEspnMatchesResult = {
-      matches: unique.slice(0, opts.limit ?? TOTAL_LIMIT),
-      leaguesServed,
-    };
-    cache.set(key, { data: out, ts: Date.now() });
-    return out;
-  })().finally(() => {
-    inFlight.delete(key);
-  });
-
-  inFlight.set(key, run);
-  return run;
-}
-
-// ─── Upcoming fixtures ─────────────────────────────────────────────────────
-
 export interface FetchEspnUpcomingOptions {
   /** League subset — defaults to all of ESPN_MATCH_LEAGUES. */
   leagues?: EspnMatchLeague[];
   /** How many days to query, starting today. Defaults to 3. */
   daysAhead?: number;
   limit?: number;
+  /** Abandons the caller's wait only — the shared fetch continues to cache. */
   signal?: AbortSignal;
   /** Skip the cache read (still writes the fresh result). */
   force?: boolean;
@@ -1075,9 +1160,8 @@ export async function fetchEspnUpcomingMatches(
     const perDayLeague = await Promise.all(
       days.flatMap((date) =>
         leagues.map(async (league) => {
-          if (opts.signal?.aborted) return [];
           try {
-            const items = await fetchLeagueUpcoming(league, date, opts.signal);
+            const items = await fetchLeagueUpcoming(league, date);
             if (items.length > 0) served.add(league.slug);
             return items;
           } catch {
@@ -1110,5 +1194,17 @@ export async function fetchEspnUpcomingMatches(
   });
 
   upcomingInFlight.set(key, run);
-  return run;
+
+  // As in `fetchEspnMatches`: the caller's signal abandons only their wait,
+  // never the shared run that warms the cache.
+  const settled = run;
+  if (!opts.signal) return settled;
+  return Promise.race([
+    settled,
+    new Promise<FetchEspnUpcomingResult>((resolve) => {
+      const bail = () => resolve({ fixtures: [], leaguesServed: 0, daysQueried: days });
+      if (opts.signal?.aborted) bail();
+      else opts.signal?.addEventListener('abort', bail, { once: true });
+    }),
+  ]);
 }

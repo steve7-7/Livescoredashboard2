@@ -1023,3 +1023,110 @@ describe('fetchEspnMatches — single-day queries', () => {
     expect(calls).toBe(2);
   });
 });
+
+describe('fetchEspnMatches — fair-share windows and resilient fan-out', () => {
+  const UFC: EspnMatchLeague = { slug: 'mma/ufc', sport: 'mma', label: 'UFC' };
+
+  it('keeps every league represented when a busy league floods the cap', async () => {
+    // Peak-day starvation:60 early scheduled rows + 60 recent finals from the
+    // flood league used to push the NHL slate and the UFC card (which sort
+    // behind them) past the global slice — their pages then showed demo data.
+    const floodScheduled = Array.from({ length: 60 }, (_, i) => ({
+      ...scheduledEvent,
+      id: `8800${String(i).padStart(3, '0')}`,
+      date: isoFromNow(3_600_000 + i * 60_000),
+    }));
+    const floodFinals = Array.from({ length: 60 }, (_, i) => ({
+      ...finalEvent,
+      id: `8900${String(i).padStart(3, '0')}`,
+      date: isoFromNow(-3_600_000),
+    }));
+    const nhlRows = Array.from({ length: 2 }, (_, i) => ({
+      ...scheduledEvent,
+      id: `77700000${i}`,
+      date: isoFromNow(2 * 86_400_000),
+    }));
+    const ufcRows = Array.from({ length: 3 }, (_, i) => ({
+      ...finalEvent,
+      id: `77800000${i}`,
+      date: isoFromNow(-3 * 86_400_000),
+    }));
+
+    stubFetch((url) => {
+      if (url.includes('soccer/eng.1/scoreboard')) {
+        return { body: scoreboard([...floodScheduled, ...floodFinals]) };
+      }
+      if (url.includes('hockey/nhl/scoreboard')) return { body: scoreboard(nhlRows) };
+      if (url.includes('mma/ufc/scoreboard')) return { body: scoreboard(ufcRows) };
+      return { body: scoreboard([]) };
+    });
+
+    const { matches } = await fetchEspnMatches({ leagues: [SOCCER, NHL, UFC], limit: 50 });
+    expect(matches.length).toBeLessThanOrEqual(50);
+    expect(matches.filter((m) => m.sport === 'hockey')).toHaveLength(2);
+    expect(matches.filter((m) => m.sport === 'mma')).toHaveLength(3);
+  });
+
+  it('a caller abandoning its wait leaves the shared fetch finishing', async () => {
+    let release!: (r: Response) => void;
+    const gate = new Promise<Response>((res) => {
+      release = res;
+    });
+    vi.stubGlobal('fetch', () => gate);
+
+    const controller = new AbortController();
+    const abandoned = fetchEspnMatches({ leagues: [SOCCER], signal: controller.signal });
+    controller.abort();
+    const first = await abandoned;
+    expect(first).toEqual({ matches: [], leaguesServed: 0 });
+
+    release(
+      new Response(scoreboard([liveEvent]), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    // The shared run kept going and warms the cache for the next caller —
+    // this is how the board's short deadline used to delete whole sports
+    // from the sport pages' feed.
+    const second = await fetchEspnMatches({ leagues: [SOCCER] });
+    expect(second.matches.map((m) => m.homeTeam)).toEqual(['AFC Bournemouth']);
+  });
+
+  it('one malformed event does not sink its whole league', async () => {
+    const poison = {
+      id: { toString() { throw new Error('boom'); } },
+      competitions: [],
+    };
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve({
+        ok: true,
+        json: async () => ({
+          leagues: [{ name: 'English Premier League', logos: [] }],
+          events: [poison, liveEvent],
+        }),
+      }),
+    );
+    const { matches } = await fetchEspnMatches({ leagues: [SOCCER] });
+    expect(matches.map((m) => m.homeTeam)).toEqual(['AFC Bournemouth']);
+  });
+
+  it('serves each caller its own window from one shared fetch', async () => {
+    let calls = 0;
+    const farFuture = {
+      ...scheduledEvent,
+      id: '999000111',
+      date: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+    };
+    stubFetch(() => {
+      calls += 1;
+      return { body: scoreboard([farFuture, liveEvent]) };
+    });
+
+    const board = await fetchEspnMatches({ leagues: [SOCCER] });
+    const page = await fetchEspnMatches({ leagues: [SOCCER], scheduledHorizonDays: 365 });
+    expect(calls).toBe(1);
+    expect(board.matches.map((m) => m.status)).toEqual(['live']);
+    expect(page.matches.map((m) => m.status)).toEqual(['live', 'scheduled']);
+  });
+});
