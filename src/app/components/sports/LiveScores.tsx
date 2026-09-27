@@ -4,6 +4,9 @@ import { LiveMatch, Sport } from '@/app/data/sportsData';
 import { WORLD_COUNTRIES } from '@/app/data/worldCountries';
 import LiveScoreCard from './LiveScoreCard';
 import { CompactScoreRow } from './CompactScoreRow';
+import { PopularLeaguesRail } from './PopularLeaguesRail';
+import { PredictionPulseRail } from './PredictionPulseRail';
+import { TopHeadlinesRail } from './TopHeadlinesRail';
 import { useFavoriteTeams } from '@/app/hooks/useFavoriteTeams';
 import { usePinnedLeagues } from '@/app/hooks/usePinnedLeagues';
 import { matchInvolvesFavorite, nextFavoritesForMatch } from '@/app/services/matchAlerts';
@@ -37,8 +40,9 @@ interface LiveScoresProps {
   /** The reason the current source was reached, when it is not the primary API. */
   sourceError?: string | null;
   /**
-   * Dashboard mode: a Live | Upcoming | Finished dashboard — three panels of
-   * country-grouped match rows, side by side on desktop, stacked on phones.
+   * Dashboard mode: the app-dashboard layout — a Popular Leagues rail, the
+   * Live | Upcoming | Finished feed of country-grouped match rows in the
+   * center, and Prediction Pulse + Top Headlines widgets on the right.
    */
   presentation?: 'standard' | 'homepage';
 }
@@ -429,9 +433,8 @@ const LiveScores: React.FC<LiveScoresProps> = ({
       .map((section) => ({ ...section, countries: groupByCountry(section.matches) }));
   }, [filteredMatches, isHomepage]);
 
-  return (
-    <section id="live-scores" className="py-12">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6">
+  const board = (
+    <>
         {/* Section header */}
         <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
@@ -729,9 +732,9 @@ const LiveScores: React.FC<LiveScoresProps> = ({
                   })}
                 </div>
               </nav>
-              {/* Dashboard layout: the three lifecycle panels sit side by side
-                  (Live | Upcoming | Finished), stacking on phones. */}
-              <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3 lg:gap-5">
+              {/* Lifecycle panels stack in the dashboard's feed column so the
+                  home | score | away match cards always keep their width. */}
+              <div className="space-y-4">
                 {homepageSections.map((section) => (
                   <section
                     key={section.key}
@@ -879,6 +882,27 @@ const LiveScores: React.FC<LiveScoresProps> = ({
             <p className="text-gray-200 font-medium">No matches found</p>
             <p className="text-white text-sm mt-1">Try adjusting your filters or search query</p>
           </div>
+        )}
+    </>
+  );
+
+  return (
+    <section id="live-scores" className="py-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6">
+        {isHomepage ? (
+          /* The dashboard layout: leagues rail | match feed | widgets. */
+          <div data-testid="live-scores-dashboard" className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <aside className="min-w-0 lg:col-span-3">
+              <PopularLeaguesRail />
+            </aside>
+            <div className="min-w-0 space-y-4 lg:col-span-6">{board}</div>
+            <aside className="min-w-0 space-y-4 lg:col-span-3">
+              <PredictionPulseRail />
+              <TopHeadlinesRail />
+            </aside>
+          </div>
+        ) : (
+          board
         )}
       </div>
     </section>

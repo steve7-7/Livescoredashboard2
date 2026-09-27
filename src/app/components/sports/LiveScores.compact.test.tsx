@@ -17,6 +17,16 @@ vi.mock('@/app/hooks/useFavoriteTeams', () => ({
   useFavoriteTeams: () => favState,
 }));
 
+// The dashboard shell's rails fetch headlines and settled wins; keep them
+// quiet and deterministic in board tests.
+vi.mock('@/app/components/sports/useNewsHook', () => ({
+  useNews: () => ({ articles: [], source: 'espn-live', loading: false }),
+}));
+vi.mock('@/app/services/betigoloApi', () => ({
+  getBetigoloHistory: async () => ({ data: null, error: null }),
+  normalizeBetigoloResult: (row: unknown) => row,
+}));
+
 function makeMatches(n: number): LiveMatch[] {
   return Array.from({ length: n }, (_, i) => ({
     id: 100 + i,
@@ -241,7 +251,7 @@ describe('LiveScores — compact mobile board', () => {
     expect(within(upcomingEnglandGroup).getByRole('button', { name: 'Collapse England matches in Upcoming, 1 match' }).getAttribute('aria-expanded')).toBe('true');
   });
 
-  it('sits the homepage lifecycle sections side by side as dashboard panels', () => {
+  it('wraps the homepage board in the dashboard shell — leagues | feed | widgets', () => {
     render(
       <MemoryRouter>
         <LiveScores
@@ -258,20 +268,24 @@ describe('LiveScores — compact mobile board', () => {
       </MemoryRouter>
     );
 
+    // The shell is a 12-column grid: leagues rail | match feed | widgets.
+    const shell = screen.getByTestId('live-scores-dashboard');
+    expect(shell.className).toContain('lg:grid-cols-12');
+    expect(within(shell).getByRole('navigation', { name: 'Popular leagues' })).toBeTruthy();
+    expect(within(shell).getByRole('heading', { name: 'Prediction Pulse' })).toBeTruthy();
+    expect(within(shell).getByRole('heading', { name: 'Top headlines' })).toBeTruthy();
+
+    // The lifecycle feed stays in the center — panels stacked so the
+    // home | score | away match cards always keep their full width.
     const liveSection = screen.getByTestId('home-section-live');
-    const dashboardRow = liveSection.parentElement as HTMLElement;
-    // Live | Upcoming | Finished are three columns of one dashboard grid…
-    expect(dashboardRow.className).toContain('lg:grid-cols-3');
-    expect(Array.from(dashboardRow.children).map((child) => child.getAttribute('data-testid'))).toEqual([
+    const feed = liveSection.parentElement as HTMLElement;
+    expect(feed.className).toContain('space-y-4');
+    expect(feed.className).not.toContain('grid-cols-3');
+    expect(Array.from(feed.children).map((child) => child.getAttribute('data-testid'))).toEqual([
       'home-section-live',
       'home-section-upcoming',
       'home-section-finished',
     ]);
-    // …each rendered as its own panel card.
-    for (const section of Array.from(dashboardRow.children)) {
-      expect(section.className).toContain('rounded-xl');
-      expect(section.className).toContain('border');
-    }
   });
 
   it('lays homepage rows out as a strict home | score | away 3-column grid', () => {
