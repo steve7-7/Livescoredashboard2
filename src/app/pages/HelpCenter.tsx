@@ -49,6 +49,18 @@ const HelpCenter: React.FC = () => {
       answer: "We cover hundreds of teams and leagues worldwide. If your team is missing, you can suggest it through our feedback form, and we'll work on adding it."
     },
     {
+      question: "Where does ScoreHub's news come from?",
+      answer: "Headlines are aggregated from ESPN's public news feed and sorted by publish time. Every story links through to the original publisher, and each club has its own news page — try /team/arsenal or /team/manchester-united for team-specific headlines."
+    },
+    {
+      question: "What does 'demo data' or 'cached data' mean?",
+      answer: "If a live provider is unavailable, the board falls back to cached or sample data and labels it clearly on the page. We never present demo content as live. When you see the live indicator, the numbers are from the connected provider."
+    },
+    {
+      question: "How do referrals work?",
+      answer: "Signed-in users get a referral link from their account. When someone signs up through it, both accounts receive a reward (premium access hours). Referral codes are remembered in your browser if you click a referral link before signing up."
+    },
+    {
       question: "How do I report a technical issue?",
       answer: "Use the Contact page's form or email support@scorehub.app with details of the issue."
     }
