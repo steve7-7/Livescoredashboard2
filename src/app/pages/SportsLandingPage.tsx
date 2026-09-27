@@ -13,7 +13,18 @@ import { setPageMeta } from '@/utils/seoMeta';
 
 /** Module-level predicates stay referentially stable for the matches hook. */
 const isPremierLeague: LeagueTest = (league) => league.toLowerCase().includes('premier league');
-const isNfl: LeagueTest = (league) => league === 'NFL';
+/**
+ * NFL rows arrive under two labels: the live feed stamps ESPN's full league
+ * name ("National Football League" — scoreboard leagues[0].name) while seed
+ * rows and news carry the short "NFL". The strict `=== 'NFL'` test this used
+ * to have silently excluded every live row and left the page stuck on its
+ * demo fallback even during NFL games. Accept both labels — and still never
+ * match college football.
+ */
+const isNfl: LeagueTest = (league) => {
+  const label = (league || '').trim().toLowerCase();
+  return label === 'nfl' || label.includes('national football league');
+};
 
 interface LandingFilter {
   sport: Exclude<Sport, 'all'>;

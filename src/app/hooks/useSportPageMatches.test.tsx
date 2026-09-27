@@ -279,17 +279,24 @@ describe('useSportPageMatches', () => {
   it('applies a league predicate for competition-scoped pages', async () => {
     fetchEspnMock.mockResolvedValue({
       matches: [
-        live({ id: 9010, sport: 'football', league: 'NFL', homeTeam: 'Kansas City Chiefs', awayTeam: 'Buffalo Bills' }),
-        live({ id: 9011, sport: 'football', league: 'College Football', homeTeam: 'Georgia Bulldogs', awayTeam: 'Alabama Crimson Tide' }),
+        // Real feed label (ESPN scoreboard leagues[0].name) and the short
+        // label seed rows use must both satisfy the NFL predicate.
+        live({ id: 9010, sport: 'football', league: 'National Football League', homeTeam: 'Kansas City Chiefs', awayTeam: 'Buffalo Bills' }),
+        live({ id: 9011, sport: 'football', league: 'NFL', homeTeam: 'Dallas Cowboys', awayTeam: 'Philadelphia Eagles' }),
+        live({ id: 9012, sport: 'football', league: 'College Football', homeTeam: 'Georgia Bulldogs', awayTeam: 'Alabama Crimson Tide' }),
       ],
       leaguesServed: 2,
     });
-    const nflOnly: LeagueTest = (league) => league === 'NFL';
+    const nflOnly: LeagueTest = (league) => {
+      const label = (league || '').trim().toLowerCase();
+      return label === 'nfl' || label.includes('national football league');
+    };
     render(<Probe sport="football" leagueTest={nflOnly} />);
 
     const probe = await screen.findByTestId('probe');
     await waitFor(() => expect(probe.dataset.source).toBe('espn-live'));
     expect(probe.textContent).toContain('Kansas City Chiefs');
+    expect(probe.textContent).toContain('Dallas Cowboys');
     expect(probe.textContent).not.toContain('Georgia Bulldogs');
   });
 });

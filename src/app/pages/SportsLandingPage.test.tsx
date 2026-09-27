@@ -154,7 +154,9 @@ describe('SportsLandingPage match cards', () => {
         live({
           id: 9005,
           sport: 'football',
-          league: 'NFL',
+          // The live feed stamps ESPN's full league name (scoreboard
+          // leagues[0].name) — not the short "NFL" label the seeds use.
+          league: 'National Football League',
           homeTeam: 'Kansas City Chiefs',
           awayTeam: 'Buffalo Bills',
           homeAbbr: 'KC',
@@ -184,6 +186,47 @@ describe('SportsLandingPage match cards', () => {
     expect(
       screen.queryByRole('link', { name: /Georgia Bulldogs versus Alabama Crimson Tide/i }),
     ).toBeNull();
+  });
+
+  it('treats live NFL rows as live — whatever label the feed stamps them with', async () => {
+    // Regression: the page used to filter with `league === 'NFL'`, which the
+    // real feed ("National Football League") never matched — so the NFL page
+    // silently stayed on its demo fallback during live games.
+    fetchEspnMock.mockResolvedValue({
+      matches: [
+        live({
+          id: 9020,
+          sport: 'football',
+          league: 'National Football League',
+          homeTeam: 'Kansas City Chiefs',
+          awayTeam: 'Buffalo Bills',
+          homeAbbr: 'KC',
+          awayAbbr: 'BUF',
+        }),
+        live({
+          id: 9021,
+          sport: 'football',
+          league: 'NFL',
+          homeTeam: 'Dallas Cowboys',
+          awayTeam: 'Philadelphia Eagles',
+          homeAbbr: 'DAL',
+          awayAbbr: 'PHI',
+        }),
+      ],
+      leaguesServed: 2,
+    });
+    renderAt('/nfl-scores');
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('link', { name: /View match centre for Kansas City Chiefs versus Buffalo Bills/i }),
+      ).toBeTruthy();
+    });
+    expect(
+      screen.getByRole('link', { name: /View match centre for Dallas Cowboys versus Philadelphia Eagles/i }),
+    ).toBeTruthy();
+    // Live rows must not be replaced by the seeded demo slate (e.g. 49ers–Seahawks).
+    expect(screen.queryByText(/San Francisco 49ers/)).toBeNull();
   });
 
   it('labels scheduled live-feed matches as upcoming instead of live', async () => {
