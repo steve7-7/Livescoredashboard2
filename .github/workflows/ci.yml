@@ -52,8 +52,8 @@ jobs:
       - name: Test
         run: npm test
 
-      - name: Build
-        run: npm run build
+      - name: Build + chunk and lazy-loading budgets
+        run: npm run build:check
 
       - name: Bundle budget + secret scan
         run: node scripts/check-bundle-budget.mjs

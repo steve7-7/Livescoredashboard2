@@ -1,8 +1,22 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { Check, ChevronDown, ChevronsUpDown, Filter, ArrowUpDown, Radio, Star, WifiOff } from 'lucide-react';
+import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
+import { Check, ChevronDown, ChevronsUpDown, Filter, ArrowUpDown, Radio, Star } from 'lucide-react';
 import { LiveMatch, Sport } from '@/app/data/sportsData';
 import { WORLD_COUNTRIES } from '@/app/data/worldCountries';
 import LiveScoreCard from './LiveScoreCard';
+import { ScoreGroupNavigation } from './ScoreGroupNavigation';
+import { MobileScoreFilters } from './MobileScoreFilters';
+import { MatchdayMode } from './MatchdayMode';
+import { ScoreActivityPanel } from './ScoreActivityPanel';
+import { ScoreFeedStatus } from './ScoreFeedStatus';
+import { PinnedMatchesTray } from './PinnedMatchesTray';
+import { usePinnedMatches, pinnedMatchKey, MAX_PINNED_MATCHES } from '@/app/hooks/usePinnedMatches';
+import { useScoreboardGrouping, type ScoreboardGrouping } from '@/app/hooks/useScoreboardGrouping';
+import { useScoreboardInsights, type ScoreboardInsights } from '@/app/hooks/useScoreboardInsights';
+import { useScoreboardDensity } from '@/app/hooks/useScoreboardDensity';
+import { useDesktopScoreboard } from '@/app/hooks/useDesktopScoreboard';
+const ScoreboardMatchDetail = lazy(() => import('./ScoreboardMatchDetail'));
+
+const matchKey = (match: LiveMatch) => `${match.sport}:${match.league}:${match.id}`;
 import { CompactScoreRow } from './CompactScoreRow';
 import { PopularLeaguesRail } from './PopularLeaguesRail';
 import { PredictionPulseRail } from './PredictionPulseRail';
@@ -42,6 +56,9 @@ interface LiveScoresProps {
   source?: string;
   /** The reason the current source was reached, when it is not the primary API. */
   sourceError?: string | null;
+  /** Last successful client feed load, not last score change. */
+  lastChecked?: number | null;
+  feedLoading?: boolean;
   /**
    * Dashboard mode: the app-dashboard layout — a Popular Leagues rail, the
    * Live | Upcoming | Finished feed of country-grouped match rows in the
@@ -86,8 +103,9 @@ type SortOption = 'default' | 'league' | 'status';
 type StatusFilter = 'all' | 'live' | 'halftime' | 'final' | 'scheduled';
 type HomeSectionKey = 'live' | 'upcoming' | 'finished';
 
-interface CountryMatchGroup {
-  country: string;
+interface ScoreboardMatchGroup {
+  key: string;
+  label: string;
   matches: LiveMatch[];
   countryLogo?: string;
   flagCodes: string[];
@@ -97,7 +115,7 @@ interface HomeMatchSection {
   key: HomeSectionKey;
   title: string;
   matches: LiveMatch[];
-  countries: CountryMatchGroup[];
+  groups: ScoreboardMatchGroup[];
 }
 
 interface CountryFilterOption {
@@ -188,7 +206,7 @@ function compareKickoff(a: LiveMatch, b: LiveMatch): number {
   return a.status === 'final' ? bTime - aTime : aTime - bTime;
 }
 
-function groupByCountry(matches: LiveMatch[]): CountryMatchGroup[] {
+function groupByCountry(matches: LiveMatch[]): ScoreboardMatchGroup[] {
   const byCountry = new Map<string, { country: string; matches: LiveMatch[] }>();
   for (const match of matches) {
     const country = countryForMatch(match);
@@ -215,18 +233,41 @@ function groupByCountry(matches: LiveMatch[]): CountryMatchGroup[] {
         return meta.flagCodes;
       }))];
 
-      return { country, matches: countryMatches, countryLogo, flagCodes };
+      return { key: country.toLocaleLowerCase(), label: country, matches: countryMatches, countryLogo, flagCodes };
     })
-    .sort((a, b) => compareCountries(a.country, b.country));
+    .sort((a, b) => compareCountries(a.label, b.label));
+}
+
+/** Preserve lifecycle sections while changing how their rows are organized. */
+function groupMatches(matches: LiveMatch[], grouping: ScoreboardGrouping, pinnedLeagues: string[]): ScoreboardMatchGroup[] {
+  if (grouping === 'country') return groupByCountry(matches);
+  if (grouping === 'flat') return [{ key: 'flat', label: '', flagCodes: [],
+    matches: [...matches].sort((a, b) => compareKickoff(a, b) || COUNTRY_COLLATOR.compare(a.homeTeam, b.homeTeam)) }];
+  const groups = new Map<string, ScoreboardMatchGroup>();
+  const pinned = new Set(pinnedLeagues.map((league) => league.toLocaleLowerCase()));
+  for (const match of matches) {
+    const country = countryForMatch(match);
+    // League names can collide across countries and sports.
+    const key = JSON.stringify([match.sport, country.toLocaleLowerCase(), match.league.toLocaleLowerCase()]);
+    const group = groups.get(key) ?? { key, label: `${match.league} · ${country} · ${match.sport}`,
+      countryLogo: match.leagueLogo, flagCodes: [], matches: [] };
+    group.matches.push(match);
+    groups.set(key, group);
+  }
+  return [...groups.values()].sort((a, b) => {
+    const aPinned = pinned.has(a.matches[0].league.toLocaleLowerCase());
+    const bPinned = pinned.has(b.matches[0].league.toLocaleLowerCase());
+    return Number(bPinned) - Number(aPinned) || COUNTRY_COLLATOR.compare(a.label, b.label);
+  });
 }
 
 /**
- * Trim a panel's country groups to a row budget, walking groups in order and
+ * Trim a panel's match groups to a row budget, walking groups in order and
  * slicing the last one — the phone feed cap. Group chrome (header, collapse
  * toggle, counts) stays for every group with a visible row.
  */
-function capCountryGroups(groups: CountryMatchGroup[], budget: number): CountryMatchGroup[] {
-  const capped: CountryMatchGroup[] = [];
+function capMatchGroups(groups: ScoreboardMatchGroup[], budget: number): ScoreboardMatchGroup[] {
+  const capped: ScoreboardMatchGroup[] = [];
   let remaining = budget;
   for (const group of groups) {
     if (remaining <= 0) break;
@@ -253,6 +294,10 @@ const CountryFlagImages: React.FC<Pick<CountryFilterOption, 'countryLogo' | 'fla
   </span>
 );
 
+function matchGroupId(grouping: ScoreboardGrouping, section: HomeSectionKey, key: string) {
+  return `live-scores-${grouping}-${section}-${encodeURIComponent(key)}`;
+}
+
 function scrollToHomeSection(section: HomeSectionKey): void {
   if (typeof document === 'undefined') return;
   const target = document.getElementById(`live-scores-${section}`);
@@ -271,16 +316,51 @@ const LiveScores: React.FC<LiveScoresProps> = ({
   onMatchClick,
   source,
   sourceError,
+  lastChecked,
+  feedLoading,
   presentation = 'standard',
 }) => {
   const isHomepage = presentation === 'homepage';
+  const desktop = useDesktopScoreboard();
+  const [insights, setInsights] = useScoreboardInsights();
+  const visibleInsights = desktop ? insights : 'both';
+  const [density, setDensity] = useScoreboardDensity();
+  const [grouping, setGrouping] = useScoreboardGrouping();
+  const matchPins = usePinnedMatches();
+  const pinnedKeys = new Set(matchPins.pins.map((pin) => pin.key));
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const selectedRow = useRef<HTMLElement | null>(null);
+  const closePreview = () => {
+    setSelectedKey(null);
+    if (selectedRow.current?.isConnected) selectedRow.current.focus({ preventScroll: true });
+  };
+  const openMatch = (match: LiveMatch) => {
+    if (!isHomepage || !desktop) { onMatchClick(match); return; }
+    selectedRow.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setSelectedKey(matchKey(match));
+  };
+  useEffect(() => { if (!desktop) setSelectedKey(null); }, [desktop]);
+  useEffect(() => { setSelectedKey(null); }, [source]);
+  const [focusMode, setFocusMode] = useState(() => {
+    try { return localStorage.getItem('scorehub.scoreboard.focus') === 'true'; }
+    catch { return false; }
+  });
+  const toggleFocusMode = () => {
+    setFocusMode((previous) => {
+      const next = !previous;
+      try { localStorage.setItem('scorehub.scoreboard.focus', String(next)); }
+      catch { /* Layout still works when browser storage is unavailable. */ }
+      return next;
+    });
+  };
   const [sortBy, setSortBy] = useState<SortOption>('default');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
   const [countryFilter, setCountryFilter] = useState('');
   const [countryPickerOpen, setCountryPickerOpen] = useState(false);
   const [leagueFilter, setLeagueFilter] = useState('');
-  const [collapsedCountryGroups, setCollapsedCountryGroups] = useState<Set<string>>(() => new Set());
+  const [pendingGroupJump, setPendingGroupJump] = useState<string | null>(null);
+  const [collapsedMatchGroups, setCollapsedMatchGroups] = useState<Set<string>>(() => new Set());
   // The phone list caps itself by default; any filter/sort change collapses
   // it again so the top of the new result set is what you land on.
   const [mobileShowAll, setMobileShowAll] = useState(false);
@@ -299,9 +379,18 @@ const LiveScores: React.FC<LiveScoresProps> = ({
   useEffect(() => {
     setMobileShowAll(false);
     setHomePanelsExpanded(new Set());
+  }, [activeSport, searchQuery, statusFilter, showFavoritesOnly, sortBy, countryFilter, leagueFilter]);
+  // Status/favorite changes compose with location filters. Only a new sport
+  // or search scope resets those selections.
+  useEffect(() => {
     setCountryFilter('');
     setLeagueFilter('');
-  }, [activeSport, searchQuery, statusFilter, showFavoritesOnly, sortBy]);
+  }, [activeSport, searchQuery]);
+  const activeFilterCount = Number(statusFilter !== 'all') + Number(showFavoritesOnly)
+    + Number(Boolean(countryFilter)) + Number(Boolean(leagueFilter));
+  const clearScoreFilters = () => {
+    setCountryFilter(''); setLeagueFilter(''); setShowFavoritesOnly(false); setStatusFilter('all');
+  };
   const { favorites, replaceFavorites } = useFavoriteTeams();
   const [pinnedLeagues, togglePinnedLeague] = usePinnedLeagues();
   const selectedLeagueIsPinned = Boolean(
@@ -310,8 +399,8 @@ const LiveScores: React.FC<LiveScoresProps> = ({
 
   const isFavoriteMatch = (match: LiveMatch) => matchInvolvesFavorite(match, favorites);
 
-  const toggleCountryGroup = (groupId: string) => {
-    setCollapsedCountryGroups((current) => {
+  const toggleMatchGroup = (groupId: string) => {
+    setCollapsedMatchGroups((current) => {
       const next = new Set(current);
       if (next.has(groupId)) next.delete(groupId);
       else next.add(groupId);
@@ -441,6 +530,20 @@ const LiveScores: React.FC<LiveScoresProps> = ({
     return result;
   }, [candidateMatches, countryFilter, leagueFilter, sortBy, favorites, isHomepage]);
 
+  const selectedMatch = isHomepage && desktop
+    ? (filteredMatches.find((match) => matchKey(match) === selectedKey)
+      ?? matches.find((match) => matchKey(match) === selectedKey && pinnedKeys.has(pinnedMatchKey(match, source)))) ?? null
+    : null;
+  // A removed/filtered fixture must not reappear as a stale selection later.
+  useEffect(() => {
+    if (selectedKey && !selectedMatch) setSelectedKey(null);
+  }, [selectedKey, selectedMatch]);
+
+  const feedColumnClass = focusMode
+    ? selectedMatch ? 'lg:col-span-8' : 'lg:col-span-12'
+    : selectedMatch ? 'lg:col-span-9 xl:col-span-6'
+      : visibleInsights === 'none' ? 'lg:col-span-9 xl:col-span-10' : 'lg:col-span-9 xl:col-span-7';
+
   const homepageSections = useMemo<HomeMatchSection[]>(() => {
     if (!isHomepage) return [];
     const definitions: Array<{ key: HomeSectionKey; title: string; matches: LiveMatch[] }> = [
@@ -463,44 +566,46 @@ const LiveScores: React.FC<LiveScoresProps> = ({
 
     return definitions
       .filter((section) => section.matches.length > 0)
-      .map((section) => ({ ...section, countries: groupByCountry(section.matches) }));
-  }, [filteredMatches, isHomepage]);
+      .map((section) => ({ ...section, groups: groupMatches(section.matches, grouping, pinnedLeagues) }));
+  }, [filteredMatches, isHomepage, grouping, pinnedLeagues]);
 
-  const board = (
-    <>
-        {/* Section header */}
-        <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div>
-            <h2 className="section-title flex items-center gap-3 text-2xl text-foreground">
-              <span className="h-8 w-1.5 rounded-full bg-accent" />
-              Live Scores
-            </h2>
-            <p className="mt-1 text-sm text-text-secondary">
-              {source === 'loading' && filteredMatches.length === 0 ? 'Loading match feed…' : `${filteredMatches.length} matches found`}
-            </p>
-            {sourceNote && (
-              <p
-                role="status"
-                className={`mt-2 inline-flex items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-semibold ${sourceNote.tone}`}
-              >
-                <Radio className="h-3 w-3 shrink-0" />
-                {sourceNote.label}
-              </p>
-            )}
-            {isHomepage && sourceError && /showing the last loaded feed/i.test(sourceError) && matches.length > 0 && (
-              <p
-                role="status"
-                className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-semibold text-amber-200"
-              >
-                <WifiOff className="h-3 w-3 shrink-0" aria-hidden="true" />
-                Live refresh delayed — showing the last loaded scores.
-              </p>
-            )}
-            {source === 'fallback-demo' && sourceError && (
-              <p className="mt-1 text-xs text-text-tertiary">{sourceError}</p>
-            )}
-          </div>
+  const groupTargets = grouping === 'flat' ? [] : homepageSections.flatMap((section) =>
+    section.groups.map((group) => ({ id: matchGroupId(grouping, section.key, group.key),
+      sectionKey: section.key, section: section.title, label: group.label, count: group.matches.length })));
+  const allGroupsCollapsed = groupTargets.length > 0 && groupTargets.every((group) => collapsedMatchGroups.has(group.id));
+  const allGroupsExpanded = groupTargets.every((group) => !collapsedMatchGroups.has(group.id))
+    && (!isPhone || homepageSections.every((section) => section.matches.length <= PANEL_VISIBLE_COUNT || homePanelsExpanded.has(section.key)));
+  const setAllGroupsExpanded = (expanded: boolean) => {
+    setCollapsedMatchGroups((current) => {
+      const next = new Set(current);
+      groupTargets.forEach((group) => { if (expanded) next.delete(group.id); else next.add(group.id); });
+      return next;
+    });
+    // Show every group header on phones, including those beyond the row cap.
+    setHomePanelsExpanded(new Set(homepageSections.map((section) => section.key)));
+  };
+  const jumpToGroup = (id: string) => {
+    const target = groupTargets.find((group) => group.id === id);
+    if (!target) return;
+    setHomePanelsExpanded((current) => new Set([...current, target.sectionKey]));
+    setCollapsedMatchGroups((current) => { const next = new Set(current); next.delete(id); return next; });
+    setPendingGroupJump(id);
+  };
+  useEffect(() => {
+    if (!pendingGroupJump) return;
+    const target = document.getElementById(pendingGroupJump);
+    if (target) {
+      // Account for both status buttons and wrapped filter chips in the sticky bar.
+      const toolbar = document.getElementById('scoreboard-status-navigation');
+      target.style.scrollMarginTop = `${64 + (toolbar?.getBoundingClientRect().height ?? 64) + 16}px`;
+      target.focus({ preventScroll: true });
+      const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      target.scrollIntoView?.({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+    }
+    setPendingGroupJump(null);
+  }, [pendingGroupJump]);
 
+  const filterControls = (
           <div className="flex flex-wrap items-center gap-2">
             {/* Status filters */}
             {(['all', 'live', 'halftime', 'scheduled', 'final'] as StatusFilter[]).map((status) => (
@@ -588,7 +693,7 @@ const LiveScores: React.FC<LiveScoresProps> = ({
                               setLeagueFilter('');
                               setCountryPickerOpen(false);
                             }}
-                            className="cursor-pointer"
+                            className="min-h-11 cursor-pointer"
                           >
                             <Check
                               className={`h-4 w-4 ${countryFilter ? 'opacity-0' : 'opacity-100'}`}
@@ -606,7 +711,7 @@ const LiveScores: React.FC<LiveScoresProps> = ({
                                 setLeagueFilter('');
                                 setCountryPickerOpen(false);
                               }}
-                              className="cursor-pointer"
+                              className="min-h-11 cursor-pointer"
                             >
                               <Check
                                 className={`h-4 w-4 ${countryFilter === country.name ? 'opacity-100' : 'opacity-0'}`}
@@ -680,6 +785,36 @@ const LiveScores: React.FC<LiveScoresProps> = ({
             )}
 
           </div>
+  );
+
+  const board = (
+    <>
+        {/* Section header */}
+        <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div>
+            <h2 className="section-title flex items-center gap-3 text-2xl text-foreground">
+              <span className="h-8 w-1.5 rounded-full bg-accent" />
+              Live Scores
+            </h2>
+            <p className="mt-1 text-sm text-text-secondary">
+              {source === 'loading' && filteredMatches.length === 0 ? 'Loading match feed…' : `${filteredMatches.length} matches found`}
+            </p>
+            {isHomepage && <ScoreFeedStatus source={source} lastChecked={lastChecked} loading={feedLoading} error={sourceError} />}
+            {sourceNote && (
+              <p
+                role="status"
+                className={`mt-2 inline-flex items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-semibold ${sourceNote.tone}`}
+              >
+                <Radio className="h-3 w-3 shrink-0" />
+                {sourceNote.label}
+              </p>
+            )}
+            {source === 'fallback-demo' && sourceError && (
+              <p className="mt-1 text-xs text-text-tertiary">{sourceError}</p>
+            )}
+          </div>
+
+          {(!isHomepage || !isPhone) && filterControls}
         </div>
 
         {isHomepage && pinnedLeagues.length > 0 && (
@@ -719,22 +854,16 @@ const LiveScores: React.FC<LiveScoresProps> = ({
           </div>
         )}
 
-        {/* Homepage is a Live | Upcoming | Finished dashboard — three panels of
-            country-grouped rows side by side on desktop, stacked on phones.
-            Match Center keeps its responsive card grid and phone compact-list
-            behavior. */}
-        {source === 'loading' && filteredMatches.length === 0 ? (
-          <div className="space-y-3" aria-label="Loading live scores" role="status">
-            <div className="h-20 animate-pulse rounded-xl border border-border bg-surface" />
-            <div className="h-20 animate-pulse rounded-xl border border-border bg-surface" />
-          </div>
-        ) : filteredMatches.length > 0 ? (
-          isHomepage ? (
-            <div data-testid="board-home-country-list">
+        {isHomepage && (
               <nav
+                id="scoreboard-status-navigation"
                 aria-label="Jump to match status"
                 className="sticky top-16 z-40 -mx-4 mb-4 border-y border-border/70 bg-background/95 px-4 py-2.5 backdrop-blur-xl sm:-mx-6 sm:px-6"
               >
+                <div className="flex items-start gap-2">
+                  {isPhone && <MobileScoreFilters activeCount={activeFilterCount} matchCount={filteredMatches.length} onClear={clearScoreFilters}>
+                    {filterControls}
+                  </MobileScoreFilters>}
                 <div className="flex gap-2 overflow-x-auto overscroll-x-contain">
                   {([
                     { key: 'live', label: 'Live Now' },
@@ -764,16 +893,56 @@ const LiveScores: React.FC<LiveScoresProps> = ({
                     );
                   })}
                 </div>
+                </div>
+                {(countryFilter || leagueFilter || showFavoritesOnly || statusFilter !== 'all') && (
+                  <div aria-label="Active score filters" className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                    {[
+                      { label: countryFilter, clear: () => setCountryFilter('') },
+                      { label: leagueFilter, clear: () => setLeagueFilter('') },
+                      { label: showFavoritesOnly ? 'Favorites' : '', clear: () => setShowFavoritesOnly(false) },
+                      { label: statusFilter !== 'all' ? ({ scheduled: 'Upcoming', final: 'Finished', halftime: 'Half time', live: 'Live' }[statusFilter]) : '', clear: () => setStatusFilter('all') },
+                    ].filter((filter) => filter.label).map((filter) => (
+                      <button key={filter.label} type="button" onClick={filter.clear}
+                        aria-label={`Remove ${filter.label} filter`}
+                        className="min-h-11 max-w-full rounded-lg border border-accent/25 bg-accent/10 px-3 text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+                        {filter.label} <span aria-hidden="true">×</span>
+                      </button>
+                    ))}
+                    <button type="button" className="min-h-11 px-2 text-text-secondary underline"
+                      onClick={clearScoreFilters}>
+                      Clear filters
+                    </button>
+                  </div>
+                )}
               </nav>
+        )}
+
+        {isHomepage && grouping !== 'flat' && <ScoreGroupNavigation groups={groupTargets}
+          allCollapsed={allGroupsCollapsed} allExpanded={allGroupsExpanded}
+          onJump={jumpToGroup} onExpandAll={() => setAllGroupsExpanded(true)} onCollapseAll={() => setAllGroupsExpanded(false)} />}
+
+        {/* Homepage is a Live | Upcoming | Finished dashboard — three panels of
+            country-grouped rows side by side on desktop, stacked on phones.
+            Match Center keeps its responsive card grid and phone compact-list
+            behavior. */}
+        {source === 'loading' && filteredMatches.length === 0 ? (
+          <div className="space-y-3" aria-label="Loading live scores" role="status">
+            <div className="h-20 animate-pulse rounded-xl border border-border bg-surface" />
+            <div className="h-20 animate-pulse rounded-xl border border-border bg-surface" />
+          </div>
+        ) : filteredMatches.length > 0 ? (
+          isHomepage ? (
+            <div data-testid="board-home-country-list" data-grouping={grouping}>
+
               {/* Lifecycle panels stack in the dashboard's feed column so the
                   home | score | away match cards always keep their width. */}
               <div className="space-y-4">
                 {homepageSections.map((section) => {
                   const panelExpanded = homePanelsExpanded.has(section.key);
                   const panelCapped = isPhone && !panelExpanded;
-                  const visibleCountries = panelCapped
-                    ? capCountryGroups(section.countries, PANEL_VISIBLE_COUNT)
-                    : section.countries;
+                  const visibleGroups = panelCapped
+                    ? capMatchGroups(section.groups, PANEL_VISIBLE_COUNT)
+                    : section.groups;
                   return (
                   <section
                     key={section.key}
@@ -797,38 +966,40 @@ const LiveScores: React.FC<LiveScoresProps> = ({
                       </span>
                     </div>
                     <div className="space-y-3">
-                      {visibleCountries.map((country) => {
-                        const groupId = `live-scores-country-${section.key}-${encodeURIComponent(country.country.toLocaleLowerCase())}`;
+                      {visibleGroups.map((group) => {
+                        const groupId = matchGroupId(grouping, section.key, group.key);
                         const matchesId = `${groupId}-matches`;
-                        const isCollapsed = collapsedCountryGroups.has(groupId);
-                        const countLabel = `${country.matches.length} ${country.matches.length === 1 ? 'match' : 'matches'}`;
+                        const isCollapsed = grouping !== 'flat' && collapsedMatchGroups.has(groupId);
+                        const countLabel = `${group.matches.length} ${group.matches.length === 1 ? 'match' : 'matches'}`;
                         return (
                           <div
-                            key={country.country.toLocaleLowerCase()}
-                            data-testid="home-country-group"
-                            data-country={country.country}
+                            key={group.key}
+                            data-testid={`home-${grouping}-group`}
+                            data-country={grouping === 'country' ? group.label : undefined}
+                            data-group-label={group.label}
                           >
-                            <h4 className="m-0">
+                            {grouping !== 'flat' && <h4 className="m-0">
                               <button
                                 type="button"
                                 aria-expanded={!isCollapsed}
                                 aria-controls={matchesId}
-                                aria-label={`${isCollapsed ? 'Expand' : 'Collapse'} ${country.country} matches in ${section.title}, ${countLabel}`}
-                                data-testid="home-country-toggle"
-                                onClick={() => toggleCountryGroup(groupId)}
+                                aria-label={`${isCollapsed ? 'Expand' : 'Collapse'} ${group.label} matches in ${section.title}, ${countLabel}`}
+                                id={groupId}
+                                data-testid={`home-${grouping}-toggle`}
+                                onClick={() => toggleMatchGroup(groupId)}
                                 className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg border border-transparent px-2 text-left text-[11px] font-semibold uppercase tracking-wider text-text-secondary transition-colors hover:border-border hover:bg-surface/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
                               >
                                 <span className="flex min-w-0 items-center gap-2">
-                                  {country.countryLogo ? (
+                                  {group.countryLogo ? (
                                     <img
                                       loading="lazy"
                                       decoding="async"
-                                      src={country.countryLogo}
+                                      src={group.countryLogo}
                                       alt=""
-                                      className="h-4 w-5 shrink-0 rounded-sm object-cover"
+                                      className={`h-4 w-5 shrink-0 rounded-sm ${grouping === 'league' ? 'object-contain' : 'object-cover'}`}
                                     />
                                   ) : (
-                                    country.flagCodes.map((code) => (
+                                    group.flagCodes.map((code) => (
                                       <img
                                         key={code}
                                         loading="lazy"
@@ -839,9 +1010,9 @@ const LiveScores: React.FC<LiveScoresProps> = ({
                                       />
                                     ))
                                   )}
-                                  <span className="truncate">{country.country}</span>
+                                  <span className="truncate">{group.label}</span>
                                   <span className="shrink-0 rounded-full bg-white/5 px-1.5 py-0.5 text-[10px] tabular-nums text-text-tertiary">
-                                    {country.matches.length}
+                                    {group.matches.length}
                                   </span>
                                 </span>
                                 <ChevronDown
@@ -849,17 +1020,22 @@ const LiveScores: React.FC<LiveScoresProps> = ({
                                   aria-hidden="true"
                                 />
                               </button>
-                            </h4>
-                            <div id={matchesId} hidden={isCollapsed} className="mt-1 flex flex-col gap-1">
-                              {country.matches.map((match) => (
+                            </h4>}
+                            <div id={matchesId} hidden={isCollapsed} className={`mt-1 flex flex-col ${density === 'comfortable' ? 'gap-3' : 'gap-1'}`}>
+                              {group.matches.map((match) => (
                                 <CompactScoreRow
-                                  key={match.id}
+                                  key={matchKey(match)}
                                   testId={`home-match-row-${match.id}`}
                                   match={match}
                                   isFavorite={isFavoriteMatch(match)}
                                   onToggleFavorite={toggleFavorite}
-                                  onClick={onMatchClick}
+                                  onClick={openMatch}
                                   homepage
+                                  density={density}
+                                  isPinned={pinnedKeys.has(pinnedMatchKey(match, source))}
+                                  onTogglePin={(match) => matchPins.toggle(match, source)}
+                                  pinLimitReached={matchPins.pins.length >= MAX_PINNED_MATCHES}
+                                  selected={selectedMatch != null && matchKey(match) === selectedKey}
                                 />
                               ))}
                             </div>
@@ -892,7 +1068,7 @@ const LiveScores: React.FC<LiveScoresProps> = ({
                       match={match}
                       isFavorite={isFavoriteMatch(match)}
                       onToggleFavorite={toggleFavorite}
-                      onClick={onMatchClick}
+                      onClick={openMatch}
                     />
                   )
                 )}
@@ -918,7 +1094,7 @@ const LiveScores: React.FC<LiveScoresProps> = ({
                     match={match}
                     isFavorite={isFavoriteMatch(match)}
                     onToggleFavorite={toggleFavorite}
-                    onClick={onMatchClick}
+                    onClick={openMatch}
                   />
                 ))}
               </div>
@@ -939,22 +1115,86 @@ const LiveScores: React.FC<LiveScoresProps> = ({
   return (
     <section id="live-scores" className="py-12">
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
+        {isHomepage && (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface/50 p-3">
+            <div>
+              <p className="text-sm font-semibold text-foreground">Your matchday workspace</p>
+              <p className="mt-1 text-xs text-text-secondary">
+                {focusMode ? 'Just the scores. Your filters stay in place.' : selectedMatch ? 'Match preview open. Close it to return to your chosen insights.' : visibleInsights === 'none' ? 'More room for scores. Desktop insights are hidden.' : 'Leagues, live scores and insights in one place.'}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <MatchdayMode matches={matches} filteredMatches={filteredMatches} pins={matchPins.pins}
+                source={source} lastChecked={lastChecked} loading={feedLoading} error={sourceError} onOpenMatch={onMatchClick} />
+              <ScoreActivityPanel matches={matches} source={source} scope={activeSport} paused={Boolean(sourceError) || feedLoading} />
+              <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wide text-text-secondary">
+                Group matches
+                <select aria-label="Group matches" value={grouping} onChange={(event) => setGrouping(event.target.value as ScoreboardGrouping)}
+                  className="min-h-11 rounded-lg border border-border bg-background px-3 text-xs font-semibold normal-case tracking-normal text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+                  <option value="country">Country</option>
+                  <option value="league">League — pinned first</option>
+                  <option value="flat">Flat list</option>
+                </select>
+              </label>
+              {desktop && <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wide text-text-secondary">
+                Desktop insights
+                <select aria-label="Desktop insights" value={insights}
+                  title="Choose what appears beside the feed. Focus mode and match previews temporarily hide these widgets."
+                  onChange={(event) => setInsights(event.target.value as ScoreboardInsights)}
+                  className="min-h-11 rounded-lg border border-border bg-background px-3 text-xs font-semibold normal-case tracking-normal text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+                  <option value="both">Headlines & predictions</option>
+                  <option value="headlines">Headlines only</option>
+                  <option value="predictions">Predictions only</option>
+                  <option value="none">Hide insights</option>
+                </select>
+              </label>}
+              <fieldset className="min-w-0">
+                <legend className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-text-secondary">Row density</legend>
+                <div className="flex rounded-lg border border-border bg-background p-1">
+                  {(['compact', 'comfortable'] as const).map((option) => (
+                    <label key={option} className="relative cursor-pointer">
+                      <input type="radio" name="scoreboard-density" value={option} checked={density === option}
+                        onChange={() => setDensity(option)} className="peer sr-only" />
+                      <span className="flex min-h-11 items-center rounded-md px-3 text-xs font-semibold capitalize text-text-secondary transition-colors hover:bg-white/5 peer-checked:bg-accent/15 peer-checked:text-accent peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-accent">{option === 'compact' ? 'Compact' : 'Comfortable'}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            <button type="button" aria-pressed={focusMode} onClick={toggleFocusMode}
+              className={`min-h-11 rounded-lg border px-4 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${focusMode ? 'border-accent/30 bg-accent/15 text-accent' : 'border-border bg-surface text-foreground hover:bg-white/5'}`}>
+              Focus mode
+            </button>
+            </div>
+          </div>
+        )}
+        {isHomepage && <PinnedMatchesTray pins={matchPins.pins} matches={matches} source={source}
+          onOpen={openMatch} onRemove={matchPins.remove} onClear={matchPins.clear} />}
         {isHomepage ? (
           /* The dashboard layout: leagues rail | match feed | widgets. On
              phones the feed jumps first — order classes, DOM unchanged. */
-          <div data-testid="live-scores-dashboard" className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <aside className="order-2 min-w-0 lg:order-1 lg:col-span-3">
+          <div data-testid="live-scores-dashboard" data-density={density} data-layout={focusMode ? 'focus' : 'dashboard'} className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+            {!focusMode && <aside className="order-2 min-w-0 lg:order-1 lg:col-span-3 xl:col-span-2">
               <PopularLeaguesRail matches={matches} activeSport={activeSport} />
-            </aside>
-            <div className="order-1 min-w-0 space-y-4 lg:order-2 lg:col-span-6">{board}</div>
-            <aside className="order-3 min-w-0 lg:col-span-3">
+            </aside>}
+            <div className={`order-1 min-w-0 space-y-4 lg:order-2 ${feedColumnClass}`}>{board}</div>
+            {selectedMatch ? (
+              <aside aria-label="Selected match details" className="order-3 min-w-0 xl:col-span-4">
+                <div className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto overscroll-contain">
+                  <Suspense fallback={<p role="status" className="p-4 text-sm text-text-secondary">Loading match preview…</p>}>
+                    <ScoreboardMatchDetail key={`${selectedKey}:${source}`} match={selectedMatch} source={source}
+                      isFavorite={isFavoriteMatch(selectedMatch)} onToggleFavorite={toggleFavorite}
+                      onOpen={onMatchClick} onClose={closePreview} />
+                  </Suspense>
+                </div>
+              </aside>
+            ) : !focusMode && visibleInsights !== 'none' && <aside aria-label="Scoreboard insights" className="order-3 min-w-0 lg:col-span-12 xl:col-span-3">
               {/* The widgets ride along while the feed scrolls; an inner
                   wrapper sticks because grid items stretch to column height. */}
-              <div className="space-y-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:overscroll-contain">
-                <PredictionPulseRail />
-                <TopHeadlinesRail />
+              <div className="grid gap-4 sm:grid-cols-2 xl:block xl:space-y-4 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto xl:overscroll-contain">
+                {(visibleInsights === 'both' || visibleInsights === 'predictions') && <PredictionPulseRail />}
+                {(visibleInsights === 'both' || visibleInsights === 'headlines') && <TopHeadlinesRail />}
               </div>
-            </aside>
+            </aside>}
           </div>
         ) : (
           board

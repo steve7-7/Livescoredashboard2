@@ -293,7 +293,11 @@ export default defineConfig(({ mode }) => {
       rollupOptions: {
         output: {
           manualChunks: {
-            // Vendor chunk for the animation library (used by SureBets, hero, nav)
+            // Keep framework initialization together; stable vendor files can
+            // remain cached when dashboard code changes. Do not raise the
+            // warning limit to hide oversized application chunks.
+            'vendor-framework': ['react', 'react-dom', 'react-router'],
+            'vendor-supabase': ['@supabase/supabase-js'],
             'vendor-motion': ['motion'],
           },
         },

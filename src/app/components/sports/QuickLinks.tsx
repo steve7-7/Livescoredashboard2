@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { Link } from 'react-router';
 import { LiveMatch } from '@/app/data/sportsData';
+import { LeagueLogo, feedLeagueLogo } from './LeagueLogo';
 import { POPULAR_LEAGUES } from '@/app/data/popularLeagues';
 
 interface QuickLinksProps {
@@ -45,12 +46,7 @@ const QuickLinks: React.FC<QuickLinksProps> = ({ matches }) => {
                 to={league.href}
                 className="group flex w-32 shrink-0 flex-col items-center gap-2 rounded-xl border border-white/5 bg-surface p-4 transition-all hover:border-white/20 hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent lg:w-auto lg:shrink"
               >
-                <div
-                  className="w-12 h-12 rounded-xl flex items-center justify-center text-white text-[10px] font-black shadow-lg group-hover:scale-110 transition-transform"
-                  style={{ backgroundColor: league.color }}
-                >
-                  {league.name.length > 4 ? league.name.slice(0, 3) : league.name}
-                </div>
+                <LeagueLogo league={league} feedLogo={feedLeagueLogo(league, matches)} size={48} />
                 <span className="text-white text-xs font-medium text-center leading-tight">{league.name}</span>
                 <span className="text-white text-[10px]">
                   {count > 0 ? `${count} on the board` : 'Match-day feed'}

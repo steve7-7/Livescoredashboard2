@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import LiveScores from './LiveScores';
 import { LiveMatch } from '@/app/data/sportsData';
@@ -26,6 +26,15 @@ vi.mock('@/app/services/betigoloApi', () => ({
   getBetigoloHistory: async () => ({ data: null, error: null }),
   normalizeBetigoloResult: (row: unknown) => row,
 }));
+
+const desktopState = vi.hoisted(() => ({ enabled: false }));
+vi.mock('@/app/hooks/useDesktopScoreboard', () => ({
+  useDesktopScoreboard: () => desktopState.enabled,
+}));
+const summaryMock = vi.hoisted(() => vi.fn(() => ({
+  state: 'unavailable', summary: null, error: null, refresh: async () => {},
+})));
+vi.mock('@/app/hooks/useEspnSummary', () => ({ useEspnSummary: summaryMock }));
 
 function makeMatches(n: number): LiveMatch[] {
   return Array.from({ length: n }, (_, i) => ({
@@ -70,6 +79,8 @@ function makeHomepageMatch(overrides: Partial<LiveMatch>): LiveMatch {
 }
 
 beforeEach(() => {
+  desktopState.enabled = false;
+  summaryMock.mockClear();
   HTMLElement.prototype.scrollIntoView = vi.fn();
   if (typeof globalThis.ResizeObserver === 'undefined') {
     class ResizeObserverMock implements ResizeObserver {
@@ -286,7 +297,7 @@ describe('LiveScores — compact mobile board', () => {
     expect(widgetsRail.className).toContain('order-3');
     // The widgets ride along while the feed scrolls — an inner wrapper sticks
     // (grid items stretch, so the sticky can't be the column itself).
-    expect((widgetsRail.firstElementChild as HTMLElement).className).toContain('lg:sticky');
+    expect((widgetsRail.firstElementChild as HTMLElement).className).toContain('xl:sticky');
 
     // The lifecycle feed stays in the center — panels stacked so the
     // home | score | away match cards always keep their full width.
@@ -449,4 +460,534 @@ describe('LiveScores — compact mobile board', () => {
     expect(JSON.parse(localStorage.getItem('scorehub.pinned-leagues') ?? '[]')).toEqual([]);
     expect(screen.queryByRole('group', { name: 'Pinned league quick filters' })).toBeNull();
   }, 15_000);
+});
+
+describe('LiveScores — workspace layout', () => {
+  function workspace(matches = makeMatches(3)) {
+    return render(<MemoryRouter><LiveScores matches={matches} activeSport="all" searchQuery="" onMatchClick={vi.fn()} presentation="homepage" /></MemoryRouter>);
+  }
+
+  it('toggles focus mode, preserves scores and remembers the preference', () => {
+    const view = workspace();
+    const dashboard = screen.getByTestId('live-scores-dashboard');
+    expect(dashboard.querySelectorAll('aside')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Focus mode' }));
+    expect(dashboard.getAttribute('data-layout')).toBe('focus');
+    expect(dashboard.querySelectorAll('aside')).toHaveLength(0);
+    expect(screen.getByTestId('home-match-row-100')).toBeTruthy();
+    expect(localStorage.getItem('scorehub.scoreboard.focus')).toBe('true');
+    view.unmount();
+    workspace();
+    expect(screen.getByRole('button', { name: 'Focus mode' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Focus mode' }));
+    expect(screen.getByTestId('live-scores-dashboard').querySelectorAll('aside')).toHaveLength(2);
+  });
+
+  it('keeps navigation and filter recovery available for empty results', () => {
+    workspace();
+    fireEvent.click(screen.getByRole('button', { name: 'Favorites' }));
+    expect(screen.getByText('No matches found')).toBeTruthy();
+    expect(screen.getByRole('navigation', { name: 'Jump to match status' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Favorites filter' }));
+    expect(screen.getByTestId('home-match-row-100')).toBeTruthy();
+  });
+
+  it('still toggles focus when storage writes fail', () => {
+    workspace();
+    const storage = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked'); });
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Focus mode' }));
+      expect(screen.getByTestId('live-scores-dashboard').getAttribute('data-layout')).toBe('focus');
+    } finally { storage.mockRestore(); }
+  });
+});
+
+
+describe('LiveScores — desktop match preview', () => {
+  function preview(matches = makeMatches(3), source = 'api-live') {
+    const onMatchClick = vi.fn();
+    const element = (next: LiveMatch[]) => <MemoryRouter><LiveScores matches={next} activeSport="all" searchQuery="" onMatchClick={onMatchClick} presentation="homepage" source={source} /></MemoryRouter>;
+    const view = render(element(matches));
+    return { ...view, onMatchClick, update: (next: LiveMatch[]) => view.rerender(element(next)) };
+  }
+
+  it('opens inline on desktop, follows refreshed scores, switches matches and restores focus on close', async () => {
+    desktopState.enabled = true;
+    const view = preview();
+    const first = screen.getByTestId('home-match-row-100');
+    fireEvent.click(first);
+    const panel = await screen.findByRole('region', { name: 'Match preview' });
+    expect(view.onMatchClick).not.toHaveBeenCalled();
+    expect(first.getAttribute('aria-expanded')).toBe('true');
+    view.update(makeMatches(3).map((match) => match.id === 100 ? { ...match, homeScore: 5 } : match));
+    expect(within(panel).getByLabelText('Score: Home 1 5, Away 1 0')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('home-match-row-101'));
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Match preview' })).getByLabelText('Score: Home 2 1, Away 2 1')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Full Match Centre' }));
+    expect(view.onMatchClick).toHaveBeenCalledWith(expect.objectContaining({ id: 101 }));
+    fireEvent.keyDown(screen.getByRole('region', { name: 'Match preview' }), { key: 'Escape' });
+    expect(screen.queryByRole('region', { name: 'Match preview' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByTestId('home-match-row-101'));
+    expect(screen.getByTestId('live-scores-dashboard').querySelectorAll('aside')).toHaveLength(2);
+  });
+
+  it('keeps the full-page flow below desktop width', () => {
+    const view = preview();
+    fireEvent.click(screen.getByTestId('home-match-row-100'));
+    expect(view.onMatchClick).toHaveBeenCalledWith(expect.objectContaining({ id: 100 }));
+    expect(screen.queryByLabelText('Selected match details')).toBeNull();
+  });
+
+  it('clears selection when the match disappears or the viewport shrinks', async () => {
+    desktopState.enabled = true;
+    const view = preview();
+    fireEvent.click(screen.getByTestId('home-match-row-100'));
+    await screen.findByRole('region', { name: 'Match preview' });
+    view.update(makeMatches(3).slice(1));
+    expect(screen.queryByLabelText('Selected match details')).toBeNull();
+    fireEvent.click(screen.getByTestId('home-match-row-101'));
+    await screen.findByRole('region', { name: 'Match preview' });
+    desktopState.enabled = false;
+    view.update(makeMatches(3));
+    expect(screen.queryByLabelText('Selected match details')).toBeNull();
+  });
+
+  it('supports focus mode, follow controls and demo-safe sections', async () => {
+    desktopState.enabled = true;
+    preview(makeMatches(3), 'fallback-demo');
+    fireEvent.click(screen.getByRole('button', { name: 'Focus mode' }));
+    fireEvent.click(screen.getByTestId('home-match-row-100'));
+    const panel = await screen.findByRole('region', { name: 'Match preview' });
+    expect(screen.getByTestId('live-scores-dashboard').querySelectorAll('aside')).toHaveLength(1);
+    expect(summaryMock).toHaveBeenLastCalledWith(expect.objectContaining({ id: 100 }), expect.objectContaining({ disabled: true }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Follow teams' }));
+    expect(favState.replaceFavorites).toHaveBeenCalled();
+    fireEvent.click(within(panel).getByRole('button', { name: 'stats' }));
+    expect(within(panel).getByText('Statistics unavailable')).toBeTruthy();
+    fireEvent.click(within(panel).getByRole('button', { name: 'lineups' }));
+    expect(within(panel).getByText(/unavailable for demo fixtures/i)).toBeTruthy();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Close match preview' }));
+    expect(screen.getByTestId('live-scores-dashboard').querySelectorAll('aside')).toHaveLength(0);
+  });
+});
+
+describe('LiveScores — pinned match tray', () => {
+  function board(source = 'api-live') {
+    const onMatchClick = vi.fn();
+    const element = (matches: LiveMatch[], feedSource = source) => <MemoryRouter><LiveScores
+      matches={matches} activeSport="all" searchQuery="" onMatchClick={onMatchClick}
+      source={feedSource} presentation="homepage" /></MemoryRouter>;
+    const view = render(element(makeMatches(5)));
+    return { onMatchClick, update: (matches: LiveMatch[], feedSource?: string) => view.rerender(element(matches, feedSource)) };
+  }
+  const tray = () => screen.getByRole('region', { name: 'Pinned matches' });
+  const pin = (id: number) => fireEvent.click(screen.getByRole('button', { name: `Pin match: Home ${id} vs Away ${id}` }));
+
+  it('pins separately from favorites and match navigation, enforces the limit, and frees slots', () => {
+    const view = board();
+    for (let id = 1; id <= 4; id++) pin(id);
+    expect(within(tray()).getAllByTestId('pinned-match-card')).toHaveLength(4);
+    expect(favState.replaceFavorites).not.toHaveBeenCalled();
+    expect(view.onMatchClick).not.toHaveBeenCalled();
+    expect((screen.getByRole('button', { name: 'Pin match: Home 5 vs Away 5' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(within(tray()).getByRole('button', { name: 'Unpin Home 1 vs Away 1' }));
+    pin(5);
+    expect(within(tray()).getAllByTestId('pinned-match-card')).toHaveLength(4);
+    fireEvent.click(within(tray()).getByRole('button', { name: 'Clear pins' }));
+    expect(within(tray()).queryByTestId('pinned-match-card')).toBeNull();
+  });
+
+  it('keeps pins across filters and opens a filtered-out pinned match in the desktop preview', async () => {
+    desktopState.enabled = true;
+    board();
+    pin(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Finished' }));
+    expect(screen.getByText('No matches found')).toBeTruthy();
+    fireEvent.click(within(tray()).getByRole('button', { name: 'Open pinned match: Home 1 vs Away 1' }));
+    expect(await screen.findByRole('region', { name: 'Match preview' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Focus mode' }));
+    expect(within(tray()).getAllByTestId('pinned-match-card')).toHaveLength(1);
+  });
+
+  it('uses current scores only and reports missing matches rather than keeping stale scores', () => {
+    const view = board();
+    pin(1);
+    view.update(makeMatches(5).map((match) => match.id === 100 ? { ...match, homeScore: 9, status: 'final' } : match));
+    expect(within(tray()).getByText('9')).toBeTruthy();
+    expect(within(tray()).getByText('Finished')).toBeTruthy();
+    view.update([]);
+    expect(within(tray()).queryByText('9')).toBeNull();
+    expect(within(tray()).getByText('Not in the current feed')).toBeTruthy();
+    expect((within(tray()).getByRole('button', { name: 'Open pinned match: Home 1 vs Away 1' }) as HTMLButtonElement).disabled).toBe(true);
+    view.update(makeMatches(5));
+    fireEvent.click(within(tray()).getByRole('button', { name: 'Open pinned match: Home 1 vs Away 1' }));
+    expect(view.onMatchClick).toHaveBeenCalledWith(expect.objectContaining({ id: 100, homeScore: 0 }));
+  });
+
+  it('never relabels demo pins as live or displays invented scores for upcoming matches', () => {
+    const view = board('fallback-demo');
+    pin(1);
+    expect(within(tray()).getByText('Demo')).toBeTruthy();
+    view.update(makeMatches(5), 'api-live');
+    expect(within(tray()).getByText('Not in the current feed')).toBeTruthy();
+    fireEvent.click(within(tray()).getByRole('button', { name: 'Clear pins' }));
+    view.update(makeMatches(5).map((match) => ({ ...match, status: 'scheduled', time: '18:00' })), 'api-live');
+    pin(1);
+    expect(within(tray()).getByText('Upcoming')).toBeTruthy();
+    expect(within(tray()).getAllByText('—')).toHaveLength(2);
+    expect(within(tray()).getByText('18:00')).toBeTruthy();
+  });
+});
+
+describe('LiveScores — row density', () => {
+  it('changes row spacing without resetting pins, filters, focus mode or the selected match', async () => {
+    desktopState.enabled = true;
+    render(<MemoryRouter><LiveScores matches={makeMatches(3)} activeSport="all" searchQuery=""
+      onMatchClick={vi.fn()} presentation="homepage" source="api-live" /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Pin match: Home 1 vs Away 1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Focus mode' }));
+    fireEvent.click(screen.getByTestId('home-match-row-100'));
+    await screen.findByRole('region', { name: 'Match preview' });
+    fireEvent.click(screen.getByRole('radio', { name: 'Comfortable' }));
+    expect(screen.getByTestId('home-match-row-100').getAttribute('data-density')).toBe('comfortable');
+    expect(screen.getByTestId('home-match-row-100').className).toContain('sm:py-5');
+    expect(screen.getByTestId('live-scores-dashboard').getAttribute('data-layout')).toBe('focus');
+    expect(screen.getByRole('region', { name: 'Match preview' })).toBeTruthy();
+    expect(screen.getAllByTestId('pinned-match-card')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Finished' }));
+    expect(screen.getByText('No matches found')).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'Compact' }));
+    expect(screen.getByText('No matches found')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Finished' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'All' }));
+    expect(screen.getByTestId('home-match-row-100').getAttribute('data-density')).toBe('compact');
+    expect(screen.getByTestId('home-match-row-100').className).toContain('sm:py-1.5');
+    const pinButton = screen.getByRole('button', { name: 'Unpin match: Home 1 vs Away 1' });
+    expect(pinButton.className).toContain('min-h-11');
+  });
+
+  it('does not add dashboard density controls to the standard match board', () => {
+    localStorage.setItem('scorehub.scoreboard.density', 'comfortable');
+    renderBoard();
+    expect(screen.queryByRole('radio', { name: 'Comfortable' })).toBeNull();
+    expect(screen.getByTestId('board-compact-list').querySelector('[data-density]')).toBeNull();
+  });
+});
+
+describe('LiveScores — grouping modes', () => {
+  const changeGrouping = (value: string) => fireEvent.change(screen.getByRole('combobox', { name: 'Group matches' }), { target: { value } });
+  function renderGrouped(matches = makeMatches(3)) {
+    return render(<MemoryRouter><LiveScores matches={matches} activeSport="all" searchQuery=""
+      onMatchClick={vi.fn()} presentation="homepage" source="api-live" /></MemoryRouter>);
+  }
+
+  it('groups by league with pinned leagues first and separates matching names across countries and sports', () => {
+    localStorage.setItem('scorehub.pinned-leagues', JSON.stringify(['Z League']));
+    renderGrouped([
+      makeHomepageMatch({ id: 1, league: 'A League', country: 'England' }),
+      makeHomepageMatch({ id: 2, league: 'Z League', country: 'Spain' }),
+      makeHomepageMatch({ id: 3, league: 'A League', country: 'Kenya' }),
+      makeHomepageMatch({ id: 4, league: 'A League', country: 'England', sport: 'basketball' }),
+    ]);
+    changeGrouping('league');
+    const groups = screen.getAllByTestId('home-league-group');
+    expect(groups).toHaveLength(4);
+    expect(groups[0].getAttribute('data-group-label')).toBe('Z League · Spain · soccer');
+    expect(new Set(groups.map((group) => group.getAttribute('data-group-label'))).size).toBe(4);
+    expect(screen.queryByTestId('home-country-group')).toBeNull();
+    fireEvent.click(within(groups[0]).getByRole('button', { name: /Collapse Z League/ }));
+    expect(within(groups[0]).getByRole('button', { name: /Expand Z League/ }).getAttribute('aria-expanded')).toBe('false');
+    changeGrouping('flat');
+    expect(screen.queryByTestId('home-league-toggle')).toBeNull();
+    expect(screen.getAllByTestId(/^home-match-row-/)).toHaveLength(4);
+    changeGrouping('league');
+    expect(screen.getByRole('button', { name: /Expand Z League/ }).getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('keeps preview, pins, density, focus and filters when changing grouping', async () => {
+    desktopState.enabled = true;
+    renderGrouped();
+    fireEvent.click(screen.getByRole('button', { name: 'Pin match: Home 1 vs Away 1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Focus mode' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Comfortable' }));
+    fireEvent.click(screen.getByTestId('home-match-row-100'));
+    await screen.findByRole('region', { name: 'Match preview' });
+    changeGrouping('league');
+    expect(screen.getByRole('region', { name: 'Match preview' })).toBeTruthy();
+    expect(screen.getByTestId('live-scores-dashboard').getAttribute('data-layout')).toBe('focus');
+    expect(screen.getByTestId('home-match-row-100').getAttribute('data-density')).toBe('comfortable');
+    expect(screen.getAllByTestId('pinned-match-card')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Finished' }));
+    changeGrouping('flat');
+    expect(screen.getByText('No matches found')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Finished' }).getAttribute('aria-pressed')).toBe('true');
+    expect(localStorage.getItem('scorehub.scoreboard.grouping')).toBe('flat');
+  });
+
+  it('orders flat rows by kickoff within their lifecycle section', () => {
+    renderGrouped([
+      makeHomepageMatch({ id: 1, status: 'scheduled', kickoffAt: '2026-09-28T20:00:00Z' }),
+      makeHomepageMatch({ id: 2, status: 'scheduled', kickoffAt: '2026-09-28T18:00:00Z' }),
+      makeHomepageMatch({ id: 3, status: 'scheduled', kickoffAt: undefined }),
+      makeHomepageMatch({ id: 4, status: 'final' }),
+    ]);
+    changeGrouping('flat');
+    expect(within(screen.getByTestId('home-section-upcoming')).getAllByTestId(/^home-match-row-/)
+      .map((row) => row.getAttribute('data-testid'))).toEqual(['home-match-row-2', 'home-match-row-1', 'home-match-row-3']);
+    expect(within(screen.getByTestId('home-section-finished')).getByTestId('home-match-row-4')).toBeTruthy();
+  });
+
+  it('retains the mobile row budget and show-all behavior in league and flat modes', () => {
+    const original = window.matchMedia;
+    window.matchMedia = vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })) as unknown as typeof window.matchMedia;
+    try {
+      renderGrouped(makeMatches(10));
+      changeGrouping('league');
+      expect(screen.getAllByTestId(/^home-match-row-/)).toHaveLength(6);
+      fireEvent.click(screen.getByRole('button', { name: 'Show all 10 matches' }));
+      expect(screen.getAllByTestId(/^home-match-row-/)).toHaveLength(10);
+      changeGrouping('flat');
+      expect(screen.getAllByTestId(/^home-match-row-/)).toHaveLength(10);
+      fireEvent.click(screen.getByRole('button', { name: 'Show less' }));
+      expect(screen.getAllByTestId(/^home-match-row-/)).toHaveLength(6);
+    } finally { window.matchMedia = original; }
+  });
+});
+
+describe('LiveScores — Matchday mode', () => {
+  it('preserves dashboard settings, pins and filters after exiting', async () => {
+    render(<MemoryRouter><LiveScores matches={makeMatches(3)} activeSport="all" searchQuery=""
+      onMatchClick={vi.fn()} presentation="homepage" source="api-live" /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Pin match: Home 1 vs Away 1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Focus mode' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Comfortable' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Group matches' }), { target: { value: 'flat' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Finished' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Matchday mode' }));
+    await screen.findByRole('main', { name: 'Matchday scores' });
+    const dialog = screen.getByRole('dialog', { name: 'Matchday board' });
+    expect(within(dialog).getByText('No matches in this view')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Pinned matches (1)' }));
+    expect(within(dialog).getByText('Home 1')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Exit matchday' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByTestId('live-scores-dashboard').getAttribute('data-layout')).toBe('focus');
+    expect(screen.getByTestId('live-scores-dashboard').getAttribute('data-density')).toBe('comfortable');
+    expect((screen.getByRole('combobox', { name: 'Group matches' }) as HTMLSelectElement).value).toBe('flat');
+    expect(screen.getByRole('button', { name: 'Finished' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getAllByTestId('pinned-match-card')).toHaveLength(1);
+  });
+});
+
+describe('LiveScores — mobile filter sheet', () => {
+  let originalMatchMedia: typeof window.matchMedia;
+  beforeEach(() => {
+    originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })) as unknown as typeof window.matchMedia;
+  });
+  afterEach(() => { window.matchMedia = originalMatchMedia; });
+
+  function mobileBoard() {
+    return render(<MemoryRouter><LiveScores matches={[
+      makeHomepageMatch({ id: 901, country: 'England', league: 'Premier League', status: 'live' }),
+      makeHomepageMatch({ id: 902, country: 'England', league: 'Premier League', status: 'final' }),
+      makeHomepageMatch({ id: 903, country: 'Spain', league: 'La Liga', status: 'live' }),
+    ]} activeSport="all" searchQuery="" onMatchClick={vi.fn()} presentation="homepage" source="api-live" /></MemoryRouter>);
+  }
+
+  it('moves controls into the sheet and composes status with country and league', async () => {
+    mobileBoard();
+    expect(screen.queryByRole('combobox', { name: 'Filter by country' })).toBeNull();
+    const trigger = screen.getByRole('button', { name: 'Filters, 0 active' });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const sheet = screen.getByRole('dialog', { name: 'Score filters' });
+    fireEvent.click(within(sheet).getByRole('combobox', { name: 'Filter by country' }));
+    const search = screen.getByPlaceholderText('Search countries and regions…');
+    fireEvent.change(search, { target: { value: 'England' } });
+    fireEvent.click(screen.getByRole('option', { name: /England/ }));
+    fireEvent.change(within(sheet).getByRole('combobox', { name: 'Filter by league' }), { target: { value: 'Premier League' } });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Finished' }));
+    expect(within(sheet).getByRole('combobox', { name: 'Filter by country' }).textContent).toContain('England');
+    expect((within(sheet).getByRole('combobox', { name: 'Filter by league' }) as HTMLSelectElement).value).toBe('Premier League');
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Show 1 match' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const filteredTrigger = screen.getByRole('button', { name: 'Filters, 3 active' });
+    await waitFor(() => expect(document.activeElement).toBe(filteredTrigger));
+    expect(screen.getByTestId('home-match-row-902')).toBeTruthy();
+    expect(screen.queryByTestId('home-match-row-901')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Finished filter' }));
+    expect(screen.getByRole('button', { name: 'Filters, 2 active' })).toBeTruthy();
+    expect(screen.getByTestId('home-match-row-901')).toBeTruthy();
+    expect(screen.queryByTestId('home-match-row-903')).toBeNull();
+  });
+
+  it('supports zero-result recovery, reset and Escape without clearing chosen filters', async () => {
+    mobileBoard();
+    fireEvent.click(screen.getByRole('button', { name: 'Filters, 0 active' }));
+    const sheet = screen.getByRole('dialog', { name: 'Score filters' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Favorites' }));
+    expect(within(sheet).getByRole('button', { name: 'Show 0 matches' })).toBeTruthy();
+    fireEvent.keyDown(sheet, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByText('No matches found')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Filters, 1 active' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show 3 matches' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByRole('button', { name: 'Filters, 0 active' })).toBeTruthy();
+    expect(screen.getAllByTestId(/^home-match-row-/)).toHaveLength(3);
+  });
+});
+
+describe('LiveScores — desktop insight personalization', () => {
+  function workspace() {
+    desktopState.enabled = true;
+    const element = () => <MemoryRouter><LiveScores matches={makeMatches(3)} activeSport="all" searchQuery=""
+      onMatchClick={vi.fn()} presentation="homepage" source="api-live" /></MemoryRouter>;
+    const view = render(element());
+    return { ...view, resize: (desktop: boolean) => { desktopState.enabled = desktop; view.rerender(element()); } };
+  }
+  const choose = (value: string) => fireEvent.change(screen.getByRole('combobox', { name: 'Desktop insights' }), { target: { value } });
+
+  it('shows only the selected widgets and expands the feed when both are hidden', () => {
+    workspace();
+    expect(screen.getByRole('heading', { name: 'Top headlines' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Prediction Pulse' })).toBeTruthy();
+    choose('headlines');
+    expect(screen.getByRole('heading', { name: 'Top headlines' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Prediction Pulse' })).toBeNull();
+    choose('predictions');
+    expect(screen.queryByRole('heading', { name: 'Top headlines' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Prediction Pulse' })).toBeTruthy();
+    choose('none');
+    expect(screen.queryByRole('complementary', { name: 'Scoreboard insights' })).toBeNull();
+    const feed = screen.getByTestId('live-scores-dashboard').children[1];
+    expect(feed.className).toContain('xl:col-span-10');
+    expect(screen.getByRole('navigation', { name: 'Popular leagues' })).toBeTruthy();
+    expect(screen.getByTestId('home-match-row-100')).toBeTruthy();
+    choose('both');
+    expect(feed.className).toContain('xl:col-span-7');
+    expect(screen.getByRole('complementary', { name: 'Scoreboard insights' })).toBeTruthy();
+  });
+
+  it('restores the choice after closing a match preview and toggling Focus mode', async () => {
+    workspace();
+    choose('headlines');
+    fireEvent.click(screen.getByTestId('home-match-row-100'));
+    await screen.findByRole('region', { name: 'Match preview' });
+    expect(screen.queryByRole('complementary', { name: 'Scoreboard insights' })).toBeNull();
+    choose('predictions');
+    expect(screen.getByRole('region', { name: 'Match preview' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Close match preview' }));
+    expect(screen.getByRole('heading', { name: 'Prediction Pulse' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Top headlines' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Focus mode' }));
+    expect(screen.queryByRole('complementary', { name: 'Scoreboard insights' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Focus mode' }));
+    expect(screen.getByRole('heading', { name: 'Prediction Pulse' })).toBeTruthy();
+    expect(localStorage.getItem('scorehub.scoreboard.insights')).toBe('predictions');
+  });
+
+  it('keeps smaller-screen news accessible without overwriting the desktop choice', () => {
+    const view = workspace();
+    choose('none');
+    view.resize(false);
+    expect(screen.queryByRole('combobox', { name: 'Desktop insights' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Top headlines' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Prediction Pulse' })).toBeTruthy();
+    expect(localStorage.getItem('scorehub.scoreboard.insights')).toBe('none');
+    view.resize(true);
+    expect(screen.queryByRole('complementary', { name: 'Scoreboard insights' })).toBeNull();
+  });
+
+  it('does not reset pins, filters, grouping or density', () => {
+    workspace();
+    fireEvent.click(screen.getByRole('button', { name: 'Pin match: Home 1 vs Away 1' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Comfortable' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Group matches' }), { target: { value: 'league' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Finished' }));
+    choose('none');
+    expect(screen.getByRole('button', { name: 'Finished' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('No matches found')).toBeTruthy();
+    expect(screen.getByTestId('live-scores-dashboard').getAttribute('data-density')).toBe('comfortable');
+    expect((screen.getByRole('combobox', { name: 'Group matches' }) as HTMLSelectElement).value).toBe('league');
+    expect(screen.getAllByTestId('pinned-match-card')).toHaveLength(1);
+  });
+});
+
+describe('LiveScores — bulk group controls and navigation', () => {
+  function board(matches: LiveMatch[]) {
+    return render(<MemoryRouter><LiveScores matches={matches} activeSport="all" searchQuery=""
+      onMatchClick={vi.fn()} presentation="homepage" source="api-live" /></MemoryRouter>);
+  }
+  const fixtures = () => [
+    makeHomepageMatch({ id: 801, country: 'England', league: 'Premier League', status: 'live' }),
+    makeHomepageMatch({ id: 802, country: 'Spain', league: 'La Liga', status: 'live' }),
+    makeHomepageMatch({ id: 803, country: 'England', league: 'Premier League', status: 'scheduled' }),
+  ];
+
+  it('collapses and expands all lifecycle groups without resetting other settings', () => {
+    board(fixtures());
+    fireEvent.click(within(screen.getByTestId('home-match-row-801')).getByRole('button', { name: /^Pin match:/ }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Comfortable' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse all groups' }));
+    for (const toggle of screen.getAllByTestId('home-country-toggle')) expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect((screen.getByRole('button', { name: 'Collapse all groups' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getAllByTestId('pinned-match-card')).toHaveLength(1);
+    expect(screen.getByTestId('live-scores-dashboard').getAttribute('data-density')).toBe('comfortable');
+    fireEvent.click(screen.getByRole('button', { name: 'Expand all groups' }));
+    for (const toggle of screen.getAllByTestId('home-country-toggle')) expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('distinguishes the same country across lifecycle sections and focuses the requested group', () => {
+    board(fixtures());
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse all groups' }));
+    const select = screen.getByRole('combobox', { name: 'Jump to group' });
+    const targetOption = within(select).getByRole('option', { name: 'Upcoming — England (1)' }) as HTMLOptionElement;
+    fireEvent.change(select, { target: { value: targetOption.value } });
+    const target = screen.getByRole('button', { name: /Collapse England matches in Upcoming/ });
+    expect(document.activeElement).toBe(target);
+    expect(target.scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ block: 'start' }));
+    expect(screen.getByRole('button', { name: /Expand England matches in Live Now/ }).getAttribute('aria-expanded')).toBe('false');
+    expect((select as HTMLSelectElement).value).toBe('');
+  });
+
+  it('works for league grouping, disappears in flat mode and reflects filters', () => {
+    board(fixtures());
+    fireEvent.change(screen.getByRole('combobox', { name: 'Group matches' }), { target: { value: 'league' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse all groups' }));
+    expect(screen.getAllByTestId('home-league-toggle').every((toggle) => toggle.getAttribute('aria-expanded') === 'false')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Upcoming' }));
+    const select = screen.getByRole('combobox', { name: 'Jump to group' });
+    expect(within(select).getAllByRole('option')).toHaveLength(2);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Group matches' }), { target: { value: 'flat' } });
+    expect(screen.queryByRole('group', { name: 'Match group navigation' })).toBeNull();
+    expect(screen.getByTestId('home-match-row-803')).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Group matches' }), { target: { value: 'country' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Finished' }));
+    expect(screen.queryByRole('group', { name: 'Match group navigation' })).toBeNull();
+  });
+
+  it('reveals phone groups beyond the six-row cap and respects reduced motion', () => {
+    const original = window.matchMedia;
+    window.matchMedia = vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })) as unknown as typeof window.matchMedia;
+    try {
+      board([...makeMatches(7).map((match) => ({ ...match, country: 'England' })),
+        makeHomepageMatch({ id: 999, country: 'Spain', league: 'La Liga' })]);
+      expect(screen.queryByTestId('home-match-row-999')).toBeNull();
+      const select = screen.getByRole('combobox', { name: 'Jump to group' });
+      const option = within(select).getByRole('option', { name: 'Live Now — Spain (1)' }) as HTMLOptionElement;
+      fireEvent.change(select, { target: { value: option.value } });
+      expect(screen.getByTestId('home-match-row-999')).toBeTruthy();
+      const target = screen.getByRole('button', { name: /Collapse Spain matches in Live Now/ });
+      expect(document.activeElement).toBe(target);
+      expect(target.scrollIntoView).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' });
+      fireEvent.click(screen.getByRole('button', { name: 'Show less' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Collapse all groups' }));
+      expect(screen.getAllByTestId('home-country-toggle')).toHaveLength(2);
+      fireEvent.click(screen.getByRole('button', { name: 'Expand all groups' }));
+      expect(screen.getAllByTestId(/^home-match-row-/)).toHaveLength(8);
+    } finally { window.matchMedia = original; }
+  });
 });
