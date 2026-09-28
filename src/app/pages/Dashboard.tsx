@@ -38,7 +38,7 @@ function TailFallback({ label }: { label: string }) {
 }
 
 export function Dashboard() {
-  const { matches, source, loading, error, lastUpdated } = useScoreSimulator();
+  const { matches, source, loading, error, lastUpdated, lastChecked } = useScoreSimulator();
   const { sport, searchQuery, setSport } = useSportFilter();
   const { onMatchClick: openMatch } = useMatchModal();
 
@@ -150,6 +150,8 @@ export function Dashboard() {
           onMatchClick={onMatchClick}
           source={dayDate ? 'espn-day' : source}
           sourceError={dayDate ? null : error}
+          lastChecked={dayDate ? null : lastChecked}
+          feedLoading={dayDate ? day.loading : loading}
           presentation="homepage"
         />
       </Suspense>

@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { Link } from 'react-router';
+import { LeagueLogo, feedLeagueLogo } from './LeagueLogo';
 import { POPULAR_LEAGUES } from '@/app/data/popularLeagues';
 import type { LiveMatch, Sport } from '@/app/data/sportsData';
 
@@ -44,19 +45,13 @@ export function PopularLeaguesRail({ matches, activeSport = 'all' }: PopularLeag
             <li key={league.name}>
               <Link
                 to={league.href}
-                className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${
+                className={`flex items-center gap-2 rounded-xl px-2 py-2.5 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${
                   highlighted
                     ? 'bg-accent/10 text-accent'
                     : 'text-text-secondary hover:bg-surface hover:text-foreground'
                 }`}
               >
-                <span
-                  aria-hidden="true"
-                  className="grid h-5 w-5 shrink-0 place-items-center rounded-md text-[6px] font-black text-white"
-                  style={{ backgroundColor: league.color }}
-                >
-                  {league.name.length > 4 ? league.name.slice(0, 3) : league.name}
-                </span>
+                <LeagueLogo league={league} feedLogo={feedLeagueLogo(league, matches)} />
                 <span className="min-w-0 truncate">{league.name}</span>
                 <span
                   aria-hidden="true"

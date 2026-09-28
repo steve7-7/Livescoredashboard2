@@ -1,7 +1,8 @@
 import React from 'react';
-import { Activity, Check, Clock3, Pause, Star } from 'lucide-react';
+import { Activity, Check, Clock3, Pause, Pin, Star } from 'lucide-react';
 import { LiveMatch } from '@/app/data/sportsData';
 import { formatKickoffTime, formatMatchDay } from '@/app/services/matchTime';
+import type { ScoreboardDensity } from '@/app/hooks/useScoreboardDensity';
 import { useScoreFlash } from '@/app/hooks/useScoreFlash';
 
 /**
@@ -14,9 +15,10 @@ const MiniLogo: React.FC<{
   src?: string;
   color?: string;
   fallback: string;
-}> = ({ src, color, fallback }) => (
+  large?: boolean;
+}> = ({ src, color, fallback, large = false }) => (
   <span
-    className="relative flex h-[18px] w-[18px] shrink-0 items-center justify-center overflow-hidden rounded-full sm:h-5 sm:w-5"
+    className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full ${large ? 'h-7 w-7 sm:h-8 sm:w-8' : 'h-[18px] w-[18px] sm:h-5 sm:w-5'}`}
     style={{ backgroundColor: color || '#64748B' }}
     aria-hidden="true"
   >
@@ -55,9 +57,15 @@ export const CompactScoreRow: React.FC<{
   onClick: (match: LiveMatch) => void;
   testId?: string;
   homepage?: boolean;
+  selected?: boolean;
+  density?: ScoreboardDensity;
+  isPinned?: boolean;
+  pinLimitReached?: boolean;
+  onTogglePin?: (match: LiveMatch) => void;
   /** 'demo' | 'cached' — overrides the status label when the feed is a stand-in. */
   sourceBadge?: 'demo' | 'cached';
-}> = ({ match, isFavorite, onToggleFavorite, onClick, testId, homepage = false, sourceBadge }) => {
+}> = ({ match, isFavorite, onToggleFavorite, onClick, testId, homepage = false, sourceBadge, selected = false, density = 'compact', isPinned = false, pinLimitReached = false, onTogglePin }) => {
+  const comfortable = homepage && density === 'comfortable';
   // A score that moved between refreshes washes green for a beat.
   const scoreChanged = useScoreFlash(match.homeScore, match.awayScore);
   const showScore = match.status !== 'scheduled';
@@ -125,7 +133,9 @@ export const CompactScoreRow: React.FC<{
       role="button"
       tabIndex={0}
       aria-label={ariaLabel}
-      onClick={() => onClick(match)}
+      aria-expanded={selected ? true : undefined}
+      aria-controls={selected ? 'scoreboard-match-detail' : undefined}
+      onClick={(event) => { event.currentTarget.focus({ preventScroll: true }); onClick(match); }}
       onKeyDown={(e) => {
         // A keypress on the nested Favorite button must not open the match.
         if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
@@ -134,22 +144,23 @@ export const CompactScoreRow: React.FC<{
         }
       }}
       data-testid={testId}
-      className={`flex w-full items-center gap-2.5 rounded-lg border border-border bg-surface px-3 py-2.5 text-left transition-colors hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent active:bg-surface-raised sm:gap-4 sm:px-4 sm:py-3 ${scoreChanged ? 'goal-flash' : ''}`}
+      data-density={homepage ? density : undefined}
+      className={`flex w-full items-center gap-2.5 rounded-lg border border-border bg-surface text-left transition-colors hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent active:bg-surface-raised ${homepage ? (comfortable ? 'gap-3 px-3 py-4 sm:px-4 sm:py-5' : 'px-2 py-1 sm:px-3 sm:py-1.5') : 'px-3 py-2.5 sm:gap-4 sm:px-4 sm:py-3'} ${selected ? 'ring-2 ring-accent/60 bg-accent/5' : ''} ${scoreChanged ? 'goal-flash' : ''}`}
     >
       {homepage ? (
         <div className="min-w-0 flex-1">
           <div className="grid grid-cols-12 items-center gap-1">
             {/* 1. HOME TEAM — right-aligned so it anchors cleanly against the score */}
             <div className="col-span-5 flex items-center justify-end gap-2.5 text-right">
-              <span className="min-w-0 truncate text-sm font-semibold leading-tight text-foreground">
+              <span className={`min-w-0 font-semibold leading-tight text-foreground ${comfortable ? 'break-words text-sm sm:text-base' : 'truncate text-sm'}`}>
                 {match.homeTeam}
               </span>
-              <MiniLogo src={match.homeLogo} color={match.homeColor} fallback={match.homeAbbr} />
+              <MiniLogo src={match.homeLogo} color={match.homeColor} fallback={match.homeAbbr} large={comfortable} />
             </div>
 
             {/* 2. SCORES & TIMING — perfectly centered regardless of text width */}
             <div className="col-span-2 mx-auto flex min-w-[56px] flex-col items-center justify-center rounded-lg bg-surface-raised/60 px-2 py-1">
-              <span className="text-base font-black tabular-nums tracking-wider text-foreground">
+              <span className={`font-black tabular-nums tracking-wider text-foreground ${comfortable ? 'text-lg sm:text-xl' : 'text-base'}`}>
                 {showScore ? `${match.homeScore} - ${match.awayScore}` : 'v'}
               </span>
               <span className={`flex items-center gap-1 text-[10px] font-bold leading-tight ${statusTone}`}>
@@ -175,8 +186,8 @@ export const CompactScoreRow: React.FC<{
 
             {/* 3. AWAY TEAM — left-aligned so it anchors cleanly against the score */}
             <div className="col-span-5 flex items-center justify-start gap-2.5 text-left">
-              <MiniLogo src={match.awayLogo} color={match.awayColor} fallback={match.awayAbbr} />
-              <span className="min-w-0 truncate text-sm font-semibold leading-tight text-foreground">
+              <MiniLogo src={match.awayLogo} color={match.awayColor} fallback={match.awayAbbr} large={comfortable} />
+              <span className={`min-w-0 font-semibold leading-tight text-foreground ${comfortable ? 'break-words text-sm sm:text-base' : 'truncate text-sm'}`}>
                 {match.awayTeam}
               </span>
             </div>
@@ -212,7 +223,7 @@ export const CompactScoreRow: React.FC<{
           </span>
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5 text-[13px] font-semibold text-foreground sm:text-sm">
-              <MiniLogo src={match.homeLogo} color={match.homeColor} fallback={match.homeAbbr} />
+              <MiniLogo src={match.homeLogo} color={match.homeColor} fallback={match.homeAbbr} large={comfortable} />
               <span className="min-w-0 truncate">{match.homeTeam}</span>
               {showScore ? (
                 <span className="shrink-0 tabular-nums text-accent">
@@ -222,7 +233,7 @@ export const CompactScoreRow: React.FC<{
                 <span className="shrink-0 text-text-tertiary">v</span>
               )}
               <span className="min-w-0 truncate text-right">{match.awayTeam}</span>
-              <MiniLogo src={match.awayLogo} color={match.awayColor} fallback={match.awayAbbr} />
+              <MiniLogo src={match.awayLogo} color={match.awayColor} fallback={match.awayAbbr} large={comfortable} />
             </span>
             <span className="mt-0.5 block truncate text-[10px] uppercase tracking-wide text-text-tertiary">
               {match.league}
@@ -231,6 +242,17 @@ export const CompactScoreRow: React.FC<{
           </span>
         </>
       )}
+      <div className="flex shrink-0 flex-col items-center">
+      {onTogglePin && <button
+        type="button"
+        aria-label={`${isPinned ? 'Unpin' : 'Pin'} match: ${match.homeTeam} vs ${match.awayTeam}`}
+        aria-pressed={isPinned}
+        disabled={!isPinned && pinLimitReached}
+        title={!isPinned && pinLimitReached ? 'Unpin a match from the tray to make room' : 'Pinning does not follow teams'}
+        onClick={(event) => { event.stopPropagation(); onTogglePin(match); }}
+        className={`grid min-h-11 min-w-11 place-items-center rounded-md transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-35 ${isPinned ? 'text-accent' : 'text-text-tertiary'}`}>
+        <Pin aria-hidden="true" className={`h-4 w-4 ${isPinned ? 'fill-current' : ''}`} />
+      </button>}
       <button
         type="button"
         onClick={(e) => {
@@ -249,6 +271,7 @@ export const CompactScoreRow: React.FC<{
           }`}
         />
       </button>
+      </div>
     </div>
   );
 };

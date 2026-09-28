@@ -444,7 +444,7 @@ describe('30s background refresh (homepage)', () => {
   /** Same as the file's Probe but records every `source` it renders. */
   let sourceLog: string[] = [];
   function TracingProbe() {
-    const { matches, source } = useScoreSimulator();
+    const { matches, source, lastChecked, lastUpdated } = useScoreSimulator();
     useEffect(() => {
       sourceLog.push(source);
     });
@@ -452,6 +452,8 @@ describe('30s background refresh (homepage)', () => {
       <div>
         <span data-testid="source">{source}</span>
         <span data-testid="teams">{matches.map((m) => m.homeTeam).join(',')}</span>
+        <span data-testid="last-checked">{lastChecked}</span>
+        <span data-testid="last-updated">{lastUpdated}</span>
         <span data-testid="clocks">{matches.map((m) => `${m.status}:${m.time}`).join(',')}</span>
       </div>
     );
@@ -462,7 +464,7 @@ describe('30s background refresh (homepage)', () => {
     vi.useFakeTimers();
   });
 
-  it('is invisible when nothing changed: no cache flash, no re-render', async () => {
+  it('keeps unchanged rows stable while advancing the successful check timestamp', async () => {
     stubRoutes({
       ['soccer/eng.1/scoreboard']: { body: espnPayload },
       [ESPN]: { body: emptyScoreboard },
@@ -475,10 +477,15 @@ describe('30s background refresh (homepage)', () => {
     expect(screen.getByTestId('source').textContent).toBe('espn-live');
     expect(screen.getByTestId('teams').textContent).toBe('AFC Bournemouth,Roma,Bayern Munich');
 
+    const checked = Number(screen.getByTestId('last-checked').textContent);
+    const updated = screen.getByTestId('last-updated').textContent;
+    expect(checked).toBeGreaterThan(0);
     // Fire the 30s background refresh (ESPN + listing both inside their TTL).
     await vi.advanceTimersByTimeAsync(30_000);
     await vi.advanceTimersByTimeAsync(1000);
 
+    expect(Number(screen.getByTestId('last-checked').textContent)).toBeGreaterThan(checked);
+    expect(screen.getByTestId('last-updated').textContent).toBe(updated);
     const firstEspn = sourceLog.indexOf('espn-live');
     const postLoad = sourceLog.slice(firstEspn);
     // The board never dipped to 'cache' after the initial load…

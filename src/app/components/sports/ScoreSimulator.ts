@@ -88,6 +88,8 @@ export function useScoreSimulator() {
   const [source, setSource] = useState<string>('loading');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Successful feed loads, including unchanged rows. Never bumped for cache/demo.
+  const [lastChecked, setLastChecked] = useState<number | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   /** One poll at a time: a slow cycle must not stack a second request on top. */
   const inFlightRef = useRef(false);
@@ -103,18 +105,20 @@ export function useScoreSimulator() {
   /**
    * The single state-swap point for the board. A background refresh that
    * resolves to rows that render identically to what is already on screen is
-   * dropped: no re-render of the homepage sections, no "Last refresh" bump,
+   * dropped: no row-state update, no "Last refresh" bump,
    * no localStorage write. This is what keeps the 30s poll invisible when
    * nothing has actually changed.
    */
   const applyRows = useCallback((rows: LiveMatch[], source: string) => {
+    if (source !== 'cache' && source !== 'fallback-demo') setLastChecked(Date.now());
+    // Provenance can change even when the scorelines have not.
+    setSource(source);
+    realBoardRef.current = source !== 'fallback-demo';
     const signature = boardSignature(rows);
     if (signature === lastSignatureRef.current) return;
     lastSignatureRef.current = signature;
-    realBoardRef.current = source !== 'fallback-demo';
     setMatches(rows);
     setCacheMatches(rows);
-    setSource(source);
   }, []);
 
   /**
@@ -554,5 +558,5 @@ export function useScoreSimulator() {
     if (matches.length > 0) setLastUpdated(Date.now());
   }, [matches]);
 
-  return { matches, source, loading, error, lastUpdated };
+  return { matches, source, loading, error, lastUpdated, lastChecked };
 }
