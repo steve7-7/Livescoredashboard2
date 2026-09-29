@@ -94,15 +94,17 @@ export const CompactScoreRow: React.FC<{
         : match.status === 'final'
           ? Check
           : Clock3;
-  const statusTone = sourceBadge
-    ? 'text-yellow-300'
+  // Status rides in a tinted pill (the featured card's language) instead of
+  // bare colored text, so every mini-hero card reads as polished as the hero.
+  const statusPillTone = sourceBadge
+    ? 'bg-yellow-500/15 text-yellow-300'
     : match.status === 'live'
-      ? 'text-accent-success'
+      ? 'bg-accent-success/15 text-accent-success'
       : match.status === 'halftime'
-        ? 'text-amber-300'
+        ? 'bg-amber-500/15 text-amber-300'
         : match.status === 'scheduled'
-          ? 'text-accent'
-          : 'text-text-tertiary';
+          ? 'bg-accent/10 text-accent'
+          : 'bg-white/5 text-text-tertiary';
   const kickoffDateLabel = match.status === 'scheduled'
     ? (match.kickoffAt ? formatMatchDay(match.kickoffAt) : match.scheduleDate)
     : undefined;
@@ -184,9 +186,14 @@ export const CompactScoreRow: React.FC<{
         <div className="min-w-0 flex-1">
           {cardStyle && (
             <div className="flex items-center justify-between gap-2">
-              <span className="min-w-0 truncate text-[10px] font-semibold uppercase tracking-wide text-text-tertiary">
-                {match.league}
-                {match.note ? ` · ${match.note}` : ''}
+              <span className="inline-flex min-w-0 items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-text-tertiary">
+                {!sourceBadge && match.status === 'live' && (
+                  <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-accent-success" aria-hidden="true" />
+                )}
+                <span className="min-w-0 truncate">
+                  {match.league}
+                  {match.note ? ` · ${match.note}` : ''}
+                </span>
               </span>
               <div className="flex shrink-0 items-center">
                 {kickoffDateLabel && (
@@ -236,12 +243,16 @@ export const CompactScoreRow: React.FC<{
             </div>
 
             {/* 2. SCORES & TIMING — perfectly centered regardless of text width */}
-            <div className="col-span-2 mx-auto flex min-w-[56px] flex-col items-center justify-center rounded-lg bg-surface-raised/60 px-2 py-1">
-              <span className={`font-black tabular-nums tracking-wider text-foreground ${comfortable ? 'text-lg sm:text-xl' : 'text-base'} ${scoreChanged ? 'score-pop' : ''}`}>
+            <div className={`col-span-2 mx-auto flex ${cardStyle ? 'min-w-[64px] py-1.5' : 'min-w-[56px] py-1'} flex-col items-center justify-center rounded-lg bg-surface-raised/60 px-2`}>
+              <span className={`font-black tabular-nums tracking-wider text-foreground ${cardStyle ? 'font-display text-lg sm:text-xl' : comfortable ? 'text-lg sm:text-xl' : 'text-base'} ${scoreChanged ? 'score-pop' : ''}`}>
                 {showScore ? `${match.homeScore} - ${match.awayScore}` : 'v'}
               </span>
-              <span className={`flex items-center gap-1 text-[10px] font-bold leading-tight ${statusTone}`}>
-                <StatusIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span className={`inline-flex max-w-full shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase leading-tight tracking-wide ${statusPillTone}`}>
+                {!sourceBadge && match.status === 'live' ? (
+                  <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-current" aria-hidden="true" />
+                ) : (
+                  <StatusIcon className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                )}
                 <span className="min-w-0 truncate">{statusCopy}</span>
               </span>
               {statusDetail && (
