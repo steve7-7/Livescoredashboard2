@@ -196,54 +196,66 @@ export function TrendingMatchTicker({
   return (
     <section aria-labelledby="trending-ticker-heading" className="relative z-10 border-b border-white/10 bg-background-deep">
       <div className="mx-auto max-w-7xl px-4 py-2 sm:px-6">
-        <div className="mb-1.5 flex min-w-0 flex-col items-start gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-4 sm:gap-y-1">
-          <div className="flex items-center gap-2">
-            <Radio className={`h-4 w-4 ${cached ? 'text-yellow-300' : 'text-accent-success'}`} aria-hidden="true" />
-            <h2 key={title} id="trending-ticker-heading" className="trending-ticker-text font-display text-sm font-semibold uppercase tracking-wide text-white">
-              {title}
-            </h2>
-            {useBackup && <span className="trending-ticker-text text-[10px] font-medium text-white/60">Scoreboard feed</span>}
-          </div>
-          <span key={caption} className="trending-ticker-text max-w-full break-words text-[11px] text-white/60 sm:text-right">
-            {caption}
-          </span>
-        </div>
-
         {matches.length > 0 ? (
-          <div role="region" aria-label="Match pulse ticker" ref={viewportRef} className="trending-ticker-viewport min-w-0 max-w-full touch-pan-x overscroll-x-contain overflow-x-auto" tabIndex={0}>
-            <div
-              data-testid="trending-ticker-track"
-              className={`trending-ticker-track flex w-max ${repeatCount > 0 ? 'trending-ticker-scrolling' : ''}`}
-              style={{ '--ticker-duration': `${Math.max(24, repeats.length * matches.length * 7)}s` } as React.CSSProperties}
-            >
-              <div className="flex shrink-0" data-testid="trending-ticker-loop">
-                {repeats.map((index) => (
-                  <div
-                    key={index}
-                    ref={index === 0 ? groupRef : undefined}
-                    data-testid={index === 0 ? 'trending-ticker-group' : 'trending-ticker-extra'}
-                    className={`flex shrink-0 gap-2.5 pr-2.5 ${index > 0 ? 'trending-ticker-duplicate' : ''}`}
-                    aria-hidden={index > 0 ? true : undefined}
-                  >
-                    {matches.map((match) => <TickerCard key={`${match.sport}-${match.id}`} match={match} cached={cached} onOpen={onOpen} duplicate={index > 0} />)}
-                  </div>
-                ))}
+          <>
+            <div className="mb-1.5 flex min-w-0 flex-col items-start gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-4 sm:gap-y-1">
+              <div className="flex items-center gap-2">
+                <Radio className={`h-4 w-4 ${cached ? 'text-yellow-300' : 'text-accent-success'}`} aria-hidden="true" />
+                <h2 key={title} id="trending-ticker-heading" className="trending-ticker-text font-display text-sm font-semibold uppercase tracking-wide text-white">
+                  {title}
+                </h2>
+                {useBackup && <span className="trending-ticker-text text-[10px] font-medium text-white/60">Scoreboard feed</span>}
               </div>
-              {repeatCount > 0 && (
-                <div className="trending-ticker-duplicate flex shrink-0" aria-hidden="true" data-testid="trending-ticker-copy">
+              <span key={caption} className="trending-ticker-text max-w-full break-words text-[11px] text-white/60 sm:text-right">
+                {caption}
+              </span>
+            </div>
+            <div role="region" aria-label="Match pulse ticker" ref={viewportRef} className="trending-ticker-viewport min-w-0 max-w-full touch-pan-x overscroll-x-contain overflow-x-auto" tabIndex={0}>
+              <div
+                data-testid="trending-ticker-track"
+                className={`trending-ticker-track flex w-max ${repeatCount > 0 ? 'trending-ticker-scrolling' : ''}`}
+                style={{ '--ticker-duration': `${Math.max(24, repeats.length * matches.length * 7)}s` } as React.CSSProperties}
+              >
+                <div className="flex shrink-0" data-testid="trending-ticker-loop">
                   {repeats.map((index) => (
-                    <div key={index} className="flex shrink-0 gap-2.5 pr-2.5">
-                      {matches.map((match) => <TickerCard key={`${match.sport}-${match.id}`} match={match} cached={cached} onOpen={onOpen} duplicate />)}
+                    <div
+                      key={index}
+                      ref={index === 0 ? groupRef : undefined}
+                      data-testid={index === 0 ? 'trending-ticker-group' : 'trending-ticker-extra'}
+                      className={`flex shrink-0 gap-2.5 pr-2.5 ${index > 0 ? 'trending-ticker-duplicate' : ''}`}
+                      aria-hidden={index > 0 ? true : undefined}
+                    >
+                      {matches.map((match) => <TickerCard key={`${match.sport}-${match.id}`} match={match} cached={cached} onOpen={onOpen} duplicate={index > 0} />)}
                     </div>
                   ))}
                 </div>
-              )}
+                {repeatCount > 0 && (
+                  <div className="trending-ticker-duplicate flex shrink-0" aria-hidden="true" data-testid="trending-ticker-copy">
+                    {repeats.map((index) => (
+                      <div key={index} className="flex shrink-0 gap-2.5 pr-2.5">
+                        {matches.map((match) => <TickerCard key={`${match.sport}-${match.id}`} match={match} cached={cached} onOpen={onOpen} duplicate />)}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
+          </>
         ) : (
-          <div role="status" className="flex min-h-12 flex-wrap items-center gap-2 text-xs text-white/75">
-            <span key={emptyMessage} className="trending-ticker-text">{emptyMessage}</span>
-            {(failed || result) && <Link to="/matches" className="trending-ticker-text font-semibold text-accent hover:underline">Open Match Center <ArrowRight className="inline h-3 w-3" aria-hidden="true" /></Link>}
+          // Nothing to scroll: one compact row instead of a stacked heading +
+          // caption + status, so an unavailable feed never owns the viewport.
+          <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1">
+            <div className="flex items-center gap-2">
+              <Radio className={`h-4 w-4 ${cached ? 'text-yellow-300' : 'text-accent-success'}`} aria-hidden="true" />
+              <h2 key={title} id="trending-ticker-heading" className="trending-ticker-text font-display text-sm font-semibold uppercase tracking-wide text-white">
+                {title}
+              </h2>
+              {useBackup && <span className="trending-ticker-text text-[10px] font-medium text-white/60">Scoreboard feed</span>}
+            </div>
+            <div role="status" className="ml-auto flex min-w-0 flex-wrap items-center gap-2 text-xs text-white/75">
+              <span key={emptyMessage} className="trending-ticker-text">{emptyMessage}</span>
+              {(failed || result) && <Link to="/matches" className="trending-ticker-text font-semibold text-accent hover:underline">Open Match Center <ArrowRight className="inline h-3 w-3" aria-hidden="true" /></Link>}
+            </div>
           </div>
         )}
       </div>

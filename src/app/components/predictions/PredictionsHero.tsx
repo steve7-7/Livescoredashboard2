@@ -275,33 +275,45 @@ export function PredictionsHero({
               )}
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-2 border-t border-white/10 pt-3">
-              <StatTile
-                label="History wins"
-                value={historySummary ? `${historySummary.wins} / ${historySummary.settled}` : '—'}
-                title="Won settled picks / all settled picks in the history feed."
-                valueClass="text-emerald-300"
-              />
-              <StatTile
-                label="Net profit (1u)"
-                value={historySummary ? formatProfit(historySummary.netProfit) : '—'}
-                title="Net profit assumes a flat 1-unit stake per settled pick."
-                valueClass={historySummary && historySummary.netProfit < 0 ? 'text-red-300' : 'text-emerald-300'}
-              />
-              <StatTile
-                label="Average odds"
-                value={historySummary ? historySummary.averageOdds.toFixed(2) : '—'}
-                title="Mean listed odds across settled history picks."
-              />
-              <StatTile
-                label="Total return (1u)"
-                value={historySummary ? `${historySummary.totalReturn.toFixed(2)}u` : '—'}
-                title="Gross returns on 1-unit stakes, including stakes returned for winning picks."
-              />
+            <div className="mt-4 border-t border-white/10 pt-3">
+              {historySummary ? (
+                <>
+                  <div className="grid grid-cols-2 gap-2">
+                    <StatTile
+                      label="History wins"
+                      value={`${historySummary.wins} / ${historySummary.settled}`}
+                      title="Won settled picks / all settled picks in the history feed."
+                      valueClass="text-emerald-300"
+                    />
+                    <StatTile
+                      label="Net profit (1u)"
+                      value={formatProfit(historySummary.netProfit)}
+                      title="Net profit assumes a flat 1-unit stake per settled pick."
+                      valueClass={historySummary.netProfit < 0 ? 'text-red-300' : 'text-emerald-300'}
+                    />
+                    <StatTile
+                      label="Average odds"
+                      value={historySummary.averageOdds.toFixed(2)}
+                      title="Mean listed odds across settled history picks."
+                    />
+                    <StatTile
+                      label="Total return (1u)"
+                      value={`${historySummary.totalReturn.toFixed(2)}u`}
+                      title="Gross returns on 1-unit stakes, including stakes returned for winning picks."
+                    />
+                  </div>
+                  <p className="mt-2 text-[10px] leading-4 text-white/45">
+                    History metrics use a flat 1-unit stake per settled pick; no currency or personal stake is assumed.
+                  </p>
+                </>
+              ) : (
+                // No settled history yet: one quiet line instead of four dash
+                // placeholders that read as broken tiles.
+                <p className="text-xs leading-5 text-white/60">
+                  History metrics appear once picks settle — wins, net profit and average odds at flat 1-unit stakes.
+                </p>
+              )}
             </div>
-            <p className="mt-2 text-[10px] leading-4 text-white/45">
-              History metrics use a flat 1-unit stake per settled pick; no currency or personal stake is assumed.
-            </p>
           </div>
         </aside>
       </div>

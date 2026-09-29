@@ -93,8 +93,9 @@ describe('QuickLinks', () => {
     );
     expect(screen.getByText('2 on the board')).toBeTruthy();
     expect(screen.getByText('1 on the board')).toBeTruthy();
-    // Untouched leagues promise nothing.
-    expect(screen.getAllByText('Match-day feed').length).toBe(10);
+    // Untouched leagues promise nothing: no filler caption, just a quiet slot.
+    expect(screen.queryByText('Match-day feed')).toBeNull();
+    expect(screen.getAllByRole('link', { name: /Premier League/ })[0].textContent).not.toContain('Match-day feed');
   });
 
   it('includes the newly wired sports among the shortcuts', () => {

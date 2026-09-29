@@ -1,6 +1,6 @@
-import React, { lazy, Suspense, useCallback, useEffect } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { Database, Loader2, Radio, Wifi, WifiOff } from 'lucide-react';
+import { Database, Loader2, Radio, Wifi, WifiOff, X } from 'lucide-react';
 import { standings } from '@/app/data/sportsData';
 import { useScoreSimulator } from '@/app/components/sports/ScoreSimulator';
 import { useSportFilter } from '@/app/hooks/useSportFilter';
@@ -71,6 +71,25 @@ export function Dashboard() {
   const onMatchClick = (match: import("../data/sportsData").LiveMatch) => openMatch(match, { demo: dayDate ? false : source === "fallback-demo" });
   const { setFeed } = useAlerts();
 
+  // The demo-data notice is honest labeling, not an error — but it should not
+  // own the first viewport. One slim line, dismissible for the session (the
+  // board itself stays labeled: demo rows keep their DEMO badges).
+  const [demoNoticeDismissed, setDemoNoticeDismissed] = useState(() => {
+    try {
+      return sessionStorage.getItem('scorehub_demo_notice_dismissed') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const dismissDemoNotice = useCallback(() => {
+    setDemoNoticeDismissed(true);
+    try {
+      sessionStorage.setItem('scorehub_demo_notice_dismissed', '1');
+    } catch {
+      // Storage unavailable (private mode): dismissal just won't persist.
+    }
+  }, []);
+
   // Only real, fresh feeds can trigger followed-team alerts. Demo or cached
   // scores would otherwise create notifications for invented or stale goals.
   useEffect(() => {
@@ -122,11 +141,21 @@ export function Dashboard() {
       </div>
       )}
 
-      {source === 'fallback-demo' && (
+      {source === 'fallback-demo' && !demoNoticeDismissed && (
         <div role="status" className="mx-auto max-w-7xl px-4 pt-3 sm:px-6">
-          <p className="rounded-lg border border-yellow-500/30 bg-yellow-500/10 px-4 py-3 text-sm font-semibold text-yellow-300">
-            Demo data — live scores are unavailable. Match results below are examples, not current results.
-          </p>
+          <div className="flex min-h-9 items-center gap-2 rounded-lg border border-yellow-500/30 bg-yellow-500/10 px-3 py-1.5 text-xs font-semibold text-yellow-300">
+            <span className="min-w-0 flex-1">
+              Demo data — live scores are unavailable; results below are examples, not current results.
+            </span>
+            <button
+              type="button"
+              onClick={dismissDemoNotice}
+              aria-label="Dismiss demo data notice"
+              className="shrink-0 rounded p-1 text-yellow-300/80 transition-colors hover:bg-yellow-500/20 hover:text-yellow-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-yellow-400"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       )}
       <TrendingMatchTicker

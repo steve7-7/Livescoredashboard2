@@ -48,8 +48,10 @@ const QuickLinks: React.FC<QuickLinksProps> = ({ matches }) => {
               >
                 <LeagueLogo league={league} feedLogo={feedLeagueLogo(league, matches)} size={48} />
                 <span className="text-white text-xs font-medium text-center leading-tight">{league.name}</span>
-                <span className="text-white text-[10px]">
-                  {count > 0 ? `${count} on the board` : 'Match-day feed'}
+                {/* The badge line only speaks when it has a real number to
+                    count — a fixed-height slot keeps the cards aligned. */}
+                <span className="min-h-4 text-[10px] text-white">
+                  {count > 0 ? `${count} on the board` : ''}
                 </span>
               </Link>
             );

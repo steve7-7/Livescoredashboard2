@@ -139,4 +139,17 @@ describe('PredictionsHero', () => {
     expect(screen.getByText('Your next pick starts here')).toBeTruthy();
     expect(screen.queryByText('Your next pick starts here.')).toBeNull();
   });
+
+  it('summarises settled history in tiles only when a summary exists', () => {
+    const { rerender } = render(<PredictionsHero {...baseProps} featured={null} />);
+    // With no settled history there are no dash placeholders — one honest line.
+    expect(screen.getByText(/History metrics appear once picks settle/)).toBeTruthy();
+    expect(screen.queryByText('History wins')).toBeNull();
+    expect(screen.queryByText('—')).toBeNull();
+
+    rerender(<PredictionsHero {...baseProps} featured={null} history={[historyPick]} />);
+    expect(screen.getByText('History wins')).toBeTruthy();
+    expect(screen.getByText('1 / 1')).toBeTruthy();
+    expect(screen.getByText(/flat 1-unit stake per settled pick/)).toBeTruthy();
+  });
 });

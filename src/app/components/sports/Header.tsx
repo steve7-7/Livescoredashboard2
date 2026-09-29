@@ -9,10 +9,13 @@ import NotificationsPanel from './NotificationsPanel';
 
 const sports: { key: Sport; label: string; href: string; exactPathOnly?: boolean }[] = [
   { key: 'all', label: 'All Sports', href: '/' },
-  { key: 'football', label: 'Football', href: '/football-live-scores' },
+  // One soccer tab: the general football page covers every competition, and
+  // the Premier League (plus other leagues) is one click away from it. A
+  // second "Football" tab here previously duplicated "Soccer" while setting
+  // the NFL-style sport filter, so it was removed.
+  { key: 'soccer', label: 'Soccer', href: '/football-live-scores' },
   { key: 'football', label: 'NFL', href: '/nfl-scores', exactPathOnly: true },
   { key: 'basketball', label: 'Basketball', href: '/nba-scores' },
-  { key: 'soccer', label: 'Soccer', href: '/premier-league-live-scores' },
   { key: 'baseball', label: 'Baseball', href: '/mlb-scores' },
   { key: 'tennis', label: 'Tennis', href: '/tennis-scores' },
   { key: 'hockey', label: 'Hockey', href: '/nhl-scores' },
