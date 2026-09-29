@@ -222,13 +222,20 @@ const Header: React.FC = () => {
                     setMobileMenuOpen(false);
                   }}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`flex min-h-11 shrink-0 items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-lg transition-all whitespace-nowrap w-full lg:w-auto text-left ${
+                  className={`group flex min-h-11 shrink-0 items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-lg transition-all whitespace-nowrap w-full lg:w-auto text-left ${
                     isActive
                       ? 'text-accent bg-accent/10'
                       : 'text-white hover:text-white hover:bg-white/5'
                   }`}
                 >
-                  <sport.icon className="h-4 w-4 shrink-0 opacity-80" aria-hidden="true" />
+                  <sport.icon
+                    className={`h-4 w-4 shrink-0 transition-[opacity,filter] duration-200 ${
+                      isActive
+                        ? 'opacity-100 [filter:drop-shadow(0_0_6px_color-mix(in_srgb,var(--color-accent)_55%,transparent))]'
+                        : 'opacity-55 group-hover:opacity-90'
+                    }`}
+                    aria-hidden="true"
+                  />
                   {sport.label}
                 </Link>
               );
