@@ -36,9 +36,7 @@ describe('fetchTopScorers', () => {
   const ref = { sportPath: 'soccer', slug: 'eng.1', label: 'Premier League' };
 
   function stubAll() {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (input: RequestInfo | URL) => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);
         if (url.includes('/soccer/eng.1?')) {
           return json({ displayName: 'Premier League', season: { year: 2026 } });
@@ -85,8 +83,9 @@ describe('fetchTopScorers', () => {
           });
         }
         return new Response('miss', { status: 404 });
-      }),
-    );
+      });
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
   }
 
   it('joins leaders, athlete names, and team crests', async () => {
@@ -105,6 +104,17 @@ describe('fetchTopScorers', () => {
     });
     expect(rows[0].headshot).toBe('https://a.espncdn.com/i/headshots/soccer/players/full/253989.png');
     expect(rows[1]).toMatchObject({ name: 'João Pedro', goals: 3, assists: 3 });
+  });
+
+  it('deduplicates simultaneous requests and returns the requested row limits', async () => {
+    const fetchMock = stubAll();
+    const [topOne, topTen] = await Promise.all([
+      fetchTopScorers(ref, 1),
+      fetchTopScorers(ref, 10),
+    ]);
+    expect(topOne).toHaveLength(1);
+    expect(topTen).toHaveLength(2);
+    expect(fetchMock.mock.calls.filter(([input]) => String(input).includes('/leaders'))).toHaveLength(1);
   });
 
   it('drops leaders whose athlete lookup fails', async () => {

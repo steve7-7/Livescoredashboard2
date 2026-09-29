@@ -38,9 +38,9 @@ describe('Matchday mode', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Pinned matches (1)' }));
     expect(screen.getByText('Home 0')).toBeTruthy();
     rerender(<MatchdayMode {...props} matches={matches.map((match) => match.id === 0 ? { ...match, homeScore: 9 } : match)} />);
-    expect(screen.getByText('9')).toBeTruthy();
+    expect(screen.getByText('9 – 0')).toBeTruthy();
     rerender(<MatchdayMode {...props} matches={matches.slice(1)} />);
-    expect(screen.queryByText('9')).toBeNull();
+    expect(screen.queryByText('9 – 0')).toBeNull();
     expect(screen.getByText('Not in the current feed')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Open Match Centre: Home 0 vs Away 0' }) as HTMLButtonElement).disabled).toBe(true);
   });
@@ -65,7 +65,8 @@ describe('Matchday mode', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Matchday mode' }));
     await screen.findByRole('main', { name: 'Matchday scores' });
     expect(screen.getByText('Demo · Upcoming')).toBeTruthy();
-    expect(screen.getAllByText('—')).toHaveLength(2);
+    expect(screen.getByText('vs')).toBeTruthy();
+    expect(screen.queryByText('0')).toBeNull();
     expect(screen.getByText('18:00')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Pinned matches (0)' }));
     expect(screen.getByText('No pinned matches yet')).toBeTruthy();

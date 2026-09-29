@@ -22,9 +22,20 @@ vi.mock('@/app/hooks/useFavoriteTeams', () => ({
 vi.mock('@/app/components/sports/useNewsHook', () => ({
   useNews: () => ({ articles: [], source: 'espn-live', loading: false }),
 }));
+vi.mock('@/app/components/sports/useTransfersHook', () => ({
+  useTransfers: () => ({ stories: [], source: 'empty', loading: false }),
+}));
 vi.mock('@/app/services/betigoloApi', () => ({
   getBetigoloHistory: async () => ({ data: null, error: null }),
   normalizeBetigoloResult: (row: unknown) => row,
+}));
+vi.mock('@/app/services/espnStandings', () => ({
+  TABLE_LEAGUES: [{ sportPath: 'soccer', slug: 'eng.1', label: 'Premier League' }],
+  fetchLeagueTable: async () => ({ seasonLabel: '2025-26', rows: [] }),
+}));
+vi.mock('@/app/services/espnScorers', () => ({
+  SCORER_LEAGUES: [{ sportPath: 'soccer', slug: 'eng.1', label: 'Premier League' }],
+  fetchTopScorers: async () => [],
 }));
 
 const desktopState = vi.hoisted(() => ({ enabled: false }));
@@ -280,22 +291,39 @@ describe('LiveScores — compact mobile board', () => {
       </MemoryRouter>
     );
 
-    // The shell is a 12-column grid: match feed | widgets. Popular leagues
-    // moved under the section header (PopularLeagueCards in HomeOverview).
+    // At desktop width, predictions | feed | news become three columns.
+    // Below desktop, the feed stays first and insight cards sit beneath it.
     const shell = screen.getByTestId('live-scores-dashboard');
+    expect(shell.className).toContain('sm:grid-cols-2');
     expect(shell.className).toContain('lg:grid-cols-12');
     expect(within(shell).queryByRole('navigation', { name: 'Popular leagues' })).toBeNull();
     expect(within(shell).getByRole('heading', { name: 'Prediction Pulse' })).toBeTruthy();
+    expect(within(shell).getByRole('heading', { name: 'Standings' })).toBeTruthy();
+    expect(within(shell).getByRole('heading', { name: 'Top scorers' })).toBeTruthy();
+    expect(within(shell).getByRole('heading', { name: 'Favorite teams' })).toBeTruthy();
     expect(within(shell).getByRole('heading', { name: 'Top headlines' })).toBeTruthy();
+    expect(within(shell).getByRole('heading', { name: 'Transfers & team news' })).toBeTruthy();
+    expect(within(shell).getByRole('heading', { name: 'Upcoming kickoffs' })).toBeTruthy();
 
-    // On phones the feed jumps first (order classes); desktop keeps the
-    // DOM order (feed | widgets).
-    const [feedColumn, widgetsRail] = Array.from(shell.children);
+    const [feedColumn, predictionsRail, newsRail] = Array.from(shell.children) as HTMLElement[];
     expect(feedColumn.className).toContain('order-1');
-    expect(widgetsRail.className).toContain('order-3');
-    // The widgets ride along while the feed scrolls — an inner wrapper sticks
-    // (grid items stretch, so the sticky can't be the column itself).
-    expect((widgetsRail.firstElementChild as HTMLElement).className).toContain('xl:sticky');
+    expect(feedColumn.className).toContain('lg:order-2');
+    expect(feedColumn.className).toContain('lg:col-span-6');
+    expect(predictionsRail.className).toContain('order-2');
+    expect(predictionsRail.className).toContain('lg:order-1');
+    expect(predictionsRail.className).toContain('lg:col-span-3');
+    expect(newsRail.className).toContain('order-3');
+    expect(newsRail.className).toContain('lg:order-3');
+    expect(newsRail.className).toContain('lg:col-span-3');
+    expect((predictionsRail.firstElementChild as HTMLElement).className).toContain('lg:sticky');
+    expect((predictionsRail.firstElementChild as HTMLElement).className).toContain('lg:h-[calc(100vh-6rem)]');
+    expect((newsRail.firstElementChild as HTMLElement).className).toContain('lg:sticky');
+    expect((newsRail.firstElementChild as HTMLElement).className).toContain('lg:h-[calc(100vh-6rem)]');
+    expect(within(predictionsRail).getByRole('heading', { name: 'Standings' })).toBeTruthy();
+    expect(within(predictionsRail).getByRole('heading', { name: 'Top scorers' })).toBeTruthy();
+    expect(within(predictionsRail).getByRole('heading', { name: 'Favorite teams' })).toBeTruthy();
+    expect(within(newsRail).getByRole('heading', { name: 'Transfers & team news' })).toBeTruthy();
+    expect(within(newsRail).getByRole('heading', { name: 'Upcoming kickoffs' })).toBeTruthy();
 
     // The lifecycle feed stays in the center — panels stacked so the
     // home | score | away match cards always keep their full width.
@@ -468,7 +496,7 @@ describe('LiveScores — workspace layout', () => {
   it('toggles focus mode, preserves scores and remembers the preference', () => {
     const view = workspace();
     const dashboard = screen.getByTestId('live-scores-dashboard');
-    expect(dashboard.querySelectorAll('aside')).toHaveLength(1);
+    expect(dashboard.querySelectorAll('aside')).toHaveLength(2);
     fireEvent.click(screen.getByRole('button', { name: 'Focus mode' }));
     expect(dashboard.getAttribute('data-layout')).toBe('focus');
     expect(dashboard.querySelectorAll('aside')).toHaveLength(0);
@@ -478,7 +506,7 @@ describe('LiveScores — workspace layout', () => {
     workspace();
     expect(screen.getByRole('button', { name: 'Focus mode' }).getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Focus mode' }));
-    expect(screen.getByTestId('live-scores-dashboard').querySelectorAll('aside')).toHaveLength(1);
+    expect(screen.getByTestId('live-scores-dashboard').querySelectorAll('aside')).toHaveLength(2);
   });
 
   it('keeps navigation and filter recovery available for empty results', () => {
@@ -526,7 +554,7 @@ describe('LiveScores — desktop match preview', () => {
     fireEvent.keyDown(screen.getByRole('region', { name: 'Match preview' }), { key: 'Escape' });
     expect(screen.queryByRole('region', { name: 'Match preview' })).toBeNull();
     expect(document.activeElement).toBe(screen.getByTestId('home-match-row-101'));
-    expect(screen.getByTestId('live-scores-dashboard').querySelectorAll('aside')).toHaveLength(1);
+    expect(screen.getByTestId('live-scores-dashboard').querySelectorAll('aside')).toHaveLength(2);
   });
 
   it('keeps the full-page flow below desktop width', () => {
@@ -611,10 +639,10 @@ describe('LiveScores — pinned match tray', () => {
     const view = board();
     pin(1);
     view.update(makeMatches(5).map((match) => match.id === 100 ? { ...match, homeScore: 9, status: 'final' } : match));
-    expect(within(tray()).getByText('9')).toBeTruthy();
+    expect(within(tray()).getByText('9–0')).toBeTruthy();
     expect(within(tray()).getByText('Finished')).toBeTruthy();
     view.update([]);
-    expect(within(tray()).queryByText('9')).toBeNull();
+    expect(within(tray()).queryByText('9–0')).toBeNull();
     expect(within(tray()).getByText('Not in the current feed')).toBeTruthy();
     expect((within(tray()).getByRole('button', { name: 'Open pinned match: Home 1 vs Away 1' }) as HTMLButtonElement).disabled).toBe(true);
     view.update(makeMatches(5));
@@ -632,7 +660,7 @@ describe('LiveScores — pinned match tray', () => {
     view.update(makeMatches(5).map((match) => ({ ...match, status: 'scheduled', time: '18:00' })), 'api-live');
     pin(1);
     expect(within(tray()).getByText('Upcoming')).toBeTruthy();
-    expect(within(tray()).getAllByText('—')).toHaveLength(2);
+    expect(within(tray()).getByText('vs')).toBeTruthy();
     expect(within(tray()).getByText('18:00')).toBeTruthy();
   });
 });
@@ -855,17 +883,25 @@ describe('LiveScores — desktop insight personalization', () => {
     choose('headlines');
     expect(screen.getByRole('heading', { name: 'Top headlines' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Prediction Pulse' })).toBeNull();
+    expect(screen.getByRole('complementary', { name: 'News' })).toBeTruthy();
+    expect(screen.queryByRole('complementary', { name: 'Predictions' })).toBeNull();
+    const feed = screen.getByTestId('live-scores-dashboard').children[0];
+    expect(feed.className).toContain('lg:col-span-9');
     choose('predictions');
     expect(screen.queryByRole('heading', { name: 'Top headlines' })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Prediction Pulse' })).toBeTruthy();
+    expect(screen.getByRole('complementary', { name: 'Predictions' })).toBeTruthy();
+    expect(screen.queryByRole('complementary', { name: 'News' })).toBeNull();
+    expect(feed.className).toContain('lg:order-2');
     choose('none');
-    expect(screen.queryByRole('complementary', { name: 'Scoreboard insights' })).toBeNull();
-    const feed = screen.getByTestId('live-scores-dashboard').children[0];
+    expect(screen.queryByRole('complementary', { name: 'Predictions' })).toBeNull();
+    expect(screen.queryByRole('complementary', { name: 'News' })).toBeNull();
     expect(feed.className).toContain('lg:col-span-12');
     expect(screen.getByTestId('home-match-row-100')).toBeTruthy();
     choose('both');
-    expect(feed.className).toContain('xl:col-span-9');
-    expect(screen.getByRole('complementary', { name: 'Scoreboard insights' })).toBeTruthy();
+    expect(feed.className).toContain('lg:col-span-6');
+    expect(screen.getByRole('complementary', { name: 'Predictions' })).toBeTruthy();
+    expect(screen.getByRole('complementary', { name: 'News' })).toBeTruthy();
   });
 
   it('restores the choice after closing a match preview and toggling Focus mode', async () => {
@@ -873,14 +909,16 @@ describe('LiveScores — desktop insight personalization', () => {
     choose('headlines');
     fireEvent.click(screen.getByTestId('home-match-row-100'));
     await screen.findByRole('region', { name: 'Match preview' });
-    expect(screen.queryByRole('complementary', { name: 'Scoreboard insights' })).toBeNull();
+    expect(screen.queryByRole('complementary', { name: 'Predictions' })).toBeNull();
+    expect(screen.queryByRole('complementary', { name: 'News' })).toBeNull();
     choose('predictions');
     expect(screen.getByRole('region', { name: 'Match preview' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Close match preview' }));
     expect(screen.getByRole('heading', { name: 'Prediction Pulse' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Top headlines' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Focus mode' }));
-    expect(screen.queryByRole('complementary', { name: 'Scoreboard insights' })).toBeNull();
+    expect(screen.queryByRole('complementary', { name: 'Predictions' })).toBeNull();
+    expect(screen.queryByRole('complementary', { name: 'News' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Focus mode' }));
     expect(screen.getByRole('heading', { name: 'Prediction Pulse' })).toBeTruthy();
     expect(localStorage.getItem('scorehub.scoreboard.insights')).toBe('predictions');
@@ -895,7 +933,8 @@ describe('LiveScores — desktop insight personalization', () => {
     expect(screen.getByRole('heading', { name: 'Prediction Pulse' })).toBeTruthy();
     expect(localStorage.getItem('scorehub.scoreboard.insights')).toBe('none');
     view.resize(true);
-    expect(screen.queryByRole('complementary', { name: 'Scoreboard insights' })).toBeNull();
+    expect(screen.queryByRole('complementary', { name: 'Predictions' })).toBeNull();
+    expect(screen.queryByRole('complementary', { name: 'News' })).toBeNull();
   });
 
   it('does not reset pins, filters, grouping or density', () => {

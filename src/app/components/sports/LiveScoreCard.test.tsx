@@ -128,11 +128,10 @@ describe('LiveScoreCard', () => {
       expect(screen.queryByText(/^live/i)).toBeNull();
     });
 
-    it('shows a dash rather than a 0-0 scoreline', () => {
+    it('shows versus rather than a 0-0 scoreline', () => {
       renderCard(scheduled);
       // An unplayed fixture is not goalless; it has no score.
-      const dashes = screen.getAllByText('–');
-      expect(dashes).toHaveLength(2);
+      expect(screen.getByText('vs')).toBeTruthy();
       expect(screen.queryByText('0')).toBeNull();
     });
 
@@ -164,10 +163,18 @@ describe('LiveScoreCard', () => {
       expect(screen.queryByText(/\d+'/)).toBeNull();
     });
 
-    it('still shows the final score', () => {
+    it('still shows the final score and dims only the losing score', () => {
       renderCard(finished);
-      expect(screen.getByText('2')).toBeTruthy();
-      expect(screen.getByText('1')).toBeTruthy();
+      expect(screen.getByText('2').className).toContain('text-white');
+      expect(screen.getByText('2').className).not.toContain('text-white/45');
+      expect(screen.getByText('1').className).toContain('text-white/45');
+    });
+
+    it('keeps both scores equally emphasized for a final draw', () => {
+      renderCard({ ...finished, homeScore: 1, awayScore: 1 });
+      screen.getAllByText('1').forEach((score) => {
+        expect(score.className).not.toContain('text-white/45');
+      });
     });
   });
 });

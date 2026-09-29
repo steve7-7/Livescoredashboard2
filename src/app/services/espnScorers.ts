@@ -83,16 +83,31 @@ async function fetchAthleteName(athleteRef: string): Promise<string> {
 
 const SCORER_TTL_MS = 30 * 60 * 1000;
 const scorerCache = new Map<string, { at: number; rows: TopScorerRow[] }>();
+const pendingScorerRequests = new Map<string, Promise<TopScorerRow[]>>();
 
 export function clearScorersCache(): void {
   scorerCache.clear();
+  pendingScorerRequests.clear();
 }
 
-export async function fetchTopScorers(ref: EspnLeagueRef, limit = 10): Promise<TopScorerRow[]> {
+/** Share the same league request if the dashboard rail and full table mount together. */
+export function fetchTopScorers(ref: EspnLeagueRef, limit = 10): Promise<TopScorerRow[]> {
   const cacheKey = `${ref.sportPath}/${ref.slug}`;
   const cached = scorerCache.get(cacheKey);
-  if (cached && Date.now() - cached.at < SCORER_TTL_MS) return cached.rows.slice(0, limit);
+  if (cached && Date.now() - cached.at < SCORER_TTL_MS) return Promise.resolve(cached.rows.slice(0, limit));
 
+  const pending = pendingScorerRequests.get(cacheKey);
+  if (pending) return pending.then((rows) => rows.slice(0, limit));
+
+  const request = fetchTopScorersForLeague(ref, 10);
+  pendingScorerRequests.set(cacheKey, request);
+  return request.then((rows) => rows.slice(0, limit)).finally(() => {
+    if (pendingScorerRequests.get(cacheKey) === request) pendingScorerRequests.delete(cacheKey);
+  });
+}
+
+async function fetchTopScorersForLeague(ref: EspnLeagueRef, limit: number): Promise<TopScorerRow[]> {
+  const cacheKey = `${ref.sportPath}/${ref.slug}`;
   try {
     const meta = await fetchLeagueMeta(ref);
     const year = meta?.seasonYear ?? fallbackSeasonYear();
