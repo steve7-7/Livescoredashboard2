@@ -194,7 +194,7 @@ export function TrendingMatchTicker({
     : result ? 'No verified matches to feature right now.' : 'Checking the latest matches…';
 
   return (
-    <section aria-labelledby="trending-ticker-heading" className="relative z-10 border-b border-white/10 bg-background-deep">
+    <section aria-labelledby="trending-ticker-heading" className="sticky top-16 z-40 border-b border-white/10 bg-background-deep sm:relative sm:top-auto sm:z-10">
       <div className="mx-auto max-w-7xl px-4 py-2 sm:px-6">
         {matches.length > 0 ? (
           <>

@@ -33,6 +33,10 @@ describe('homepage trending match ticker', () => {
     const interval = vi.spyOn(window, 'setInterval');
     const { unmount } = mount();
     expect(screen.getByText(/Checking the latest matches/)).toBeTruthy();
+    const ticker = screen.getByRole('heading', { name: 'Match pulse' }).closest('section');
+    expect(ticker?.className).toContain('sticky');
+    expect(ticker?.className).toContain('top-16');
+    expect(ticker?.className).toContain('sm:relative');
     expect(interval).toHaveBeenCalledWith(expect.any(Function), 30_000);
     const signal = api.mock.calls[0][0]!;
     expect(signal.aborted).toBe(false);
