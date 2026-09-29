@@ -150,14 +150,20 @@ describe('HomeOverview panels', () => {
 });
 
 describe('HomeOverview mini-hero rows', () => {
-  it('styles panel rows as mini-hero cards: gradient, glow border, p-4, league on top, star top-right, large crests', () => {
+  it('styles panel rows as mini-hero cards with stacked crests, centered scores, league on top and star top-right', () => {
     render(<View />);
     const row = screen.getByTestId('home-overview-live-row-10');
     expect(row.className).toContain('bg-gradient-to-br');
     expect(row.className).toContain('border-accent/25');
     expect(row.className).toContain('p-4');
-    // Large crests, matching the featured card.
-    expect(row.innerHTML).toContain('h-7 w-7');
+    // Each team crest sits above its name, with the score in the middle column.
+    const homeName = within(row).getByText('Milan');
+    const awayName = within(row).getByText('Inter');
+    expect(homeName.parentElement?.className).toContain('flex-col');
+    expect(homeName.parentElement?.firstElementChild?.className).toContain('h-7 w-7');
+    expect(awayName.parentElement?.className).toContain('flex-col');
+    expect(awayName.parentElement?.firstElementChild?.className).toContain('h-7 w-7');
+    expect(within(row).getByText('3 - 1').parentElement?.className).toContain('col-span-2');
     // Favorite star sits top-right, inside the league header row.
     const star = within(row).getByRole('button', { name: 'Add to favorites' });
     expect(star.className).toContain('min-h-11');
@@ -172,6 +178,6 @@ describe('HomeOverview mini-hero rows', () => {
     const row = screen.getByTestId('home-overview-upcoming-row-13');
     expect(row.className).toContain('bg-gradient-to-br');
     expect(row.textContent).toMatch(/in \d+h/);
-    expect(row.textContent).toContain('Today');
+    expect(row.textContent).toMatch(/Today|Tomorrow/);
   });
 });

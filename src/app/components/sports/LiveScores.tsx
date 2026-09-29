@@ -21,6 +21,11 @@ import { CompactScoreRow } from './CompactScoreRow';
 
 import { PredictionPulseRail } from './PredictionPulseRail';
 import { TopHeadlinesRail } from './TopHeadlinesRail';
+import { StandingsSnapshotRail } from './StandingsSnapshotRail';
+import { TopScorersSnapshotRail } from './TopScorersSnapshotRail';
+import { UpcomingKickoffsRail } from './UpcomingKickoffsRail';
+import { FavoriteTeamsSnapshotRail } from './FavoriteTeamsSnapshotRail';
+import { TransfersTeamNewsRail } from './TransfersTeamNewsRail';
 import { useFavoriteTeams } from '@/app/hooks/useFavoriteTeams';
 import { usePinnedLeagues } from '@/app/hooks/usePinnedLeagues';
 import { useIsPhone } from '@/app/hooks/useIsPhone';
@@ -542,7 +547,9 @@ const LiveScores: React.FC<LiveScoresProps> = ({
   const feedColumnClass = focusMode
     ? selectedMatch ? 'lg:col-span-10' : 'lg:col-span-12'
     : selectedMatch ? 'lg:col-span-10 xl:col-span-8'
-      : visibleInsights === 'none' ? 'lg:col-span-12' : 'lg:col-span-12 xl:col-span-9';
+      : visibleInsights === 'none' ? 'lg:col-span-12'
+        : visibleInsights === 'both' ? 'lg:order-2 lg:col-span-6'
+          : visibleInsights === 'predictions' ? 'lg:order-2 lg:col-span-9' : 'lg:col-span-9';
 
   const homepageSections = useMemo<HomeMatchSection[]>(() => {
     if (!isHomepage) return [];
@@ -1170,13 +1177,13 @@ const LiveScores: React.FC<LiveScoresProps> = ({
         {isHomepage && <PinnedMatchesTray pins={matchPins.pins} matches={matches} source={source}
           onOpen={openMatch} onRemove={matchPins.remove} onClear={matchPins.clear} />}
         {isHomepage ? (
-          /* The dashboard layout: match feed | widgets. On phones the feed
-             jumps first — order classes, DOM unchanged. Popular leagues now
-             live under the section header (PopularLeagueCards). */
-          <div data-testid="live-scores-dashboard" data-density={density} data-layout={focusMode ? 'focus' : 'dashboard'} className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-            <div className={`order-1 min-w-0 space-y-4 ${feedColumnClass}`}>{board}</div>
+          /* Desktop uses three columns: predictions | live scores | news.
+             Tablets retain the two insight cards side-by-side below the feed;
+             phones keep the feed first. */
+          <div data-testid="live-scores-dashboard" data-density={density} data-layout={focusMode ? 'focus' : 'dashboard'} className="grid grid-cols-1 items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-12">
+            <div className={`order-1 min-w-0 space-y-4 sm:col-span-2 ${feedColumnClass}`}>{board}</div>
             {selectedMatch ? (
-              <aside aria-label="Selected match details" className="order-3 min-w-0 xl:col-span-4">
+              <aside aria-label="Selected match details" className="order-3 min-w-0 sm:col-span-2 lg:col-span-2 xl:col-span-4">
                 <div className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto overscroll-contain">
                   <Suspense fallback={<p role="status" className="p-4 text-sm text-text-secondary">Loading match preview…</p>}>
                     <ScoreboardMatchDetail key={`${selectedKey}:${source}`} match={selectedMatch} source={source}
@@ -1185,14 +1192,31 @@ const LiveScores: React.FC<LiveScoresProps> = ({
                   </Suspense>
                 </div>
               </aside>
-            ) : !focusMode && visibleInsights !== 'none' && <aside aria-label="Scoreboard insights" className="order-3 min-w-0 lg:col-span-12 xl:col-span-3">
-              {/* The widgets ride along while the feed scrolls; an inner
-                  wrapper sticks because grid items stretch to column height. */}
-              <div className="grid gap-4 sm:grid-cols-2 xl:block xl:space-y-4 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto xl:overscroll-contain">
-                {(visibleInsights === 'both' || visibleInsights === 'predictions') && <PredictionPulseRail />}
-                {(visibleInsights === 'both' || visibleInsights === 'headlines') && <TopHeadlinesRail />}
-              </div>
-            </aside>}
+            ) : !focusMode && visibleInsights !== 'none' && <>
+              {(visibleInsights === 'both' || visibleInsights === 'predictions') && (
+                <aside aria-label="Predictions" className="order-2 min-w-0 lg:order-1 lg:col-span-3">
+                  <div className="lg:sticky lg:top-20 lg:h-[calc(100vh-6rem)] lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:overscroll-contain">
+                    <div className="space-y-4">
+                      <PredictionPulseRail />
+                      <StandingsSnapshotRail />
+                      <TopScorersSnapshotRail />
+                      <FavoriteTeamsSnapshotRail matches={matches} activeSport={activeSport} />
+                    </div>
+                  </div>
+                </aside>
+              )}
+              {(visibleInsights === 'both' || visibleInsights === 'headlines') && (
+                <aside aria-label="News" className="order-3 min-w-0 lg:order-3 lg:col-span-3">
+                  <div className="lg:sticky lg:top-20 lg:h-[calc(100vh-6rem)] lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:overscroll-contain">
+                    <div className="space-y-4">
+                      <TopHeadlinesRail />
+                      <TransfersTeamNewsRail />
+                      <UpcomingKickoffsRail matches={matches} activeSport={activeSport} source={source} />
+                    </div>
+                  </div>
+                </aside>
+              )}
+            </>}
           </div>
         ) : (
           board

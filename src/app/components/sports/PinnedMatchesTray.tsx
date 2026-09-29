@@ -47,11 +47,15 @@ export function PinnedMatchesTray({ pins, matches, source, onOpen, onRemove, onC
               </div>
               <button type="button" disabled={!match} aria-label={`Open pinned match: ${name}`} onClick={() => match && onOpen(match)}
                 className="block w-full rounded-b-lg p-3 text-left hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60">
-                {(['home', 'away'] as const).map((side) => <span key={side} className="mb-2 flex min-w-0 items-center gap-2">
-                  {match && <Crest src={side === 'home' ? match.homeLogo : match.awayLogo} alt="" fallback={side === 'home' ? match.homeAbbr : match.awayAbbr} size={20} />}
-                  <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{side === 'home' ? pin.homeTeam : pin.awayTeam}</span>
-                  <span className="font-mono text-lg font-bold tabular-nums text-foreground">{match && match.status !== 'scheduled' ? (side === 'home' ? match.homeScore : match.awayScore) : '—'}</span>
-                </span>)}
+                <span className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 py-2">
+                  {(['home', 'away'] as const).map((side) => <span key={side} className={`flex min-w-0 flex-col items-center gap-1.5 text-center ${side === 'away' ? 'col-start-3' : ''}`}>
+                    {match && <Crest src={side === 'home' ? match.homeLogo : match.awayLogo} alt="" fallback={side === 'home' ? match.homeAbbr : match.awayAbbr} size={32} />}
+                    <span className="w-full break-words text-xs font-semibold leading-tight text-foreground">{side === 'home' ? pin.homeTeam : pin.awayTeam}</span>
+                  </span>)}
+                  <span className="col-start-2 row-start-1 min-w-[3.25rem] text-center font-mono text-lg font-black tabular-nums text-foreground">
+                    {match && match.status !== 'scheduled' ? `${match.homeScore}–${match.awayScore}` : 'vs'}
+                  </span>
+                </span>
                 <span className="block truncate text-[11px] text-text-secondary">{pin.league}</span>
                 {match && <span className="mt-1 block truncate text-xs text-text-secondary">{match.status === 'scheduled' ? (formatKickoffLabel(match.kickoffAt) ?? match.time ?? 'Kickoff to be confirmed') : match.time}</span>}
               </button>

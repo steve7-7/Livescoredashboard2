@@ -48,13 +48,17 @@ export default function MatchdayBoard({ matches, filteredMatches, pins, source, 
                         <span className="min-w-0 break-words text-text-secondary">{card.league}</span>
                         <span className="rounded-full bg-surface px-3 py-1 text-accent">{sourceLabel && match ? `${sourceLabel} · ${status}` : status}</span>
                       </div>
-                      {(['home', 'away'] as const).map((side) => (
-                        <div key={side} className="mt-3 flex min-w-0 items-center gap-3">
-                          {match && <Crest src={side === 'home' ? match.homeLogo : match.awayLogo} alt="" fallback={side === 'home' ? match.homeAbbr : match.awayAbbr} size={36} />}
-                          <span className="min-w-0 flex-1 break-words text-base font-semibold sm:text-lg">{side === 'home' ? card.homeTeam : card.awayTeam}</span>
-                          <span className="shrink-0 font-mono text-4xl font-black tabular-nums sm:text-5xl">{match && match.status !== 'scheduled' ? (side === 'home' ? match.homeScore : match.awayScore) : '—'}</span>
-                        </div>
-                      ))}
+                      <div className="mt-5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+                        {(['home', 'away'] as const).map((side) => (
+                          <div key={side} className={`flex min-w-0 flex-col items-center gap-2 text-center ${side === 'away' ? 'col-start-3' : ''}`}>
+                            {match && <Crest src={side === 'home' ? match.homeLogo : match.awayLogo} alt="" fallback={side === 'home' ? match.homeAbbr : match.awayAbbr} size={40} />}
+                            <span className="w-full break-words text-sm font-semibold leading-tight sm:text-base">{side === 'home' ? card.homeTeam : card.awayTeam}</span>
+                          </div>
+                        ))}
+                        <span className="col-start-2 row-start-1 min-w-[4rem] text-center font-mono text-3xl font-black tabular-nums sm:text-4xl">
+                          {match && match.status !== 'scheduled' ? `${match.homeScore} – ${match.awayScore}` : 'vs'}
+                        </span>
+                      </div>
                       <p className="mb-3 mt-4 min-h-5 text-sm text-text-secondary">{match ? (match.status === 'scheduled' ? formatKickoffLabel(match.kickoffAt) ?? match.time : match.time) : 'Return to the dashboard to remove this pin.'}</p>
                       <button type="button" disabled={!match} aria-label={`Open Match Centre: ${card.homeTeam} vs ${card.awayTeam}`}
                         onClick={() => { if (match) { onOpenMatch(match); } }} className={`${buttonClass} w-full`}>Open Match Centre</button>

@@ -227,12 +227,14 @@ export const CompactScoreRow: React.FC<{
             </div>
           )}
           <div className="grid grid-cols-12 items-center gap-1">
-            {/* 1. HOME TEAM — right-aligned so it anchors cleanly against the score */}
-            <div className="col-span-5 flex items-center justify-end gap-2.5 text-right">
-              <span className={`min-w-0 font-semibold leading-tight ${teamTone('home')} ${comfortable ? 'break-words text-sm sm:text-base' : 'truncate text-sm'}`}>
+            {/* 1. HOME TEAM — mini-hero cards stack the crest over the name;
+                dashboard rows keep the compact crest-at-side treatment. */}
+            <div className={`col-span-5 flex min-w-0 ${cardStyle ? 'flex-col items-center gap-1 text-center' : 'items-center justify-end gap-2.5 text-right'}`}>
+              {cardStyle && <MiniLogo src={match.homeLogo} color={match.homeColor} fallback={match.homeAbbr} large={crestLarge} />}
+              <span className={`min-w-0 font-semibold leading-tight ${teamTone('home')} ${cardStyle ? 'w-full break-words text-xs text-center sm:text-sm' : comfortable ? 'break-words text-sm sm:text-base' : 'truncate text-sm'}`}>
                 {match.homeTeam}
               </span>
-              <MiniLogo src={match.homeLogo} color={match.homeColor} fallback={match.homeAbbr} large={crestLarge} />
+              {!cardStyle && <MiniLogo src={match.homeLogo} color={match.homeColor} fallback={match.homeAbbr} large={crestLarge} />}
             </div>
 
             {/* 2. SCORES & TIMING — perfectly centered regardless of text width */}
@@ -274,12 +276,13 @@ export const CompactScoreRow: React.FC<{
               )}
             </div>
 
-            {/* 3. AWAY TEAM — left-aligned so it anchors cleanly against the score */}
-            <div className="col-span-5 flex items-center justify-start gap-2.5 text-left">
-              <MiniLogo src={match.awayLogo} color={match.awayColor} fallback={match.awayAbbr} large={crestLarge} />
-              <span className={`min-w-0 font-semibold leading-tight ${teamTone('away')} ${comfortable ? 'break-words text-sm sm:text-base' : 'truncate text-sm'}`}>
+            {/* 3. AWAY TEAM — mirrored from home for centered mini-hero cards. */}
+            <div className={`col-span-5 flex min-w-0 ${cardStyle ? 'flex-col items-center gap-1 text-center' : 'items-center justify-start gap-2.5 text-left'}`}>
+              {cardStyle && <MiniLogo src={match.awayLogo} color={match.awayColor} fallback={match.awayAbbr} large={crestLarge} />}
+              <span className={`min-w-0 font-semibold leading-tight ${teamTone('away')} ${cardStyle ? 'w-full break-words text-xs text-center sm:text-sm' : comfortable ? 'break-words text-sm sm:text-base' : 'truncate text-sm'}`}>
                 {match.awayTeam}
               </span>
+              {!cardStyle && <MiniLogo src={match.awayLogo} color={match.awayColor} fallback={match.awayAbbr} large={crestLarge} />}
             </div>
           </div>
 

@@ -119,32 +119,26 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
         </p>
       )}
 
-      {/* Teams and scores */}
-      <div className="space-y-3">
-        {/* Home team */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3 flex-1 min-w-0">
-            <Crest src={match.homeLogo} alt={match.homeTeam} fallback={match.homeAbbr} bgColor={match.homeColor} size={36} />
-            <span className="text-white font-medium text-sm truncate">{match.homeTeam}</span>
-          </div>
-          <span className={`text-2xl font-black tabular-nums ml-2 flex-shrink-0 ${
-            hasScore && match.homeScore > match.awayScore ? 'text-white' : 'text-white'
-          }`}>
-            {hasScore ? match.homeScore : '–'}
+      {/* Teams flank a centered score, matching the featured-match treatment. */}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 py-1">
+        <div className="flex min-w-0 flex-col items-center gap-2 text-center">
+          <Crest src={match.homeLogo} alt={match.homeTeam} fallback={match.homeAbbr} bgColor={match.homeColor} size={40} />
+          <span className="w-full break-words text-sm font-semibold leading-tight text-white">{match.homeTeam}</span>
+        </div>
+        <div className="min-w-[3.5rem] text-center">
+          <span className="inline-flex items-center gap-1 font-mono text-2xl font-black tabular-nums">
+            {hasScore ? (
+              <>
+                <span className={match.status === 'final' && match.homeScore < match.awayScore ? 'text-white/45' : 'text-white'}>{match.homeScore}</span>
+                <span className="text-white/50">–</span>
+                <span className={match.status === 'final' && match.awayScore < match.homeScore ? 'text-white/45' : 'text-white'}>{match.awayScore}</span>
+              </>
+            ) : <span className="text-white/70">vs</span>}
           </span>
         </div>
-
-        {/* Away team */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3 flex-1 min-w-0">
-            <Crest src={match.awayLogo} alt={match.awayTeam} fallback={match.awayAbbr} bgColor={match.awayColor} size={36} />
-            <span className="text-white font-medium text-sm truncate">{match.awayTeam}</span>
-          </div>
-          <span className={`text-2xl font-black tabular-nums ml-2 flex-shrink-0 ${
-            hasScore && match.awayScore > match.homeScore ? 'text-white' : 'text-white'
-          }`}>
-            {hasScore ? match.awayScore : '–'}
-          </span>
+        <div className="flex min-w-0 flex-col items-center gap-2 text-center">
+          <Crest src={match.awayLogo} alt={match.awayTeam} fallback={match.awayAbbr} bgColor={match.awayColor} size={40} />
+          <span className="w-full break-words text-sm font-semibold leading-tight text-white">{match.awayTeam}</span>
         </div>
       </div>
 
