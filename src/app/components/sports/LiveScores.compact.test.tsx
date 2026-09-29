@@ -280,20 +280,18 @@ describe('LiveScores — compact mobile board', () => {
       </MemoryRouter>
     );
 
-    // The shell is a 12-column grid: leagues rail | match feed | widgets.
+    // The shell is a 12-column grid: match feed | widgets. Popular leagues
+    // moved under the section header (PopularLeagueCards in HomeOverview).
     const shell = screen.getByTestId('live-scores-dashboard');
     expect(shell.className).toContain('lg:grid-cols-12');
-    expect(within(shell).getByRole('navigation', { name: 'Popular leagues' })).toBeTruthy();
+    expect(within(shell).queryByRole('navigation', { name: 'Popular leagues' })).toBeNull();
     expect(within(shell).getByRole('heading', { name: 'Prediction Pulse' })).toBeTruthy();
     expect(within(shell).getByRole('heading', { name: 'Top headlines' })).toBeTruthy();
 
     // On phones the feed jumps first (order classes); desktop keeps the
-    // DOM order (leagues | feed | widgets).
-    const [leaguesRail, feedColumn, widgetsRail] = Array.from(shell.children);
-    expect(leaguesRail.className).toContain('order-2');
-    expect(leaguesRail.className).toContain('lg:order-1');
+    // DOM order (feed | widgets).
+    const [feedColumn, widgetsRail] = Array.from(shell.children);
     expect(feedColumn.className).toContain('order-1');
-    expect(feedColumn.className).toContain('lg:order-2');
     expect(widgetsRail.className).toContain('order-3');
     // The widgets ride along while the feed scrolls — an inner wrapper sticks
     // (grid items stretch, so the sticky can't be the column itself).
@@ -470,7 +468,7 @@ describe('LiveScores — workspace layout', () => {
   it('toggles focus mode, preserves scores and remembers the preference', () => {
     const view = workspace();
     const dashboard = screen.getByTestId('live-scores-dashboard');
-    expect(dashboard.querySelectorAll('aside')).toHaveLength(2);
+    expect(dashboard.querySelectorAll('aside')).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Focus mode' }));
     expect(dashboard.getAttribute('data-layout')).toBe('focus');
     expect(dashboard.querySelectorAll('aside')).toHaveLength(0);
@@ -480,7 +478,7 @@ describe('LiveScores — workspace layout', () => {
     workspace();
     expect(screen.getByRole('button', { name: 'Focus mode' }).getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Focus mode' }));
-    expect(screen.getByTestId('live-scores-dashboard').querySelectorAll('aside')).toHaveLength(2);
+    expect(screen.getByTestId('live-scores-dashboard').querySelectorAll('aside')).toHaveLength(1);
   });
 
   it('keeps navigation and filter recovery available for empty results', () => {
@@ -528,7 +526,7 @@ describe('LiveScores — desktop match preview', () => {
     fireEvent.keyDown(screen.getByRole('region', { name: 'Match preview' }), { key: 'Escape' });
     expect(screen.queryByRole('region', { name: 'Match preview' })).toBeNull();
     expect(document.activeElement).toBe(screen.getByTestId('home-match-row-101'));
-    expect(screen.getByTestId('live-scores-dashboard').querySelectorAll('aside')).toHaveLength(2);
+    expect(screen.getByTestId('live-scores-dashboard').querySelectorAll('aside')).toHaveLength(1);
   });
 
   it('keeps the full-page flow below desktop width', () => {
@@ -862,12 +860,11 @@ describe('LiveScores — desktop insight personalization', () => {
     expect(screen.getByRole('heading', { name: 'Prediction Pulse' })).toBeTruthy();
     choose('none');
     expect(screen.queryByRole('complementary', { name: 'Scoreboard insights' })).toBeNull();
-    const feed = screen.getByTestId('live-scores-dashboard').children[1];
-    expect(feed.className).toContain('xl:col-span-10');
-    expect(screen.getByRole('navigation', { name: 'Popular leagues' })).toBeTruthy();
+    const feed = screen.getByTestId('live-scores-dashboard').children[0];
+    expect(feed.className).toContain('lg:col-span-12');
     expect(screen.getByTestId('home-match-row-100')).toBeTruthy();
     choose('both');
-    expect(feed.className).toContain('xl:col-span-7');
+    expect(feed.className).toContain('xl:col-span-9');
     expect(screen.getByRole('complementary', { name: 'Scoreboard insights' })).toBeTruthy();
   });
 

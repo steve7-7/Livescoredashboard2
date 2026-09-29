@@ -5,6 +5,7 @@ import type { LiveMatch } from '@/app/data/sportsData';
 import { matchInvolvesFavorite, nextFavoritesForMatch } from '@/app/services/matchAlerts';
 import { useFavoriteTeams } from '@/app/hooks/useFavoriteTeams';
 import { CompactScoreRow } from './CompactScoreRow';
+import { PopularLeagueCards } from './PopularLeagueCards';
 
 interface HomeOverviewProps {
   matches: LiveMatch[];
@@ -97,6 +98,10 @@ export function HomeOverview({ matches, source, onMatchClick }: HomeOverviewProp
             </span>
           )}
         </div>
+
+        {/* League shortcuts ride directly under the section header, in the
+            same card chrome as the match panels below. */}
+        <PopularLeagueCards matches={matches} />
 
         {checking && nothingAtAll ? (
           <div role="status" aria-label="Checking matches" className="grid grid-cols-1 gap-4 lg:grid-cols-3">
