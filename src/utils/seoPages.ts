@@ -421,7 +421,7 @@ export const SEO_PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
     heading: 'Premier League Table',
     eyebrow: 'Standings and team records',
     intro:
-      'Use the table to compare Premier League positions, points, goal difference and published form. Standings depend on the current data feed.',
+      'Use the table to compare Premier League positions, points, results and goal difference. Standings depend on the current data feed.',
     keywords: 'Premier League table, EPL standings, Premier League points, football league table',
     links: [
       {

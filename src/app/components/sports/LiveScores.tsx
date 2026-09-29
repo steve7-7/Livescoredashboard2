@@ -18,7 +18,7 @@ const ScoreboardMatchDetail = lazy(() => import('./ScoreboardMatchDetail'));
 
 const matchKey = (match: LiveMatch) => `${match.sport}:${match.league}:${match.id}`;
 import { CompactScoreRow } from './CompactScoreRow';
-import { PopularLeaguesRail } from './PopularLeaguesRail';
+
 import { PredictionPulseRail } from './PredictionPulseRail';
 import { TopHeadlinesRail } from './TopHeadlinesRail';
 import { useFavoriteTeams } from '@/app/hooks/useFavoriteTeams';
@@ -540,9 +540,9 @@ const LiveScores: React.FC<LiveScoresProps> = ({
   }, [selectedKey, selectedMatch]);
 
   const feedColumnClass = focusMode
-    ? selectedMatch ? 'lg:col-span-8' : 'lg:col-span-12'
-    : selectedMatch ? 'lg:col-span-9 xl:col-span-6'
-      : visibleInsights === 'none' ? 'lg:col-span-9 xl:col-span-10' : 'lg:col-span-9 xl:col-span-7';
+    ? selectedMatch ? 'lg:col-span-10' : 'lg:col-span-12'
+    : selectedMatch ? 'lg:col-span-10 xl:col-span-8'
+      : visibleInsights === 'none' ? 'lg:col-span-12' : 'lg:col-span-12 xl:col-span-9';
 
   const homepageSections = useMemo<HomeMatchSection[]>(() => {
     if (!isHomepage) return [];
@@ -1170,13 +1170,11 @@ const LiveScores: React.FC<LiveScoresProps> = ({
         {isHomepage && <PinnedMatchesTray pins={matchPins.pins} matches={matches} source={source}
           onOpen={openMatch} onRemove={matchPins.remove} onClear={matchPins.clear} />}
         {isHomepage ? (
-          /* The dashboard layout: leagues rail | match feed | widgets. On
-             phones the feed jumps first — order classes, DOM unchanged. */
+          /* The dashboard layout: match feed | widgets. On phones the feed
+             jumps first — order classes, DOM unchanged. Popular leagues now
+             live under the section header (PopularLeagueCards). */
           <div data-testid="live-scores-dashboard" data-density={density} data-layout={focusMode ? 'focus' : 'dashboard'} className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-            {!focusMode && <aside className="order-2 min-w-0 lg:order-1 lg:col-span-3 xl:col-span-2">
-              <PopularLeaguesRail matches={matches} activeSport={activeSport} />
-            </aside>}
-            <div className={`order-1 min-w-0 space-y-4 lg:order-2 ${feedColumnClass}`}>{board}</div>
+            <div className={`order-1 min-w-0 space-y-4 ${feedColumnClass}`}>{board}</div>
             {selectedMatch ? (
               <aside aria-label="Selected match details" className="order-3 min-w-0 xl:col-span-4">
                 <div className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto overscroll-contain">

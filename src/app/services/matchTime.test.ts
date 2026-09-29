@@ -4,6 +4,8 @@ import {
   formatKickoffTime,
   formatMatchDay,
   formatMinute,
+  matchProgressPercent,
+  relativeKickoffLabel,
   toIsoTimestamp,
 } from './matchTime';
 
@@ -142,5 +144,61 @@ describe('formatKickoffLabel', () => {
 
   it('returns undefined rather than a half-empty label', () => {
     expect(formatKickoffLabel(undefined, now)).toBeUndefined();
+  });
+});
+
+describe('matchProgressPercent', () => {
+  it('maps an elapsed football minute onto a 90-minute scale', () => {
+    expect(matchProgressPercent("45'")).toBe(50);
+    expect(matchProgressPercent("90'")).toBe(100);
+    expect(matchProgressPercent("8'")).toBe(9);
+  });
+
+  it('adds stoppage time before scaling', () => {
+    expect(matchProgressPercent('45+2')).toBe(52);
+    expect(matchProgressPercent("90+3'")).toBe(100);
+  });
+
+  it('clamps to the visible 2–100 band', () => {
+    expect(matchProgressPercent("1'")).toBe(2);
+    expect(matchProgressPercent("120'")).toBe(100);
+  });
+
+  it('treats half-time as the midpoint', () => {
+    expect(matchProgressPercent('HT')).toBe(50);
+  });
+
+  it('returns undefined for period clocks and unusable input', () => {
+    expect(matchProgressPercent('Q3 8:42')).toBeUndefined();
+    expect(matchProgressPercent('Set 2')).toBeUndefined();
+    expect(matchProgressPercent(undefined)).toBeUndefined();
+    expect(matchProgressPercent("0'")).toBeUndefined();
+  });
+});
+
+describe('relativeKickoffLabel', () => {
+  const now = Date.UTC(2026, 8, 29, 12, 0, 0);
+
+  it('counts minutes under an hour', () => {
+    expect(relativeKickoffLabel(new Date(now + 45 * 60_000).toISOString(), now)).toBe('in 45m');
+  });
+
+  it('counts hours with leftover minutes', () => {
+    expect(relativeKickoffLabel(new Date(now + 2 * 3_600_000 + 15 * 60_000).toISOString(), now)).toBe('in 2h 15m');
+    expect(relativeKickoffLabel(new Date(now + 3 * 3_600_000).toISOString(), now)).toBe('in 3h');
+  });
+
+  it('counts days beyond a day', () => {
+    expect(relativeKickoffLabel(new Date(now + 3 * 24 * 3_600_000).toISOString(), now)).toBe('in 3d');
+  });
+
+  it('says kicking off when the moment has arrived or passed', () => {
+    expect(relativeKickoffLabel(new Date(now + 20_000).toISOString(), now)).toBe('Kicking off');
+    expect(relativeKickoffLabel(new Date(now - 3_600_000).toISOString(), now)).toBe('Kicking off');
+  });
+
+  it('returns undefined for missing or unusable timestamps', () => {
+    expect(relativeKickoffLabel(undefined, now)).toBeUndefined();
+    expect(relativeKickoffLabel('not-a-date', now)).toBeUndefined();
   });
 });

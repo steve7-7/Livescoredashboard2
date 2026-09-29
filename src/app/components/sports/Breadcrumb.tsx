@@ -38,6 +38,16 @@ const TAB_LABELS: Record<string, string> = {
   '/accessibility': 'Accessibility',
 };
 
+/** "premier-league-table" -> "Premier league table"; safe on odd input. */
+function prettifySegment(segment: string): string {
+  try {
+    const decoded = decodeURIComponent(segment).replace(/[-_]+/g, ' ').trim();
+    return decoded ? decoded.charAt(0).toUpperCase() + decoded.slice(1) : '';
+  } catch {
+    return '';
+  }
+}
+
 const Breadcrumb: React.FC = () => {
   const location = useLocation();
   const { sport } = useSportFilter();
@@ -51,8 +61,14 @@ const Breadcrumb: React.FC = () => {
 
   if (pathname.startsWith('/match/')) {
     crumbs.push({ label: 'Match' });
+  } else if (pathname.startsWith('/sport/')) {
+    crumbs.push({ label: prettifySegment(pathname.slice('/sport/'.length)) || 'Sport' });
+  } else if (pathname.startsWith('/team/')) {
+    crumbs.push({ label: prettifySegment(pathname.slice('/team/'.length)) || 'Team' });
+  } else if (pathname.startsWith('/sports-news/')) {
+    crumbs.push({ label: 'Article' });
   } else {
-    crumbs.push({ label: TAB_LABELS[pathname] ?? 'Page' });
+    crumbs.push({ label: TAB_LABELS[pathname] ?? 'Not found' });
   }
 
   if (pathname === '/' && sport && sport !== 'all') {
