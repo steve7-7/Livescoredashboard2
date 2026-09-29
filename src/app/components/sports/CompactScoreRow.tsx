@@ -170,7 +170,7 @@ export const CompactScoreRow: React.FC<{
       }}
       data-testid={testId}
       data-density={homepage ? density : undefined}
-      className={`flex w-full items-center gap-2.5 rounded-lg border border-border bg-surface text-left transition-colors hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent active:bg-surface-raised ${homepage ? (comfortable ? 'gap-3 px-3 py-4 sm:px-4 sm:py-5' : 'px-2 py-1 sm:px-3 sm:py-1.5') : 'px-3 py-2.5 sm:gap-4 sm:px-4 sm:py-3'} ${selected ? 'ring-2 ring-accent/60 bg-accent/5' : ''} ${scoreChanged ? 'goal-flash' : ''}`}
+      className={`flex w-full items-center gap-2.5 rounded-lg border border-border bg-surface text-left transition-colors hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent active:bg-surface-raised ${homepage ? (comfortable ? 'gap-3 px-3 py-4 sm:px-4 sm:py-5' : 'gap-3 px-3 py-2.5 sm:px-4 sm:py-3') : 'px-3 py-2.5 sm:gap-4 sm:px-4 sm:py-3'} ${selected ? 'ring-2 ring-accent/60 bg-accent/5' : ''} ${scoreChanged ? 'goal-flash' : ''}`}
     >
       {homepage ? (
         <div className="min-w-0 flex-1">

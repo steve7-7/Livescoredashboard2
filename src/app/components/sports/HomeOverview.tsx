@@ -272,7 +272,7 @@ export function HomeOverview({ matches, source, onMatchClick }: HomeOverviewProp
                     </div>
 
                     {panel.key === 'live' && featured ? (
-                      <div className="flex flex-col gap-1.5 p-2 sm:p-2.5">
+                      <div className="flex flex-col gap-2.5 p-2.5 sm:p-3">
                         <FeaturedMatchCard
                           match={featured}
                           sourceBadge={sourceBadge}
@@ -295,7 +295,7 @@ export function HomeOverview({ matches, source, onMatchClick }: HomeOverviewProp
                         ))}
                       </div>
                     ) : panel.rows.length > 0 ? (
-                      <div className="flex flex-col gap-1.5 p-2 sm:p-2.5">
+                      <div className="flex flex-col gap-2.5 p-2.5 sm:p-3">
                         {visibleRows.map((match) => (
                           <CompactScoreRow
                             key={match.id}

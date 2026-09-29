@@ -659,7 +659,7 @@ describe('LiveScores — row density', () => {
     expect(screen.getByRole('button', { name: 'Finished' }).getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'All' }));
     expect(screen.getByTestId('home-match-row-100').getAttribute('data-density')).toBe('compact');
-    expect(screen.getByTestId('home-match-row-100').className).toContain('sm:py-1.5');
+    expect(screen.getByTestId('home-match-row-100').className).toContain('sm:py-3');
     const pinButton = screen.getByRole('button', { name: 'Unpin match: Home 1 vs Away 1' });
     expect(pinButton.className).toContain('min-h-11');
   });
