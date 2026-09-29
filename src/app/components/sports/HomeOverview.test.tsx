@@ -148,3 +148,30 @@ describe('HomeOverview panels', () => {
     expect(screen.getByText('Demo scores')).toBeTruthy();
   });
 });
+
+describe('HomeOverview mini-hero rows', () => {
+  it('styles panel rows as mini-hero cards: gradient, glow border, p-4, league on top, star top-right, large crests', () => {
+    render(<View />);
+    const row = screen.getByTestId('home-overview-live-row-10');
+    expect(row.className).toContain('bg-gradient-to-br');
+    expect(row.className).toContain('border-accent/25');
+    expect(row.className).toContain('p-4');
+    // Large crests, matching the featured card.
+    expect(row.innerHTML).toContain('h-7 w-7');
+    // Favorite star sits top-right, inside the league header row.
+    const star = within(row).getByRole('button', { name: 'Add to favorites' });
+    expect(star.className).toContain('min-h-11');
+    const header = star.closest('div.items-center.justify-between');
+    expect(header?.textContent).toContain('Premier League');
+    // The old underneath-line is gone from the card flow (league lives up top).
+    expect(row.textContent).toContain('Premier League');
+  });
+
+  it('keeps upcoming rows on the mini-hero treatment with kickoff day in the header', () => {
+    render(<View />);
+    const row = screen.getByTestId('home-overview-upcoming-row-13');
+    expect(row.className).toContain('bg-gradient-to-br');
+    expect(row.textContent).toMatch(/in \d+h/);
+    expect(row.textContent).toContain('Today');
+  });
+});

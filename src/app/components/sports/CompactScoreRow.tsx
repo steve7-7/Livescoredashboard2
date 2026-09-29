@@ -66,7 +66,10 @@ export const CompactScoreRow: React.FC<{
   sourceBadge?: 'demo' | 'cached';
   /** Ticking wall clock (ms) used to refresh the relative kickoff countdown. */
   nowTs?: number;
-}> = ({ match, isFavorite, onToggleFavorite, onClick, testId, homepage = false, sourceBadge, selected = false, density = 'compact', isPinned = false, pinLimitReached = false, onTogglePin, nowTs }) => {
+  /** Mini-hero treatment (HomeOverview panels): gradient card, league line on
+   * top, favorite star top-right, large crests, generous p-4 padding. */
+  cardStyle?: boolean;
+}> = ({ match, isFavorite, onToggleFavorite, onClick, testId, homepage = false, sourceBadge, selected = false, density = 'compact', isPinned = false, pinLimitReached = false, onTogglePin, nowTs, cardStyle = false }) => {
   const comfortable = homepage && density === 'comfortable';
   // A score that moved between refreshes washes green for a beat.
   const scoreChanged = useScoreFlash(match.homeScore, match.awayScore);
@@ -143,6 +146,9 @@ export const CompactScoreRow: React.FC<{
   const teamTone = (side: 'home' | 'away') =>
     winnerSide === null ? 'text-foreground' : winnerSide === side ? 'text-foreground' : 'text-text-tertiary';
 
+  // Mini-hero cards carry the same crest size as the featured card.
+  const crestLarge = comfortable || cardStyle;
+
   // A row is a role="button" full of fragments; give it one plain-language
   // name so screen readers and name queries hear the scoreline, not the parts.
   const ariaLabel = [
@@ -170,17 +176,63 @@ export const CompactScoreRow: React.FC<{
       }}
       data-testid={testId}
       data-density={homepage ? density : undefined}
-      className={`flex w-full items-center gap-2.5 rounded-lg border border-border bg-surface text-left transition-colors hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent active:bg-surface-raised ${homepage ? (comfortable ? 'gap-3 px-3 py-4 sm:px-4 sm:py-5' : 'gap-3 px-3 py-2.5 sm:px-4 sm:py-3') : 'px-3 py-2.5 sm:gap-4 sm:px-4 sm:py-3'} ${selected ? 'ring-2 ring-accent/60 bg-accent/5' : ''} ${scoreChanged ? 'goal-flash' : ''}`}
+      className={`${cardStyle
+        ? 'flex w-full flex-col items-stretch gap-2.5 rounded-lg border border-accent/25 bg-gradient-to-br from-accent/10 via-transparent to-transparent p-4 text-left transition-colors hover:border-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent'
+        : `flex w-full items-center gap-2.5 rounded-lg border border-border bg-surface text-left transition-colors hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent active:bg-surface-raised ${homepage ? (comfortable ? 'gap-3 px-3 py-4 sm:px-4 sm:py-5' : 'gap-3 px-3 py-2.5 sm:px-4 sm:py-3') : 'px-3 py-2.5 sm:gap-4 sm:px-4 sm:py-3'}`} ${selected ? 'ring-2 ring-accent/60 bg-accent/5' : ''} ${scoreChanged ? 'goal-flash' : ''}`}
     >
       {homepage ? (
         <div className="min-w-0 flex-1">
+          {cardStyle && (
+            <div className="flex items-center justify-between gap-2">
+              <span className="min-w-0 truncate text-[10px] font-semibold uppercase tracking-wide text-text-tertiary">
+                {match.league}
+                {match.note ? ` · ${match.note}` : ''}
+              </span>
+              <div className="flex shrink-0 items-center">
+                {kickoffDateLabel && (
+                  <span title={kickoffDateLabel} className="mr-0.5 text-[10px] font-semibold text-text-tertiary">
+                    {kickoffDateLabel}
+                  </span>
+                )}
+                {onTogglePin && (
+                  <button
+                    type="button"
+                    aria-label={`${isPinned ? 'Unpin' : 'Pin'} match: ${match.homeTeam} vs ${match.awayTeam}`}
+                    aria-pressed={isPinned}
+                    disabled={!isPinned && pinLimitReached}
+                    title={!isPinned && pinLimitReached ? 'Unpin a match from the tray to make room' : 'Pinning does not follow teams'}
+                    onClick={(event) => { event.stopPropagation(); onTogglePin(match); }}
+                    className={`grid min-h-11 min-w-11 place-items-center rounded-md transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-35 ${isPinned ? 'text-accent' : 'text-text-tertiary'}`}
+                  >
+                    <Pin aria-hidden="true" className={`h-4 w-4 ${isPinned ? 'fill-current' : ''}`} />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleFavorite(match);
+                  }}
+                  aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+                  aria-pressed={isFavorite}
+                  className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-md transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                >
+                  <Star
+                    className={`h-4 w-4 ${
+                      isFavorite ? 'fill-yellow-400 text-yellow-400' : 'text-text-tertiary'
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+          )}
           <div className="grid grid-cols-12 items-center gap-1">
             {/* 1. HOME TEAM — right-aligned so it anchors cleanly against the score */}
             <div className="col-span-5 flex items-center justify-end gap-2.5 text-right">
               <span className={`min-w-0 font-semibold leading-tight ${teamTone('home')} ${comfortable ? 'break-words text-sm sm:text-base' : 'truncate text-sm'}`}>
                 {match.homeTeam}
               </span>
-              <MiniLogo src={match.homeLogo} color={match.homeColor} fallback={match.homeAbbr} large={comfortable} />
+              <MiniLogo src={match.homeLogo} color={match.homeColor} fallback={match.homeAbbr} large={crestLarge} />
             </div>
 
             {/* 2. SCORES & TIMING — perfectly centered regardless of text width */}
@@ -224,15 +276,16 @@ export const CompactScoreRow: React.FC<{
 
             {/* 3. AWAY TEAM — left-aligned so it anchors cleanly against the score */}
             <div className="col-span-5 flex items-center justify-start gap-2.5 text-left">
-              <MiniLogo src={match.awayLogo} color={match.awayColor} fallback={match.awayAbbr} large={comfortable} />
+              <MiniLogo src={match.awayLogo} color={match.awayColor} fallback={match.awayAbbr} large={crestLarge} />
               <span className={`min-w-0 font-semibold leading-tight ${teamTone('away')} ${comfortable ? 'break-words text-sm sm:text-base' : 'truncate text-sm'}`}>
                 {match.awayTeam}
               </span>
             </div>
           </div>
 
-          {/* League / kickoff-day context line (kept from the previous row) */}
-          <div className="mt-1 flex items-center justify-center gap-1.5 text-[10px] uppercase tracking-wide text-text-tertiary">
+          {/* League / kickoff-day context line — mini-hero cards carry it on
+              top instead, so it is skipped here for them. */}
+          {!cardStyle && <div className="mt-1 flex items-center justify-center gap-1.5 text-[10px] uppercase tracking-wide text-text-tertiary">
             {kickoffDateLabel && (
               <>
                 <span
@@ -248,7 +301,7 @@ export const CompactScoreRow: React.FC<{
               {match.league}
               {match.note ? ` · ${match.note}` : ''}
             </span>
-          </div>
+          </div>}
         </div>
       ) : (
         <>
@@ -280,7 +333,7 @@ export const CompactScoreRow: React.FC<{
           </span>
         </>
       )}
-      <div className="flex shrink-0 flex-col items-center">
+      {!cardStyle && <div className="flex shrink-0 flex-col items-center">
       {onTogglePin && <button
         type="button"
         aria-label={`${isPinned ? 'Unpin' : 'Pin'} match: ${match.homeTeam} vs ${match.awayTeam}`}
@@ -309,7 +362,7 @@ export const CompactScoreRow: React.FC<{
           }`}
         />
       </button>
-      </div>
+      </div>}
     </div>
   );
 };

@@ -289,6 +289,7 @@ export function HomeOverview({ matches, source, onMatchClick }: HomeOverviewProp
                             onToggleFavorite={toggleFavorite}
                             onClick={onMatchClick}
                             homepage
+                            cardStyle
                             sourceBadge={sourceBadge}
                             nowTs={nowTs}
                           />
@@ -305,6 +306,7 @@ export function HomeOverview({ matches, source, onMatchClick }: HomeOverviewProp
                             onToggleFavorite={toggleFavorite}
                             onClick={onMatchClick}
                             homepage
+                            cardStyle
                             sourceBadge={sourceBadge}
                             nowTs={nowTs}
                           />
