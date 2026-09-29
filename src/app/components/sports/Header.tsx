@@ -1,27 +1,27 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router';
-import { Search, Menu, X, User, TrendingUp, LogOut, ChevronDown, Crown, Settings, CreditCard } from 'lucide-react';
+import { Search, Menu, X, User, TrendingUp, LogOut, ChevronDown, Crown, Settings, CreditCard, LayoutGrid, Volleyball, Trophy, Dribbble, CircleDot, CircleDashed, Snowflake, Flag, Swords, Gauge, type LucideIcon } from 'lucide-react';
 import { Sport } from '@/app/data/sportsData';
 import { useAuth } from '@/app/context/AuthContext';
 import { useSportFilter } from '@/app/hooks/useSportFilter';
 import AuthModal from './AuthModal';
 import NotificationsPanel from './NotificationsPanel';
 
-const sports: { key: Sport; label: string; href: string; exactPathOnly?: boolean }[] = [
-  { key: 'all', label: 'All Sports', href: '/' },
-  // One soccer tab: the general football page covers every competition, and
-  // the Premier League (plus other leagues) is one click away from it. A
-  // second "Football" tab here previously duplicated "Soccer" while setting
-  // the NFL-style sport filter, so it was removed.
-  { key: 'soccer', label: 'Soccer', href: '/football-live-scores' },
-  { key: 'football', label: 'NFL', href: '/nfl-scores', exactPathOnly: true },
-  { key: 'basketball', label: 'Basketball', href: '/nba-scores' },
-  { key: 'baseball', label: 'Baseball', href: '/mlb-scores' },
-  { key: 'tennis', label: 'Tennis', href: '/tennis-scores' },
-  { key: 'hockey', label: 'Hockey', href: '/nhl-scores' },
-  { key: 'golf', label: 'Golf', href: '/golf-scores' },
-  { key: 'mma', label: 'MMA', href: '/mma-scores' },
-  { key: 'motorsport', label: 'F1', href: '/f1-scores' },
+const sports: { key: Sport; label: string; href: string; exactPathOnly?: boolean; icon: LucideIcon }[] = [
+  { key: 'all', label: 'All Sports', href: '/', icon: LayoutGrid },
+  // One football tab: the general football page covers every competition,
+  // and the Premier League (plus other leagues) is one click away from it.
+  // It previously read "Soccer" next to a duplicate "Football" tab that set
+  // the NFL-style sport filter — that confusion is why only this tab remains.
+  { key: 'soccer', label: 'Football', href: '/football-live-scores', icon: Volleyball },
+  { key: 'football', label: 'NFL', href: '/nfl-scores', exactPathOnly: true, icon: Trophy },
+  { key: 'basketball', label: 'Basketball', href: '/nba-scores', icon: Dribbble },
+  { key: 'baseball', label: 'Baseball', href: '/mlb-scores', icon: CircleDot },
+  { key: 'tennis', label: 'Tennis', href: '/tennis-scores', icon: CircleDashed },
+  { key: 'hockey', label: 'Hockey', href: '/nhl-scores', icon: Snowflake },
+  { key: 'golf', label: 'Golf', href: '/golf-scores', icon: Flag },
+  { key: 'mma', label: 'MMA', href: '/mma-scores', icon: Swords },
+  { key: 'motorsport', label: 'F1', href: '/f1-scores', icon: Gauge },
 ];
 
 const Header: React.FC = () => {
@@ -222,12 +222,13 @@ const Header: React.FC = () => {
                     setMobileMenuOpen(false);
                   }}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`min-h-11 shrink-0 px-4 py-2.5 text-sm font-medium rounded-lg transition-all whitespace-nowrap w-full lg:w-auto text-left ${
+                  className={`flex min-h-11 shrink-0 items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-lg transition-all whitespace-nowrap w-full lg:w-auto text-left ${
                     isActive
                       ? 'text-accent bg-accent/10'
                       : 'text-white hover:text-white hover:bg-white/5'
                   }`}
                 >
+                  <sport.icon className="h-4 w-4 shrink-0 opacity-80" aria-hidden="true" />
                   {sport.label}
                 </Link>
               );

@@ -28,7 +28,7 @@ describe('mobile header controls', () => {
     const menu = document.getElementById(toggle.getAttribute('aria-controls')!);
     expect(menu?.className).toContain('overflow-y-auto');
     expect(menu?.className).toContain('max-h-[calc(100dvh-9rem)]');
-    fireEvent.click(screen.getByRole('link', { name: 'Soccer' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Football' }));
     expect(screen.getByRole('button', { name: 'Open sports menu' }).getAttribute('aria-expanded')).toBe('false');
   });
 
