@@ -121,3 +121,46 @@ export function formatKickoffLabel(iso?: string, now: Date = new Date()): string
   if (day && time) return `${day}, ${time}`;
   return day ?? time;
 }
+
+/**
+ * Live match progress as a 0–100 percent of a 90-minute football clock.
+ *
+ * Only returns a value the feed can actually support: a parsed elapsed minute
+ * (`67'`, `45+2'`) or half-time (the interval, shown at the midpoint). Period
+ * clocks ("Q3 8:42") have no honest minute percentage, so they return
+ * undefined and the UI simply shows no bar.
+ */
+export function matchProgressPercent(clock: unknown): number | undefined {
+  if (clock === 'HT' || clock === 'halftime') return 50;
+  const minute = formatMinute(clock);
+  if (!minute) return undefined;
+  const stoppage = minute.match(/^(\d+)\+(\d+)'$/);
+  const elapsed = stoppage
+    ? Number(stoppage[1]) + Number(stoppage[2])
+    : Number(minute.slice(0, -1));
+  if (!Number.isFinite(elapsed) || elapsed <= 0) return undefined;
+  return Math.max(2, Math.min(100, Math.round((elapsed / 90) * 100)));
+}
+
+/**
+ * Relative countdown for a future kickoff: "in 45m", "in 2h 15m", "in 3d".
+ * Returns "Kicking off" once the moment has arrived (or passed), and
+ * undefined for missing/unparsable timestamps.
+ */
+export function relativeKickoffLabel(
+  iso: string | undefined,
+  nowMs: number = Date.now(),
+): string | undefined {
+  if (!iso) return undefined;
+  const ts = new Date(iso).getTime();
+  if (Number.isNaN(ts)) return undefined;
+  const minutes = Math.round((ts - nowMs) / 60_000);
+  if (minutes < 1) return 'Kicking off';
+  if (minutes < 60) return `in ${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) {
+    const rest = minutes % 60;
+    return rest >= 1 ? `in ${hours}h ${rest}m` : `in ${hours}h`;
+  }
+  return `in ${Math.round(hours / 24)}d`;
+}

@@ -413,3 +413,25 @@
     background-color: color-mix(in srgb, var(--accent-success) 10%, var(--surface));
   }
 }
+
+/* Score pop 2.0: alongside the row wash, the scoreline itself pops once —
+   a quick scale-and-glow that reads across the room. Reduced motion gets a
+   static glow instead of the movement. */
+.score-pop {
+  animation: score-pop-once 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes score-pop-once {
+  0% { transform: scale(1); }
+  35% {
+    transform: scale(1.28);
+    text-shadow: 0 0 14px color-mix(in srgb, var(--accent-success) 75%, transparent);
+  }
+  100% { transform: scale(1); text-shadow: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .score-pop {
+    animation: none !important;
+    text-shadow: 0 0 10px color-mix(in srgb, var(--accent-success) 60%, transparent);
+  }
+}
+

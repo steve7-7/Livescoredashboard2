@@ -1,7 +1,7 @@
 import React from 'react';
 import { Activity, Check, Clock3, Pause, Pin, Star } from 'lucide-react';
 import { LiveMatch } from '@/app/data/sportsData';
-import { formatKickoffTime, formatMatchDay } from '@/app/services/matchTime';
+import { formatKickoffTime, formatMatchDay, matchProgressPercent, relativeKickoffLabel } from '@/app/services/matchTime';
 import type { ScoreboardDensity } from '@/app/hooks/useScoreboardDensity';
 import { useScoreFlash } from '@/app/hooks/useScoreFlash';
 
@@ -11,7 +11,7 @@ import { useScoreFlash } from '@/app/hooks/useScoreFlash';
  * — or linking to a dead one — still read like the cards: an onError on the
  * img just reveals the chip underneath, no swap logic needed.
  */
-const MiniLogo: React.FC<{
+export const MiniLogo: React.FC<{
   src?: string;
   color?: string;
   fallback: string;
@@ -64,7 +64,9 @@ export const CompactScoreRow: React.FC<{
   onTogglePin?: (match: LiveMatch) => void;
   /** 'demo' | 'cached' — overrides the status label when the feed is a stand-in. */
   sourceBadge?: 'demo' | 'cached';
-}> = ({ match, isFavorite, onToggleFavorite, onClick, testId, homepage = false, sourceBadge, selected = false, density = 'compact', isPinned = false, pinLimitReached = false, onTogglePin }) => {
+  /** Ticking wall clock (ms) used to refresh the relative kickoff countdown. */
+  nowTs?: number;
+}> = ({ match, isFavorite, onToggleFavorite, onClick, testId, homepage = false, sourceBadge, selected = false, density = 'compact', isPinned = false, pinLimitReached = false, onTogglePin, nowTs }) => {
   const comfortable = homepage && density === 'comfortable';
   // A score that moved between refreshes washes green for a beat.
   const scoreChanged = useScoreFlash(match.homeScore, match.awayScore);
@@ -118,6 +120,29 @@ export const CompactScoreRow: React.FC<{
           ? 'FT'
           : match.time;
 
+  // Live-progress bar: only when the feed ships a real minute clock (or the
+  // interval). Period clocks get no bar — there is no honest percentage.
+  const progressPct =
+    match.status === 'halftime'
+      ? 50
+      : match.status === 'live'
+        ? matchProgressPercent(match.minute ?? match.time)
+        : undefined;
+
+  // Relative kickoff countdown ("in 2h 15m"), refreshed by the panel's clock.
+  const countdown = match.status === 'scheduled'
+    ? relativeKickoffLabel(match.kickoffAt, nowTs)
+    : undefined;
+
+  // A settled result leads the eye: the winner stays full-strength, the loser
+  // dims. A draw dims neither side.
+  const winnerSide =
+    match.status === 'final' && match.homeScore !== match.awayScore
+      ? match.homeScore > match.awayScore ? 'home' : 'away'
+      : null;
+  const teamTone = (side: 'home' | 'away') =>
+    winnerSide === null ? 'text-foreground' : winnerSide === side ? 'text-foreground' : 'text-text-tertiary';
+
   // A row is a role="button" full of fragments; give it one plain-language
   // name so screen readers and name queries hear the scoreline, not the parts.
   const ariaLabel = [
@@ -152,7 +177,7 @@ export const CompactScoreRow: React.FC<{
           <div className="grid grid-cols-12 items-center gap-1">
             {/* 1. HOME TEAM — right-aligned so it anchors cleanly against the score */}
             <div className="col-span-5 flex items-center justify-end gap-2.5 text-right">
-              <span className={`min-w-0 font-semibold leading-tight text-foreground ${comfortable ? 'break-words text-sm sm:text-base' : 'truncate text-sm'}`}>
+              <span className={`min-w-0 font-semibold leading-tight ${teamTone('home')} ${comfortable ? 'break-words text-sm sm:text-base' : 'truncate text-sm'}`}>
                 {match.homeTeam}
               </span>
               <MiniLogo src={match.homeLogo} color={match.homeColor} fallback={match.homeAbbr} large={comfortable} />
@@ -160,7 +185,7 @@ export const CompactScoreRow: React.FC<{
 
             {/* 2. SCORES & TIMING — perfectly centered regardless of text width */}
             <div className="col-span-2 mx-auto flex min-w-[56px] flex-col items-center justify-center rounded-lg bg-surface-raised/60 px-2 py-1">
-              <span className={`font-black tabular-nums tracking-wider text-foreground ${comfortable ? 'text-lg sm:text-xl' : 'text-base'}`}>
+              <span className={`font-black tabular-nums tracking-wider text-foreground ${comfortable ? 'text-lg sm:text-xl' : 'text-base'} ${scoreChanged ? 'score-pop' : ''}`}>
                 {showScore ? `${match.homeScore} - ${match.awayScore}` : 'v'}
               </span>
               <span className={`flex items-center gap-1 text-[10px] font-bold leading-tight ${statusTone}`}>
@@ -182,12 +207,25 @@ export const CompactScoreRow: React.FC<{
                   </span>
                 )
               )}
+              {countdown && (
+                <span className="mt-0.5 max-w-full truncate rounded-full bg-accent/10 px-1.5 text-[9px] font-bold uppercase tracking-wide text-accent">
+                  {countdown}
+                </span>
+              )}
+              {progressPct !== undefined && (
+                <span aria-hidden="true" className="mt-1 block h-0.5 w-full overflow-hidden rounded-full bg-white/10">
+                  <span
+                    className="block h-full animate-pulse rounded-full bg-accent-success"
+                    style={{ width: `${progressPct}%` }}
+                  />
+                </span>
+              )}
             </div>
 
             {/* 3. AWAY TEAM — left-aligned so it anchors cleanly against the score */}
             <div className="col-span-5 flex items-center justify-start gap-2.5 text-left">
               <MiniLogo src={match.awayLogo} color={match.awayColor} fallback={match.awayAbbr} large={comfortable} />
-              <span className={`min-w-0 font-semibold leading-tight text-foreground ${comfortable ? 'break-words text-sm sm:text-base' : 'truncate text-sm'}`}>
+              <span className={`min-w-0 font-semibold leading-tight ${teamTone('away')} ${comfortable ? 'break-words text-sm sm:text-base' : 'truncate text-sm'}`}>
                 {match.awayTeam}
               </span>
             </div>
@@ -224,7 +262,7 @@ export const CompactScoreRow: React.FC<{
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5 text-[13px] font-semibold text-foreground sm:text-sm">
               <MiniLogo src={match.homeLogo} color={match.homeColor} fallback={match.homeAbbr} large={comfortable} />
-              <span className="min-w-0 truncate">{match.homeTeam}</span>
+              <span className={`min-w-0 truncate ${teamTone('home')}`}>{match.homeTeam}</span>
               {showScore ? (
                 <span className="shrink-0 tabular-nums text-accent">
                   {match.homeScore}-{match.awayScore}
@@ -232,7 +270,7 @@ export const CompactScoreRow: React.FC<{
               ) : (
                 <span className="shrink-0 text-text-tertiary">v</span>
               )}
-              <span className="min-w-0 truncate text-right">{match.awayTeam}</span>
+              <span className={`min-w-0 truncate text-right ${teamTone('away')}`}>{match.awayTeam}</span>
               <MiniLogo src={match.awayLogo} color={match.awayColor} fallback={match.awayAbbr} large={comfortable} />
             </span>
             <span className="mt-0.5 block truncate text-[10px] uppercase tracking-wide text-text-tertiary">
