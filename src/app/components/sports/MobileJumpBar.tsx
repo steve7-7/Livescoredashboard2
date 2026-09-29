@@ -22,7 +22,7 @@ interface MobileJumpBarProps {
 const MobileJumpBar: React.FC<MobileJumpBarProps> = ({ onJump }) => (
   <nav
     aria-label="Jump to section"
-    className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur [padding-bottom:env(safe-area-inset-bottom)] sm:hidden"
+    className="fixed inset-x-0 bottom-14 z-40 border-t border-border bg-card/95 backdrop-blur sm:hidden"
   >
     <div className="grid grid-cols-4">
       {SEGMENTS.map(({ id, label, Icon }) => (

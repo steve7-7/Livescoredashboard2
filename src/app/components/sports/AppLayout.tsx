@@ -6,6 +6,7 @@ import Breadcrumb from './Breadcrumb';
 import TabNavigation from './TabNavigation';
 import Footer from './Footer';
 import BackToTop from './BackToTop';
+import MobileTabBar from './MobileTabBar';
 import { LiveTickerStrip, type LiveTickerMode } from '@/app/components/LiveTickerStrip';
 import { RouteErrorBoundary } from '@/app/components/ErrorBoundary';
 import { setPageMeta } from '@/utils/seoMeta';
@@ -172,9 +173,10 @@ const AppLayout: React.FC = () => {
       </main>
 
       <Footer />
+      {/* Thumb room so the fixed phone tab bar never covers the footer. */}
+      <div className="h-14 sm:hidden" aria-hidden="true" />
       <BackToTop />
-
-
+      <MobileTabBar />
     </div>
   );
 };

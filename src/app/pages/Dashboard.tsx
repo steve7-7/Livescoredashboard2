@@ -195,8 +195,9 @@ export function Dashboard() {
         </Suspense>
       </div>
       <MobileJumpBar onJump={jumpTo} />
-      {/* Thumb room so the fixed bar never sits on top of the last row. */}
-      <div className="h-14 sm:hidden" aria-hidden="true" />
+      {/* Thumb room so the fixed bars (tab bar + section jump bar) never sit
+          on top of the last row. */}
+      <div className="h-28 sm:hidden" aria-hidden="true" />
     </>
   );
 }
