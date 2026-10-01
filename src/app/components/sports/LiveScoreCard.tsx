@@ -62,7 +62,7 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
 
   return (
     <div
-      className="group relative cursor-pointer rounded-xl border border-border bg-surface p-5 transition-all hover:border-accent/30 hover:bg-surface-raised"
+      className="@container group relative cursor-pointer rounded-xl border border-border bg-surface p-5 transition-all @max-[22rem]:p-4 hover:border-accent/30 hover:bg-surface-raised"
       onClick={() => onClick(match)}
     >
       {/* Top row */}
@@ -89,8 +89,8 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
             />
           )}
           <span title={match.league} className="min-w-0 truncate text-[10px] font-bold uppercase tracking-wider text-white">{match.league}</span>
-          <span className="shrink-0 text-white" aria-hidden="true">|</span>
-          <span title={match.sport} className="shrink-0 truncate text-[10px] capitalize text-white">{match.sport}</span>
+          <span className="shrink-0 text-white @max-[22rem]:hidden" aria-hidden="true">|</span>
+          <span title={match.sport} className="shrink-0 truncate text-[10px] capitalize text-white @max-[22rem]:hidden">{match.sport}</span>
         </div>
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           {statusBadge()}
@@ -120,10 +120,10 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
       )}
 
       {/* Teams flank a centered score, matching the featured-match treatment. */}
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 py-1">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 py-1 @max-[22rem]:gap-1.5">
         <div className="flex min-w-0 flex-col items-center gap-2 text-center">
           <Crest src={match.homeLogo} alt={match.homeTeam} fallback={match.homeAbbr} bgColor={match.homeColor} size={40} />
-          <span className="w-full break-words text-sm font-semibold leading-tight text-white">{match.homeTeam}</span>
+          <span className="w-full break-words text-sm font-semibold leading-tight text-white @max-[22rem]:text-[13px]">{match.homeTeam}</span>
         </div>
         <div className="min-w-[3.5rem] text-center">
           <span className="inline-flex items-center gap-1 font-mono text-2xl font-black tabular-nums">
@@ -138,7 +138,7 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
         </div>
         <div className="flex min-w-0 flex-col items-center gap-2 text-center">
           <Crest src={match.awayLogo} alt={match.awayTeam} fallback={match.awayAbbr} bgColor={match.awayColor} size={40} />
-          <span className="w-full break-words text-sm font-semibold leading-tight text-white">{match.awayTeam}</span>
+          <span className="w-full break-words text-sm font-semibold leading-tight text-white @max-[22rem]:text-[13px]">{match.awayTeam}</span>
         </div>
       </div>
 

@@ -163,7 +163,7 @@ describe('HomeOverview mini-hero rows', () => {
     expect(homeName.parentElement?.firstElementChild?.className).toContain('h-7 w-7');
     expect(awayName.parentElement?.className).toContain('flex-col');
     expect(awayName.parentElement?.firstElementChild?.className).toContain('h-7 w-7');
-    expect(within(row).getByText('3 - 1').parentElement?.className).toContain('col-span-2');
+    expect(within(row).getByText('3 - 1').parentElement?.className).toContain('min-w-[56px]');
     // Favorite star sits top-right, inside the league header row.
     const star = within(row).getByRole('button', { name: 'Add to favorites' });
     expect(star.className).toContain('min-h-11');
