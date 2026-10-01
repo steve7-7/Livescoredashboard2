@@ -381,7 +381,7 @@ describe('LiveScores — compact mobile board', () => {
     });
   });
 
-  it('lays homepage rows out as a strict home | score | away 3-column grid', () => {
+  it('lays homepage rows out as a home | score | away 3-column grid', () => {
     render(
       <MemoryRouter>
         <LiveScores
@@ -406,13 +406,13 @@ describe('LiveScores — compact mobile board', () => {
     );
 
     const row = screen.getByTestId('home-match-row-801');
-    const grid = row.querySelector('.grid.grid-cols-12') as HTMLElement;
+    const grid = row.querySelector('.grid-cols-\\[minmax\\(0\\,1fr\\)_auto_minmax\\(0\\,1fr\\)\\]') as HTMLElement;
     expect(grid).toBeTruthy();
     const [home, score, away] = Array.from(grid.children);
-    // Strict 5/2/5 split of the 12-column grid…
-    expect(home.className).toContain('col-span-5');
-    expect(score.className).toContain('col-span-2');
-    expect(away.className).toContain('col-span-5');
+    // Equal flexible flanks around an auto-sized score column, so the score
+    // can never overlap the team names on narrow phones…
+    expect(grid.className).toContain('grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]');
+    expect(score.className).toContain('min-w-[56px]');
     // …with each side anchored against the centered score.
     expect(home.className).toContain('justify-end');
     expect(away.className).toContain('justify-start');

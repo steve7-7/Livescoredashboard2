@@ -16,9 +16,10 @@ export const MiniLogo: React.FC<{
   color?: string;
   fallback: string;
   large?: boolean;
-}> = ({ src, color, fallback, large = false }) => (
+  className?: string;
+}> = ({ src, color, fallback, large = false, className = '' }) => (
   <span
-    className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full ${large ? 'h-7 w-7 sm:h-8 sm:w-8' : 'h-[18px] w-[18px] sm:h-5 sm:w-5'}`}
+    className={`${className} relative flex shrink-0 items-center justify-center overflow-hidden rounded-full ${large ? 'h-7 w-7 sm:h-8 sm:w-8' : 'h-[18px] w-[18px] sm:h-5 sm:w-5'}`}
     style={{ backgroundColor: color || '#64748B' }}
     aria-hidden="true"
   >
@@ -178,7 +179,7 @@ export const CompactScoreRow: React.FC<{
       data-density={homepage ? density : undefined}
       className={`${cardStyle
         ? 'flex w-full flex-col items-stretch gap-2.5 rounded-lg border border-accent/25 bg-gradient-to-br from-accent/10 via-transparent to-transparent p-4 text-left transition-colors hover:border-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent'
-        : `flex w-full items-center gap-2.5 rounded-lg border border-border bg-surface text-left transition-colors hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent active:bg-surface-raised ${homepage ? (comfortable ? 'gap-3 px-3 py-4 sm:px-4 sm:py-5' : 'gap-3 px-3 py-2.5 sm:px-4 sm:py-3') : 'px-3 py-2.5 sm:gap-4 sm:px-4 sm:py-3'}`} ${selected ? 'ring-2 ring-accent/60 bg-accent/5' : ''} ${scoreChanged ? 'goal-flash' : ''}`}
+        : `${homepage ? 'relative ' : ''}flex w-full items-center gap-2.5 rounded-lg border border-border bg-surface text-left transition-colors hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent active:bg-surface-raised ${homepage ? (comfortable ? 'gap-3 px-3 py-4 sm:px-4 sm:py-5' : 'gap-3 px-3 py-2.5 sm:px-4 sm:py-3') : 'px-3 py-2.5 sm:gap-4 sm:px-4 sm:py-3'}`} ${selected ? 'ring-2 ring-accent/60 bg-accent/5' : ''} ${scoreChanged ? 'goal-flash' : ''}`}
     >
       {homepage ? (
         <div className="min-w-0 flex-1">
@@ -226,20 +227,20 @@ export const CompactScoreRow: React.FC<{
               </div>
             </div>
           )}
-          <div className="grid grid-cols-12 items-center gap-1">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-1.5 sm:items-center sm:gap-2">
             {/* 1. HOME TEAM — mini-hero cards stack the crest over the name;
                 dashboard rows keep the compact crest-at-side treatment. */}
-            <div className={`col-span-5 flex min-w-0 ${cardStyle ? 'flex-col items-center gap-1 text-center' : 'items-center justify-end gap-2.5 text-right'}`}>
+            <div className={`flex min-w-0 ${cardStyle ? 'flex-col items-center gap-1 text-center' : 'items-center justify-end gap-1.5 text-right max-sm:flex-col-reverse max-sm:justify-start max-sm:text-center sm:gap-2.5'}`}>
               {cardStyle && <MiniLogo src={match.homeLogo} color={match.homeColor} fallback={match.homeAbbr} large={crestLarge} />}
-              <span className={`min-w-0 font-semibold leading-tight ${teamTone('home')} ${cardStyle ? 'w-full break-words text-xs text-center sm:text-sm' : comfortable ? 'break-words text-sm sm:text-base' : 'truncate text-sm'}`}>
+              <span className={`min-w-0 font-semibold leading-tight ${teamTone('home')} ${cardStyle ? 'w-full break-words text-xs text-center sm:text-sm' : comfortable ? 'break-words text-sm sm:text-base' : 'line-clamp-2 w-full break-words text-[13px] max-sm:text-center sm:line-clamp-none sm:w-auto sm:truncate sm:text-sm'}`}>
                 {match.homeTeam}
               </span>
               {!cardStyle && <MiniLogo src={match.homeLogo} color={match.homeColor} fallback={match.homeAbbr} large={crestLarge} />}
             </div>
 
             {/* 2. SCORES & TIMING — perfectly centered regardless of text width */}
-            <div className="col-span-2 mx-auto flex min-w-[56px] flex-col items-center justify-center rounded-lg bg-surface-raised/60 px-2 py-1">
-              <span className={`font-black tabular-nums tracking-wider text-foreground ${comfortable ? 'text-lg sm:text-xl' : 'text-base'} ${scoreChanged ? 'score-pop' : ''}`}>
+            <div className="mx-auto flex min-w-[56px] max-w-[5.5rem] flex-col max-sm:self-center items-center justify-center rounded-lg bg-surface-raised/60 px-2 py-1">
+              <span className={`whitespace-nowrap font-black tabular-nums tracking-wider text-foreground ${comfortable ? 'text-lg sm:text-xl' : 'text-base'} ${scoreChanged ? 'score-pop' : ''}`}>
                 {showScore ? `${match.homeScore} - ${match.awayScore}` : 'v'}
               </span>
               <span className={`flex items-center gap-1 text-[10px] font-bold leading-tight ${statusTone}`}>
@@ -277,18 +278,17 @@ export const CompactScoreRow: React.FC<{
             </div>
 
             {/* 3. AWAY TEAM — mirrored from home for centered mini-hero cards. */}
-            <div className={`col-span-5 flex min-w-0 ${cardStyle ? 'flex-col items-center gap-1 text-center' : 'items-center justify-start gap-2.5 text-left'}`}>
-              {cardStyle && <MiniLogo src={match.awayLogo} color={match.awayColor} fallback={match.awayAbbr} large={crestLarge} />}
-              <span className={`min-w-0 font-semibold leading-tight ${teamTone('away')} ${cardStyle ? 'w-full break-words text-xs text-center sm:text-sm' : comfortable ? 'break-words text-sm sm:text-base' : 'truncate text-sm'}`}>
+            <div className={`flex min-w-0 ${cardStyle ? 'flex-col items-center gap-1 text-center' : 'items-center justify-start gap-1.5 text-left max-sm:flex-col max-sm:text-center sm:gap-2.5'}`}>
+              <MiniLogo src={match.awayLogo} color={match.awayColor} fallback={match.awayAbbr} large={crestLarge} />
+              <span className={`min-w-0 font-semibold leading-tight ${teamTone('away')} ${cardStyle ? 'w-full break-words text-xs text-center sm:text-sm' : comfortable ? 'break-words text-sm sm:text-base' : 'line-clamp-2 w-full break-words text-[13px] max-sm:text-center sm:line-clamp-none sm:w-auto sm:truncate sm:text-sm'}`}>
                 {match.awayTeam}
               </span>
-              {!cardStyle && <MiniLogo src={match.awayLogo} color={match.awayColor} fallback={match.awayAbbr} large={crestLarge} />}
             </div>
           </div>
 
           {/* League / kickoff-day context line — mini-hero cards carry it on
               top instead, so it is skipped here for them. */}
-          {!cardStyle && <div className="mt-1 flex items-center justify-center gap-1.5 text-[10px] uppercase tracking-wide text-text-tertiary">
+          {!cardStyle && <div className="mt-1 flex items-center justify-center gap-1.5 text-[10px] uppercase tracking-wide text-text-tertiary max-sm:min-h-11 max-sm:justify-start max-sm:pr-[5.75rem]">
             {kickoffDateLabel && (
               <>
                 <span
@@ -309,34 +309,40 @@ export const CompactScoreRow: React.FC<{
       ) : (
         <>
           <span
-            className={`w-14 shrink-0 text-[11px] font-bold tabular-nums ${
+            className={`w-14 shrink-0 text-[11px] font-bold tabular-nums max-sm:hidden ${
               match.status === 'live' ? 'text-accent-success' : 'text-text-tertiary'
             }`}
           >
             {compactStatusLabel || '—'}
           </span>
           <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-1.5 text-[13px] font-semibold text-foreground sm:text-sm">
-              <MiniLogo src={match.homeLogo} color={match.homeColor} fallback={match.homeAbbr} large={comfortable} />
-              <span className={`min-w-0 truncate ${teamTone('home')}`}>{match.homeTeam}</span>
+            {/* Phones: a two-line scoreboard (home over away, score on the right) so
+                names get the full row instead of being squeezed between crests. */}
+            <span className="flex items-center gap-1.5 text-[13px] font-semibold text-foreground max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)_auto] max-sm:gap-x-2 max-sm:gap-y-1 sm:text-sm">
+              <MiniLogo className="max-sm:col-start-1 max-sm:row-start-1" src={match.homeLogo} color={match.homeColor} fallback={match.homeAbbr} large={comfortable} />
+              <span className={`min-w-0 truncate max-sm:col-start-2 max-sm:row-start-1 ${teamTone('home')}`}>{match.homeTeam}</span>
               {showScore ? (
-                <span className="shrink-0 tabular-nums text-accent">
+                <span className="shrink-0 tabular-nums text-accent max-sm:col-start-3 max-sm:row-span-2 max-sm:row-start-1 max-sm:self-center max-sm:text-base">
                   {match.homeScore}-{match.awayScore}
                 </span>
               ) : (
-                <span className="shrink-0 text-text-tertiary">v</span>
+                <span className="shrink-0 text-text-tertiary max-sm:col-start-3 max-sm:row-span-2 max-sm:row-start-1 max-sm:self-center">v</span>
               )}
-              <span className={`min-w-0 truncate text-right ${teamTone('away')}`}>{match.awayTeam}</span>
-              <MiniLogo src={match.awayLogo} color={match.awayColor} fallback={match.awayAbbr} large={comfortable} />
+              <span className={`min-w-0 truncate text-right max-sm:col-start-2 max-sm:row-start-2 max-sm:text-left ${teamTone('away')}`}>{match.awayTeam}</span>
+              <MiniLogo className="max-sm:col-start-1 max-sm:row-start-2" src={match.awayLogo} color={match.awayColor} fallback={match.awayAbbr} large={comfortable} />
             </span>
-            <span className="mt-0.5 block truncate text-[10px] uppercase tracking-wide text-text-tertiary">
+            {/* On phones the status label (minute / FT / kickoff) rides in front of the league line via CSS, since the side column is hidden there. */}
+            <span
+              data-status={compactStatusLabel || undefined}
+              className={`mt-0.5 block truncate text-[10px] uppercase tracking-wide text-text-tertiary max-sm:before:mr-1.5 max-sm:before:text-[11px] max-sm:before:font-bold max-sm:before:content-[attr(data-status)] ${match.status === 'live' ? 'max-sm:before:text-accent-success' : ''}`}
+            >
               {match.league}
               {match.note ? ` · ${match.note}` : ''}
             </span>
           </span>
         </>
       )}
-      {!cardStyle && <div className="flex shrink-0 flex-col items-center">
+      {!cardStyle && <div className={`flex shrink-0 flex-col items-center ${homepage ? 'max-sm:absolute max-sm:bottom-2 max-sm:right-2 max-sm:flex-row' : ''}`}>
       {onTogglePin && <button
         type="button"
         aria-label={`${isPinned ? 'Unpin' : 'Pin'} match: ${match.homeTeam} vs ${match.awayTeam}`}
