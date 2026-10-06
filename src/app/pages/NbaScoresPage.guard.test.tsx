@@ -1,0 +1,241 @@
+/**
+ * Basketball page guardrails — `/nba-scores`.
+ *
+ * This is the basketball page Google sends impressions to: a prerendered,
+ * sitemapped landing page (`hourly`, priority 0.8) linked from the header,
+ * footer, home sport tiles and league cards. The roadmap in
+ * BASKETBALL_PAGE_UPGRADE_ROADMAP.md may change everything *around* its SEO
+ * surface, but the surface itself is frozen.
+ *
+ * Two failure classes are locked here:
+ *
+ *   1. SEO contract drift — a title, description, canonical, H1, sitemap
+ *      entry or internal link that silently changes between the two sources
+ *      of truth (`seoPages.ts` for the prerendered document, `seoMeta.ts` for
+ *      the client-side head). They MUST stay in sync; when they drift, Google
+ *      sees one page and visitors another.
+ *   2. Behaviour regressions on the page itself — losing the single H1,
+ *      showing another sport's matches, or presenting seeded demo scores
+ *      without the demo label.
+ *
+ * Every assertion here is intentionally *value-pinned*: if an upgrade needs a
+ * new value, that is a Class B/C change and must be approved and updated here
+ * deliberately (see §3 of the roadmap).
+ */
+import React from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+
+import { fetchEspnMatches } from '@/app/services/espnMatches';
+import type { LiveMatch } from '@/app/data/sportsData';
+import { SEO_PAGE_DEFINITIONS, getIndexableSeoPages } from '@/utils/seoPages';
+import { seoMetaData } from '@/utils/seoMeta';
+import { generateSitemap } from '@/utils/sitemapGenerator';
+import { SITE_URL } from '@/utils/siteUrl';
+// `?raw` keeps this test free of Node APIs — the same trick seo.test.ts uses
+// to assert that every sitemap URL is a real route.
+import routesSource from '@/app/routes.tsx?raw';
+import appLayoutSource from '@/app/components/sports/AppLayout.tsx?raw';
+import vercelConfig from '../../../vercel.json';
+import { SportsLandingPage } from './SportsLandingPage';
+
+vi.mock('@/app/services/espnMatches', () => ({
+  fetchEspnMatches: vi.fn(),
+}));
+
+// The stream-listing supplement is a separate quota-limited product; keep the
+// page test offline with an empty listing.
+vi.mock('@/app/services/streamMatches', async () => {
+  const actual = await vi.importActual<typeof import('@/app/services/streamMatches')>(
+    '@/app/services/streamMatches',
+  );
+  return { ...actual, fetchStreamListingMatches: vi.fn().mockResolvedValue([]) };
+});
+
+// The match browser's odds hook polls the odds edge function; the odds feed
+// itself is covered by useMatchOdds tests, so it stays stubbed here.
+vi.mock('@/app/services/matchOdds', () => ({
+  fetchOdds: vi.fn(async () => ({
+    success: false,
+    bookmaker: '',
+    oddsType: 'prematch',
+    matches: [],
+    error: 'mocked',
+  })),
+}));
+
+// The per-sport news section below the matches. An empty league set keeps the
+// hook on its seeded headlines, so the section renders the frozen heading.
+vi.mock('@/app/services/espnNews', () => ({
+  fetchEspnNews: vi.fn(),
+  ESPN_NEWS_LEAGUES_BY_SPORT: {
+    soccer: [],
+    basketball: [],
+    football: [],
+    baseball: [],
+    hockey: [],
+    tennis: [],
+  },
+}));
+
+const fetchEspnMock = vi.mocked(fetchEspnMatches);
+
+function basketball(overrides: Partial<LiveMatch> = {}): LiveMatch {
+  return {
+    id: 9101,
+    sport: 'basketball',
+    league: 'NBA',
+    homeTeam: 'Sacramento Kings',
+    awayTeam: 'Utah Jazz',
+    homeScore: 101,
+    awayScore: 98,
+    time: 'Q4 1:12',
+    status: 'live',
+    kickoffAt: '2026-10-06T00:30:00.000Z',
+    homeColor: '#5A2D81',
+    awayColor: '#002B5C',
+    homeAbbr: 'SAC',
+    awayAbbr: 'UTA',
+    ...overrides,
+  };
+}
+
+function renderNbaScores() {
+  return render(
+    <MemoryRouter initialEntries={['/nba-scores']}>
+      <SportsLandingPage />
+    </MemoryRouter>,
+  );
+}
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+describe('/nba-scores SEO contract (frozen)', () => {
+  const page = SEO_PAGE_DEFINITIONS['/nba-scores'];
+  const meta = seoMetaData.nbaScores;
+
+  it('keeps the landing page definition the prerender depends on', () => {
+    expect(page, '/nba-scores missing from SEO_PAGE_DEFINITIONS').toBeTruthy();
+    expect(page.key).toBe('nbaScores');
+    expect(page.path).toBe('/nba-scores');
+    expect(page.title).toBe('NBA Scores, Fixtures & Results | ScoreHub');
+    expect(page.description).toBe(
+      'Follow NBA scores, game times, live updates and recent results with ScoreHub basketball coverage.',
+    );
+    expect(page.heading).toBe('NBA Scores');
+    expect(page.eyebrow).toBe('Basketball coverage');
+    expect(page.keywords).toBe('NBA scores, basketball scores, NBA results, NBA fixtures, live NBA scores');
+    // A noindex flag here would remove the page from Google entirely.
+    expect(page.indexable).not.toBe(false);
+  });
+
+  it('keeps the client-side head identical to the prerendered head', () => {
+    // Two sources of truth, one page: if these drift, crawlers and visitors
+    // get different titles/descriptions for the same URL.
+    expect(meta.title).toBe(page.title);
+    expect(meta.description).toBe(page.description);
+    expect(meta.canonicalUrl).toBe(`${SITE_URL}/nba-scores`);
+    expect(meta.canonicalUrl).toBe(`${SITE_URL}${page.path}`);
+    // No robots override on the landing page means `index, follow`.
+    expect(meta.robots).toBeUndefined();
+  });
+
+  it('keeps the three existing on-page internal links', () => {
+    // Class B work may APPEND links; these three must never disappear.
+    const hrefs = page.links.map((link) => link.href);
+    expect(hrefs).toContain('/matches');
+    expect(hrefs).toContain('/results');
+    expect(hrefs).toContain('/football-live-scores');
+  });
+
+  it('stays in the sitemap at hourly / 0.8', () => {
+    const xml = generateSitemap();
+    const block = xml.match(/<url>\s*<loc>[^<]*\/nba-scores<\/loc>[\s\S]*?<\/url>/)?.[0];
+    expect(block, '/nba-scores missing from the sitemap').toBeTruthy();
+    expect(block).toContain('<changefreq>hourly</changefreq>');
+    expect(block).toContain('<priority>0.8</priority>');
+    expect(getIndexableSeoPages().some((entry) => entry.path === '/nba-scores')).toBe(true);
+  });
+
+  it('is still a declared, lazy route', () => {
+    expect(routesSource).toContain('path: "nba-scores"');
+    expect(routesSource).toMatch(/path:\s*"nba-scores",\s*element:\s*<LazyPage>/);
+  });
+
+  it('routes the page key through AppLayout so client navigation keeps the head', () => {
+    // PATH_META maps the pathname to the seoMetaData key. If this mapping is
+    // dropped, client-side navigation resets the head to the home defaults.
+    expect(appLayoutSource).toContain("'/nba-scores': 'nbaScores'");
+  });
+
+  it('is still served from the prerendered document on Vercel', () => {
+    const rewrites = vercelConfig.rewrites as { source: string; destination: string }[];
+    expect(rewrites).toContainEqual({
+      source: '/nba-scores',
+      destination: '/nba-scores/index.html',
+    });
+  });
+});
+
+describe('/nba-scores page rendering', () => {
+  it('renders exactly one H1 with the frozen heading text', async () => {
+    fetchEspnMock.mockResolvedValue({ matches: [], leaguesServed: 0 });
+    renderNbaScores();
+
+    await waitFor(() => {
+      const headings = screen.getAllByRole('heading', { level: 1 });
+      expect(headings).toHaveLength(1);
+      expect(headings[0].textContent).toBe('NBA Scores');
+    });
+    expect(screen.getByText('Basketball coverage')).toBeTruthy();
+  });
+
+  it('keeps the basketball browser and basketball news headings', async () => {
+    fetchEspnMock.mockResolvedValue({ matches: [], leaguesServed: 0 });
+    renderNbaScores();
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: /^Basketball matches$/i }),
+    ).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 2, name: /^NBA News$/i })).toBeTruthy();
+  });
+
+  it('shows live basketball matches and never another sport’s', async () => {
+    fetchEspnMock.mockResolvedValue({
+      matches: [
+        basketball(),
+        basketball({
+          id: 9102,
+          sport: 'soccer',
+          league: 'La Liga',
+          homeTeam: 'Real Madrid',
+          awayTeam: 'Barcelona',
+        }),
+      ],
+      leaguesServed: 2,
+    });
+    renderNbaScores();
+
+    const card = await screen.findByRole('link', {
+      name: /View match centre for Sacramento Kings versus Utah Jazz/i,
+    });
+    expect(card.getAttribute('href')).toBe('/match/9101');
+    expect(screen.queryByText('Real Madrid')).toBeNull();
+  });
+
+  it('labels the seeded basketball fallback as demo data', async () => {
+    // ESPN answering empty must never present fabricated NBA scores as live.
+    fetchEspnMock.mockResolvedValue({ matches: [], leaguesServed: 0 });
+    renderNbaScores();
+
+    const card = await screen.findByRole('link', {
+      name: /View match centre for Los Angeles Lakers versus Boston Celtics/i,
+    });
+    expect(card).toBeTruthy();
+    expect(screen.getByText('Demo data — live feed unavailable')).toBeTruthy();
+  });
+});

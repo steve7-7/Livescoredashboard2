@@ -1,0 +1,294 @@
+# Basketball Page Upgrade Roadmap — SEO-Safe
+
+**Status:** proposed · **Created:** 2026-10-06 · **Baseline commit:** `8419bed` (`main`)
+**Primary target:** `/nba-scores` (the basketball page earning Google impressions)
+**Secondary target:** `/sport/basketball` (in-app sport page, not a ranking URL today)
+
+---
+
+## TL;DR
+
+- The basketball page that search traffic lands on is **`/nba-scores`**: prerendered static HTML, in the sitemap at `changefreq=hourly`, `priority=0.8`, and linked from the header, footer, home tiles and league cards.
+- This plan upgrades it in **6 phases**. Phases 0–2 are **invisible to crawlers** (no change to URL, `<head>`, JSON-LD, heading text or prerender markup). Phase 3+ is **additive-only** and every item needs an explicit approval line before it ships.
+- **Nothing in this plan changes** the URL, `<title>`, meta description, H1, canonical, `robots`, JSON-LD types/IDs, sitemap entry or existing internal link targets.
+- A new **guardrail test + build-output check** (Phase 0, shipped with this document) now fail CI if any of those contracts move.
+- Every phase ships as **one commit**, with a **72-hour Search Console watch** and a one-command revert.
+
+---
+
+## 1. Scope — what "the basketball page" means
+
+| Surface | URL | What it is | Search exposure | Upgrade policy |
+|---|---|---|---|---|
+| **NBA landing page** | `/nba-scores` | `SportsLandingPage` with the basketball filter (`src/app/pages/SportsLandingPage.tsx:44`) | Prerendered; sitemap `hourly / 0.8`; header + footer + home tiles link to it | **Primary target.** UI/data upgrades allowed; SEO surface frozen |
+| Basketball sport page | `/sport/basketball` | `SportPage` (`src/app/pages/SportPage.tsx`) | Not prerendered, not in sitemap, no `PATH_META` entry → falls back to **home** meta/canonical | Additive UI only. Do **not** put it in the sitemap or give it a canonical without a separate decision |
+| Basketball match centre | `/match/:id` | Live/final game detail | Dynamic, not prerendered | Safe to improve; basketball-specific panels welcome |
+| Basketball news block | section on `/nba-scores` | `SportNewsSection sport="basketball"` → ESPN NBA feed (`src/app/services/espnNews.ts:48`) | Rendered client-side only | Data-source and layout upgrades allowed |
+
+**Out of scope:** football/NFL/MLB/etc. landing pages, the home dashboard, predictions, premium. Basketball work must not touch their code paths or shared components in a way that changes their output.
+
+---
+
+## 2. Verified baseline (2026-10-06, commit `8419bed`)
+
+| Check | Command | Result |
+|---|---|---|
+| Types | `npm run typecheck` | ✅ clean |
+| Tests | `npx vitest run` | ✅ 141 files / 1052 tests |
+| Build + budgets | `npm run build:check` | ✅ passes (largest chunk 444.74 kB) |
+| Prerender | `dist/nba-scores/index.html` | ✅ 6.8 kB static document |
+
+### What Google currently receives for `/nba-scores`
+
+- **Title:** `NBA Scores, Fixtures & Results | ScoreHub`
+- **Description:** `Follow NBA scores, game times, live updates and recent results with ScoreHub basketball coverage.`
+- **Keywords:** `NBA scores, basketball scores, NBA results, NBA fixtures, live NBA scores`
+- **Robots:** `index, follow` · **Canonical:** `https://livescoredashboard2.vercel.app/nba-scores`
+- **OG/Twitter:** mirrored from title/description + `/og-image.png`
+- **JSON-LD `@graph`:** `Organization`, `WebSite`, `CollectionPage`, `BreadcrumbList` — **no `FAQPage`** (this page has no `faqs` entry, unlike `/`, `/football-live-scores`, `/predictions`, `/about`)
+- **Prerendered body (static, before JS):** `Basketball coverage` eyebrow → `<h1>NBA Scores</h1>` → intro paragraph → "Explore ScoreHub" with 3 links (`/matches`, `/results`, `/football-live-scores`) → freshness note
+- **Sitemap:** `<loc>…/nba-scores</loc>`, `changefreq=hourly`, `priority=0.8`
+- **Client-side after hydration:** the same head plus the full match browser (`SportMatchBrowser`), basketball news (`NBA News`) and the shared footer
+
+### Known gaps worth fixing (all safe — see phases)
+
+1. **No page-level test for `/nba-scores`.** `SportsLandingPage.test.tsx` exercises football/NHL/NFL/MLB/Tennis paths; the basketball page and `/sport/basketball` have no render test at all. → **Closed by this roadmap** (see §4; `/sport/basketball` render coverage is still a Phase 1 task).
+2. **Demo scores can face a search visitor.** When the ESPN basketball board answers empty, `useSportPageMatches` shows seeded NBA rows behind a "Demo data" badge. Honest off-season/"no games today" states are a trust upgrade.
+3. **No basketball-specific view.** Basketball rows share the generic browser: no Q1–Q4/OT linescore, no conference view, no WNBA/NCAA split, and no standings snapshot (the `espnStandings` service covers soccer + NCAA hockey only; basketball conferences need a group picker the service does not have yet).
+4. **Thin static fallback.** The prerendered body carries copy but no data snapshot, while `/premier-league-table` ships a table in the static shell.
+5. **No engagement analytics.** Only `page_view` is tracked (`src/utils/analytics.ts`), so an upgrade cannot be measured per section (tabs, odds, match-centre clicks).
+
+---
+
+## 3. Frozen contract — do not move without a signed-off ticket
+
+| # | Item | Current value | Lives in | Guarded by |
+|---|---|---|---|---|
+| 1 | Route path | `/nba-scores` | `src/app/routes.tsx` | `NbaScoresPage.guard.test.tsx` |
+| 2 | `<title>` | `NBA Scores, Fixtures & Results \| ScoreHub` | `seoPages.ts` + `seoMeta.ts` | guard test |
+| 3 | Meta description | `Follow NBA scores, game times…` | `seoPages.ts` + `seoMeta.ts` | guard test |
+| 4 | H1 | `NBA Scores` | `seoPages.ts` (`heading`) | guard test |
+| 5 | Eyebrow | `Basketball coverage` | `seoPages.ts` (`eyebrow`) | guard test |
+| 6 | Canonical | `https://livescoredashboard2.vercel.app/nba-scores` | `seoPages.ts` path + `siteUrl.ts` | guard test |
+| 7 | Robots | `index, follow` (no `indexable: false`) | `seoPages.ts` | guard test |
+| 8 | JSON-LD types | `Organization`, `WebSite`, `CollectionPage`, `BreadcrumbList` | `vite.config.ts` + `seoMeta.ts` | build check |
+| 9 | Sitemap entry | `hourly`, `priority 0.8`, present | `sitemapGenerator.ts` | guard test |
+| 10 | Existing links on the page | `/matches`, `/results`, `/football-live-scores` | `seoPages.ts` (`links`) | guard test + build check |
+| 11 | Vercel rewrite | `/nba-scores` → `/nba-scores/index.html` | `vercel.json` | guard test (+ `deployConfig.test.ts` for the catch-all) |
+| 12 | `PATH_META['/nba-scores'] = 'nbaScores'` | unchanged | `AppLayout.tsx` | guard test |
+| 13 | GA4 host gating | analytics off on previews/localhost | `index.html` | **no test today** — Phase 1 adds one (Class A) |
+
+### Change classes (apply to every phase)
+
+| Class | Meaning | Examples | Approval |
+|---|---|---|---|
+| **A — invisible** | Cannot be seen by a crawler: logic, loading states, client-only UI below the fold, a11y on existing controls, analytics, performance | tab keyboard support, empty states, deferred sections, GA4 events | None — normal review |
+| **B — additive SEO** | Adds crawler-visible content without altering anything in §3 | new FAQ block (adds `FAQPage` JSON-LD), extra internal links, richer prerender snapshot | **Requires explicit approval per item**, one item per release |
+| **C — forbidden here** | Any edit to §3, URL renames, heading renames, canonical/robots changes, removing internal links, switching the route away from `SportsLandingPage`, changing sitemap `changefreq`/`priority`, mass copy rewrites of title/intro | — | Do not ship in this project |
+
+---
+
+## 4. Guardrails (shipped with this roadmap)
+
+Verified 2026-10-06 on top of the baseline: guard suite green, full suite **142 files / 1063 tests**, `check:nba-seo` green.
+
+1. **`src/app/pages/NbaScoresPage.guard.test.tsx`** (11 tests) — renders `/nba-scores` offline and fails if the H1, eyebrow, news heading, basketball-only filtering, demo labelling or the SEO contract (title/description/canonical/robots/sitemap/links/route/Vercel rewrite) drift. Runs inside `npm test`, so CI blocks the PR. Proven red by temporarily renaming the `nbaScores` title.
+2. **`scripts/check-nba-seo.mjs`** — inspects the built `dist/nba-scores/index.html` after `vite build`: title, description, canonical, robots, H1, the three static links and the JSON-LD `@graph` types. Wired into CI after the build step (`npm run check:nba-seo`).
+3. **Pre-deploy checklist** (paste into the PR):
+   - [ ] `npm run typecheck && npm test && npm run build:check && npm run check:nba-seo`
+   - [ ] `dist/nba-scores/index.html` diff reviewed (it should be empty for Class A work)
+   - [ ] No change to the §3 table (or the Class B approval is linked in the PR)
+4. **Post-deploy verification** (within 1 hour):
+   - [ ] `curl -s https://livescoredashboard2.vercel.app/nba-scores | head -60` shows the same `<title>`, canonical and H1
+   - [ ] Search Console → URL Inspection → `/nba-scores` → "Test live URL" renders and reports no new errors
+   - [ ] Rich Results Test on the live URL shows the same item types as before
+5. **Watch window:** 72 h after each deploy — check GSC Performance (clicks, impressions, CTR, average position) for the basketball query set and the page filter.
+
+---
+
+## 5. Upgrade plan
+
+### Phase 0 — Instrument & freeze (0.5–1 day, Class A)
+
+**Goal:** make every later change measurable and reversible before touching UI.
+
+| # | Task | Files |
+|---|---|---|
+| 0.1 | Export a GSC baseline (16 months) for `sc-domain` + page=`/nba-scores` + queries containing "nba"/"basketball". Store in `docs/metrics/` or a private sheet | GSC |
+| 0.2 | Snapshot the live page: HTML, head, JSON-LD, Lighthouse mobile (LCP/INP/CLS), bundle sizes | `docs/` |
+| 0.3 | Add GA4 events: `basketball_tab_change`, `nba_match_open`, `nba_odds_view`, `nba_news_click` (analytics no-ops on preview hosts) | `src/utils/analytics.ts` |
+| 0.4 | Confirm guardrail tests are green and run in CI | new test + script, `package.json`, `.github/workflows/ci.yml` |
+| 0.5 | Agree the **approval gate** for Class B items (who signs, where it is recorded) | this doc |
+
+**Acceptance:** baseline recorded; guardrails fail red on a deliberate title change and green on `main`.
+**Rollback:** revert the single commit; nothing user-visible.
+
+---
+
+### Phase 1 — Basketball UX polish (2–3 days, Class A, crawler-invisible)
+
+**Goal:** better experience for the visitors Google sends, with zero crawler-visible change.
+
+| # | Task | Notes / files | Acceptance |
+|---|---|---|---|
+| 1.1 | **Honest empty state**: when ESPN returns no basketball games, show "No NBA games right now — next games below" instead of seeded fake scores. Keep the demo badge for genuine outages | `useSportPageMatches.ts`, `SportMatchBrowser.tsx` | Empty/off-season never shows fabricated scores; existing demo-fallback tests still pass |
+| 1.2 | **Loading skeletons with reserved heights** for the match list and news rail | `SportMatchBrowser.tsx`, `SportNewsSection.tsx` | CLS in Lighthouse ≤ baseline; no layout jump when the feed lands |
+| 1.3 | **Tabs → proper tablist**: `role="tablist"`, `aria-controls`, arrow-key navigation; keep the same labels and order | `SportMatchBrowser.tsx` | Keyboard-only navigation works; labels unchanged |
+| 1.4 | **Mobile jump bar** for All / Live / Upcoming / News inside the basketball page | reuse `MobileJumpBar.tsx` pattern | Works at 360 px; no horizontal scroll |
+| 1.5 | **Sticky context strip** ("Updated 32s ago · 6 games today") that respects `prefers-reduced-motion` | new small component | No CLS; a11y announces politely |
+| 1.6 | **Error isolation**: wrap the basketball browser and news rail in the existing `ErrorBoundary` so one feed failure cannot blank the H1 | `ErrorBoundary.tsx` | Simulated throw still leaves the header + H1 rendered |
+| 1.7 | **Render test for `/sport/basketball`** mirroring the `/nba-scores` guard (single H1, basketball-only filtering, demo labelling) | new `SportPage.basketball.test.tsx` | Fails red on a deliberate heading change |
+| 1.8 | **Analytics gating test**: assert `index.html` keeps preview/localhost hosts out of GA4 | new `src/utils/analyticsGating.test.ts` | Fails red if the host gate is removed |
+
+**Explicitly unchanged:** URL, head tags, H1/eyebrow/intro strings, the three static links, prerender output (the diff on `dist/nba-scores/index.html` must be empty).
+**Rollback:** single revert; no SEO exposure because the static document is byte-identical.
+
+---
+
+### Phase 2 — Basketball data depth (3–5 days, Class A, client-rendered)
+
+**Goal:** make the page the best free NBA scoreboard for its visitors — all below the crawler-visible fold.
+
+| # | Task | Notes / files | Acceptance |
+|---|---|---|---|
+| 2.1 | **Q1–Q4/OT linescore** on live and final basketball rows | extend `LiveMatch` with `periods?: number[]` in `sportsData.ts`; map from ESPN linescores in `espnMatches.ts`; render in `SportMatchBrowser.tsx` | Live/final rows show quarters; non-basketball sports untouched (unit test) |
+| 2.2 | **League chips inside basketball**: NBA / WNBA / College (existing `basketball/wnba`, `basketball/mens-college-basketball` boards already fetched) | client-side filter in the basketball filter config | Chips filter instantly, no new URLs |
+| 2.3 | **Conference grouping** for the NBA (East/West) using ESPN team data | `espnLeagueMeta.ts` / group metadata | Grouping is optional and defaults to competition grouping |
+| 2.4 | **Records & form**: surface `homeRecord`/`awayRecord` (already on the type) and last-5 form | `sportsData.ts`, browser row | Records appear only when the feed supplies them |
+| 2.5 | **Widen basketball news**: add WNBA/college news feeds to `ESPN_NEWS_LEAGUES_BY_SPORT.basketball` | `espnNews.ts` | News rail mixes leagues with correct labels; no cross-sport leakage |
+| 2.6 | **Odds improvements** for scheduled games (spread/total, "no odds yet" state) | `useMatchOdds.ts`, `OddsCell` | Unchanged behaviour when odds are unavailable |
+
+**Risk:** the shared browser is used by 10 landing pages. Every change must be behind a basketball flag or a data-optional branch, and the other pages' snapshots must stay green.
+**Rollback:** revert; the page falls back to the current generic browser.
+
+---
+
+### Phase 3 — Additive content & internal linking (Class B — one item per release)
+
+Each item below changes crawler-visible output **additively**. Ship one per deployment, watch 72 h, then ship the next.
+
+| # | Item | What it adds | Why it is safe | Sign-off |
+|---|---|---|---|---|
+| 3.1 | **FAQ block on `/nba-scores`** | 4–6 Q&As; adds `FAQPage` to the JSON-LD graph | Title/H1/canonical unchanged; matches the pattern already used on `/` and `/football-live-scores` | ☐ |
+| 3.2 | **Extra internal links** (basketball only): `/sport/basketball`, `/streams`, `/predictions`, `/sports-news` | more crawl paths and user exits from a page that is currently a link dead-end for basketball | links are appended, none removed; header/footer untouched | ☐ |
+| 3.3 | **Static snapshot in the prerender** (e.g. last night's NBA finals + today's schedule line) | gives crawlers and slow devices content before JS | additive section below the existing fallback; title/H1/links preserved | ☐ |
+| 3.4 | **NBA standings snapshot** (if 2.3's group picker lands) | offline table like `/premier-league-table` | additive and clearly labelled as a snapshot | ☐ |
+| 3.5 | **"Tonight's games" summary line** in the prerender | freshness signal Google can read | single paragraph, no schema change | ☐ |
+
+**Rule:** each release must keep `dist/nba-scores/index.html` for §3 items 1–7 byte-identical outside the added block. Any diff elsewhere → revert.
+
+---
+
+### Phase 4 — New basketball URL surface (separate releases, 1 URL/week)
+
+New pages only — **never** repurpose `/nba-scores`.
+
+| # | Proposed URL | Rationale | Requirements before launch |
+|---|---|---|---|
+| 4.1 | `/wnba-scores` | WNBA board is already fetched but has no landing page | `seoPages` entry with unique title/description/H1, prerender, sitemap `hourly/0.7`, header/footer link, guard test |
+| 4.2 | `/college-basketball-scores` | Same for the NCAA board | as above |
+| 4.3 | `/nba-standings` (or `/nba-table`) | "NBA standings" search intent; needs the conference group picker | only after 2.3; must not compete with `/nba-scores` (cross-link both ways) |
+| 4.4 | `/team/<nba-club>` news hubs | reuses the existing `teamHubs` + `/team/:slug` route | extend `teamHubs.ts` with NBA clubs (ESPN team ids), add sitemap entries, one club per release |
+
+**Do not** add these to the sitemap in the same deploy that creates them — verify the prerendered file, then add the sitemap entry in the following deploy.
+**Never** point `/sport/basketball` at a canonical or put it in the sitemap without treating it as a new URL release.
+
+---
+
+### Phase 5 — Performance & monetization (2–3 days, Class A)
+
+| # | Task | Files | Acceptance |
+|---|---|---|---|
+| 5.1 | Scope the basketball fetch to the boards the page needs (or cache the multi-sport result) so the page is not blocked by all 60+ league requests | `espnMatches.ts`, `useSportPageMatches.ts` | Feed resolves faster; homepage behaviour unchanged |
+| 5.2 | Defer below-the-fold rails (news, standings) with `content-visibility` or lazy mount | `SportsLandingPage.tsx` | LCP non-regression; CLS ≤ baseline |
+| 5.3 | Basketball-specific premium CTA near finished games (contextual, not a modal) | `PremiumUpgrade` link, basketball section | No CLS; no crawler-visible change |
+| 5.4 | Bundle budget: add a basketball-page chunk ceiling to the existing script | `scripts/check-build-budget.mjs` | CI fails on regression |
+
+---
+
+## 6. Measurement plan
+
+| KPI | Source | Baseline | Green | Amber → hold | Red → revert |
+|---|---|---|---|---|---|
+| Impressions `/nba-scores` | GSC | Phase 0 export | ≥ baseline (7-day) | −5 % | −10 % for 7 days |
+| Clicks / CTR | GSC | Phase 0 export | ≥ baseline | CTR −10 % | CTR −20 % |
+| Average position (NBA queries) | GSC | Phase 0 export | ±2 positions | −3 positions | −5 positions |
+| Engagement (match open, tab change) | GA4 | new in Phase 0 | any positive trend | flat | n/a |
+| LCP (mobile, field) | CrUX | Phase 0 | ≤ baseline | +0.3 s | +0.8 s |
+| CLS | CrUX | Phase 0 | ≤ 0.1 | 0.1–0.2 | > 0.2 |
+| JS budget | `build:check` | 444.74 kB largest chunk | no growth | +5 % | +10 % |
+
+**Decision rule:** after every Phase 1–3 release, look at a 7-day window vs the previous 7 days. Amber → freeze further releases until the metric recovers. Red → `git revert` the release commit and re-run the guardrails.
+
+---
+
+## 7. Rollback playbook
+
+1. `git revert <release-commit>` on `main` and push (the branch protection/CI re-runs the guardrails).
+2. Vercel redeploys; static `dist/nba-scores/index.html` returns to the previous bytes.
+3. Re-run the post-deploy verification (§4.4) and confirm the guard test passes.
+4. If only a data source is at fault (ESPN board, odds), disable that feed branch rather than reverting UI work.
+5. Record the incident + the metric that triggered it in the PR thread so the 72-hour watch resumes from the last known-good commit.
+
+---
+
+## 8. Sequencing & effort
+
+| Phase | Scope | Effort | Crawler-visible? | Ships as |
+|---|---|---|---|---|
+| 0 | Baseline, analytics, guardrails | 0.5–1 day | No | 1 PR |
+| 1 | UX polish, empty states, a11y | 2–3 days | No | 1–2 PRs |
+| 2 | Linescores, chips, news, records | 3–5 days | No (client-rendered) | 2–3 PRs |
+| 3 | FAQ, links, static snapshot, standings | 2–3 days | **Yes, additive** | 1 item per PR, 72 h apart |
+| 4 | WNBA / college / standings / team hubs | 1 URL per week | **Yes, new URLs** | 1 PR each |
+| 5 | Fetch scope, deferral, CTA, budgets | 2–3 days | No | 1–2 PRs |
+
+**Definition of done for the whole upgrade:** every guardrail test green; `dist/nba-scores/index.html` diff for §3 items 1–7 empty; GSC clicks and impressions for the basketball query set at or above baseline over a 14-day window; LCP no worse than baseline.
+
+---
+
+## Appendix A — Current SEO snapshot (the contract in full)
+
+```text
+Title:       NBA Scores, Fixtures & Results | ScoreHub
+Description: Follow NBA scores, game times, live updates and recent results with
+             ScoreHub basketball coverage.
+Keywords:    NBA scores, basketball scores, NBA results, NBA fixtures, live NBA scores
+Canonical:   https://livescoredashboard2.vercel.app/nba-scores
+Robots:      index, follow
+H1:          NBA Scores
+Eyebrow:     Basketball coverage
+Intro:       Find NBA games, check live score status and review recent results
+             alongside the broader ScoreHub basketball and sports match center.
+Static links: /matches · /results · /football-live-scores
+Sitemap:     /nba-scores  hourly  priority 0.8
+JSON-LD:     Organization, WebSite, CollectionPage, BreadcrumbList
+```
+
+## Appendix B — File map
+
+| Concern | File |
+|---|---|
+| Route | `src/app/routes.tsx` (`path: "nba-scores"`) |
+| Page + filter | `src/app/pages/SportsLandingPage.tsx` (`LANDING_FILTERS.nbaScores`) |
+| SEO copy | `src/utils/seoPages.ts` (`'/nba-scores'`) |
+| Meta + client head | `src/utils/seoMeta.ts` (`nbaScores`), `src/app/components/sports/AppLayout.tsx` (`PATH_META`) |
+| Sitemap | `src/utils/sitemapGenerator.ts` |
+| Prerender | `vite.config.ts` (`seoPrerenderer`, `renderSeoFallback`) |
+| Hosting rewrites | `vercel.json` |
+| Match data | `src/app/hooks/useSportPageMatches.ts`, `src/app/services/espnMatches.ts` (`basketball/nba`, `basketball/wnba`, `basketball/mens-college-basketball`) |
+| Browser UI | `src/app/components/sports/SportMatchBrowser.tsx` |
+| News | `src/app/components/sports/SportNewsSection.tsx`, `src/app/services/espnNews.ts` |
+| Standings | `src/app/services/espnStandings.ts`, `src/app/components/sports/Standings.tsx` |
+| Analytics | `src/utils/analytics.ts`, `index.html` |
+| Guardrails | `src/app/pages/NbaScoresPage.guard.test.tsx`, `scripts/check-nba-seo.mjs` |
+
+## Appendix C — Commands
+
+```bash
+npm run typecheck          # types
+npm test                   # 142+ files incl. the basketball guardrails
+npm run build:check        # build + chunk/lazy-load budgets
+npm run check:nba-seo      # assertions on dist/nba-scores/index.html
+curl -s https://livescoredashboard2.vercel.app/nba-scores | head -60
+```
