@@ -46,10 +46,25 @@ function live(overrides: Partial<LiveMatch> = {}): LiveMatch {
   };
 }
 
-function Probe({ sport, leagueTest }: { sport: Exclude<Sport, 'all'>; leagueTest?: LeagueTest }) {
-  const { matches, source, loading } = useSportPageMatches(sport, leagueTest);
+function Probe({
+  sport,
+  leagueTest,
+  honestEmpty,
+}: {
+  sport: Exclude<Sport, 'all'>;
+  leagueTest?: LeagueTest;
+  honestEmpty?: boolean;
+}) {
+  const { matches, source, loading, updatedAt } = useSportPageMatches(sport, leagueTest, {
+    honestEmpty,
+  });
   return (
-    <div data-testid="probe" data-source={source} data-loading={String(loading)}>
+    <div
+      data-testid="probe"
+      data-source={source}
+      data-loading={String(loading)}
+      data-updated-at={updatedAt ?? ''}
+    >
       {matches.map((m) => (
         <span key={m.id} data-testid={`match-${m.id}`}>
           {m.homeTeam} v {m.awayTeam} ({m.league}, {m.status})
@@ -298,6 +313,72 @@ describe('useSportPageMatches', () => {
     expect(probe.textContent).toContain('Kansas City Chiefs');
     expect(probe.textContent).toContain('Dallas Cowboys');
     expect(probe.textContent).not.toContain('Georgia Bulldogs');
+  });
+});
+
+describe('useSportPageMatches — honest empty boards', () => {
+  it('reports no-events when a healthy feed has nothing for the sport', async () => {
+    fetchEspnMock.mockResolvedValue({
+      matches: [live({ homeTeam: 'Manchester City', awayTeam: 'Liverpool' })],
+      leaguesServed: 1,
+    });
+    render(<Probe sport="basketball" honestEmpty />);
+
+    const probe = await screen.findByTestId('probe');
+    await waitFor(() => expect(probe.dataset.source).toBe('no-events'));
+    // Nothing is rendered from the seed: the board being empty is the answer.
+    expect(probe.textContent).toBe('');
+    expect(probe.dataset.source).not.toBe('fallback-demo');
+  });
+
+  it('leaves every other page on the labelled demo fallback', async () => {
+    fetchEspnMock.mockResolvedValue({
+      matches: [live({ homeTeam: 'Manchester City', awayTeam: 'Liverpool' })],
+      leaguesServed: 1,
+    });
+    render(<Probe sport="basketball" />);
+
+    const probe = await screen.findByTestId('probe');
+    await waitFor(() => expect(probe.dataset.source).toBe('fallback-demo'));
+    expect(probe.textContent).toContain('Los Angeles Lakers');
+  });
+
+  it('still falls back to the labelled demo list when the feed failed outright', async () => {
+    fetchEspnMock.mockRejectedValue(new Error('espn unreachable'));
+    render(<Probe sport="basketball" honestEmpty />);
+
+    const probe = await screen.findByTestId('probe');
+    await waitFor(() => expect(probe.dataset.source).toBe('fallback-demo'));
+    expect(probe.textContent).toContain('Los Angeles Lakers');
+  });
+
+  it('treats a feed that served nothing at all as an outage, not an empty board', async () => {
+    fetchEspnMock.mockResolvedValue({ matches: [], leaguesServed: 0 });
+    render(<Probe sport="basketball" honestEmpty />);
+
+    const probe = await screen.findByTestId('probe');
+    await waitFor(() => expect(probe.dataset.source).toBe('fallback-demo'));
+  });
+
+  it('keeps ESPN rows when the stream listing fails and timestamps the response', async () => {
+    fetchEspnMock.mockResolvedValue({
+      matches: [
+        live({
+          sport: 'basketball',
+          league: 'NBA',
+          homeTeam: 'Boston Celtics',
+          awayTeam: 'New York Knicks',
+        }),
+      ],
+      leaguesServed: 1,
+    });
+    fetchStreamListingMock.mockRejectedValue(new Error('listing down'));
+    render(<Probe sport="basketball" honestEmpty />);
+
+    const probe = await screen.findByTestId('probe');
+    await waitFor(() => expect(probe.dataset.source).toBe('espn-live'));
+    expect(probe.textContent).toContain('Boston Celtics v New York Knicks');
+    expect(Number(probe.dataset.updatedAt)).toBeGreaterThan(0);
   });
 });
 

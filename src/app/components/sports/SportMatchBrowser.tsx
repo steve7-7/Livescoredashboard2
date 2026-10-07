@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { CalendarClock, ChevronRight, Radio } from 'lucide-react';
+import { CalendarClock, ChevronRight, Clock, Radio, RefreshCw } from 'lucide-react';
 import type { LiveMatch, MatchStatus, Sport } from '@/app/data/sportsData';
 import { matchPath } from '@/app/data/sportsData';
 import { formatKickoffTime, formatMatchDay } from '@/app/services/matchTime';
@@ -39,6 +39,51 @@ const SPORT_LABELS: Record<Exclude<Sport, 'all'>, string> = {
   mma: 'MMA',
   motorsport: 'Formula 1',
 };
+
+/**
+ * First-load placeholder for the match list: the real rows' shape (status
+ * column, crest + team, score) painted in the list container so the page height
+ * does not jump when the feed resolves. Purely decorative — the status text
+ * above carries the accessible announcement.
+ */
+function MatchListSkeleton() {
+  return (
+    <div
+      data-testid="match-list-skeleton"
+      aria-hidden="true"
+      className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface"
+    >
+      {[0, 1, 2, 3].map((row) => (
+        <div key={row} className="flex animate-pulse items-center gap-3 px-3 py-3 sm:gap-4 sm:px-4">
+          <span className="h-3 w-14 shrink-0 rounded bg-white/10 sm:w-[72px]" />
+          <span className="flex min-w-0 flex-1 flex-col gap-2">
+            <span className="flex items-center gap-2.5">
+              <span className="h-[26px] w-[26px] shrink-0 rounded-full bg-white/10" />
+              <span className="h-3 w-2/5 rounded bg-white/10" />
+              <span className="ml-auto h-3 w-6 rounded bg-white/10" />
+            </span>
+            <span className="flex items-center gap-2.5">
+              <span className="h-[26px] w-[26px] shrink-0 rounded-full bg-white/10" />
+              <span className="h-3 w-1/3 rounded bg-white/10" />
+              <span className="ml-auto h-3 w-6 rounded bg-white/10" />
+            </span>
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** “just now” / “4 min ago” / “2 h ago” for the freshness strip. */
+export function relativeUpdated(at: number, now: number = Date.now()): string {
+  const seconds = Math.max(0, Math.round((now - at) / 1000));
+  if (seconds < 45) return 'just now';
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.round(hours / 24)}d ago`;
+}
 
 function statusLabel(status: MatchStatus): string {
   switch (status) {
@@ -398,21 +443,41 @@ export interface SportMatchBrowserProps {
   source: SportPageSource;
   /** Global search query (?q=) — narrows the browser like the dashboard. */
   searchQuery?: string;
+  /** Anchor id so a page-level jump nav can land on the match list. */
+  id?: string;
+  /** Freshness timestamp from the feed hook, shown as “Updated …”. */
+  updatedAt?: number | null;
+  /**
+   * Competition pages list a board that is simply empty honestly; this is only
+   * passed by pages whose hook was called with `honestEmpty`.
+   */
+  showEmptyNotice?: boolean;
 }
 
 /**
  * Full match browser for a single sport: status tabs (live, half-time,
  * finished, upcoming) plus a date-grouped schedule. Competitions render with
  * their country flag and crest; fixtures carry kickoff date, time and odds.
+ *
+ * The status tabs implement the ARIA tab pattern (roving tabindex, arrow/Home/
+ * End keys) and the list they control is a tabpanel, so keyboard and
+ * screen-reader users can move between lifecycle states without a pointer.
  */
 export function SportMatchBrowser({
   sport,
   matches,
   source,
   searchQuery = '',
+  id,
+  updatedAt = null,
+  showEmptyNotice = false,
 }: SportMatchBrowserProps) {
   const [tab, setTab] = useState<BrowserTab>('all');
   const { oddsByKey, bookmaker, isDemoOdds } = useMatchOdds(matches, source !== 'espn-live');
+  const uid = useId();
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const panelId = `${uid}-panel`;
+  const tabId = (key: BrowserTab) => `${uid}-tab-${key}`;
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -470,8 +535,41 @@ export function SportMatchBrowser({
     );
   }, [filtered, oddsByKey]);
 
+  // Re-render the freshness strip as time passes, so "Updated 2 min ago" cannot
+  // go stale while the 60s feed poll is between responses. Only armed when the
+  // page asks for the strip.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (updatedAt == null) return;
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, [updatedAt]);
+
+  /** Arrow/Home/End movement across the status tabs (ARIA tabs pattern). */
+  const onTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let nextIndex: number | null = null;
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % TABS.length;
+    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + TABS.length) % TABS.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = TABS.length - 1;
+    if (nextIndex === null) return;
+    event.preventDefault();
+    const nextKey = TABS[nextIndex].key;
+    setTab(nextKey);
+    tabRefs.current[nextKey]?.focus();
+  };
+
+  const freshness = updatedAt != null ? relativeUpdated(updatedAt, now) : null;
+  const isHonestEmpty = showEmptyNotice && source === 'no-events';
+  const isLoading = source === 'loading' && groups.groups.length === 0;
+
   return (
-    <section aria-label={`${SPORT_LABELS[sport]} matches`} className="space-y-6">
+    <section
+      id={id}
+      tabIndex={id ? -1 : undefined}
+      aria-label={`${SPORT_LABELS[sport]} matches`}
+      className="space-y-6"
+    >
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="section-title text-xs text-accent">Full coverage</p>
@@ -508,15 +606,48 @@ export function SportMatchBrowser({
               Demo data — live feed unavailable
             </p>
           )}
+          {source === 'no-events' && !showEmptyNotice && (
+            <p
+              role="status"
+              className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1 text-xs font-semibold text-text-secondary"
+            >
+              <RefreshCw className="h-3 w-3 shrink-0" />
+              No games listed right now
+            </p>
+          )}
+          {freshness && (
+            <p className="mt-2 flex items-center gap-1.5 text-xs text-text-tertiary">
+              <Clock className="h-3 w-3 shrink-0" />
+              <span>Updated {freshness}</span>
+              {counts.live > 0 && (
+                <span>
+                  · <span className="text-accent-success">{counts.live} live</span>
+                </span>
+              )}
+              {counts.scheduled > 0 && <span>· {counts.scheduled} upcoming</span>}
+            </p>
+          )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by match status">
-          {TABS.map((t) => (
+        <div
+          role="tablist"
+          aria-label="Filter by match status"
+          className="flex flex-wrap items-center gap-2"
+        >
+          {TABS.map((t, index) => (
             <button
               key={t.key}
+              ref={(element) => {
+                tabRefs.current[t.key] = element;
+              }}
+              id={tabId(t.key)}
               type="button"
+              role="tab"
+              aria-selected={tab === t.key}
+              aria-controls={panelId}
+              tabIndex={tab === t.key ? 0 : -1}
+              onKeyDown={(event) => onTabKeyDown(event, index)}
               onClick={() => setTab(t.key)}
-              aria-pressed={tab === t.key}
               className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all ${
                 tab === t.key
                   ? 'border-accent/30 bg-accent/20 text-accent'
@@ -529,45 +660,61 @@ export function SportMatchBrowser({
         </div>
       </div>
 
-      {source === 'loading' && groups.groups.length === 0 ? (
-        <div className="rounded-xl border border-border bg-surface px-4 py-12 text-center text-sm text-text-secondary">
-          Checking the match feed…
-        </div>
-      ) : groups.groups.length > 0 ? (
-        <div className="space-y-8">
-          {groups.kind === 'league'
-            ? groups.groups.map(([league, leagueMatches]) => (
-                <CompetitionGroup
-                  key={league}
-                  league={league}
-                  matches={leagueMatches}
-                  oddsByKey={oddsByKey}
-                  demo={source === 'fallback-demo'}
-                />
-              ))
-            : groups.groups.map(([day, dayMatches]) => (
-                <ScheduleGroup
-                  key={day}
-                  day={day}
-                  matches={dayMatches}
-                  oddsByKey={oddsByKey}
-                  demo={source === 'fallback-demo'}
-                />
-              ))}
-        </div>
-      ) : (
-        <div className="rounded-xl border border-border bg-surface px-4 py-16 text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-white/5">
-            <CalendarClock className="h-8 w-8 text-text-tertiary" />
+      <div id={panelId} role="tabpanel" aria-labelledby={tabId(tab)} className="space-y-8">
+        {isLoading ? (
+          <div className="space-y-3">
+            <p className="text-sm text-text-secondary">Checking the match feed…</p>
+            <MatchListSkeleton />
           </div>
-          <p className="font-medium text-foreground">No {activeLabel.toLowerCase()} matches</p>
-          <p className="mt-1 text-sm text-text-tertiary">
-            {searchQuery
-              ? 'Try a different search query'
-              : 'Check another tab — coverage follows the competition calendar'}
-          </p>
-        </div>
-      )}
+        ) : groups.groups.length > 0 ? (
+          <div className="space-y-8">
+            {groups.kind === 'league'
+              ? groups.groups.map(([league, leagueMatches]) => (
+                  <CompetitionGroup
+                    key={league}
+                    league={league}
+                    matches={leagueMatches}
+                    oddsByKey={oddsByKey}
+                    demo={source === 'fallback-demo'}
+                  />
+                ))
+              : groups.groups.map(([day, dayMatches]) => (
+                  <ScheduleGroup
+                    key={day}
+                    day={day}
+                    matches={dayMatches}
+                    oddsByKey={oddsByKey}
+                    demo={source === 'fallback-demo'}
+                  />
+                ))}
+          </div>
+        ) : isHonestEmpty ? (
+          <div className="rounded-xl border border-border bg-surface px-4 py-16 text-center">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-white/5">
+              <CalendarClock className="h-8 w-8 text-text-tertiary" />
+            </div>
+            <p className="font-medium text-foreground">
+              No {SPORT_LABELS[sport]} games right now
+            </p>
+            <p className="mx-auto mt-1 max-w-md text-sm text-text-tertiary">
+              The live feed has no {SPORT_LABELS[sport]} fixtures listed at the moment. The list
+              fills in as the next slate is published — nothing is guessed in the meantime.
+            </p>
+          </div>
+        ) : (
+          <div className="rounded-xl border border-border bg-surface px-4 py-16 text-center">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-white/5">
+              <CalendarClock className="h-8 w-8 text-text-tertiary" />
+            </div>
+            <p className="font-medium text-foreground">No {activeLabel.toLowerCase()} matches</p>
+            <p className="mt-1 text-sm text-text-tertiary">
+              {searchQuery
+                ? 'Try a different search query'
+                : 'Check another tab — coverage follows the competition calendar'}
+            </p>
+          </div>
+        )}
+      </div>
 
       {anyOdds && (
         <p className="text-[11px] leading-relaxed text-text-tertiary">

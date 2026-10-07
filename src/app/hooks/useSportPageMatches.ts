@@ -12,7 +12,7 @@ import { fetchStreamListingMatches, mergeStreamListingMatches } from '@/app/serv
 /** League predicate for competition-scoped pages (e.g. the NFL page). */
 export type LeagueTest = (league: string) => boolean;
 
-export type SportPageSource = 'espn-live' | 'fallback-demo' | 'loading';
+export type SportPageSource = 'espn-live' | 'fallback-demo' | 'loading' | 'no-events';
 
 /** Normalized "home|away" key for joining/deduping matches across feeds. */
 export function matchJoinKey(homeTeam: string, awayTeam: string): string {
@@ -84,6 +84,32 @@ export interface SportPageMatches {
   matches: LiveMatch[];
   source: SportPageSource;
   loading: boolean;
+  /**
+   * Epoch ms of the last feed response (success or failure); null until the
+   * first one resolves. Competition pages show it as “Updated …” so a visitor
+   * never has to guess how fresh the list is.
+   */
+  updatedAt: number | null;
+}
+
+export interface SportPageMatchesOptions {
+  /**
+   * Primary search landing surfaces (the basketball page) must not dress an
+   * empty board up as scores. With this on, a healthy feed that simply has no
+   * fixtures for the sport renders an honest “no games right now” state instead
+   * of the seeded demo slate. A feed that failed outright still falls back to
+   * the clearly labelled demo list.
+   */
+  honestEmpty?: boolean;
+}
+
+interface FeedState {
+  matches: LiveMatch[];
+  /** Boards that answered with rows — 0 means the feed gave us nothing at all. */
+  leaguesServed: number;
+  /** Set when the ESPN call itself failed (as opposed to answering empty). */
+  espnFailed: boolean;
+  updatedAt: number;
 }
 
 /**
@@ -95,32 +121,56 @@ export interface SportPageMatches {
  * show only seed matches for this sport with an explicit demo label; fixtures
  * are merged in for the schedule tabs. Seed fixtures are never mixed into a
  * live list: fabricated rows must not sit next to real scores.
+ *
+ * With `honestEmpty` (basketball landing page) a *healthy* feed that has no
+ * fixtures for the sport reports `source: 'no-events'` — an empty board is a
+ * real answer and gets an honest empty state rather than seeded scores.
  */
 export function useSportPageMatches(
   sport: Exclude<Sport, 'all'>,
   leagueTest?: LeagueTest,
+  options: SportPageMatchesOptions = {},
 ): SportPageMatches {
-  const [liveFeed, setLiveFeed] = useState<LiveMatch[] | null>(null);
+  const { honestEmpty = false } = options;
+  const [feed, setFeed] = useState<FeedState | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
+      let espn: Awaited<ReturnType<typeof fetchEspnMatches>>;
       try {
         // Wider scheduled window than the homepage board: these pages are the
         // match browser, and sparse sports (F1 race weekends, UFC cards, NHL
         // slates) must show their real next events instead of falling through
         // to demo seeds the moment nothing is live *right now*.
-        const { matches } = await fetchEspnMatches({ scheduledHorizonDays: 30 });
-        if (cancelled) return;
-        setLiveFeed(matches);
-        // Union the shared, TTL-cached stream listing — it carries the
-        // lower-division leagues ESPN's scoreboard does not. The stream
-        // *page* keeps its own endpoint; this only supplements the browser.
-        const listing = await fetchStreamListingMatches();
-        if (!cancelled) setLiveFeed(mergeStreamListingMatches(matches, listing));
+        espn = await fetchEspnMatches({ scheduledHorizonDays: 30 });
       } catch {
-        if (!cancelled) setLiveFeed([]);
+        if (!cancelled) {
+          setFeed({ matches: [], leaguesServed: 0, espnFailed: true, updatedAt: Date.now() });
+        }
+        return;
       }
+      if (cancelled) return;
+
+      // Union the shared, TTL-cached stream listing — it carries the
+      // lower-division leagues ESPN's scoreboard does not. The stream *page*
+      // keeps its own endpoint; this only supplements the browser. A listing
+      // failure must not discard ESPN's rows, so it is caught separately.
+      let matches = espn.matches;
+      try {
+        const listing = await fetchStreamListingMatches();
+        if (cancelled) return;
+        matches = mergeStreamListingMatches(espn.matches, listing);
+      } catch {
+        // Keep the ESPN rows — the listing is a supplement, not a dependency.
+      }
+      if (cancelled) return;
+      setFeed({
+        matches,
+        leaguesServed: espn.leaguesServed,
+        espnFailed: false,
+        updatedAt: Date.now(),
+      });
     };
     load();
     const timer = setInterval(load, 60_000);
@@ -136,21 +186,38 @@ export function useSportPageMatches(
 
     // Do not show fabricated matches as live while the feed is still loading.
     // The seed is only displayed after a failed/empty response, with a demo badge.
-    if (liveFeed === null) {
-      return { matches: [], source: 'loading' as SportPageSource, loading: true };
+    if (feed === null) {
+      return { matches: [], source: 'loading' as SportPageSource, loading: true, updatedAt: null };
     }
 
-    const live = liveFeed.filter(inScope);
+    const live = feed.matches.filter(inScope);
     if (live.length > 0) {
-      return { matches: live, source: 'espn-live' as SportPageSource, loading: false };
+      return {
+        matches: live,
+        source: 'espn-live' as SportPageSource,
+        loading: false,
+        updatedAt: feed.updatedAt,
+      };
     }
 
-    // The live feed has nothing for this sport: fall back to this sport's
-    // seed matches plus its seed fixtures.
+    // The feed answered, other boards carried rows, and this sport's boards are
+    // simply empty (between slates, off-season). Say so — do not seed scores.
+    if (honestEmpty && !feed.espnFailed && feed.leaguesServed > 0) {
+      return {
+        matches: [],
+        source: 'no-events' as SportPageSource,
+        loading: false,
+        updatedAt: feed.updatedAt,
+      };
+    }
+
+    // Nothing usable from the feed: fall back to this sport's seed matches plus
+    // its seed fixtures, clearly labelled as demo data.
     return {
       matches: mergeFixtures(seedLive.filter(inScope), seedUpcoming.filter(inScope)),
       source: 'fallback-demo' as SportPageSource,
       loading: false,
+      updatedAt: feed.updatedAt,
     };
-  }, [liveFeed, sport, leagueTest]);
+  }, [feed, sport, leagueTest, honestEmpty]);
 }

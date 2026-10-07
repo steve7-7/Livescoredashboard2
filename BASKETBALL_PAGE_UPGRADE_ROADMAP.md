@@ -90,23 +90,61 @@
 
 ## 4. Guardrails (shipped with this roadmap)
 
-Verified 2026-10-06 on top of the baseline: guard suite green, full suite **142 files / 1063 tests**, `check:nba-seo` green.
+First shipped 2026-10-06; extended with Phase 1. Current state: full suite **146 files / 1100 tests**, `check:nba-seo` green.
 
 1. **`src/app/pages/NbaScoresPage.guard.test.tsx`** (11 tests) — renders `/nba-scores` offline and fails if the H1, eyebrow, news heading, basketball-only filtering, demo labelling or the SEO contract (title/description/canonical/robots/sitemap/links/route/Vercel rewrite) drift. Runs inside `npm test`, so CI blocks the PR. Proven red by temporarily renaming the `nbaScores` title.
 2. **`scripts/check-nba-seo.mjs`** — inspects the built `dist/nba-scores/index.html` after `vite build`: title, description, canonical, robots, H1, the three static links and the JSON-LD `@graph` types. Wired into CI after the build step (`npm run check:nba-seo`).
-3. **Pre-deploy checklist** (paste into the PR):
+3. **Phase 1 additions** — `SportsLandingPage.isolation.test.tsx` (a crashed section cannot blank the H1 or take the other section down), `SportPage.basketball.test.tsx`, `SectionJumpBar.test.tsx`, `analyticsGating.test.ts`, plus new `SportMatchBrowser` cases (tablist keyboard, skeleton, `no-events`, freshness) and `useSportPageMatches` cases (honest empty, outage, listing failure).
+4. **Pre-deploy checklist** (paste into the PR):
    - [ ] `npm run typecheck && npm test && npm run build:check && npm run check:nba-seo`
    - [ ] `dist/nba-scores/index.html` diff reviewed (it should be empty for Class A work)
    - [ ] No change to the §3 table (or the Class B approval is linked in the PR)
-4. **Post-deploy verification** (within 1 hour):
+5. **Post-deploy verification** (within 1 hour):
    - [ ] `curl -s https://livescoredashboard2.vercel.app/nba-scores | head -60` shows the same `<title>`, canonical and H1
    - [ ] Search Console → URL Inspection → `/nba-scores` → "Test live URL" renders and reports no new errors
    - [ ] Rich Results Test on the live URL shows the same item types as before
-5. **Watch window:** 72 h after each deploy — check GSC Performance (clicks, impressions, CTR, average position) for the basketball query set and the page filter.
+6. **Watch window:** 72 h after each deploy — check GSC Performance (clicks, impressions, CTR, average position) for the basketball query set and the page filter.
 
 ---
 
 ## 5. Upgrade plan
+
+### Phase 1 — shipped (2026-10-07, Class A, crawler-invisible)
+
+Everything below is code-complete on this branch. The one thing that needs the
+owner is Phase 0.1/0.2 (GSC + Lighthouse baseline export) — the guardrails that
+make those numbers interpretable are already in place.
+
+| # | Item | Status | Notes |
+|---|---|---|---|
+| 1.1 | Honest empty state | ✅ | New `no-events` source in `useSportPageMatches` (`honestEmpty: true`): a *healthy* feed with no basketball rows renders “No Basketball games right now” instead of seeded scores. A feed that failed outright still shows the labelled demo slate — the badge copy is unchanged. Other pages are untouched (they do not pass the option, and their tests pin `fallback-demo`). |
+| 1.2 | Loading skeletons | ✅ | `MatchListSkeleton` reserves the row height inside the list container; the “Checking the match feed…” status line stays for continuity. |
+| 1.3 | Tabs → ARIA tablist | ✅ | `role="tablist"` + `role="tab"` with `aria-selected`, `aria-controls`, roving `tabindex`, Arrow/Home/End keys, and a labelled `tabpanel`. Labels and order unchanged. |
+| 1.4 | Mobile jump bar | ✅ (adapted) | A phone-only chip row (`SectionJumpBar`) above the list jumping to Matches / News / More. **Deviation:** not a fixed bottom bar — the dashboard's `MobileJumpBar` is fixed-position and would collide with `BackToTop` and the safe-area inset on the landing page; the in-page chips give the same one-tap reach without covering content. |
+| 1.5 | Feed freshness strip | ✅ (adapted) | “Updated just now · 2 live · 6 upcoming” beside the source badge, refreshed every 30s. **Deviation:** not sticky — the header is `sticky top-0 z-50`, so a page-level sticky strip would slide underneath it. |
+| 1.6 | Error isolation | ✅ (wider than planned) | Compact `ErrorBoundary` around the match browser and the news rail on **every** landing page: one failing feed can no longer blank the H1 or take the other section down. Invisible unless something throws. |
+| 1.7 | `/sport/basketball` render coverage | ✅ | New `SportPage.basketball.test.tsx`: single basketball H1, basketball-only filtering, demo labelling, unknown-sport 404. |
+| 1.8 | Analytics host-gating coverage | ✅ | New `analyticsGating.test.ts`: pins the GA id, the local/preview host gate and `send_page_event` gating in `index.html`, plus the no-op behaviour of `trackPageView`. |
+| 1.9 | Feed freshness on the news rail | ⏳ | Deferred to Phase 2 — the shared news hook serves nine sports and needs its own timestamp before the rail can show one. |
+
+**Verification (all run on this branch):**
+
+| Check | Result |
+|---|---|
+| `npm run typecheck` | ✅ clean |
+| `npm test` | ✅ 146 files / 1100 tests (pre-Phase-1: 142 / 1063) |
+| `npm run build:check` | ✅ budgets pass |
+| `npm run check:nba-seo` | ✅ contract intact |
+| `node scripts/check-bundle-budget.mjs` | ✅ 118.5 kB gzip largest chunk (limit 260 kB) |
+| `node scripts/check-design-tokens.mjs` | ✅ no brand hexes, all classes resolve |
+| **Prerender diff vs `556965c`** | ✅ **0 pages with real content changes.** All 41 HTML diffs are asset-hash filenames only (`index-*.js`, `index-*.css`). `sitemap.xml`, `robots.txt`, `ai-catalog.json`, `llms.txt`, `og-image.png` byte-identical |
+| Landing-page chunk | 7.52 kB → 9.24 kB raw (budget is per-chunk 500 kB / LiveScores 160 kB) |
+
+**Reliability fix that came with it (Class A):** a failing *stream listing* call no
+longer discards ESPN's rows — the listing is a supplement, so it is caught
+separately. (`useSportPageMatches`)
+
+---
 
 ### Phase 0 — Instrument & freeze (0.5–1 day, Class A)
 
@@ -226,7 +264,7 @@ New pages only — **never** repurpose `/nba-scores`.
 
 1. `git revert <release-commit>` on `main` and push (the branch protection/CI re-runs the guardrails).
 2. Vercel redeploys; static `dist/nba-scores/index.html` returns to the previous bytes.
-3. Re-run the post-deploy verification (§4.4) and confirm the guard test passes.
+3. Re-run the post-deploy verification (§4.5) and confirm the guard test passes.
 4. If only a data source is at fault (ESPN board, odds), disable that feed branch rather than reverting UI work.
 5. Record the incident + the metric that triggered it in the PR thread so the 72-hour watch resumes from the last known-good commit.
 
@@ -237,7 +275,7 @@ New pages only — **never** repurpose `/nba-scores`.
 | Phase | Scope | Effort | Crawler-visible? | Ships as |
 |---|---|---|---|---|
 | 0 | Baseline, analytics, guardrails | 0.5–1 day | No | 1 PR |
-| 1 | UX polish, empty states, a11y | 2–3 days | No | 1–2 PRs |
+| 1 | UX polish, empty states, a11y — **code complete**, GSC/Lighthouse baseline still to export | 2–3 days | No | same PR as the roadmap |
 | 2 | Linescores, chips, news, records | 3–5 days | No (client-rendered) | 2–3 PRs |
 | 3 | FAQ, links, static snapshot, standings | 2–3 days | **Yes, additive** | 1 item per PR, 72 h apart |
 | 4 | WNBA / college / standings / team hubs | 1 URL per week | **Yes, new URLs** | 1 PR each |

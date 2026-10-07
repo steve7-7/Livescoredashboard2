@@ -24,7 +24,7 @@
  */
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 
 import { fetchEspnMatches } from '@/app/services/espnMatches';
@@ -237,5 +237,72 @@ describe('/nba-scores page rendering', () => {
     });
     expect(card).toBeTruthy();
     expect(screen.getByText('Demo data — live feed unavailable')).toBeTruthy();
+  });
+});
+
+/**
+ * Phase 1 of BASKETBALL_PAGE_UPGRADE_ROADMAP.md: every assertion here is
+ * crawler-invisible. If one of them starts changing the prerendered document,
+ * `scripts/check-nba-seo.mjs` fails the build first.
+ */
+describe('/nba-scores Phase 1 upgrades (crawler-invisible)', () => {
+  it('lists an empty board honestly instead of seeding scores', async () => {
+    // ESPN is healthy (another sport's board carried rows) but basketball has
+    // nothing listed: that is a real answer, not an excuse for demo scores.
+    fetchEspnMock.mockResolvedValue({
+      matches: [
+        basketball({
+          id: 9300,
+          sport: 'soccer',
+          league: 'La Liga',
+          homeTeam: 'Real Madrid',
+          awayTeam: 'Barcelona',
+        }),
+      ],
+      leaguesServed: 1,
+    });
+    renderNbaScores();
+
+    expect(await screen.findByText('No Basketball games right now')).toBeTruthy();
+    expect(screen.queryByText('Demo data — live feed unavailable')).toBeNull();
+    expect(
+      screen.queryByRole('link', { name: /Los Angeles Lakers versus Boston Celtics/i }),
+    ).toBeNull();
+  });
+
+  it('shows how fresh the feed is, with the live count', async () => {
+    fetchEspnMock.mockResolvedValue({ matches: [basketball()], leaguesServed: 1 });
+    renderNbaScores();
+
+    await screen.findByRole('link', { name: /Sacramento Kings versus Utah Jazz/i });
+    expect(screen.getByText(/Updated just now/)).toBeTruthy();
+    expect(screen.getByText(/1 live/)).toBeTruthy();
+  });
+
+  it('keeps the H1 and gives the mobile jump nav real anchors', async () => {
+    fetchEspnMock.mockResolvedValue({ matches: [basketball()], leaguesServed: 1 });
+    renderNbaScores();
+
+    await screen.findByRole('link', { name: /Sacramento Kings versus Utah Jazz/i });
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('NBA Scores');
+
+    expect(screen.getByRole('navigation', { name: 'Jump to section' })).toBeTruthy();
+    // Every chip target exists and can take focus after the jump.
+    for (const id of ['landing-matches', 'landing-news', 'landing-links']) {
+      const section = document.getElementById(id);
+      expect(section, `missing jump target #${id}`).toBeTruthy();
+      expect(section!.getAttribute('tabindex')).toBe('-1');
+    }
+  });
+
+  it('moves between the status tabs with the keyboard', async () => {
+    fetchEspnMock.mockResolvedValue({ matches: [basketball()], leaguesServed: 1 });
+    renderNbaScores();
+
+    await screen.findByRole('link', { name: /Sacramento Kings versus Utah Jazz/i });
+    const all = screen.getByRole('tab', { name: /^All · / });
+    fireEvent.keyDown(all, { key: 'ArrowRight' });
+    expect(screen.getByRole('tab', { name: /^Live · / }).getAttribute('aria-selected')).toBe('true');
   });
 });

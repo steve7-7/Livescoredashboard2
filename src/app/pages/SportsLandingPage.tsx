@@ -4,6 +4,8 @@ import { ArrowRight, BarChart3, CalendarDays, ShieldCheck } from 'lucide-react';
 import { PageContainer } from '../components/ui/PageContainer';
 import SportMatchBrowser from '../components/sports/SportMatchBrowser';
 import SportNewsSection from '../components/sports/SportNewsSection';
+import SectionJumpBar, { type JumpTarget } from '../components/sports/SectionJumpBar';
+import { ErrorBoundary } from '../components/ErrorBoundary';
 import { useSportPageMatches, type LeagueTest } from '@/app/hooks/useSportPageMatches';
 import { useSportFilter } from '@/app/hooks/useSportFilter';
 import type { Sport } from '../data/sportsData';
@@ -30,6 +32,13 @@ interface LandingFilter {
   sport: Exclude<Sport, 'all'>;
   leagueTest?: LeagueTest;
   newsTitle: string;
+  /**
+   * Primary search landing surface: list an empty board honestly instead of
+   * seeding scores, show the feed freshness, and add the mobile section jump
+   * bar. Everything it turns on is crawler-invisible — the prerendered
+   * document never changes (see BASKETBALL_PAGE_UPGRADE_ROADMAP.md §3).
+   */
+  enhance?: boolean;
 }
 
 /**
@@ -41,7 +50,7 @@ interface LandingFilter {
 const LANDING_FILTERS: Record<string, LandingFilter> = {
   footballScores: { sport: 'soccer', newsTitle: 'Football News' },
   premierLeagueScores: { sport: 'soccer', leagueTest: isPremierLeague, newsTitle: 'Premier League News' },
-  nbaScores: { sport: 'basketball', newsTitle: 'NBA News' },
+  nbaScores: { sport: 'basketball', newsTitle: 'NBA News', enhance: true },
   mlbScores: { sport: 'baseball', newsTitle: 'MLB News' },
   tennisScores: { sport: 'tennis', newsTitle: 'Tennis News' },
   nhlScores: { sport: 'hockey', newsTitle: 'NHL News' },
@@ -51,8 +60,16 @@ const LANDING_FILTERS: Record<string, LandingFilter> = {
   nflScores: { sport: 'football', leagueTest: isNfl, newsTitle: 'NFL News' },
 };
 
+/** Anchor ids the mobile jump bar targets (only rendered on enhanced pages). */
+const MATCHES_SECTION_ID = 'landing-matches';
+const NEWS_SECTION_ID = 'landing-news';
+const EXPLORE_SECTION_ID = 'landing-links';
+const FAQ_SECTION_ID = 'landing-faq';
+
 function FilteredBrowser({ filter }: { filter: LandingFilter }) {
-  const { matches, source } = useSportPageMatches(filter.sport, filter.leagueTest);
+  const { matches, source, updatedAt } = useSportPageMatches(filter.sport, filter.leagueTest, {
+    honestEmpty: Boolean(filter.enhance),
+  });
   const { searchQuery } = useSportFilter();
   return (
     <SportMatchBrowser
@@ -60,8 +77,22 @@ function FilteredBrowser({ filter }: { filter: LandingFilter }) {
       matches={matches}
       source={source}
       searchQuery={searchQuery}
+      id={filter.enhance ? MATCHES_SECTION_ID : undefined}
+      updatedAt={filter.enhance ? updatedAt : undefined}
+      showEmptyNotice={Boolean(filter.enhance)}
     />
   );
+}
+
+/** Jump targets for the sections that exist on this page instance. */
+function jumpTargets(page: SeoPageDefinition): JumpTarget[] {
+  const targets: JumpTarget[] = [
+    { id: MATCHES_SECTION_ID, label: 'Matches' },
+    { id: NEWS_SECTION_ID, label: 'News' },
+  ];
+  if (page.faqs?.length) targets.push({ id: FAQ_SECTION_ID, label: 'FAQs' });
+  targets.push({ id: EXPLORE_SECTION_ID, label: 'More' });
+  return targets;
 }
 
 function DataSnapshot({ page }: { page: SeoPageDefinition }) {
@@ -115,14 +146,18 @@ function DataSnapshot({ page }: { page: SeoPageDefinition }) {
           </div>
         </section>
 
-        <FilteredBrowser
-          filter={{ sport: 'soccer', leagueTest: isPremierLeague, newsTitle: 'Premier League News' }}
-        />
-        <SportNewsSection
-          sport="soccer"
-          leagueTest={isPremierLeague}
-          title="Premier League News"
-        />
+        <ErrorBoundary compact label="soccer scores">
+          <FilteredBrowser
+            filter={{ sport: 'soccer', leagueTest: isPremierLeague, newsTitle: 'Premier League News' }}
+          />
+        </ErrorBoundary>
+        <ErrorBoundary compact label="soccer news">
+          <SportNewsSection
+            sport="soccer"
+            leagueTest={isPremierLeague}
+            title="Premier League News"
+          />
+        </ErrorBoundary>
       </div>
     );
   }
@@ -131,12 +166,22 @@ function DataSnapshot({ page }: { page: SeoPageDefinition }) {
 
   return (
     <div className="space-y-10">
-      <FilteredBrowser filter={filter} />
-      <SportNewsSection
-        sport={filter.sport}
-        leagueTest={filter.leagueTest}
-        title={filter.newsTitle}
-      />
+      {/* Jump chips are phone-only and purely additive; the enhanced (search
+          landing) pages get them so the H1 and list are not a scroll away. */}
+      {filter.enhance && <SectionJumpBar targets={jumpTargets(page)} />}
+      {/* One failing feed must never take the heading, the jump nav and the
+          rest of the page down with it — each block fails on its own. */}
+      <ErrorBoundary compact label={`${filter.sport} scores`}>
+        <FilteredBrowser filter={filter} />
+      </ErrorBoundary>
+      <ErrorBoundary compact label={`${filter.sport} news`}>
+        <SportNewsSection
+          sport={filter.sport}
+          leagueTest={filter.leagueTest}
+          title={filter.newsTitle}
+          id={filter.enhance ? NEWS_SECTION_ID : undefined}
+        />
+      </ErrorBoundary>
     </div>
   );
 }
@@ -144,7 +189,9 @@ function DataSnapshot({ page }: { page: SeoPageDefinition }) {
 export function SportsLandingPage() {
   const location = useLocation();
   const page = getSeoPageDefinition(location.pathname) || getSeoPageDefinition('/');
-
+  // Enhanced pages (the basketball landing page) get anchor ids for the mobile
+  // jump bar. Every other page keeps exactly the DOM it had.
+  const enhanced = Boolean(page && LANDING_FILTERS[page.key]?.enhance);
 
   useEffect(() => {
     if (page) setPageMeta(page.key as Parameters<typeof setPageMeta>[0]);
@@ -173,7 +220,12 @@ export function SportsLandingPage() {
 
         <DataSnapshot page={page} />
 
-        <section aria-labelledby="landing-links-heading" className="space-y-4">
+        <section
+          id={enhanced ? EXPLORE_SECTION_ID : undefined}
+          tabIndex={enhanced ? -1 : undefined}
+          aria-labelledby="landing-links-heading"
+          className="space-y-4"
+        >
           <div>
             <p className="section-title text-xs text-accent">Keep exploring</p>
             <h2 id="landing-links-heading" className="mt-1 text-2xl font-semibold text-foreground">
@@ -214,7 +266,12 @@ export function SportsLandingPage() {
         </section>
 
         {page.faqs?.length ? (
-          <section aria-labelledby="landing-faq-heading" className="space-y-4">
+          <section
+            id={enhanced ? FAQ_SECTION_ID : undefined}
+            tabIndex={enhanced ? -1 : undefined}
+            aria-labelledby="landing-faq-heading"
+            className="space-y-4"
+          >
             <h2 id="landing-faq-heading" className="text-2xl font-semibold text-foreground">
               Frequently asked questions
             </h2>

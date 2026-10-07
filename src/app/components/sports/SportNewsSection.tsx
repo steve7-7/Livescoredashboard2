@@ -85,6 +85,8 @@ export interface SportNewsSectionProps {
   leagueTest?: LeagueTest;
   /** Section heading, e.g. "NBA News". */
   title: string;
+  /** Anchor id so a page-level jump nav can land on the headlines. */
+  id?: string;
 }
 
 /**
@@ -93,14 +95,19 @@ export interface SportNewsSectionProps {
  * Live ESPN headlines replace the seeded fallback per sport; an empty section
  * renders nothing rather than an empty box.
  */
-export function SportNewsSection({ sport, leagueTest, title }: SportNewsSectionProps) {
+export function SportNewsSection({ sport, leagueTest, title, id }: SportNewsSectionProps) {
   const { articles, source, loading } = useSportNews(sport, leagueTest);
   const visible = articles.slice(0, MAX_ARTICLES);
 
   if (!loading && visible.length === 0) return null;
 
   return (
-    <section aria-label={title} className="space-y-6">
+    <section
+      id={id}
+      tabIndex={id ? -1 : undefined}
+      aria-label={title}
+      className="space-y-6"
+    >
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
           <p className="section-title text-xs text-accent">Stay updated</p>
