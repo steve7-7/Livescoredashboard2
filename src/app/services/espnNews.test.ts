@@ -115,10 +115,24 @@ describe('fetchEspnNews per-sport leagues', () => {
       undefined,
       ESPN_NEWS_LEAGUES_BY_SPORT.basketball,
     );
-    expect(calls).toHaveLength(1);
+    // Basketball polls three boards: NBA, WNBA and men's college basketball.
+    expect(calls).toHaveLength(3);
     expect(calls[0]).toContain('/basketball/nba/news');
-    expect(leaguesServed).toBe(1);
+    expect(calls).toContainEqual(expect.stringContaining('/basketball/wnba/news'));
+    expect(calls).toContainEqual(
+      expect.stringContaining('/basketball/mens-college-basketball/news'),
+    );
+    // Every stub answers, so every board counts as served.
+    expect(leaguesServed).toBe(3);
     expect(articles[0].league).toBe('NBA');
+  });
+
+  it('covers the basketball boards the match list also covers', () => {
+    expect(ESPN_NEWS_LEAGUES_BY_SPORT.basketball.map((l) => l.path)).toEqual([
+      'basketball/nba',
+      'basketball/wnba',
+      'basketball/mens-college-basketball',
+    ]);
   });
 
   it('makes no requests for an empty league set', async () => {
@@ -159,8 +173,8 @@ describe('sport groups (news-page chooser)', () => {
     // The app-sport groups reuse the per-sport section feeds, so a chip and
     // the sport's own page can never disagree about their sources.
     expect(ESPN_NEWS_SPORT_GROUPS[0].leagues).toBe(ESPN_NEWS_LEAGUES);
-    // 6 soccer + NBA + NFL + MLB + 3 hockey + 2 tennis + 2 golf + UFC + F1.
-    expect(ESPN_NEWS_ALL_FEEDS).toHaveLength(18);
+    // 6 soccer + 3 basketball + NFL + MLB + 3 hockey + 2 tennis + 2 golf + UFC + F1.
+    expect(ESPN_NEWS_ALL_FEEDS).toHaveLength(20);
     expect(ESPN_NEWS_ALL_FEEDS.every((f) => typeof f.sport === 'string')).toBe(true);
     const paths = new Set(ESPN_NEWS_ALL_FEEDS.map((f) => f.path));
     for (const p of [

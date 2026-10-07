@@ -77,9 +77,25 @@ export interface LiveMatch {
    *  an MMA bout's weight class, an F1 session's broadcast listing. */
   note?: string;
   /** Per-side records when the provider ships them — pro records on MMA
-   *  fight cards ("15-7-0"). Undefined for team sports. */
+   *  fight cards ("15-7-0"), season records on NBA rows ("35-18"). Undefined
+   *  when the feed carries none. */
   homeRecord?: string;
   awayRecord?: string;
+  /**
+   * Quarter-by-quarter scores, basketball only: `[28, 25, 22, 26]` for Q1–Q4,
+   * with extra entries for overtime. Present only while a game is in progress
+   * or finished, and only when the provider ships linescores — every other
+   * sport (and any row without them) leaves both undefined.
+   */
+  homePeriods?: number[];
+  awayPeriods?: number[];
+  /**
+   * Recent results, newest last ("WWLWW"), basketball only — the run a team
+   * carries into the fixture. Present only when the provider ships it; the
+   * row simply omits the strip otherwise.
+   */
+  homeForm?: string;
+  awayForm?: string;
 }
 
 export interface UpcomingMatch {

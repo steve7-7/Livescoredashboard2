@@ -125,7 +125,7 @@ make those numbers interpretable are already in place.
 | 1.6 | Error isolation | ✅ (wider than planned) | Compact `ErrorBoundary` around the match browser and the news rail on **every** landing page: one failing feed can no longer blank the H1 or take the other section down. Invisible unless something throws. |
 | 1.7 | `/sport/basketball` render coverage | ✅ | New `SportPage.basketball.test.tsx`: single basketball H1, basketball-only filtering, demo labelling, unknown-sport 404. |
 | 1.8 | Analytics host-gating coverage | ✅ | New `analyticsGating.test.ts`: pins the GA id, the local/preview host gate and `send_page_event` gating in `index.html`, plus the no-op behaviour of `trackPageView`. |
-| 1.9 | Feed freshness on the news rail | ⏳ | Deferred to Phase 2 — the shared news hook serves nine sports and needs its own timestamp before the rail can show one. |
+| 1.9 | Feed freshness on the news rail | ✅ (Phase 2) | Shipped with Phase 2: `useSportNews` now reports `updatedAt` (the moment the live feed last answered) and the rail prints “Updated 2 min ago” beside the source badge. Seeds are never dated — a demo list must not read as breaking news. |
 
 **Verification (all run on this branch):**
 
@@ -183,21 +183,35 @@ separately. (`useSportPageMatches`)
 
 ---
 
-### Phase 2 — Basketball data depth (3–5 days, Class A, client-rendered)
+### Phase 2 — shipped (2026-10-08, Class A, crawler-invisible)
 
 **Goal:** make the page the best free NBA scoreboard for its visitors — all below the crawler-visible fold.
 
-| # | Task | Notes / files | Acceptance |
+| # | Task | Status | Notes / files |
 |---|---|---|---|
-| 2.1 | **Q1–Q4/OT linescore** on live and final basketball rows | extend `LiveMatch` with `periods?: number[]` in `sportsData.ts`; map from ESPN linescores in `espnMatches.ts`; render in `SportMatchBrowser.tsx` | Live/final rows show quarters; non-basketball sports untouched (unit test) |
-| 2.2 | **League chips inside basketball**: NBA / WNBA / College (existing `basketball/wnba`, `basketball/mens-college-basketball` boards already fetched) | client-side filter in the basketball filter config | Chips filter instantly, no new URLs |
-| 2.3 | **Conference grouping** for the NBA (East/West) using ESPN team data | `espnLeagueMeta.ts` / group metadata | Grouping is optional and defaults to competition grouping |
-| 2.4 | **Records & form**: surface `homeRecord`/`awayRecord` (already on the type) and last-5 form | `sportsData.ts`, browser row | Records appear only when the feed supplies them |
-| 2.5 | **Widen basketball news**: add WNBA/college news feeds to `ESPN_NEWS_LEAGUES_BY_SPORT.basketball` | `espnNews.ts` | News rail mixes leagues with correct labels; no cross-sport leakage |
-| 2.6 | **Odds improvements** for scheduled games (spread/total, "no odds yet" state) | `useMatchOdds.ts`, `OddsCell` | Unchanged behaviour when odds are unavailable |
+| 2.1 | **Q1–Q4/OT linescore** on live and final basketball rows | ✅ | `LiveMatch.homePeriods`/`awayPeriods` (`sportsData.ts`) are filled from ESPN's `linescores` by `readLinescores()` in `espnMatches.ts` and rendered under both teams by `TeamsCell` (labelled `Q1`–`Q4`, then `OT`/`OT2`). The parse stops at the first missing period value — ESPN emits `null` placeholders for unplayed quarters, and shifting the later scores left would print wrong quarters. Attached only when the board is basketball, so baseball innings and hockey periods never leak in. |
+| 2.2 | **League chips inside basketball**: NBA / WNBA / College | ✅ | New `leagueChips` API on the shared browser + a chip row on `/nba-scores` (`BASKETBALL_CHIPS` in `SportsLandingPage.tsx`). Chips are generated only for competitions the feed actually carries, show per-chip counts, scope the status tabs, and add no URLs. One competition in the feed ⇒ no chip row. |
+| 2.3 | **Conference grouping** for the NBA (East/West) | ⏭️ | Not in Phase 2 scope (§8 lists linescores/chips/news/records) and optional by its own acceptance column — the board keeps competition grouping. Deferred with the Phase 4 team/standings work, which already needs ESPN team metadata. |
+| 2.4 | **Records & form**: `homeRecord`/`awayRecord` and last-5 | ✅ | Records were already on the row; the last-five run (`homeForm`/`awayForm`) now rides on basketball rows from the competitor's `form` field, rendered as accessible W/L pills (“Last five: W W L W W” for screen readers). The parse accepts only a 3–10 letter W/L run, so a malformed field renders nothing, and non-basketball boards never attach it. |
+| 2.5 | **Widen basketball news**: WNBA/college feeds | ✅ | `ESPN_NEWS_LEAGUES_BY_SPORT.basketball` now polls `basketball/nba`, `basketball/wnba` and `basketball/mens-college-basketball`; the news-page chooser chip reads “Basketball”. Because `/nba-scores` is headed “NBA News”, that rail passes `strictLeague` and keeps only NBA stories rather than mislabelling a WNBA headline under an NBA heading. |
+| 2.6 | **Odds improvements** for scheduled games (spread/total) | ✅ | `ResolvedOdds` carries the DraftKings `spread`/`total` markets through `useMatchOdds`; basketball rows render them under the price boxes (spread first, then `O/U`) and hide the draw box — an NBA game cannot end level, so a two-way price is the only honest one. No odds ⇒ the existing “Odds soon” label, unchanged. |
+
+**Deviation to note:** `OddsPanel`'s number formatters moved to `services/oddsFormat.ts` so the panel and the match rows label a spread/total identically; pure extraction, no rendering change.
 
 **Risk:** the shared browser is used by 10 landing pages. Every change must be behind a basketball flag or a data-optional branch, and the other pages' snapshots must stay green.
 **Rollback:** revert; the page falls back to the current generic browser.
+
+**Verification (all run on this branch):**
+
+| Check | Result |
+|---|---|
+| `npm run typecheck` | ✅ clean |
+| `npx vitest run` | ✅ 147 files / 1129 tests (Phase 1: 146 / 1100) |
+| `npm run build:check` | ✅ budgets pass |
+| `npm run check:nba-seo` | ✅ contract intact |
+| `node scripts/check-bundle-budget.mjs` | ✅ 118.7 kB gzip largest chunk (limit 260 kB), 498.2 kB gzip total |
+| `node scripts/check-design-tokens.mjs` | ✅ 42 tokens, all classes resolve, no brand hexes |
+| **Prerender diff vs `e4e37dc`** | ✅ **0 pages with real content changes.** 41 HTML files, identical after normalizing asset-hash filenames; `nba-scores/index.html` body byte-identical. `sitemap.xml`, `robots.txt`, `ai-catalog.json`, `llms.txt`, `og-image.png` byte-identical |
 
 ---
 
@@ -276,7 +290,7 @@ New pages only — **never** repurpose `/nba-scores`.
 |---|---|---|---|---|
 | 0 | Baseline, analytics, guardrails | 0.5–1 day | No | 1 PR |
 | 1 | UX polish, empty states, a11y — **code complete**, GSC/Lighthouse baseline still to export | 2–3 days | No | same PR as the roadmap |
-| 2 | Linescores, chips, news, records | 3–5 days | No (client-rendered) | 2–3 PRs |
+| 2 | Linescores, chips, news, records — **code complete** (2.3 conference grouping deferred to Phase 4) | 3–5 days | No (client-rendered) | 2–3 PRs |
 | 3 | FAQ, links, static snapshot, standings | 2–3 days | **Yes, additive** | 1 item per PR, 72 h apart |
 | 4 | WNBA / college / standings / team hubs | 1 URL per week | **Yes, new URLs** | 1 PR each |
 | 5 | Fetch scope, deferral, CTA, budgets | 2–3 days | No | 1–2 PRs |

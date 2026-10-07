@@ -45,7 +45,19 @@ export const ESPN_NEWS_LEAGUES: EspnNewsLeague[] = [
  */
 export const ESPN_NEWS_LEAGUES_BY_SPORT: Record<Exclude<Sport, 'all'>, EspnNewsLeague[]> = {
   soccer: ESPN_NEWS_LEAGUES,
-  basketball: [{ path: 'basketball/nba', slug: 'nba', code: 'NBA', label: 'NBA' }],
+  // Basketball coverage spans three competitions the app also lists matches
+  // for. NBA feed first (it is the busiest), then WNBA — whose season runs
+  // when the NBA is dark — and the men's college board.
+  basketball: [
+    { path: 'basketball/nba', slug: 'nba', code: 'NBA', label: 'NBA' },
+    { path: 'basketball/wnba', slug: 'wnba', code: 'WNBA', label: 'WNBA' },
+    {
+      path: 'basketball/mens-college-basketball',
+      slug: 'mens-college-basketball',
+      code: 'NCAAM',
+      label: "Men's College Basketball",
+    },
+  ],
   football: [{ path: 'football/nfl', slug: 'nfl', code: 'NFL', label: 'NFL' }],
   baseball: [{ path: 'baseball/mlb', slug: 'mlb', code: 'MLB', label: 'MLB' }],
   hockey: [
@@ -89,7 +101,7 @@ export interface EspnNewsSportGroup {
 
 export const ESPN_NEWS_SPORT_GROUPS: EspnNewsSportGroup[] = [
   { key: 'soccer', label: 'Soccer', leagues: ESPN_NEWS_LEAGUES_BY_SPORT.soccer },
-  { key: 'basketball', label: 'NBA', leagues: ESPN_NEWS_LEAGUES_BY_SPORT.basketball },
+  { key: 'basketball', label: 'Basketball', leagues: ESPN_NEWS_LEAGUES_BY_SPORT.basketball },
   { key: 'football', label: 'NFL', leagues: ESPN_NEWS_LEAGUES_BY_SPORT.football },
   { key: 'baseball', label: 'MLB', leagues: ESPN_NEWS_LEAGUES_BY_SPORT.baseball },
   { key: 'hockey', label: 'NHL', leagues: ESPN_NEWS_LEAGUES_BY_SPORT.hockey },
@@ -111,6 +123,9 @@ export const ESPN_NEWS_ALL_FEEDS: EspnNewsLeague[] = ESPN_NEWS_SPORT_GROUPS.flat
 const CATEGORY_SPORT_KEYS: Record<string, string> = {
   nfl: 'football',
   nba: 'basketball',
+  wnba: 'basketball',
+  ncaam: 'basketball',
+  'college basketball': 'basketball',
   soccer: 'soccer',
   epl: 'soccer',
   mlb: 'baseball',

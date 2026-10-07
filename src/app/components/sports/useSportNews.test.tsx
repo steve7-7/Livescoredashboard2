@@ -37,10 +37,23 @@ function article(overrides: Partial<NewsArticle> = {}): NewsArticle {
   };
 }
 
-function Probe({ sport, leagueTest }: { sport: Exclude<Sport, 'all'>; leagueTest?: LeagueTest }) {
-  const { articles, source, loading } = useSportNews(sport, leagueTest);
+function Probe({
+  sport,
+  leagueTest,
+  strictLeague,
+}: {
+  sport: Exclude<Sport, 'all'>;
+  leagueTest?: LeagueTest;
+  strictLeague?: boolean;
+}) {
+  const { articles, source, loading, updatedAt } = useSportNews(sport, leagueTest, { strictLeague });
   return (
-    <div data-testid="probe" data-source={source} data-loading={String(loading)}>
+    <div
+      data-testid="probe"
+      data-source={source}
+      data-loading={String(loading)}
+      data-updated={updatedAt == null ? 'none' : 'set'}
+    >
       {articles.map((a) => (
         <span key={a.id} data-testid={`article-${a.id}`}>
           {a.title}
@@ -141,5 +154,36 @@ describe('useSportNews', () => {
     const probe = await screen.findByTestId('probe');
     await waitFor(() => expect(probe.dataset.source).toBe('fallback-demo'));
     expect(probe.textContent).toContain('Lakers-Celtics Rivalry');
+  });
+
+  it('keeps the competition even when that leaves the section empty', async () => {
+    fetchEspnNewsMock.mockResolvedValue({
+      articles: [article({ id: 8002, title: 'La Liga story', league: 'La Liga' })],
+      leaguesServed: 1,
+    });
+    const nbaOnly: LeagueTest = (league) => /\bnba\b/i.test(league) && !/wnba/i.test(league);
+    render(<Probe sport="basketball" leagueTest={nbaOnly} strictLeague />);
+
+    // Headed "NBA News": a non-NBA story must not appear under that heading.
+    const probe = await screen.findByTestId('probe');
+    await waitFor(() => expect(probe.dataset.source).toBe('espn-live'));
+    expect(probe.textContent).toBe('');
+  });
+
+  it('dates the live list, and refuses to date the seeds', async () => {
+    fetchEspnNewsMock.mockResolvedValue({ articles: [article()], leaguesServed: 1 });
+    render(<Probe sport="basketball" />);
+
+    const probe = await screen.findByTestId('probe');
+    await waitFor(() => expect(probe.dataset.source).toBe('espn-live'));
+    expect(probe.dataset.updated).toBe('set');
+  });
+
+  it('reports no timestamp for a sport served from seeds', async () => {
+    render(<Probe sport="tennis" />);
+
+    const probe = await screen.findByTestId('probe');
+    await waitFor(() => expect(probe.dataset.source).toBe('fallback-demo'));
+    expect(probe.dataset.updated).toBe('none');
   });
 });

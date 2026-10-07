@@ -128,6 +128,140 @@ describe('espnEventToLiveMatch', () => {
     expect(toDetailMatch(match)).toMatchObject({ venue: 'Vitality Stadium', broadcast: 'Sky Sports, ESPN+' });
   });
 
+  it('maps basketball quarter linescores onto both sides', () => {
+    const event = {
+      id: '401879501',
+      date: isoFromNow(-3_600_000),
+      name: 'Boston Celtics at Sacramento Kings',
+      competitions: [
+        {
+          status: { displayClock: '3:12', period: 4, type: { state: 'in', detail: 'Q4 3:12', shortDetail: 'Q4 3:12' } },
+          competitors: [
+            { ...competitor('home', '98', 'Sacramento Kings'), linescores: [
+              { value: 24 }, { value: 30 }, { value: 22 }, { value: 22 },
+            ] },
+            { ...competitor('away', '101', 'Boston Celtics'), linescores: [
+              { value: 28 }, { value: 25 }, { value: 26 }, { value: 22 },
+            ] },
+          ],
+        },
+      ],
+    };
+
+    const m = espnEventToLiveMatch(event, NBA, 'NBA')!;
+    expect(m.homePeriods).toEqual([24, 30, 22, 22]);
+    expect(m.awayPeriods).toEqual([28, 25, 26, 22]);
+  });
+
+  it('stops the linescore at the first unplayed period instead of shifting it', () => {
+    const event = {
+      id: '401879502',
+      date: isoFromNow(-3_600_000),
+      name: 'Miami Heat at Orlando Magic',
+      competitions: [
+        {
+          status: { displayClock: '0:00', period: 3, type: { state: 'in', detail: 'End of Q3', shortDetail: 'End of Q3' } },
+          competitors: [
+            // ESPN emits entries for periods after the current one with a null
+            // value; those must not pull later scores into earlier quarters.
+            { ...competitor('home', '74', 'Orlando Magic'), linescores: [
+              { value: 22 }, { value: 26 }, { value: 26 }, { value: null },
+            ] },
+            { ...competitor('away', '79', 'Miami Heat'), linescores: [
+              { value: 25 }, { value: 28 }, { value: 26 }, { value: null },
+            ] },
+          ],
+        },
+      ],
+    };
+
+    const m = espnEventToLiveMatch(event, NBA, 'NBA')!;
+    expect(m.homePeriods).toEqual([22, 26, 26]);
+    expect(m.awayPeriods).toEqual([25, 28, 26]);
+  });
+
+  it('never attaches linescores to non-basketball rows', () => {
+    // Baseball ships an innings equivalent in the same field; the row must
+    // stay free of it so nothing else renders periods it cannot label.
+    const event = { ...liveEvent, competitions: [{ ...liveEvent.competitions[0],
+      competitors: [
+        { ...competitor('home', '3', 'Atlanta Braves'), linescores: [{ value: 1 }, { value: 2 }] },
+        { ...competitor('away', '1', 'New York Mets'), linescores: [{ value: 0 }, { value: 1 }] },
+      ],
+    }] };
+    const m = espnEventToLiveMatch(event, SOCCER)!;
+    expect(m.homePeriods).toBeUndefined();
+    expect(m.awayPeriods).toBeUndefined();
+  });
+
+  it('carries the last-five run onto basketball rows', () => {
+    const event = {
+      id: '401879601',
+      date: isoFromNow(-3_600_000),
+      name: 'New York Knicks at Boston Celtics',
+      competitions: [
+        {
+          status: {
+            displayClock: '0:00',
+            period: 4,
+            type: { state: 'post', detail: 'Final', shortDetail: 'Final' },
+          },
+          competitors: [
+            { ...competitor('home', '112', 'Boston Celtics'), form: 'WWLWW' },
+            { ...competitor('away', '104', 'New York Knicks'), form: 'lwllw' },
+          ],
+        },
+      ],
+    };
+
+    const m = espnEventToLiveMatch(event, NBA, 'NBA')!;
+    // Normalized to uppercase, newest result last.
+    expect(m.homeForm).toBe('WWLWW');
+    expect(m.awayForm).toBe('LWLLW');
+  });
+
+  it('ignores a form field that is not a W/L run, and never attaches it outside basketball', () => {
+    const odd = {
+      id: '401879602',
+      date: isoFromNow(-3_600_000),
+      name: 'Utah Jazz at Denver Nuggets',
+      competitions: [
+        {
+          status: {
+            displayClock: '0:00',
+            period: 4,
+            type: { state: 'post', detail: 'Final', shortDetail: 'Final' },
+          },
+          competitors: [
+            { ...competitor('home', '120', 'Denver Nuggets'), form: 'W' },
+            { ...competitor('away', '99', 'Utah Jazz'), form: '3-1' },
+          ],
+        },
+      ],
+    };
+    const m = espnEventToLiveMatch(odd, NBA, 'NBA')!;
+    expect(m.homeForm).toBeUndefined();
+    expect(m.awayForm).toBeUndefined();
+
+    // Soccer competitors carry "form" too — the match rows must not grow a
+    // W/L strip for them.
+    const soccerEvent = {
+      ...liveEvent,
+      competitions: [
+        {
+          ...liveEvent.competitions[0],
+          competitors: [
+            { ...competitor('home', '0', 'AFC Bournemouth'), form: 'WLDWW' },
+            { ...competitor('away', '1', 'Liverpool'), form: 'WWWWW' },
+          ],
+        },
+      ],
+    };
+    const soccer = espnEventToLiveMatch(soccerEvent, SOCCER)!;
+    expect(soccer.homeForm).toBeUndefined();
+    expect(soccer.awayForm).toBeUndefined();
+  });
+
   it('labels scheduled fixtures with the kickoff time and no minute', () => {
     const m = espnEventToLiveMatch(scheduledEvent, SOCCER);
     expect(m?.status).toBe('scheduled');

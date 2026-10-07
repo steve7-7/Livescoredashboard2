@@ -355,6 +355,33 @@ function asText(v: unknown): string {
   return typeof v === 'string' ? v : '';
 }
 
+/** ESPN mixes numeric and stringified numbers across endpoints and seasons. */
+function asNumber(v: unknown): number | undefined {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : undefined;
+  if (typeof v === 'string' && v.trim() !== '') {
+    const parsed = Number(v);
+    return Number.isFinite(parsed) ? parsed : undefined;
+  }
+  return undefined;
+}
+
+/**
+ * Period-by-period scores from a competitor's `linescores` (basketball boards
+ * send one entry per quarter, extra entries for overtime). ESPN emits entries
+ * for periods that have not been played with a missing value, so the parse
+ * stops at the first gap instead of shifting later quarters into earlier ones.
+ */
+function readLinescores(raw: Record<string, unknown>): number[] | undefined {
+  const out: number[] = [];
+  for (const entry of asArray(raw.linescores)) {
+    if (!isRecord(entry)) break;
+    const value = asNumber(entry.value);
+    if (value === undefined) break;
+    out.push(value);
+  }
+  return out.length > 0 ? out : undefined;
+}
+
 function hashId(s: string): number {
   let h = 0;
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
@@ -377,8 +404,22 @@ interface SideInfo {
   color: string;
   logo?: string;
   /** First record summary the competitor carries, e.g. an MMA fighter's
-   *  pro record "15-7-0". Undefined for team competitors. */
+   *  pro record "15-7-0" or an NBA team's "35-18". */
   record?: string;
+  /** Quarter-by-quarter scores when the board ships them (basketball). */
+  periods?: number[];
+  /** Recent results, newest last ("WWLWW"). Only some boards ship it. */
+  form?: string;
+}
+
+/**
+ * Recent-results run from the competitor's `form` field ("WWLWW"). Boards
+ * that never ship one leave it undefined; anything that is not a short run of
+ * W/L letters is ignored rather than rendered raw.
+ */
+function readForm(raw: Record<string, unknown>): string | undefined {
+  const value = asText(raw.form).toUpperCase();
+  return /^[WL]{3,10}$/.test(value) ? value : undefined;
 }
 
 function readSide(raw: Record<string, unknown>, fallbackName: string): SideInfo {
@@ -414,6 +455,8 @@ function readSide(raw: Record<string, unknown>, fallbackName: string): SideInfo 
     color: colorValue ? `#${colorValue}` : '#64748B',
     logo: team ? teamLogoOf(team) : flag || undefined,
     record: recordSummary || undefined,
+    periods: readLinescores(raw),
+    form: readForm(raw),
   };
 }
 
@@ -661,7 +704,7 @@ function buildLiveMatch(
 
   const numericId = Number(view.rowKey);
 
-  return {
+  const match: LiveMatch = {
     id: Number.isFinite(numericId) ? numericId : hashId(view.rowKey),
     sport: league.sport,
     league: leagueName || league.label,
@@ -688,6 +731,18 @@ function buildLiveMatch(
     homeRecord: home.record,
     awayRecord: away.record,
   };
+
+  // Quarter linescores are basketball-only: the same `linescores` field exists
+  // on other boards (baseball innings, hockey periods) but is not the shape
+  // those pages render, so nothing is attached for them.
+  if (league.sport === 'basketball') {
+    if (home.periods) match.homePeriods = home.periods;
+    if (away.periods) match.awayPeriods = away.periods;
+    if (home.form) match.homeForm = home.form;
+    if (away.form) match.awayForm = away.form;
+  }
+
+  return match;
 }
 
 const STATUS_RANK: Record<MatchStatus, number> = {

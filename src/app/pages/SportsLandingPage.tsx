@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
 import { ArrowRight, BarChart3, CalendarDays, ShieldCheck } from 'lucide-react';
 import { PageContainer } from '../components/ui/PageContainer';
-import SportMatchBrowser from '../components/sports/SportMatchBrowser';
+import SportMatchBrowser, { type LeagueChip } from '../components/sports/SportMatchBrowser';
 import SportNewsSection from '../components/sports/SportNewsSection';
 import SectionJumpBar, { type JumpTarget } from '../components/sports/SectionJumpBar';
 import { ErrorBoundary } from '../components/ErrorBoundary';
@@ -28,10 +28,30 @@ const isNfl: LeagueTest = (league) => {
   return label === 'nfl' || label.includes('national football league');
 };
 
+/**
+ * Basketball covers three competitions that the page lists together, so it
+ * gets chips instead of one long NBA/WNBA/college list. `\bnba\b` deliberately
+ * does not match "WNBA" (no word boundary inside a word), and the college
+ * board's label is "College Basketball".
+ */
+const isNbaOnly: LeagueTest = (league) => /\bnba\b/i.test(league) && !/wnba/i.test(league);
+const BASKETBALL_CHIPS: LeagueChip[] = [
+  { key: 'nba', label: 'NBA', test: isNbaOnly },
+  { key: 'wnba', label: 'WNBA', test: (league) => /\bwnba\b/i.test(league) },
+  { key: 'college', label: 'College', test: (league) => /college|ncaa/i.test(league) },
+];
+
 interface LandingFilter {
   sport: Exclude<Sport, 'all'>;
   leagueTest?: LeagueTest;
   newsTitle: string;
+  /**
+   * Stories must match this test even when the sport feed is thin, so the
+   * section heading can never describe another competition's news.
+   */
+  newsLeagueTest?: LeagueTest;
+  /** Competition chips inside the sport (basketball: NBA / WNBA / College). */
+  chips?: LeagueChip[];
   /**
    * Primary search landing surface: list an empty board honestly instead of
    * seeding scores, show the feed freshness, and add the mobile section jump
@@ -50,7 +70,15 @@ interface LandingFilter {
 const LANDING_FILTERS: Record<string, LandingFilter> = {
   footballScores: { sport: 'soccer', newsTitle: 'Football News' },
   premierLeagueScores: { sport: 'soccer', leagueTest: isPremierLeague, newsTitle: 'Premier League News' },
-  nbaScores: { sport: 'basketball', newsTitle: 'NBA News', enhance: true },
+  nbaScores: {
+    sport: 'basketball',
+    newsTitle: 'NBA News',
+    // The heading promises NBA news; the sport feed also carries WNBA and
+    // college stories (they have their own chips above the list).
+    newsLeagueTest: isNbaOnly,
+    chips: BASKETBALL_CHIPS,
+    enhance: true,
+  },
   mlbScores: { sport: 'baseball', newsTitle: 'MLB News' },
   tennisScores: { sport: 'tennis', newsTitle: 'Tennis News' },
   nhlScores: { sport: 'hockey', newsTitle: 'NHL News' },
@@ -80,6 +108,7 @@ function FilteredBrowser({ filter }: { filter: LandingFilter }) {
       id={filter.enhance ? MATCHES_SECTION_ID : undefined}
       updatedAt={filter.enhance ? updatedAt : undefined}
       showEmptyNotice={Boolean(filter.enhance)}
+      leagueChips={filter.chips}
     />
   );
 }
@@ -177,7 +206,8 @@ function DataSnapshot({ page }: { page: SeoPageDefinition }) {
       <ErrorBoundary compact label={`${filter.sport} news`}>
         <SportNewsSection
           sport={filter.sport}
-          leagueTest={filter.leagueTest}
+          leagueTest={filter.newsLeagueTest ?? filter.leagueTest}
+          strictLeague={Boolean(filter.newsLeagueTest)}
           title={filter.newsTitle}
           id={filter.enhance ? NEWS_SECTION_ID : undefined}
         />

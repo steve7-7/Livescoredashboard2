@@ -85,7 +85,7 @@ describe('SportsNewsPage sport chooser', () => {
     for (const [key, label] of [
       ['all', 'All sports'],
       ['soccer', 'Soccer'],
-      ['basketball', 'NBA'],
+      ['basketball', 'Basketball'],
       ['mma', 'MMA'],
       ['motorsport', 'F1'],
       ['golf', 'Golf'],
@@ -130,7 +130,7 @@ describe('SportsNewsPage sport chooser', () => {
     renderPage();
     fireEvent.click(screen.getByRole('tab', { name: 'Soccer' }));
     fireEvent.click(screen.getByRole('tab', { name: 'Champions League' }));
-    fireEvent.click(screen.getByRole('tab', { name: 'NBA' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Basketball' }));
 
     // Stale "UCL" must not empty the NBA view.
     expect(screen.getByText('Buzzer-beater lifts Lakers')).toBeTruthy();
@@ -167,7 +167,7 @@ describe('SportsNewsPage club drill-down', () => {
 
   it('hides club chips outside soccer', () => {
     renderPage();
-    fireEvent.click(screen.getByRole('tab', { name: 'NBA' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Basketball' }));
     expect(screen.queryByRole('tab', { name: 'Arsenal' })).toBeNull();
     expect(screen.queryByRole('tab', { name: 'All clubs' })).toBeNull();
   });
@@ -175,7 +175,7 @@ describe('SportsNewsPage club drill-down', () => {
   it('resets the club drill-down when switching sports', () => {
     renderPage();
     fireEvent.click(screen.getByRole('tab', { name: 'Arsenal' }));
-    fireEvent.click(screen.getByRole('tab', { name: 'NBA' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Basketball' }));
     fireEvent.click(screen.getByRole('tab', { name: 'Soccer' }));
 
     // Back on soccer with no club selected — every soccer story shows again.

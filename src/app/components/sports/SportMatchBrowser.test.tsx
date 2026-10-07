@@ -4,7 +4,8 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router';
 import type { LiveMatch } from '@/app/data/sportsData';
 import { formatKickoffTime, formatMatchDay } from '@/app/services/matchTime';
-import { SportMatchBrowser, relativeUpdated } from './SportMatchBrowser';
+import { matchJoinKey } from '@/app/hooks/useSportPageMatches';
+import { SportMatchBrowser, periodLabel, relativeUpdated, type LeagueChip } from './SportMatchBrowser';
 
 vi.mock('@/app/services/matchOdds', () => ({
   fetchOdds: vi.fn(async () => ({
@@ -15,6 +16,26 @@ vi.mock('@/app/services/matchOdds', () => ({
     error: 'mocked',
   })),
 }));
+
+/**
+ * The odds hook is mocked through an override slot so one case can hand the
+ * browser a DraftKings row with spread/total detail. Left null, the real hook
+ * runs (which is what every other case needs — demo odds included).
+ */
+const oddsOverride = vi.hoisted(() => ({ value: null as unknown }));
+
+vi.mock('@/app/hooks/useMatchOdds', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/app/hooks/useMatchOdds')>();
+  return {
+    ...actual,
+    useMatchOdds: (
+      matches: Parameters<typeof actual.useMatchOdds>[0],
+      demoMode: Parameters<typeof actual.useMatchOdds>[1],
+    ) =>
+      (oddsOverride.value as ReturnType<typeof actual.useMatchOdds> | null) ??
+      actual.useMatchOdds(matches, demoMode),
+  };
+});
 
 const kickoffAt = new Date(Date.now() + 2 * 3600 * 1000).toISOString();
 
@@ -113,7 +134,10 @@ function renderBrowser(matches: LiveMatch[] = FIXTURES, props: Record<string, un
   );
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  oddsOverride.value = null;
+});
 
 describe('SportMatchBrowser tabs', () => {
   it('counts every lifecycle state on its tabs', () => {
@@ -306,6 +330,252 @@ describe('SportMatchBrowser match rows', () => {
     expect(
       screen.queryByRole('link', { name: /View match centre for Arsenal versus Chelsea/i }),
     ).toBeNull();
+  });
+});
+
+
+/**
+ * Basketball rows: quarter linescores, competition chips and the point
+ * markets those readers use. Every case here is data-driven — a row without
+ * the fields renders exactly what it rendered before Phase 2.
+ */
+describe('SportMatchBrowser basketball depth', () => {
+  const nba = match({
+    id: 7001,
+    sport: 'basketball',
+    league: 'NBA',
+    homeTeam: 'Sacramento Kings',
+    awayTeam: 'Utah Jazz',
+    homeScore: 101,
+    awayScore: 98,
+    status: 'final',
+    time: 'FT',
+    homeRecord: '31-24',
+    awayRecord: '24-31',
+    homePeriods: [24, 30, 22, 25],
+    awayPeriods: [28, 25, 20, 25],
+  });
+  const wnba = match({
+    id: 7002,
+    sport: 'basketball',
+    league: 'WNBA',
+    homeTeam: 'Las Vegas Aces',
+    awayTeam: 'New York Liberty',
+    homeScore: 84,
+    awayScore: 79,
+    status: 'live',
+    time: 'Q4 2:10',
+    homePeriods: [20, 22, 20, 22],
+    awayPeriods: [18, 21, 19, 21],
+  });
+  const college = match({
+    id: 7003,
+    sport: 'basketball',
+    league: 'College Basketball',
+    homeTeam: 'Duke Blue Devils',
+    awayTeam: 'Kansas Jayhawks',
+    homeScore: 0,
+    awayScore: 0,
+    status: 'scheduled',
+    scheduleDate: 'Nov 12',
+  });
+  const chips: LeagueChip[] = [
+    { key: 'nba', label: 'NBA', test: (league) => /\bnba\b/i.test(league) && !/wnba/i.test(league) },
+    { key: 'wnba', label: 'WNBA', test: (league) => /\bwnba\b/i.test(league) },
+    { key: 'college', label: 'College', test: (league) => /college|ncaa/i.test(league) },
+  ];
+  const basketballSlate = [nba, wnba, college];
+
+  it('renders a quarter linescore for each side on played games', () => {
+    renderBrowser([nba], { source: 'espn-live', sport: 'basketball' });
+    const row = screen.getByRole('link', {
+      name: /View match centre for Sacramento Kings versus Utah Jazz/i,
+    });
+    // Both sides' quarters, labelled, in order.
+    expect(row.textContent).toContain('Q1 24');
+    expect(row.textContent).toContain('Q4 25');
+    expect(row.textContent).toContain('Q1 28');
+    expect(screen.getAllByText('Quarter scores:')).toHaveLength(2);
+  });
+
+  it('shows season records next to both teams', () => {
+    renderBrowser([nba], { source: 'espn-live', sport: 'basketball' });
+    const row = screen.getByRole('link', {
+      name: /View match centre for Sacramento Kings versus Utah Jazz/i,
+    });
+    expect(row.textContent).toContain('31-24');
+    expect(row.textContent).toContain('24-31');
+  });
+
+  it('shows the last-five run as an accessible W/L strip', () => {
+    const inform = match({
+      id: 7008,
+      sport: 'basketball',
+      league: 'NBA',
+      homeTeam: 'Boston Celtics',
+      awayTeam: 'New York Knicks',
+      homeScore: 0,
+      awayScore: 0,
+      status: 'scheduled',
+      scheduleDate: 'Oct 22',
+      homeRecord: '2-0',
+      awayRecord: '1-1',
+      homeForm: 'WWLWW',
+      awayForm: 'LLWLL',
+    });
+    renderBrowser([inform], { source: 'espn-live', sport: 'basketball' });
+
+    // Screen readers get the run in words; the pills are decoration.
+    expect(screen.getByText('Last five: W W L W W')).toBeDefined();
+    expect(screen.getByText('Last five: L L W L L')).toBeDefined();
+    const row = screen.getByRole('link', {
+      name: /View match centre for Boston Celtics versus New York Knicks/i,
+    });
+    expect(row.textContent).toContain('2-0');
+    expect(row.textContent).toContain('1-1');
+  });
+
+  it('omits the form strip for rows without one', () => {
+    renderBrowser([college, nba], { source: 'espn-live', sport: 'basketball' });
+    expect(screen.queryByText(/^Last five: /)).toBeNull();
+  });
+
+  it('draws no linescore for a scheduled fixture or a row without periods', () => {
+    renderBrowser([college], { source: 'espn-live', sport: 'basketball' });
+    const row = screen.getByRole('link', {
+      name: /View match centre for Duke Blue Devils versus Kansas Jayhawks/i,
+    });
+    expect(row.textContent).not.toContain('Q1');
+    expect(screen.queryByText('Quarter scores:')).toBeNull();
+  });
+
+  it('labels overtime periods beyond the fourth', () => {
+    expect([0, 1, 2, 3, 4, 5].map(periodLabel)).toEqual(['Q1', 'Q2', 'Q3', 'Q4', 'OT', 'OT2']);
+  });
+
+  it('offers a chip per competition present in the feed, with counts', () => {
+    renderBrowser(basketballSlate, { source: 'espn-live', sport: 'basketball', leagueChips: chips });
+    const group = screen.getByRole('group', { name: 'Filter by Basketball competition' });
+    expect(within(group).getByRole('button', { name: 'NBA · 1' })).toBeDefined();
+    expect(within(group).getByRole('button', { name: 'WNBA · 1' })).toBeDefined();
+    expect(within(group).getByRole('button', { name: 'College · 1' })).toBeDefined();
+    expect(within(group).getByRole('button', { name: 'All competitions · 3' })).toBeDefined();
+  });
+
+  it('narrows the list to one competition and back', () => {
+    renderBrowser(basketballSlate, { source: 'espn-live', sport: 'basketball', leagueChips: chips });
+    fireEvent.click(screen.getByRole('button', { name: 'WNBA · 1' }));
+
+    expect(screen.getByRole('link', { name: /Las Vegas Aces versus New York Liberty/i })).toBeDefined();
+    expect(screen.queryByRole('link', { name: /Sacramento Kings versus Utah Jazz/i })).toBeNull();
+    // Tab counts follow the chip scope.
+    expect(screen.getByRole('tab', { name: 'All · 1' })).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'All competitions · 3' }));
+    expect(screen.getByRole('tab', { name: 'All · 3' })).toBeDefined();
+  });
+
+  it('offers no chip for a competition the feed does not carry', () => {
+    renderBrowser([nba], { source: 'espn-live', sport: 'basketball', leagueChips: chips });
+    const group = screen.getByRole('group', { name: 'Filter by Basketball competition' });
+    // One competition present: no "All competitions" chip and no WNBA/College.
+    expect(within(group).queryByRole('button', { name: /WNBA/ })).toBeNull();
+    expect(within(group).queryByRole('button', { name: /College/ })).toBeNull();
+    expect(within(group).queryByRole('button', { name: /All competitions/ })).toBeNull();
+  });
+
+  it('hides the chip row entirely when a page passes no chips', () => {
+    renderBrowser([nba], { source: 'espn-live', sport: 'basketball' });
+    expect(screen.queryByRole('group', { name: /Filter by .* competition/ })).toBeNull();
+  });
+
+  it('never boxes a draw price on a basketball row', () => {
+    // A three-way price reaching an NBA fixture (the fuzzy odds join can do
+    // that) must not grow an "X" box: basketball games cannot end level.
+    const priced = match({
+      id: 7004,
+      sport: 'basketball',
+      league: 'NBA',
+      homeTeam: 'Boston Celtics',
+      awayTeam: 'New York Knicks',
+      status: 'scheduled',
+      scheduleDate: 'Oct 22',
+      odds: { home: '1.55', draw: '12.00', away: '2.45' },
+    });
+    renderBrowser([priced], { source: 'espn-live', sport: 'basketball' });
+
+    const row = screen.getByRole('link', {
+      name: /View match centre for Boston Celtics versus New York Knicks/i,
+    });
+    expect(row.textContent).toContain('1.55');
+    expect(row.textContent).toContain('2.45');
+    expect(row.textContent).not.toContain('12.00');
+    expect(screen.queryByText('X')).toBeNull();
+  });
+
+  it('keeps the draw box where a draw exists (soccer)', () => {
+    const priced = match({
+      id: 7007,
+      status: 'scheduled',
+      scheduleDate: 'Mar 8',
+      odds: { home: '2.10', draw: '3.40', away: '3.10' },
+    });
+    renderBrowser([priced], { source: 'espn-live' });
+    expect(screen.getByText('X')).toBeDefined();
+    expect(screen.getByText('3.40')).toBeDefined();
+  });
+
+  it('shows the spread and total on a basketball fixture when the feed carries them', () => {
+    const priced = match({
+      id: 7005,
+      sport: 'basketball',
+      league: 'NBA',
+      homeTeam: 'Boston Celtics',
+      awayTeam: 'New York Knicks',
+      status: 'scheduled',
+      scheduleDate: 'Oct 22',
+    });
+    oddsOverride.value = {
+      oddsByKey: new Map([
+        [
+          matchJoinKey(priced.homeTeam, priced.awayTeam),
+          {
+            home: '1.55',
+            away: '2.45',
+            origin: 'remote',
+            spread: { line: -6.5, homeOdds: 1.91, awayOdds: 1.91, homeAmerican: '-110', awayAmerican: '-110' },
+            total: { line: 224.5, overOdds: 1.95, underOdds: 1.87, overAmerican: '-105', underAmerican: '-115' },
+          },
+        ],
+      ]),
+      bookmaker: 'DraftKings',
+      isDemoOdds: false,
+      providers: ['draftkings'],
+    };
+
+    renderBrowser([priced], { source: 'espn-live', sport: 'basketball' });
+
+    const row = screen.getByRole('link', {
+      name: /View match centre for Boston Celtics versus New York Knicks/i,
+    });
+    expect(row.textContent).toContain('-6.5');
+    expect(row.textContent).toContain('O/U 224.5');
+    // Screen readers get the markets too, not just the arrows.
+    expect(screen.getByLabelText(/Odds: 1 1.55, 2 2.45\. spread -6.5, total 224.5/)).toBeDefined();
+  });
+
+  it('leaves the point-market line off a sport without one', () => {
+    const priced = match({
+      id: 7006,
+      status: 'scheduled',
+      scheduleDate: 'Mar 8',
+      odds: { home: '2.10', draw: '3.40', away: '3.10' },
+    });
+    renderBrowser([priced], { source: 'espn-live', sport: 'basketball' });
+    const row = screen.getByRole('link', {
+      name: /View match centre for Manchester City versus Liverpool/i,
+    });
+    expect(row.textContent).not.toContain('O/U');
   });
 });
 
