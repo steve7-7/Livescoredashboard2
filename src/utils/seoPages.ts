@@ -469,6 +469,37 @@ export const SEO_PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
         description: 'Switch to ScoreHub football coverage.',
       },
     ],
+    // Phase 3.1 (Class B, approved): the FAQ block. Every answer describes
+    // behaviour the page actually has — the status tabs, the feed freshness
+    // line, the quarter linescores and the competition chips — and never
+    // promises live data the feeds may not carry.
+    faqs: [
+      {
+        question: 'What time do NBA games start?',
+        answer:
+          'Tip-off times come from the connected basketball feed and are shown in your local time next to each fixture. Games still to be played appear under the upcoming and schedule tabs so you can plan around them.',
+      },
+      {
+        question: 'Where can I find last night’s NBA scores?',
+        answer:
+          'Completed games stay on the page under the finished tab, with the final score, the quarter-by-quarter linescore and each team’s recent form. The Results page collects completed games across every sport ScoreHub covers.',
+      },
+      {
+        question: 'How often do NBA scores update?',
+        answer:
+          'While the page is open it refreshes the basketball feed automatically, and the note beside the source label shows when the feed last updated along with how many games are live and upcoming. Availability can vary by competition and provider.',
+      },
+      {
+        question: 'Can I see quarter-by-quarter NBA scores?',
+        answer:
+          'Yes. Live and finished games show the Q1 to Q4 linescore underneath both teams, and extra periods are labelled OT when a game goes to overtime.',
+      },
+      {
+        question: 'Does ScoreHub cover the WNBA and college basketball?',
+        answer:
+          'Yes. The basketball page carries the NBA, WNBA and men’s college basketball boards together. The competition chips above the match list filter it to one of them, and season records and recent form appear whenever the feed supplies them.',
+      },
+    ],
   },
   '/nhl-scores': {
     key: 'nhlScores',

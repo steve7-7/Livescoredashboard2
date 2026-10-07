@@ -71,7 +71,7 @@
 | 5 | Eyebrow | `Basketball coverage` | `seoPages.ts` (`eyebrow`) | guard test |
 | 6 | Canonical | `https://livescoredashboard2.vercel.app/nba-scores` | `seoPages.ts` path + `siteUrl.ts` | guard test |
 | 7 | Robots | `index, follow` (no `indexable: false`) | `seoPages.ts` | guard test |
-| 8 | JSON-LD types | `Organization`, `WebSite`, `CollectionPage`, `BreadcrumbList` | `vite.config.ts` + `seoMeta.ts` | build check |
+| 8 | JSON-LD types | `Organization`, `WebSite`, `CollectionPage`, `BreadcrumbList` — **plus `FAQPage`, added by the approved 3.1 release (2026-10-08)** | `vite.config.ts` + `seoMeta.ts` | build check + `check:nba-seo` |
 | 9 | Sitemap entry | `hourly`, `priority 0.8`, present | `sitemapGenerator.ts` | guard test |
 | 10 | Existing links on the page | `/matches`, `/results`, `/football-live-scores` | `seoPages.ts` (`links`) | guard test + build check |
 | 11 | Vercel rewrite | `/nba-scores` → `/nba-scores/index.html` | `vercel.json` | guard test (+ `deployConfig.test.ts` for the catch-all) |
@@ -217,17 +217,39 @@ separately. (`useSportPageMatches`)
 
 ### Phase 3 — Additive content & internal linking (Class B — one item per release)
 
-Each item below changes crawler-visible output **additively**. Ship one per deployment, watch 72 h, then ship the next.
+Each item below changes crawler-visible output **additively**. Ship one deployment at a time, watch 72 h, then ship the next.
+
+**Release 1 — 3.1 FAQ block — shipped 2026-10-08.** Held for the 72-hour watch window; 3.2–3.5 stay unsigned until it closes.
 
 | # | Item | What it adds | Why it is safe | Sign-off |
 |---|---|---|---|---|
-| 3.1 | **FAQ block on `/nba-scores`** | 4–6 Q&As; adds `FAQPage` to the JSON-LD graph | Title/H1/canonical unchanged; matches the pattern already used on `/` and `/football-live-scores` | ☐ |
+| 3.1 | **FAQ block on `/nba-scores`** | 4–6 Q&As; adds `FAQPage` to the JSON-LD graph | Title/H1/canonical unchanged; matches the pattern already used on `/` and `/football-live-scores` | ✅ **shipped 2026-10-08** |
 | 3.2 | **Extra internal links** (basketball only): `/sport/basketball`, `/streams`, `/predictions`, `/sports-news` | more crawl paths and user exits from a page that is currently a link dead-end for basketball | links are appended, none removed; header/footer untouched | ☐ |
 | 3.3 | **Static snapshot in the prerender** (e.g. last night's NBA finals + today's schedule line) | gives crawlers and slow devices content before JS | additive section below the existing fallback; title/H1/links preserved | ☐ |
 | 3.4 | **NBA standings snapshot** (if 2.3's group picker lands) | offline table like `/premier-league-table` | additive and clearly labelled as a snapshot | ☐ |
 | 3.5 | **"Tonight's games" summary line** in the prerender | freshness signal Google can read | single paragraph, no schema change | ☐ |
 
 **Rule:** each release must keep `dist/nba-scores/index.html` for §3 items 1–7 byte-identical outside the added block. Any diff elsewhere → revert.
+
+#### 3.1 — what shipped, and the evidence
+
+| Surface | Result |
+|---|---|
+| Five Q&As (tip-off times, last night's scores, update cadence, quarter linescores, WNBA/college coverage) | Rendered twice — in the prerendered `<section aria-labelledby="seo-faq-heading">` **and** in the client-rendered `Frequently asked questions` section (same source: `seoPages.ts`). The client section is a real jump-bar target (`#landing-faq`). |
+| JSON-LD | `FAQPage` appended with `@id` `…/nba-scores#faq` and the five questions. The four pre-existing nodes (`Organization`, `WebSite`, `CollectionPage`, `BreadcrumbList`) are byte-identical in content. |
+| Guard | `scripts/check-nba-seo.mjs` now asserts the FAQ section, every question string, the `FAQPage` node/questions, and that sibling sport pages did **not** gain a `FAQPage` node. Verified to fail (8 targeted errors) with the block removed. `NbaScoresPage.guard.test.tsx` pins the five questions and the on-page section. |
+
+| Check | Result |
+|---|---|
+| `npm run typecheck` | ✅ clean |
+| `npx vitest run` | ✅ 147 files / 1134 tests (Phase 2: 147 / 1129) |
+| `npm run build:check` | ✅ budgets pass |
+| `npm run check:nba-seo` | ✅ contract intact, including the new FAQ assertions |
+| `node scripts/check-bundle-budget.mjs` | ✅ 119.2 kB gzip largest chunk (limit 260 kB), 498.7 kB total |
+| `node scripts/check-design-tokens.mjs` | ✅ 42 tokens, no brand hexes |
+| **Prerender diff vs `ff7b41a`** | ✅ **40 of 41 HTML pages normalize to identical**; `nba-scores/index.html` differs on **7 lines only** (the JSON-LD script line + the 6 added FAQ lines). `sitemap.xml`, `robots.txt`, `ai-catalog.json`, `llms.txt`, `og-image.png` byte-identical. §3 items 1–7 untouched. |
+
+**Watch window:** 72 h from deploy — GSC clicks/impressions/position for the NBA query set, plus LCP/CLS. Green → sign off 3.2; amber → hold; red → `git revert` the 3.1 commit.
 
 ---
 
@@ -291,7 +313,7 @@ New pages only — **never** repurpose `/nba-scores`.
 | 0 | Baseline, analytics, guardrails | 0.5–1 day | No | 1 PR |
 | 1 | UX polish, empty states, a11y — **code complete**, GSC/Lighthouse baseline still to export | 2–3 days | No | same PR as the roadmap |
 | 2 | Linescores, chips, news, records — **code complete** (2.3 conference grouping deferred to Phase 4) | 3–5 days | No (client-rendered) | 2–3 PRs |
-| 3 | FAQ, links, static snapshot, standings | 2–3 days | **Yes, additive** | 1 item per PR, 72 h apart |
+| 3 | FAQ, links, static snapshot, standings — **3.1 shipped 2026-10-08**, 3.2–3.5 awaiting the 72 h watch | 2–3 days | **Yes, additive** | 1 item per PR, 72 h apart |
 | 4 | WNBA / college / standings / team hubs | 1 URL per week | **Yes, new URLs** | 1 PR each |
 | 5 | Fetch scope, deferral, CTA, budgets | 2–3 days | No | 1–2 PRs |
 

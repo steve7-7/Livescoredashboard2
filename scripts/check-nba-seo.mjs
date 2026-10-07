@@ -28,7 +28,13 @@ if (!existsSync(pagePath)) {
 }
 
 const html = readFileSync(pagePath, 'utf8');
-const decode = (value) => value.replace(/&amp;/g, '&').replace(/&#039;/g, "'").replace(/&quot;/g, '"');
+const decode = (value) =>
+  value
+    .replace(/&amp;/g, '&')
+    .replace(/&#0?39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>');
 
 // ── Head ─────────────────────────────────────────────────────────────────────
 const title = html.match(/<title>([\s\S]*?)<\/title>/)?.[1];
@@ -70,13 +76,13 @@ for (const href of ['/matches', '/results', '/football-live-scores']) {
 }
 
 // ── JSON-LD graph ────────────────────────────────────────────────────────────
-const jsonLd = html.match(
+const jsonLdRaw = html.match(
   /<script id="scorehub-seo-jsonld" type="application\/ld\+json">([\s\S]*?)<\/script>/,
 )?.[1];
-check(typeof jsonLd === 'string', 'JSON-LD script #scorehub-seo-jsonld is missing');
-if (typeof jsonLd === 'string') {
+check(typeof jsonLdRaw === 'string', 'JSON-LD script #scorehub-seo-jsonld is missing');
+if (typeof jsonLdRaw === 'string') {
   try {
-    const graph = JSON.parse(jsonLd)['@graph'] ?? [];
+    const graph = JSON.parse(jsonLdRaw)['@graph'] ?? [];
     const types = graph.map((node) => node['@type']);
     for (const type of ['Organization', 'WebSite', 'CollectionPage', 'BreadcrumbList']) {
       check(types.includes(type), `JSON-LD @graph lost its ${type} node`);
@@ -89,6 +95,62 @@ if (typeof jsonLd === 'string') {
   } catch {
     failures.push('JSON-LD block is not valid JSON');
   }
+}
+
+// ── FAQ block (Phase 3.1, Class B — approved additive release) ───────────────
+// The block adds crawler-visible copy plus a FAQPage node. It must arrive as an
+// addition: the frozen items above are asserted before this point, and the FAQ
+// copy is pinned so it cannot drift silently.
+const FAQ_QUESTIONS = [
+  'What time do NBA games start?',
+  'Where can I find last night’s NBA scores?',
+  'How often do NBA scores update?',
+  'Can I see quarter-by-quarter NBA scores?',
+  'Does ScoreHub cover the WNBA and college basketball?',
+];
+
+check(
+  html.includes('aria-labelledby="seo-faq-heading"'),
+  'prerendered FAQ section (aria-labelledby="seo-faq-heading") is missing',
+);
+const decodedHtml = decode(html);
+for (const question of FAQ_QUESTIONS) {
+  check(decodedHtml.includes(question), `prerendered FAQ question is missing: ${question}`);
+}
+check(
+  !decodedHtml.includes('<details></details>'),
+  'prerendered FAQ block rendered without answers',
+);
+
+if (typeof jsonLdRaw === 'string') {
+  try {
+    const graph = JSON.parse(jsonLdRaw)['@graph'] ?? [];
+    const faqNode = graph.find((node) => node['@type'] === 'FAQPage');
+    check(Boolean(faqNode), 'JSON-LD @graph lost its FAQPage node (Phase 3.1)');
+    check(
+      faqNode?.['@id'] === `${canonical}#faq`,
+      `JSON-LD FAQPage @id must be ${canonical}#faq — got ${JSON.stringify(faqNode?.['@id'])}`,
+    );
+    const questions = (faqNode?.mainEntity ?? []).map((entry) => entry?.name);
+    check(
+      JSON.stringify(questions) === JSON.stringify(FAQ_QUESTIONS),
+      `JSON-LD FAQPage questions changed: ${JSON.stringify(questions)}`,
+    );
+  } catch {
+    failures.push('JSON-LD block is not valid JSON');
+  }
+}
+
+// The Phase 3.1 addition is scoped to THIS page only: a FAQ block appearing on
+// a sibling sport page would be an unapproved Class B change on that URL.
+for (const sibling of ['nhl-scores', 'mlb-scores', 'nfl-scores', 'tennis-scores']) {
+  const siblingPath = resolve(root, sibling, 'index.html');
+  if (!existsSync(siblingPath)) continue;
+  const siblingHtml = readFileSync(siblingPath, 'utf8');
+  check(
+    !siblingHtml.includes('"@type":"FAQPage"'),
+    `${sibling} gained a FAQPage node — the Phase 3.1 FAQ block is scoped to /nba-scores`,
+  );
 }
 
 // ── Sitemap entry ────────────────────────────────────────────────────────────

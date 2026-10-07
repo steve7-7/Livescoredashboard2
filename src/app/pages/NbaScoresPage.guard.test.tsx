@@ -181,6 +181,79 @@ describe('/nba-scores SEO contract (frozen)', () => {
   });
 });
 
+describe('/nba-scores Phase 3 additions (crawler-visible, approved)', () => {
+  const page = SEO_PAGE_DEFINITIONS['/nba-scores'];
+
+  it('carries the approved FAQ block, and nothing that would change the frozen head', () => {
+    // Class B: additive only. The FAQ copy is part of what Google now reads,
+    // so it is pinned here like the title and headings.
+    const faqs = page.faqs ?? [];
+    expect(faqs.length).toBeGreaterThanOrEqual(4);
+    expect(faqs.length).toBeLessThanOrEqual(6);
+    for (const faq of faqs) {
+      expect(faq.question.length).toBeGreaterThan(10);
+      expect(faq.answer.length).toBeGreaterThan(40);
+    }
+    expect(faqs.map((faq) => faq.question)).toEqual([
+      'What time do NBA games start?',
+      'Where can I find last night’s NBA scores?',
+      'How often do NBA scores update?',
+      'Can I see quarter-by-quarter NBA scores?',
+      'Does ScoreHub cover the WNBA and college basketball?',
+    ]);
+    // The frozen values next door must be untouched by the addition.
+    expect(page.title).toBe('NBA Scores, Fixtures & Results | ScoreHub');
+    expect(page.heading).toBe('NBA Scores');
+    expect(page.path).toBe('/nba-scores');
+    expect(page.links.map((link) => link.href)).toEqual([
+      '/matches',
+      '/results',
+      '/football-live-scores',
+    ]);
+  });
+
+  it('renders the FAQ block on the page with a jump-bar target', async () => {
+    fetchEspnMock.mockResolvedValue({ matches: [basketball()], leaguesServed: 1 });
+    renderNbaScores();
+
+    await screen.findByRole('link', { name: /Sacramento Kings versus Utah Jazz/i });
+    const heading = screen.getByRole('heading', {
+      level: 2,
+      name: 'Frequently asked questions',
+    });
+    expect(heading).toBeTruthy();
+    expect(screen.getByText('Can I see quarter-by-quarter NBA scores?')).toBeTruthy();
+
+    // The section is a real jump target on the enhanced page.
+    const section = document.getElementById('landing-faq');
+    expect(section).toBeTruthy();
+    expect(section!.getAttribute('tabindex')).toBe('-1');
+    expect(
+      screen.getByRole('navigation', { name: 'Jump to section' }).textContent,
+    ).toContain('FAQs');
+  });
+
+  it('adds FAQPage to the client-side JSON-LD graph without touching the other nodes', async () => {
+    fetchEspnMock.mockResolvedValue({ matches: [], leaguesServed: 0 });
+    renderNbaScores();
+    await waitFor(() => expect(document.getElementById('scorehub-seo-jsonld')).toBeTruthy());
+
+    const script = document.getElementById('scorehub-seo-jsonld')!;
+    const graph = JSON.parse(script.textContent!)['@graph'] as Array<Record<string, unknown>>;
+    const types = graph.map((node) => node['@type']);
+    for (const type of ['Organization', 'WebSite', 'CollectionPage', 'BreadcrumbList']) {
+      expect(types).toContain(type);
+    }
+    const faqNode = graph.find((node) => node['@type'] === 'FAQPage');
+    expect(faqNode, 'FAQPage node missing from the JSON-LD graph').toBeTruthy();
+    expect(faqNode!['@id']).toBe(`${SITE_URL}/nba-scores#faq`);
+    const questions = (faqNode!.mainEntity as Array<Record<string, unknown>>).map(
+      (entry) => entry.name,
+    );
+    expect(questions).toEqual((page.faqs ?? []).map((faq) => faq.question));
+  });
+});
+
 describe('/nba-scores page rendering', () => {
   it('renders exactly one H1 with the frozen heading text', async () => {
     fetchEspnMock.mockResolvedValue({ matches: [], leaguesServed: 0 });
