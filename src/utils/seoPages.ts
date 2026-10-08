@@ -616,6 +616,44 @@ export const SEO_PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
     ],
     indexable: false,
   },
+  // Phase 4.2 (Class B, approved): men's college basketball landing page. It
+  // ships noindex and out of the sitemap for this release; the next deploy
+  // flips `indexable` (the sitemap follows it).
+  '/college-basketball-scores': {
+    key: 'collegeBasketballScores',
+    path: '/college-basketball-scores',
+    title: 'College Basketball Scores, Fixtures & Results | ScoreHub',
+    description:
+      'Follow men’s college basketball scores, tip-off times, live updates and recent results with ScoreHub basketball coverage.',
+    heading: 'College Basketball Scores',
+    eyebrow: 'Basketball coverage',
+    intro:
+      'Find NCAA men’s college basketball games, check live score status and review recent results alongside the NBA, WNBA and wider ScoreHub basketball coverage.',
+    keywords: 'college basketball scores, NCAA basketball scores, March Madness scores, college basketball results, college basketball games',
+    links: [
+      {
+        href: '/nba-scores',
+        label: 'NBA scores',
+        description: 'Follow NBA games, tip-off times and recent results.',
+      },
+      {
+        href: '/wnba-scores',
+        label: 'WNBA scores',
+        description: 'Follow WNBA games, times and recent results.',
+      },
+      {
+        href: '/sport/basketball',
+        label: 'Basketball hub',
+        description: 'Browse ScoreHub basketball coverage and match entry points.',
+      },
+      {
+        href: '/results',
+        label: 'Recent results',
+        description: 'Review completed scores across every sport ScoreHub covers.',
+      },
+    ],
+    indexable: false,
+  },
   '/mlb-scores': {
     key: 'mlbScores',
     path: '/mlb-scores',

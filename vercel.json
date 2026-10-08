@@ -50,6 +50,10 @@
       "destination": "/wnba-scores/index.html"
     },
     {
+      "source": "/college-basketball-scores",
+      "destination": "/college-basketball-scores/index.html"
+    },
+    {
       "source": "/nhl-scores",
       "destination": "/nhl-scores/index.html"
     },

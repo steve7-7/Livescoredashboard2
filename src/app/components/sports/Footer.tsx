@@ -86,6 +86,7 @@ const Footer: React.FC = () => {
     NFL: '/nfl-scores',
     NBA: '/nba-scores',
     WNBA: '/wnba-scores',
+    'College Basketball': '/college-basketball-scores',
     'Premier League': '/premier-league-live-scores',
     MLB: '/mlb-scores',
     'La Liga': '/football-live-scores',

@@ -185,6 +185,7 @@ export const router = createBrowserRouter([
       { path: "premier-league-table", element: <LazyPage><SportsLandingPage /></LazyPage> },
       { path: "nba-scores", element: <LazyPage><SportsLandingPage /></LazyPage> },
       { path: "wnba-scores", element: <LazyPage><SportsLandingPage /></LazyPage> },
+      { path: "college-basketball-scores", element: <LazyPage><SportsLandingPage /></LazyPage> },
       { path: "mlb-scores", element: <LazyPage><SportsLandingPage /></LazyPage> },
       { path: "tennis-scores", element: <LazyPage><SportsLandingPage /></LazyPage> },
   { path: "golf-scores", element: <LazyPage><SportsLandingPage /></LazyPage> },

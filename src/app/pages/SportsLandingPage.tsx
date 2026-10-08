@@ -36,6 +36,7 @@ const isNfl: LeagueTest = (league) => {
  */
 const isNbaOnly: LeagueTest = (league) => /\bnba\b/i.test(league) && !/wnba/i.test(league);
 const isWnba: LeagueTest = (league) => /\bwnba\b/i.test(league);
+const isCollegeBasketball: LeagueTest = (league) => /college|ncaa/i.test(league);
 const BASKETBALL_CHIPS: LeagueChip[] = [
   { key: 'nba', label: 'NBA', test: isNbaOnly },
   { key: 'wnba', label: 'WNBA', test: (league) => /\bwnba\b/i.test(league) },
@@ -85,6 +86,13 @@ const LANDING_FILTERS: Record<string, LandingFilter> = {
     leagueTest: isWnba,
     newsTitle: 'WNBA News',
     newsLeagueTest: isWnba,
+    enhance: true,
+  },
+  collegeBasketballScores: {
+    sport: 'basketball',
+    leagueTest: isCollegeBasketball,
+    newsTitle: 'College Basketball News',
+    newsLeagueTest: isCollegeBasketball,
     enhance: true,
   },
   mlbScores: { sport: 'baseball', newsTitle: 'MLB News' },
