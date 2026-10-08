@@ -46,6 +46,10 @@
       "destination": "/nba-scores/index.html"
     },
     {
+      "source": "/wnba-scores",
+      "destination": "/wnba-scores/index.html"
+    },
+    {
       "source": "/nhl-scores",
       "destination": "/nhl-scores/index.html"
     },

@@ -85,6 +85,7 @@ const Footer: React.FC = () => {
   const leagueRoutes: Record<string, string> = {
     NFL: '/nfl-scores',
     NBA: '/nba-scores',
+    WNBA: '/wnba-scores',
     'Premier League': '/premier-league-live-scores',
     MLB: '/mlb-scores',
     'La Liga': '/football-live-scores',

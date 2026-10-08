@@ -17,6 +17,7 @@ const PRIORITY: Record<string, { changefreq: SitemapEntry['changefreq']; priorit
   '/football-live-scores': { changefreq: 'hourly', priority: 0.9 },
   '/premier-league-live-scores': { changefreq: 'hourly', priority: 0.8 },
   '/nba-scores': { changefreq: 'hourly', priority: 0.8 },
+  '/wnba-scores': { changefreq: 'hourly', priority: 0.7 },
   '/mlb-scores': { changefreq: 'hourly', priority: 0.7 },
   '/nfl-scores': { changefreq: 'hourly', priority: 0.8 },
   '/nhl-scores': { changefreq: 'hourly', priority: 0.7 },

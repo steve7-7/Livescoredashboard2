@@ -583,6 +583,39 @@ export const SEO_PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
       },
     ],
   },
+  // Phase 4.1 (Class B, approved): WNBA landing page. It ships noindex and out
+  // of the sitemap for this release, so the prerendered file can be checked
+  // first. The next deploy flips `indexable` (and the sitemap follows it).
+  '/wnba-scores': {
+    key: 'wnbaScores',
+    path: '/wnba-scores',
+    title: 'WNBA Scores, Fixtures & Results | ScoreHub',
+    description:
+      'Follow WNBA scores, game times, live updates and recent results with ScoreHub basketball coverage.',
+    heading: 'WNBA Scores',
+    eyebrow: 'Basketball coverage',
+    intro:
+      'Find WNBA games, check live score status and review recent results alongside the NBA and wider ScoreHub basketball coverage.',
+    keywords: 'WNBA scores, WNBA results, WNBA fixtures, live WNBA scores, WNBA games',
+    links: [
+      {
+        href: '/nba-scores',
+        label: 'NBA scores',
+        description: 'Follow NBA games, tip-off times and recent results.',
+      },
+      {
+        href: '/sport/basketball',
+        label: 'Basketball hub',
+        description: 'Browse ScoreHub basketball coverage and match entry points.',
+      },
+      {
+        href: '/results',
+        label: 'Recent results',
+        description: 'Review completed scores across every sport ScoreHub covers.',
+      },
+    ],
+    indexable: false,
+  },
   '/mlb-scores': {
     key: 'mlbScores',
     path: '/mlb-scores',

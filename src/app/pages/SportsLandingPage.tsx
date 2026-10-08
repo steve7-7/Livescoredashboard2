@@ -35,6 +35,7 @@ const isNfl: LeagueTest = (league) => {
  * board's label is "College Basketball".
  */
 const isNbaOnly: LeagueTest = (league) => /\bnba\b/i.test(league) && !/wnba/i.test(league);
+const isWnba: LeagueTest = (league) => /\bwnba\b/i.test(league);
 const BASKETBALL_CHIPS: LeagueChip[] = [
   { key: 'nba', label: 'NBA', test: isNbaOnly },
   { key: 'wnba', label: 'WNBA', test: (league) => /\bwnba\b/i.test(league) },
@@ -77,6 +78,13 @@ const LANDING_FILTERS: Record<string, LandingFilter> = {
     // college stories (they have their own chips above the list).
     newsLeagueTest: isNbaOnly,
     chips: BASKETBALL_CHIPS,
+    enhance: true,
+  },
+  wnbaScores: {
+    sport: 'basketball',
+    leagueTest: isWnba,
+    newsTitle: 'WNBA News',
+    newsLeagueTest: isWnba,
     enhance: true,
   },
   mlbScores: { sport: 'baseball', newsTitle: 'MLB News' },

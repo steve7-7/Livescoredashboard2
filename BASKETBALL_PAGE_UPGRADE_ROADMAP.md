@@ -298,10 +298,26 @@ New pages only — **never** repurpose `/nba-scores`.
 
 | # | Proposed URL | Rationale | Requirements before launch |
 |---|---|---|---|
-| 4.1 | `/wnba-scores` | WNBA board is already fetched but has no landing page | `seoPages` entry with unique title/description/H1, prerender, sitemap `hourly/0.7`, header/footer link, guard test |
+| 4.1 | `/wnba-scores` | WNBA board is already fetched but has no landing page | `seoPages` entry with unique title/description/H1, prerender, sitemap `hourly/0.7`, header/footer link, guard test — ✅ **shipped in the launch deploy as `noindex` + out of the sitemap; indexing and sitemap follow in the next deploy** (see evidence below). Header link not added — footer only. |
 | 4.2 | `/college-basketball-scores` | Same for the NCAA board | as above |
 | 4.3 | `/nba-standings` (or `/nba-table`) | "NBA standings" search intent; needs the conference group picker | only after 2.3; must not compete with `/nba-scores` (cross-link both ways) |
 | 4.4 | `/team/<nba-club>` news hubs | reuses the existing `teamHubs` + `/team/:slug` route | extend `teamHubs.ts` with NBA clubs (ESPN team ids), add sitemap entries, one club per release |
+
+#### 4.1 — what shipped, and the evidence
+
+`/wnba-scores` is a new landing page on the same lazy landing route as the other sport pages. It shows WNBA matches only (the board and news are filtered to WNBA) and the same honest empty state as `/nba-scores`. Copy is distinct from NBA: title "WNBA Scores, Fixtures & Results | ScoreHub", H1 "WNBA Scores", and its own intro and keywords. It links to `/nba-scores`, `/sport/basketball` and `/results`.
+
+**Launch deploy state:** `indexable: false`, so the prerendered page carries `noindex, nofollow` and is left out of the sitemap. This is the roadmap's verify-then-sitemap step. The `/wnba-scores` sitemap priority (`hourly/0.7`) is already declared, so the next deploy only needs `indexable` set to `true`. The guard test pins `indexable: false` and will fail when the flip happens. That failure is the reminder to update the test in the same change.
+
+| Check | Result |
+|---|---|
+| Build vs `4b1bb80` | ✅ **42 pages: `wnba-scores/index.html` added, 0 of the 41 existing pages changed** (after asset-hash normalisation). `/nba-scores` is untouched. |
+| Prerendered file | ✅ one H1 "WNBA Scores", `robots` = `noindex, nofollow`, not in `sitemap.xml` |
+| `WnbaScoresPage.guard.test.tsx` | ✅ 11 tests: unique copy vs NBA, noindex/out-of-sitemap pin, links, Vercel rewrite, lazy route + AppLayout key, head matches prerender, footer link, WNBA-only board, one H1, honest empty state |
+| Removal test | ✅ deleting the `/wnba-scores` entry fails 8 of 11 guard tests; the file was restored byte-for-byte |
+| Typecheck · full vitest · `build:check` · `check:nba-seo` · bundle budget · design tokens | ✅ 149 files / 1156 tests; all green |
+
+**Not done:** header nav link (footer only). The empty state reads "No Basketball games right now" on this page. That copy is sport-level in the shared browser, so changing it is a shared-component change and is left for a separate item.
 
 **Do not** add these to the sitemap in the same deploy that creates them — verify the prerendered file, then add the sitemap entry in the following deploy.
 **Never** point `/sport/basketball` at a canonical or put it in the sitemap without treating it as a new URL release.
@@ -353,7 +369,7 @@ New pages only — **never** repurpose `/nba-scores`.
 | 1 | UX polish, empty states, a11y — **code complete**, GSC/Lighthouse baseline still to export | 2–3 days | No | same PR as the roadmap |
 | 2 | Linescores, chips, news, records — **code complete** (2.3 conference grouping deferred to Phase 4) | 3–5 days | No (client-rendered) | 2–3 PRs |
 | 3 | FAQ, links, static snapshot, standings — **3.1 + 3.2 + 3.3 + 3.5 shipped 2026-10-08** (cadence compressed by owner); **3.4 blocked** on the 2.3 group picker | 2–3 days | **Yes, additive** | 1 item per PR, 72 h apart |
-| 4 | WNBA / college / standings / team hubs | 1 URL per week | **Yes, new URLs** | 1 PR each |
+| 4 | WNBA / college / standings / team hubs — **4.1 `/wnba-scores` shipped 2026-10-09 (noindex until the next deploy)**; 4.2 next | 1 URL per week | **Yes, new URLs** | 1 PR each |
 | 5 | Fetch scope, deferral, CTA, budgets | 2–3 days | No | 1–2 PRs |
 
 **Definition of done for the whole upgrade:** every guardrail test green; `dist/nba-scores/index.html` diff for §3 items 1–7 empty; GSC clicks and impressions for the basketball query set at or above baseline over a 14-day window; LCP no worse than baseline.
