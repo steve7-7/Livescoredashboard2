@@ -468,6 +468,30 @@ export const SEO_PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
         label: 'Football scores',
         description: 'Switch to ScoreHub football coverage.',
       },
+      // Phase 3.2 (Class B, approved): appended, never replacing the three
+      // above. They give the basketball page exits it did not have — its own
+      // sport hub, the live stream board, the predictions board and the news
+      // section — instead of leaving the page a link dead-end for basketball.
+      {
+        href: '/sport/basketball',
+        label: 'Basketball hub',
+        description: 'Browse ScoreHub basketball coverage and match entry points.',
+      },
+      {
+        href: '/streams',
+        label: 'Live streams',
+        description: 'Find live stream listings across the sports ScoreHub covers.',
+      },
+      {
+        href: '/predictions',
+        label: 'Predictions',
+        description: 'Read score predictions and match previews.',
+      },
+      {
+        href: '/sports-news',
+        label: 'Sports news',
+        description: 'Follow headlines and analysis from the wider ScoreHub news desk.',
+      },
     ],
     // Phase 3.1 (Class B, approved): the FAQ block. Every answer describes
     // behaviour the page actually has — the status tabs, the feed freshness

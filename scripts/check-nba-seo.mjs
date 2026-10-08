@@ -71,8 +71,17 @@ check(
   'prerendered fallback marker data-seo-route="/nba-scores" is missing',
 );
 check(html.includes('Basketball coverage'), 'eyebrow "Basketball coverage" is missing');
+// §3 item 10 — the three frozen links. 3.2 appended four more (asserted below);
+// nothing here may ever be removed.
 for (const href of ['/matches', '/results', '/football-live-scores']) {
   check(html.includes(`href="${href}"`), `static internal link ${href} is missing`);
+}
+// Phase 3.2 (Class B, approved): the appended basketball-related links.
+for (const href of ['/sport/basketball', '/streams', '/predictions', '/sports-news']) {
+  check(
+    html.includes(`href="${href}"`),
+    `appended internal link ${href} is missing (Phase 3.2)`,
+  );
 }
 
 // ── JSON-LD graph ────────────────────────────────────────────────────────────

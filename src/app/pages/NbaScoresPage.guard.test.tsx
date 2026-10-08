@@ -205,11 +205,37 @@ describe('/nba-scores Phase 3 additions (crawler-visible, approved)', () => {
     expect(page.title).toBe('NBA Scores, Fixtures & Results | ScoreHub');
     expect(page.heading).toBe('NBA Scores');
     expect(page.path).toBe('/nba-scores');
+    // 3.2 appended four links; the originals stay first and unchanged.
     expect(page.links.map((link) => link.href)).toEqual([
       '/matches',
       '/results',
       '/football-live-scores',
+      '/sport/basketball',
+      '/streams',
+      '/predictions',
+      '/sports-news',
     ]);
+  });
+
+  it('appends the approved 3.2 internal links without losing the originals', async () => {
+    fetchEspnMock.mockResolvedValue({ matches: [basketball()], leaguesServed: 1 });
+    renderNbaScores();
+
+    await screen.findByRole('link', { name: /Sacramento Kings versus Utah Jazz/i });
+    // The three frozen links are still on the page as links…
+    for (const href of ['/matches', '/results', '/football-live-scores']) {
+      expect(
+        document.querySelector(`a[href="${href}"]`),
+        `frozen internal link ${href} disappeared`,
+      ).toBeTruthy();
+    }
+    // …and the four appended ones actually render as anchors too.
+    for (const href of ['/sport/basketball', '/streams', '/predictions', '/sports-news']) {
+      expect(
+        document.querySelector(`a[href="${href}"]`),
+        `appended internal link ${href} did not render`,
+      ).toBeTruthy();
+    }
   });
 
   it('renders the FAQ block on the page with a jump-bar target', async () => {
