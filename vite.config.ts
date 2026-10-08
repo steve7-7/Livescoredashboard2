@@ -3,9 +3,12 @@ import path from 'path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import fs from 'fs'
+import { escapeHtml } from './src/utils/escapeHtml'
+import { fetchNbaSnapshot, renderNbaSnapshotSection, renderNbaTonightLine } from './src/utils/nbaSnapshot'
 import { generateSitemap } from './src/utils/sitemapGenerator'
 import { SITE_URL } from './src/utils/siteUrl'
 import { SEO_PAGE_DEFINITIONS, type SeoPageDefinition } from './src/utils/seoPages'
+import type { NbaSnapshot } from './src/utils/nbaSnapshot'
 import latestHighlights from './api/highlights/latest'
 import trendingMatches from './api/matches/trending'
 
@@ -39,14 +42,6 @@ function sitemapGenerator(siteUrl: string) {
     },
   }
 }
-
-const escapeHtml = (value: string) =>
-  value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;')
 
 const escapeJsonForHtml = (value: unknown) =>
   JSON.stringify(value).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026')
@@ -117,7 +112,30 @@ function createSeoJsonLd(page: SeoPageDefinition, siteUrl: string) {
   }
 }
 
-function renderSeoFallback(page: SeoPageDefinition, siteUrl: string) {
+/**
+ * Prerender-only extras for one page: the build-time basketball snapshot
+ * (roadmap 3.3) and its one-paragraph summary line (3.5). Both are empty for
+ * every page except `/nba-scores`, and empty whenever the build had no
+ * snapshot.
+ */
+function renderSeoExtras(page: SeoPageDefinition, snapshot: NbaSnapshot | null) {
+  if (page.path !== '/nba-scores' || !snapshot) {
+    return { tonight: '', snapshot: '' }
+  }
+  // Each block carries its own leading newline and indentation: when there is
+  // no snapshot the prerendered document must stay byte-identical to a build
+  // without the snapshot support, not gain a whitespace-only line.
+  return {
+    tonight: `\n      ${renderNbaTonightLine(snapshot)}`,
+    snapshot: `\n      ${renderNbaSnapshotSection(snapshot)}`,
+  }
+}
+
+function renderSeoFallback(
+  page: SeoPageDefinition,
+  siteUrl: string,
+  extras: { tonight: string; snapshot: string } = { tonight: '', snapshot: '' },
+) {
   const links = page.links
     .map(
       (link) => `<li class="seo-prerender__link">
@@ -142,18 +160,23 @@ function renderSeoFallback(page: SeoPageDefinition, siteUrl: string) {
     <main class="seo-prerender__content">
       <p class="seo-prerender__eyebrow">${escapeHtml(page.eyebrow)}</p>
       <h1>${escapeHtml(page.heading)}</h1>
-      <p class="seo-prerender__intro">${escapeHtml(page.intro)}</p>
+      <p class="seo-prerender__intro">${escapeHtml(page.intro)}</p>${extras.tonight}
       <section aria-labelledby="seo-explore-heading" class="seo-prerender__section">
         <h2 id="seo-explore-heading">Explore ScoreHub</h2>
         <ul>${links}</ul>
       </section>
-      ${faqs}
+      ${faqs}${extras.snapshot}
       <p class="seo-prerender__updated">Live data changes as competitions and connected providers update.</p>
     </main>
   </div>`
 }
 
-function renderPrerenderedDocument(template: string, page: SeoPageDefinition, siteUrl: string) {
+function renderPrerenderedDocument(
+  template: string,
+  page: SeoPageDefinition,
+  siteUrl: string,
+  snapshot: NbaSnapshot | null,
+) {
   const robots = page.indexable === false ? 'noindex, nofollow' : 'index, follow'
   const canonical = `${siteUrl}${page.path}`
   const headTags = `
@@ -179,7 +202,10 @@ function renderPrerenderedDocument(template: string, page: SeoPageDefinition, si
     .replace(/<meta\b[^>]*(?:name|property)=["'](?:description|robots|keywords|og:[^"']+|twitter:[^"']+)["'][^>]*\/?>(?:\s*)/gi, '')
     .replace(/<link\b[^>]*rel=["']canonical["'][^>]*\/?>(?:\s*)/gi, '')
     .replace(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>(?:\s*)/gi, '')
-    .replace(/<div id="root"><\/div>/, `<div id="root">${renderSeoFallback(page, siteUrl)}</div>`)
+    .replace(
+      /<div id="root"><\/div>/,
+      `<div id="root">${renderSeoFallback(page, siteUrl, renderSeoExtras(page, snapshot))}</div>`,
+    )
 
   const routeTemplate = page.path === '/'
     ? cleanTemplate
@@ -192,12 +218,31 @@ function seoPrerenderer(siteUrl: string) {
   return {
     name: 'seo-prerenderer',
     apply: 'build',
-    writeBundle() {
+    async writeBundle() {
       const dist = path.resolve(__dirname, 'dist')
       const template = fs.readFileSync(path.join(dist, 'index.html'), 'utf8')
 
+      // Build-time snapshot for /nba-scores only (roadmap 3.3/3.5). It is
+      // best-effort by design: a slow or unreachable ESPN feed removes the
+      // snapshot blocks from the prerender and never fails the deploy.
+      // `NBA_SNAPSHOT_ENDPOINT` exists so the build can be pointed at a local
+      // fixture server when verifying the render path offline.
+      let snapshot: NbaSnapshot | null = null
+      if (process.env.NBA_SNAPSHOT_DISABLE !== '1') {
+        try {
+          snapshot = await fetchNbaSnapshot({
+            endpoint: process.env.NBA_SNAPSHOT_ENDPOINT || undefined,
+          })
+        } catch (error) {
+          console.warn('[seo-prerenderer] NBA snapshot skipped:', error)
+        }
+        if (!snapshot) {
+          console.warn('[seo-prerenderer] NBA snapshot unavailable — prerender continues without it.')
+        }
+      }
+
       Object.values(SEO_PAGE_DEFINITIONS).forEach((page) => {
-        const document = renderPrerenderedDocument(template, page, siteUrl)
+        const document = renderPrerenderedDocument(template, page, siteUrl, snapshot)
         const output = page.path === '/' ? path.join(dist, 'index.html') : path.join(dist, page.path.slice(1), 'index.html')
         fs.mkdirSync(path.dirname(output), { recursive: true })
         fs.writeFileSync(output, document)

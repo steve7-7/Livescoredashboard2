@@ -150,6 +150,44 @@ if (typeof jsonLdRaw === 'string') {
   }
 }
 
+// ── Build-time snapshot (Phase 3.3 — optional by design) ─────────────────────
+// The snapshot only exists when the build could reach the NBA scoreboard
+// (`npm run build` in CI has no such access; see scripts/nba-snapshot-fixture.mjs
+// for verifying the rendered path offline). Two rules hold either way:
+// when it is absent nothing may reference it, and when it is present it must
+// be labelled as a build-time snapshot — never as live scores.
+const snapshotMatches = html.includes('aria-labelledby="seo-snapshot-heading"');
+if (snapshotMatches) {
+  check(
+    decodedHtml.includes('when this page was last built'),
+    'snapshot section must state that it is a build-time snapshot',
+  );
+  check(
+    decodedHtml.includes('always fresher than this list'),
+    'snapshot section must point readers to the live board',
+  );
+  check(
+    /built, [A-Z][a-z]+day, \d/.test(decodedHtml),
+    'snapshot section must carry the instant it was taken',
+  );
+  // A snapshot with no games would be noise; the builder returns null instead.
+  check(
+    decodedHtml.includes('<h3>Most recent results</h3>') ||
+      decodedHtml.includes('<h3>Today’s schedule</h3>'),
+    'snapshot section rendered without any content',
+  );
+  // The summary line (Phase 3.5) is the freshness signal a crawler can read
+  // above the fold, so a snapshot without it is an incomplete release.
+  check(
+    html.includes('seo-prerender__tonight'),
+    'snapshot rendered without the "tonight" summary line (Phase 3.5)',
+  );
+  check(
+    /Tonight: \d+ NBA game|No NBA games are scheduled today/.test(decodedHtml),
+    'the "tonight" line must state the schedule plainly',
+  );
+}
+
 // The Phase 3.1 addition is scoped to THIS page only: a FAQ block appearing on
 // a sibling sport page would be an unapproved Class B change on that URL.
 for (const sibling of ['nhl-scores', 'mlb-scores', 'nfl-scores', 'tennis-scores']) {
@@ -159,6 +197,10 @@ for (const sibling of ['nhl-scores', 'mlb-scores', 'nfl-scores', 'tennis-scores'
   check(
     !siblingHtml.includes('"@type":"FAQPage"'),
     `${sibling} gained a FAQPage node — the Phase 3.1 FAQ block is scoped to /nba-scores`,
+  );
+  check(
+    !siblingHtml.includes('seo-snapshot-heading'),
+    `${sibling} gained the NBA snapshot — Phase 3.3 is scoped to /nba-scores`,
   );
 }
 

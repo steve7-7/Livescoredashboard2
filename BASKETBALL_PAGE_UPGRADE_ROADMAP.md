@@ -219,15 +219,15 @@ separately. (`useSportPageMatches`)
 
 Each item below changes crawler-visible output **additively**. Ship one deployment at a time, watch 72 h, then ship the next.
 
-**Release 1 — 3.1 FAQ block — shipped 2026-10-08.** Held for the 72-hour watch window; 3.2–3.5 stay unsigned until it closes.
+**Release 1 — 3.1 FAQ block — shipped 2026-10-08.** **Release 2 — 3.2 internal links — shipped 2026-10-08.** **Release 3 — 3.3 build-time snapshot + 3.5 summary line — shipped 2026-10-08 as one commit.** 3.5's line is rendered by the 3.3 module, so the two could not be split without shipping dead code; the 3.5 section below lists its own evidence. Phase 3 is complete except **3.4**, which stays blocked on 2.3 (conference grouping) and belongs with the Phase 4 team/standings work. The owner compressed the cadence by asking for Phase 3 to continue; the revert is one commit for 3.3+3.5 and one for 3.2.
 
 | # | Item | What it adds | Why it is safe | Sign-off |
 |---|---|---|---|---|
 | 3.1 | **FAQ block on `/nba-scores`** | 4–6 Q&As; adds `FAQPage` to the JSON-LD graph | Title/H1/canonical unchanged; matches the pattern already used on `/` and `/football-live-scores` | ✅ **shipped 2026-10-08** |
-| 3.2 | **Extra internal links** (basketball only): `/sport/basketball`, `/streams`, `/predictions`, `/sports-news` | more crawl paths and user exits from a page that is currently a link dead-end for basketball | links are appended, none removed; header/footer untouched | ☐ |
-| 3.3 | **Static snapshot in the prerender** (e.g. last night's NBA finals + today's schedule line) | gives crawlers and slow devices content before JS | additive section below the existing fallback; title/H1/links preserved | ☐ |
+| 3.2 | **Extra internal links** (basketball only): `/sport/basketball`, `/streams`, `/predictions`, `/sports-news` | more crawl paths and user exits from a page that is currently a link dead-end for basketball | links are appended, none removed; header/footer untouched | ✅ **shipped 2026-10-08** |
+| 3.3 | **Static snapshot in the prerender** (e.g. last night's NBA finals + today's schedule line) | gives crawlers and slow devices content before JS | additive section below the existing fallback; title/H1/links preserved | ✅ **shipped 2026-10-08** |
 | 3.4 | **NBA standings snapshot** (if 2.3's group picker lands) | offline table like `/premier-league-table` | additive and clearly labelled as a snapshot | ☐ |
-| 3.5 | **"Tonight's games" summary line** in the prerender | freshness signal Google can read | single paragraph, no schema change | ☐ |
+| 3.5 | **"Tonight's games" summary line** in the prerender | freshness signal Google can read | single paragraph, no schema change | ✅ **shipped 2026-10-08** |
 
 **Rule:** each release must keep `dist/nba-scores/index.html` for §3 items 1–7 byte-identical outside the added block. Any diff elsewhere → revert.
 
@@ -249,7 +249,46 @@ Each item below changes crawler-visible output **additively**. Ship one deployme
 | `node scripts/check-design-tokens.mjs` | ✅ 42 tokens, no brand hexes |
 | **Prerender diff vs `ff7b41a`** | ✅ **40 of 41 HTML pages normalize to identical**; `nba-scores/index.html` differs on **7 lines only** (the JSON-LD script line + the 6 added FAQ lines). `sitemap.xml`, `robots.txt`, `ai-catalog.json`, `llms.txt`, `og-image.png` byte-identical. §3 items 1–7 untouched. |
 
-**Watch window:** 72 h from deploy — GSC clicks/impressions/position for the NBA query set, plus LCP/CLS. Green → sign off 3.2; amber → hold; red → `git revert` the 3.1 commit.
+#### 3.3 — what shipped, and the evidence
+
+`src/utils/nbaSnapshot.ts` fetches the NBA scoreboard at build time (today's board + yesterday's, 4 s budget) and renders an **NBA snapshot** section into the prerendered fallback: up to five recent finals and today's schedule line. It is deliberately *optional and honest*:
+
+- **Never invented** — no feed, slow feed, empty board or malformed entry all resolve to `null` and the section is simply absent. Demo seeds are never substituted.
+- **Never presented as live** — the section is stamped with the instant it was taken and says the live board replaces it on load. `check:nba-seo` fails if either statement is missing (verified: 3 failures when the stamp and pointer were stripped).
+- **Never load-bearing** — the fetch is time-bounded, wrapped in try/catch, and a failure only logs a warning.
+- **Scoped** — `/nba-scores` only; the checker also asserts no sibling sport page carries the section.
+
+| Check | Result |
+|---|---|
+| Offline build (no reachable feed — CI's own case) | ✅ **all 41 pages byte-identical to the 3.2 build** after asset-hash normalization. The first cut added a whitespace-only line to every page; the diff rule caught it and the blocks now own their own newline/indent. |
+| Build against `scripts/nba-snapshot-fixture.mjs` | ✅ **1 of 41 pages changed**: `nba-scores/index.html`, +8 lines — the section only (the 3.5 line adds one more; combined +9) |
+| `npx vitest run src/utils/nbaSnapshot.test.ts` | ✅ 8 tests — ET day boundary, event ordering, cap, incomplete entries dropped, `null` on feed failure, escaping |
+| `npm run check:nba-seo` | ✅ snapshot absence tolerated, presence must be labelled, sibling pages must not carry it |
+
+#### 3.5 — what shipped, and the evidence
+
+One paragraph directly under the intro, so it is the first thing a crawler reads after the H1: *“Tonight: 6 NBA games on the board, first tip-off 7:30 PM ET.”* It comes from the same build-time snapshot as 3.3 and is written from the schedule count only — a board with nothing left today says “No NBA games are scheduled today” instead of an empty promise. No schema change: JSON-LD is untouched.
+
+| Check | Result |
+|---|---|
+| **Offline build vs the 3.3 build** | ✅ **all 41 pages byte-identical** (no feed ⇒ no line, exactly like 3.3) |
+| **With-feed build vs the 3.3 build** | ✅ **1 of 41 pages changed, +1 line** — the paragraph itself |
+| `npx vitest run src/utils/nbaSnapshot.test.ts` | ✅ 10 tests (the two added here cover the singular/plural wording and the no-games case) |
+| `npm run check:nba-seo` | ✅ a present snapshot must carry the line and state the schedule plainly |
+
+**Why a fixture server exists:** CI and this sandbox cannot reach ESPN's API, so the rendered path would otherwise be untestable. `node scripts/nba-snapshot-fixture.mjs` + `NBA_SNAPSHOT_ENDPOINT=… npm run build` exercises the real build path offline.
+
+**Watch window (3.1):** 72 h from deploy — GSC clicks/impressions/position for the NBA query set, plus LCP/CLS. Green → continue; amber → hold; red → `git revert`.
+
+#### 3.2 — what shipped, and the evidence
+
+Four links appended to the page's Explore list — `/sport/basketball`, `/streams`, `/predictions`, `/sports-news` — each with its own label and description. They render in both the prerendered list and the client "More from ScoreHub" cards. The three frozen links (`/matches`, `/results`, `/football-live-scores`) keep their original order and copy; header and footer are untouched. `/sport/basketball` is a link only — no canonical, sitemap or metadata change, per the Phase 4 warning.
+
+| Check | Result |
+|---|---|
+| `npx vitest run` (guard file) | ✅ `NbaScoresPage.guard.test.tsx` 19 tests — pins all seven hrefs in order, asserts the frozen three still render as anchors and the four new ones do too |
+| `npm run check:nba-seo` | ✅ required-list now asserts the seven hrefs on the built file |
+| **Prerender diff vs `e629992`** | ✅ **1 of 41 pages changed**: `nba-scores/index.html`, **+12 lines, all inside the Explore list** (4 `<li>` blocks). Nothing added, removed or reordered anywhere else |
 
 ---
 
@@ -313,7 +352,7 @@ New pages only — **never** repurpose `/nba-scores`.
 | 0 | Baseline, analytics, guardrails | 0.5–1 day | No | 1 PR |
 | 1 | UX polish, empty states, a11y — **code complete**, GSC/Lighthouse baseline still to export | 2–3 days | No | same PR as the roadmap |
 | 2 | Linescores, chips, news, records — **code complete** (2.3 conference grouping deferred to Phase 4) | 3–5 days | No (client-rendered) | 2–3 PRs |
-| 3 | FAQ, links, static snapshot, standings — **3.1 shipped 2026-10-08**, 3.2–3.5 awaiting the 72 h watch | 2–3 days | **Yes, additive** | 1 item per PR, 72 h apart |
+| 3 | FAQ, links, static snapshot, standings — **3.1 + 3.2 + 3.3 + 3.5 shipped 2026-10-08** (cadence compressed by owner); **3.4 blocked** on the 2.3 group picker | 2–3 days | **Yes, additive** | 1 item per PR, 72 h apart |
 | 4 | WNBA / college / standings / team hubs | 1 URL per week | **Yes, new URLs** | 1 PR each |
 | 5 | Fetch scope, deferral, CTA, budgets | 2–3 days | No | 1–2 PRs |
 
