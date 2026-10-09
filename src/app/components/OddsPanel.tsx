@@ -14,6 +14,7 @@ import {
   type OddsResponse,
 } from '@/app/services/matchOdds';
 import { draftKingsEnabled, fuzzyFindOdds, type DraftKingsMatchOdds } from '@/app/services/draftKingsOdds';
+import { formatPoint, formatLine } from '@/app/services/oddsFormat';
 
 interface OddsPanelProps {
   /** If provided, filters the odds feed to this exact match. */
@@ -330,25 +331,8 @@ function OddsRow({ match }: { match: MatchOdds }) {
   );
 }
 
-/**
- * Handicap label: signed, because the sign *is* the information (`-3.5` is the
- * favourite, `+3.5` the dog). Drops a trailing `.0`.
- */
-function formatPoint(line: number): string {
-  const value = Math.abs(line) % 1 === 0 ? Math.abs(line).toFixed(0) : Math.abs(line).toFixed(1);
-  if (line > 0) return `+${value}`;
-  if (line < 0) return `-${value}`;
-  return value;
-}
-
-/**
- * Totals label: unsigned. An over/under line is a magnitude, not a handicap, so
- * "O +44.5" would read as if 44.5 were something a side had to overcome.
- */
-function formatLine(line: number): string {
-  const magnitude = Math.abs(line);
-  return magnitude % 1 === 0 ? magnitude.toFixed(0) : magnitude.toFixed(1);
-}
+// Market line labels live in one place: the match-list rows render the same
+// spread/over-under markets, and the two must never disagree.
 
 function MarketStrip({
   label,

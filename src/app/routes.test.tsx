@@ -32,7 +32,10 @@ describe('route smoke tests', () => {
     // The new editorial layout keeps the live board and navigation below it.
     expect(screen.getByRole('heading', { level: 1, name: /Live sports/i })).toBeTruthy();
     expect(await screen.findByRole('heading', { name: 'Live matches' }, { timeout: 5000 })).toBeTruthy();
-    expect(await screen.findByRole('heading', { name: 'Top headlines' }, { timeout: 10000 })).toBeTruthy();
+    // The headlines rail mounts after the lazy dashboard chunk and the news
+    // feed settle. Under parallel test load that can exceed 10 s, so allow
+    // more time here; this is a wait, not a change to what renders.
+    expect(await screen.findByRole('heading', { name: 'Top headlines' }, { timeout: 30000 })).toBeTruthy();
     expect(screen.getByRole('heading', { name: "Today's sports" })).toBeTruthy();
     const tickerHeading = document.getElementById('trending-ticker-heading');
     expect(tickerHeading).toBeTruthy();

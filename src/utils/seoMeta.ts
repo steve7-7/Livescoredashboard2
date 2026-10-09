@@ -143,6 +143,23 @@ export const seoMetaData: Record<string, SEOMeta> = {
     canonicalUrl: `${DOMAIN}/nba-scores`,
     twitterCard: 'summary_large_image',
   },
+  wnbaScores: {
+    title: 'WNBA Scores, Fixtures & Results | ScoreHub',
+    description: 'Follow WNBA scores, game times, live updates and recent results with ScoreHub basketball coverage.',
+    keywords: 'WNBA scores, WNBA results, WNBA fixtures, live WNBA scores, WNBA games',
+    ogType: 'website',
+    canonicalUrl: `${DOMAIN}/wnba-scores`,
+    twitterCard: 'summary_large_image',
+  },
+  collegeBasketballScores: {
+    title: 'College Basketball Scores, Fixtures & Results | ScoreHub',
+    description:
+      'Follow men’s college basketball scores, tip-off times, live updates and recent results with ScoreHub basketball coverage.',
+    keywords: 'college basketball scores, NCAA basketball scores, March Madness scores, college basketball results, college basketball games',
+    ogType: 'website',
+    canonicalUrl: `${DOMAIN}/college-basketball-scores`,
+    twitterCard: 'summary_large_image',
+  },
   mlbScores: {
     title: 'MLB Scores, Fixtures & Results | ScoreHub',
     description: 'Check MLB scores, game status, fixtures and recent baseball results with ScoreHub live sports coverage.',

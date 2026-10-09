@@ -32,6 +32,12 @@ export interface TeamHub {
   keywords: string[];
   /** One-line intro for the page header and SEO description. */
   blurb: string;
+  /**
+   * Launch flag (roadmap §5 Phase 4). `false` keeps the page `noindex` and out
+   * of the sitemap until the next deploy flips it. Omitted means indexable,
+   * as every existing club is.
+   */
+  indexable?: boolean;
 }
 
 function crest(espnTeamId: string): string {
@@ -125,6 +131,31 @@ export const TOP_CLUB_HUBS: TeamHub[] = [
 ];
 
 /** Path for a club's news page, e.g. teamNewsPath('arsenal') → "/team/arsenal". */
+/**
+ * NBA clubs (roadmap 4.4): one per release. Kept in their own list so the
+ * Premier League club strips and chips stay unchanged; the route, the SEO
+ * generator and the sitemap read both lists through ALL_CLUB_HUBS.
+ */
+export const NBA_CLUB_HUBS: TeamHub[] = [
+  {
+    slug: 'los-angeles-lakers',
+    name: 'Los Angeles Lakers',
+    shortName: 'Lakers',
+    abbr: 'LAL',
+    espnTeamId: '13',
+    leagueLabel: 'NBA',
+    color: '#552583',
+    crest: 'https://a.espncdn.com/i/teamlogos/nba/500/lal.png',
+    keywords: ['lakers', 'los angeles lakers', 'la lakers'],
+    blurb:
+      'Every Lakers story tracked on ScoreHub — roster moves, team news, game reaction and NBA coverage in one place.',
+    indexable: false,
+  },
+];
+
+/** Every club with a news page: the Premier League strips plus the NBA hubs. */
+export const ALL_CLUB_HUBS: TeamHub[] = [...TOP_CLUB_HUBS, ...NBA_CLUB_HUBS];
+
 export function teamNewsPath(slug: string): string {
   return `/team/${slug}`;
 }
@@ -133,5 +164,5 @@ export function teamNewsPath(slug: string): string {
 export function resolveTeamHub(slug: string | undefined): TeamHub | null {
   if (!slug) return null;
   const key = slug.toLowerCase();
-  return TOP_CLUB_HUBS.find((t) => t.slug === key) ?? null;
+  return ALL_CLUB_HUBS.find((t) => t.slug === key) ?? null;
 }

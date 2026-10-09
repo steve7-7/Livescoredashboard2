@@ -85,4 +85,40 @@ describe('SportNewsSection', () => {
     const more = screen.getByRole('link', { name: /more sports news/i });
     expect(more.getAttribute('href')).toBe('/sports-news');
   });
+
+  it('dates the rail once the live feed answers', async () => {
+    fetchEspnNewsMock.mockResolvedValue({
+      articles: [
+        {
+          id: 9002,
+          title: 'Live hockey story',
+          excerpt: 'Fresh from ESPN.',
+          image: 'https://cdn.example/live.jpg',
+          category: 'NHL',
+          author: 'ESPN',
+          time: '10 minutes ago',
+          readTime: '2 min read',
+          url: 'https://www.espn.com/nhl/story/_/id/9002',
+          leagueCode: 'NHL',
+          league: 'NHL',
+        },
+      ],
+      leaguesServed: 1,
+    });
+    renderSection();
+
+    expect(await screen.findByText(/Updated (just now|\d+ min ago)/)).toBeDefined();
+  });
+
+  it('never dates the demo fallback', async () => {
+    // Empty live feed — the hook serves the seeds.
+    fetchEspnNewsMock.mockResolvedValue({ articles: [], leaguesServed: 0 });
+    renderSection();
+
+    const badge = await screen.findByRole('status');
+    expect(badge.textContent).toMatch(/demo news/i);
+    // Seeds are undated on purpose: a "just now" stamp would present the
+    // demo list as breaking news.
+    expect(screen.queryByText(/^Updated /)).toBeNull();
+  });
 });

@@ -2,11 +2,17 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { BarChart3, Loader2 } from 'lucide-react';
 import { Standing } from '@/app/data/sportsData';
 import {
+  CONFERENCE_TABLE_LEAGUES,
+  fetchConferenceTables,
   fetchLeagueTable,
   TABLE_LEAGUES,
+  type ConferenceTables,
   type LeagueTable,
   type StandingRow,
 } from '@/app/services/espnStandings';
+
+/** Tabs: the single-table leagues first (the default stays the Premier League), then conference-split boards. */
+const ALL_LEAGUES = [...TABLE_LEAGUES, ...CONFERENCE_TABLE_LEAGUES];
 
 interface StandingsProps {
   /** Cached snapshot shown only when the live table is unreachable. */
@@ -59,32 +65,50 @@ function ZoneLegend({ rows }: { rows: TableRow[] }) {
 const Standings: React.FC<StandingsProps> = ({ standings }) => {
   const [leagueSlug, setLeagueSlug] = useState(TABLE_LEAGUES[0].slug);
   const [table, setTable] = useState<LeagueTable | null>(null);
+  const [conferences, setConferences] = useState<ConferenceTables | null>(null);
+  const [groupIndex, setGroupIndex] = useState(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setTable(null);
-    const ref = TABLE_LEAGUES.find((l) => l.slug === leagueSlug) ?? TABLE_LEAGUES[0];
-    fetchLeagueTable(ref).then((t) => {
-      if (cancelled) return;
-      setTable(t);
-      setLoading(false);
-    });
+    setConferences(null);
+    setGroupIndex(0);
+    const conferenceRef = CONFERENCE_TABLE_LEAGUES.find((l) => l.slug === leagueSlug);
+    if (conferenceRef) {
+      fetchConferenceTables(conferenceRef).then((c) => {
+        if (cancelled) return;
+        setConferences(c);
+        setLoading(false);
+      });
+    } else {
+      const ref = TABLE_LEAGUES.find((l) => l.slug === leagueSlug) ?? TABLE_LEAGUES[0];
+      fetchLeagueTable(ref).then((t) => {
+        if (cancelled) return;
+        setTable(t);
+        setLoading(false);
+      });
+    }
     return () => {
       cancelled = true;
     };
   }, [leagueSlug]);
 
-  const league = TABLE_LEAGUES.find((l) => l.slug === leagueSlug) ?? TABLE_LEAGUES[0];
+  const league = ALL_LEAGUES.find((l) => l.slug === leagueSlug) ?? TABLE_LEAGUES[0];
+  const isConferenceLeague = CONFERENCE_TABLE_LEAGUES.some((l) => l.slug === leagueSlug);
+  // Conference boards show one conference at a time; the picker chooses which.
+  const shownTable: LeagueTable | null = isConferenceLeague
+    ? conferences?.groups[groupIndex]?.table ?? null
+    : table;
   // Hockey tables have no draws — the D slot shows overtime losses instead
   // (the parser fills `otl` from OTLosses/otLosses for those boards).
   const isHockey = league.sportPath === 'hockey';
-  const live = table && table.rows.length > 0;
+  const live = Boolean(shownTable && shownTable.rows.length > 0);
   // The cached snapshot only covers the Premier League — other leagues with
   // no live table show an honest unavailable note instead of wrong data.
   const usingFallback = !loading && !live && leagueSlug === TABLE_LEAGUES[0].slug && standings.length > 0;
-  const rows: TableRow[] | null = live ? table.rows : usingFallback ? fallbackRows(standings) : null;
+  const rows: TableRow[] | null = shownTable && live ? shownTable.rows : usingFallback ? fallbackRows(standings) : null;
 
   return (
     <section id="standings" className="py-12">
@@ -98,7 +122,7 @@ const Standings: React.FC<StandingsProps> = ({ standings }) => {
         </div>
 
         <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="League tables">
-          {TABLE_LEAGUES.map((l) => (
+          {ALL_LEAGUES.map((l) => (
             <button
               key={l.slug}
               role="tab"
@@ -115,6 +139,26 @@ const Standings: React.FC<StandingsProps> = ({ standings }) => {
           ))}
         </div>
 
+        {isConferenceLeague && conferences ? (
+          <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Conference">
+            {conferences.groups.map((g, i) => (
+              <button
+                key={g.name}
+                type="button"
+                aria-pressed={i === groupIndex}
+                onClick={() => setGroupIndex(i)}
+                className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${
+                  i === groupIndex
+                    ? 'bg-accent text-background'
+                    : 'border border-border bg-card text-foreground hover:bg-surface-raised'
+                }`}
+              >
+                {g.name}
+              </button>
+            ))}
+          </div>
+        ) : null}
+
         <div className="bg-surface border border-white/5 rounded-xl overflow-hidden">
           <div className="px-4 py-4 sm:px-6 bg-white/5 border-b border-white/5 flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-white font-bold text-lg">{league.label}</h3>
@@ -124,7 +168,7 @@ const Standings: React.FC<StandingsProps> = ({ standings }) => {
                   <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading table…
                 </span>
               ) : live ? (
-                `${table.seasonLabel} · Live`
+                `${shownTable?.seasonLabel ?? ''} · Live`
               ) : usingFallback ? (
                 'Live table unavailable — cached snapshot'
               ) : (

@@ -1,13 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { CalendarClock, ChevronRight, Radio } from 'lucide-react';
+import { CalendarClock, ChevronRight, Clock, Radio, RefreshCw } from 'lucide-react';
 import type { LiveMatch, MatchStatus, Sport } from '@/app/data/sportsData';
 import { matchPath } from '@/app/data/sportsData';
 import { formatKickoffTime, formatMatchDay } from '@/app/services/matchTime';
+import { relativeUpdated } from '@/app/services/freshness';
 import { flagUrl, getLeagueMeta } from '@/app/services/leagueMeta';
 import { useMatchOdds, type ResolvedOdds } from '@/app/hooks/useMatchOdds';
 import { matchJoinKey } from '@/app/hooks/useSportPageMatches';
-import type { SportPageSource } from '@/app/hooks/useSportPageMatches';
+import type { LeagueTest, SportPageSource } from '@/app/hooks/useSportPageMatches';
+import { formatPoint, formatLine } from '@/app/services/oddsFormat';
 import { Crest } from '@/app/components/ui/Crest';
 
 type BrowserTab = 'all' | 'live' | 'halftime' | 'final' | 'scheduled' | 'schedule';
@@ -39,6 +41,52 @@ const SPORT_LABELS: Record<Exclude<Sport, 'all'>, string> = {
   mma: 'MMA',
   motorsport: 'Formula 1',
 };
+
+/**
+ * First-load placeholder for the match list: the real rows' shape (status
+ * column, crest + team, score) painted in the list container so the page height
+ * does not jump when the feed resolves. Purely decorative — the status text
+ * above carries the accessible announcement.
+ */
+function MatchListSkeleton() {
+  return (
+    <div
+      data-testid="match-list-skeleton"
+      aria-hidden="true"
+      className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface"
+    >
+      {[0, 1, 2, 3].map((row) => (
+        <div key={row} className="flex animate-pulse items-center gap-3 px-3 py-3 sm:gap-4 sm:px-4">
+          <span className="h-3 w-14 shrink-0 rounded bg-white/10 sm:w-[72px]" />
+          <span className="flex min-w-0 flex-1 flex-col gap-2">
+            <span className="flex items-center gap-2.5">
+              <span className="h-[26px] w-[26px] shrink-0 rounded-full bg-white/10" />
+              <span className="h-3 w-2/5 rounded bg-white/10" />
+              <span className="ml-auto h-3 w-6 rounded bg-white/10" />
+            </span>
+            <span className="flex items-center gap-2.5">
+              <span className="h-[26px] w-[26px] shrink-0 rounded-full bg-white/10" />
+              <span className="h-3 w-1/3 rounded bg-white/10" />
+              <span className="ml-auto h-3 w-6 rounded bg-white/10" />
+            </span>
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Quarter label for a linescore entry: Q1–Q4, then overtime. Basketball games
+ * cannot end tied, so anything past the fourth period is an OT session.
+ */
+export function periodLabel(index: number): string {
+  if (index < 4) return `Q${index + 1}`;
+  return index === 4 ? 'OT' : `OT${index - 3}`;
+}
+
+// The freshness strip and the news rail share one formatter.
+export { relativeUpdated } from '@/app/services/freshness';
 
 function statusLabel(status: MatchStatus): string {
   switch (status) {
@@ -186,6 +234,8 @@ function TeamsCell({ match, showLeague }: { match: LiveMatch; showLeague?: boole
       score: match.homeScore,
       won: showScore && match.homeScore > match.awayScore,
       record: match.homeRecord,
+      periods: match.homePeriods,
+      form: match.homeForm,
     },
     {
       name: match.awayTeam,
@@ -195,6 +245,8 @@ function TeamsCell({ match, showLeague }: { match: LiveMatch; showLeague?: boole
       score: match.awayScore,
       won: showScore && match.awayScore > match.homeScore,
       record: match.awayRecord,
+      periods: match.awayPeriods,
+      form: match.awayForm,
     },
   ];
   return (
@@ -213,25 +265,64 @@ function TeamsCell({ match, showLeague }: { match: LiveMatch; showLeague?: boole
         </span>
       )}
       {rows.map((row) => (
-        <span key={row.abbr} className="flex min-w-0 items-center gap-2.5">
-          <Crest src={row.logo} alt={row.name} fallback={row.abbr} bgColor={row.color} size={26} />
-          <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
-            {row.name}
-          </span>
-          {/* MMA fighter pro records ride next to the name when the feed
-              ships them; every other sport leaves this unset. */}
-          {row.record && (
-            <span className="shrink-0 text-[10px] tabular-nums text-text-tertiary">
-              {row.record}
+        <span key={row.abbr} className="flex min-w-0 flex-col">
+          <span className="flex min-w-0 items-center gap-2.5">
+            <Crest src={row.logo} alt={row.name} fallback={row.abbr} bgColor={row.color} size={26} />
+            <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+              {row.name}
             </span>
-          )}
-          <span
-            className={`shrink-0 text-base font-bold tabular-nums ${
-              !showScore ? 'text-text-tertiary' : row.won ? 'text-foreground' : 'text-text-secondary'
-            }`}
-          >
-            {showScore ? row.score : '–'}
+            {/* Pro records (MMA fighters, NBA season records) ride next to the
+                name when the feed ships them. */}
+            {row.record && (
+              <span className="shrink-0 text-[10px] tabular-nums text-text-tertiary">
+                {row.record}
+              </span>
+            )}
+            <span
+              className={`shrink-0 text-base font-bold tabular-nums ${
+                !showScore ? 'text-text-tertiary' : row.won ? 'text-foreground' : 'text-text-secondary'
+              }`}
+            >
+              {showScore ? row.score : '–'}
+            </span>
           </span>
+          {/* Second line, basketball only: the quarter linescore and the
+              last-five run. Both fields are set by the basketball board mapper
+              and by nothing else, so no other sport can grow an extra line
+              here — and a row without either renders nothing, as before. */}
+          {(showScore && row.periods?.length) || row.form ? (
+            <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 pl-[36px] text-[10px] tabular-nums text-text-tertiary">
+              {showScore && row.periods?.length ? (
+                <>
+                  <span className="sr-only">Quarter scores: </span>
+                  {row.periods.map((value, index) => (
+                    <span key={index} className="whitespace-nowrap">
+                      <span className="font-semibold">{periodLabel(index)}</span> {value}
+                    </span>
+                  ))}
+                </>
+              ) : null}
+              {row.form ? (
+                <span className="flex items-center gap-0.5">
+                  {/* "W W L W W" for screen readers; the pills are decoration. */}
+                  <span className="sr-only">Last five: {row.form.split('').join(' ')}</span>
+                  {row.form.split('').map((result, index) => (
+                    <span
+                      key={index}
+                      aria-hidden="true"
+                      className={`flex h-3.5 w-3.5 items-center justify-center rounded-[3px] text-[9px] font-bold ${
+                        result === 'W'
+                          ? 'bg-emerald-500/15 text-emerald-400'
+                          : 'bg-rose-500/15 text-rose-400'
+                      }`}
+                    >
+                      {result}
+                    </span>
+                  ))}
+                </span>
+              ) : null}
+            </span>
+          ) : null}
         </span>
       ))}
       {match.note && (
@@ -243,7 +334,22 @@ function TeamsCell({ match, showLeague }: { match: LiveMatch; showLeague?: boole
   );
 }
 
-function OddsCell({ odds }: { odds?: ResolvedOdds }) {
+/**
+ * Prices for one fixture. `twoWay` sports (basketball) never show a draw box:
+ * an NBA game cannot end level, so a draw price reaching the row from a
+ * three-way feed would be a lie. `markets` adds the point markets those
+ * readers actually use — the spread and the over/under total — when the feed
+ * carries them.
+ */
+function OddsCell({
+  odds,
+  twoWay = false,
+  markets = false,
+}: {
+  odds?: ResolvedOdds;
+  twoWay?: boolean;
+  markets?: boolean;
+}) {
   if (!odds) {
     return (
       <span className="hidden shrink-0 text-[11px] text-text-tertiary sm:block">Odds soon</span>
@@ -251,20 +357,46 @@ function OddsCell({ odds }: { odds?: ResolvedOdds }) {
   }
   const boxes = [
     { label: '1', value: odds.home },
-    ...(odds.draw != null ? [{ label: 'X', value: odds.draw }] : []),
+    ...(odds.draw != null && !twoWay ? [{ label: 'X', value: odds.draw }] : []),
     { label: '2', value: odds.away },
   ];
+  const spreadLine = markets && odds.spread?.line != null ? formatPoint(odds.spread.line) : null;
+  const totalLine = markets && odds.total?.line != null ? `O/U ${formatLine(odds.total.line)}` : null;
+  const pointLabel = [
+    spreadLine ? `spread ${spreadLine}` : null,
+    totalLine ? `total ${totalLine.replace('O/U ', '')}` : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
+
   return (
-    <span className="flex shrink-0 items-center gap-1" aria-label={`Odds: ${boxes.map((b) => `${b.label} ${b.value}`).join(', ')}`}>
-      {boxes.map((box) => (
+    <span className="flex shrink-0 flex-col items-end gap-1">
+      <span
+        className="flex shrink-0 items-center gap-1"
+        aria-label={`Odds: ${boxes.map((b) => `${b.label} ${b.value}`).join(', ')}${
+          pointLabel ? `. ${pointLabel}` : ''
+        }`}
+      >
+        {boxes.map((box) => (
+          <span
+            key={box.label}
+            className="flex min-w-9 flex-col items-center rounded-md border border-border bg-surface-raised px-1.5 py-1"
+          >
+            <span className="text-[9px] font-bold uppercase text-text-tertiary">{box.label}</span>
+            <span className="text-xs font-bold tabular-nums text-foreground">{box.value}</span>
+          </span>
+        ))}
+      </span>
+      {spreadLine || totalLine ? (
         <span
-          key={box.label}
-          className="flex min-w-9 flex-col items-center rounded-md border border-border bg-surface-raised px-1.5 py-1"
+          aria-hidden="true"
+          className="hidden shrink-0 items-center gap-1 text-[10px] tabular-nums text-text-tertiary sm:flex"
         >
-          <span className="text-[9px] font-bold uppercase text-text-tertiary">{box.label}</span>
-          <span className="text-xs font-bold tabular-nums text-foreground">{box.value}</span>
+          {spreadLine && <span>{spreadLine}</span>}
+          {spreadLine && totalLine && <span>·</span>}
+          {totalLine && <span>{totalLine}</span>}
         </span>
-      ))}
+      ) : null}
     </span>
   );
 }
@@ -278,11 +410,13 @@ function MatchRow({
   odds,
   showLeague,
   demo,
+  sport,
 }: {
   match: LiveMatch;
   odds?: ResolvedOdds;
   showLeague?: boolean;
   demo?: boolean;
+  sport: Exclude<Sport, 'all'>;
 }) {
   return (
     <Link
@@ -296,7 +430,9 @@ function MatchRow({
         <StatusCell match={match} />
       </span>
       <TeamsCell match={match} showLeague={showLeague} />
-      {match.status === 'scheduled' && <OddsCell odds={odds} />}
+      {match.status === 'scheduled' && (
+        <OddsCell odds={odds} twoWay={sport === 'basketball'} markets={sport === 'basketball'} />
+      )}
       <ChevronRight className="hidden h-4 w-4 shrink-0 text-text-tertiary transition-all group-hover:translate-x-0.5 group-hover:text-accent sm:block" />
     </Link>
   );
@@ -307,11 +443,13 @@ function CompetitionGroup({
   matches,
   oddsByKey,
   demo,
+  sport,
 }: {
   league: string;
   matches: LiveMatch[];
   oddsByKey: Map<string, ResolvedOdds>;
   demo?: boolean;
+  sport: Exclude<Sport, 'all'>;
 }) {
   const meta = getLeagueMeta(league);
   const logo = matches.find((m) => m.leagueLogo)?.leagueLogo;
@@ -349,6 +487,7 @@ function CompetitionGroup({
             key={match.id}
             match={match}
             demo={demo}
+            sport={sport}
             odds={oddsByKey.get(matchJoinKey(match.homeTeam, match.awayTeam))}
           />
         ))}
@@ -362,11 +501,13 @@ function ScheduleGroup({
   matches,
   oddsByKey,
   demo,
+  sport,
 }: {
   day: string;
   matches: LiveMatch[];
   oddsByKey: Map<string, ResolvedOdds>;
   demo?: boolean;
+  sport: Exclude<Sport, 'all'>;
 }) {
   return (
     <div>
@@ -384,6 +525,7 @@ function ScheduleGroup({
             match={match}
             demo={demo}
             showLeague
+            sport={sport}
             odds={oddsByKey.get(matchJoinKey(match.homeTeam, match.awayTeam))}
           />
         ))}
@@ -392,38 +534,106 @@ function ScheduleGroup({
   );
 }
 
+/**
+ * One competition chip inside a sport that spans several competitions — the
+ * basketball page's NBA / WNBA / College split. Purely a client-side view: no
+ * new URLs, no server round-trips.
+ */
+export interface LeagueChip {
+  key: string;
+  label: string;
+  /** True when this chip covers the league label the feed stamped on a row. */
+  test: LeagueTest;
+}
+
 export interface SportMatchBrowserProps {
   sport: Exclude<Sport, 'all'>;
   matches: LiveMatch[];
   source: SportPageSource;
   /** Global search query (?q=) — narrows the browser like the dashboard. */
   searchQuery?: string;
+  /** Anchor id so a page-level jump nav can land on the match list. */
+  id?: string;
+  /** Freshness timestamp from the feed hook, shown as “Updated …”. */
+  updatedAt?: number | null;
+  /**
+   * Competition pages list a board that is simply empty honestly; this is only
+   * passed by pages whose hook was called with `honestEmpty`.
+   */
+  showEmptyNotice?: boolean;
+  /**
+   * Optional competition chips (basketball: NBA / WNBA / College). Only chips
+   * whose competition is actually in the list are offered, so an off-season
+   * board never shows a chip that can only lead to an empty view.
+   */
+  leagueChips?: LeagueChip[];
 }
 
 /**
  * Full match browser for a single sport: status tabs (live, half-time,
  * finished, upcoming) plus a date-grouped schedule. Competitions render with
  * their country flag and crest; fixtures carry kickoff date, time and odds.
+ *
+ * The status tabs implement the ARIA tab pattern (roving tabindex, arrow/Home/
+ * End keys) and the list they control is a tabpanel, so keyboard and
+ * screen-reader users can move between lifecycle states without a pointer.
  */
 export function SportMatchBrowser({
   sport,
   matches,
   source,
   searchQuery = '',
+  id,
+  updatedAt = null,
+  showEmptyNotice = false,
+  leagueChips,
 }: SportMatchBrowserProps) {
   const [tab, setTab] = useState<BrowserTab>('all');
   const { oddsByKey, bookmaker, isDemoOdds } = useMatchOdds(matches, source !== 'espn-live');
+  const uid = useId();
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const panelId = `${uid}-panel`;
+  const tabId = (key: BrowserTab) => `${uid}-tab-${key}`;
+
+  const [chipKey, setChipKey] = useState<string | null>(null);
+
+  // Only competitions present in the feed get a chip (plus the active one, so
+  // a selection can never vanish out from under the visitor mid-refresh).
+  const chips = useMemo(
+    () => (leagueChips ?? []).filter((chip) => matches.some((m) => chip.test(m.league))),
+    [leagueChips, matches],
+  );
+  const activeChip = chips.find((chip) => chip.key === chipKey) ?? null;
 
   const filtered = useMemo(() => {
+    const scoped = activeChip ? matches.filter((m) => activeChip.test(m.league)) : matches;
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return matches;
-    return matches.filter(
+    if (!q) return scoped;
+    return scoped.filter(
       (m) =>
         m.homeTeam.toLowerCase().includes(q) ||
         m.awayTeam.toLowerCase().includes(q) ||
         m.league.toLowerCase().includes(q),
     );
-  }, [matches, searchQuery]);
+  }, [matches, searchQuery, activeChip]);
+
+  /** Per-chip counts and the unscoped total, over the search-narrowed list. */
+  const chipCounts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const searchScoped = q
+      ? matches.filter(
+          (m) =>
+            m.homeTeam.toLowerCase().includes(q) ||
+            m.awayTeam.toLowerCase().includes(q) ||
+            m.league.toLowerCase().includes(q),
+        )
+      : matches;
+    const perChip = new Map<string, number>();
+    for (const chip of chips) {
+      perChip.set(chip.key, searchScoped.filter((m) => chip.test(m.league)).length);
+    }
+    return { perChip, total: searchScoped.length };
+  }, [chips, matches, searchQuery]);
 
   const counts = useMemo(() => {
     const by: Record<BrowserTab, number> = {
@@ -470,8 +680,41 @@ export function SportMatchBrowser({
     );
   }, [filtered, oddsByKey]);
 
+  // Re-render the freshness strip as time passes, so "Updated 2 min ago" cannot
+  // go stale while the 60s feed poll is between responses. Only armed when the
+  // page asks for the strip.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (updatedAt == null) return;
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, [updatedAt]);
+
+  /** Arrow/Home/End movement across the status tabs (ARIA tabs pattern). */
+  const onTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let nextIndex: number | null = null;
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % TABS.length;
+    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + TABS.length) % TABS.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = TABS.length - 1;
+    if (nextIndex === null) return;
+    event.preventDefault();
+    const nextKey = TABS[nextIndex].key;
+    setTab(nextKey);
+    tabRefs.current[nextKey]?.focus();
+  };
+
+  const freshness = updatedAt != null ? relativeUpdated(updatedAt, now) : null;
+  const isHonestEmpty = showEmptyNotice && source === 'no-events';
+  const isLoading = source === 'loading' && groups.groups.length === 0;
+
   return (
-    <section aria-label={`${SPORT_LABELS[sport]} matches`} className="space-y-6">
+    <section
+      id={id}
+      tabIndex={id ? -1 : undefined}
+      aria-label={`${SPORT_LABELS[sport]} matches`}
+      className="space-y-6"
+    >
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="section-title text-xs text-accent">Full coverage</p>
@@ -508,15 +751,48 @@ export function SportMatchBrowser({
               Demo data — live feed unavailable
             </p>
           )}
+          {source === 'no-events' && !showEmptyNotice && (
+            <p
+              role="status"
+              className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1 text-xs font-semibold text-text-secondary"
+            >
+              <RefreshCw className="h-3 w-3 shrink-0" />
+              No games listed right now
+            </p>
+          )}
+          {freshness && (
+            <p className="mt-2 flex items-center gap-1.5 text-xs text-text-tertiary">
+              <Clock className="h-3 w-3 shrink-0" />
+              <span>Updated {freshness}</span>
+              {counts.live > 0 && (
+                <span>
+                  · <span className="text-accent-success">{counts.live} live</span>
+                </span>
+              )}
+              {counts.scheduled > 0 && <span>· {counts.scheduled} upcoming</span>}
+            </p>
+          )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by match status">
-          {TABS.map((t) => (
+        <div
+          role="tablist"
+          aria-label="Filter by match status"
+          className="flex flex-wrap items-center gap-2"
+        >
+          {TABS.map((t, index) => (
             <button
               key={t.key}
+              ref={(element) => {
+                tabRefs.current[t.key] = element;
+              }}
+              id={tabId(t.key)}
               type="button"
+              role="tab"
+              aria-selected={tab === t.key}
+              aria-controls={panelId}
+              tabIndex={tab === t.key ? 0 : -1}
+              onKeyDown={(event) => onTabKeyDown(event, index)}
               onClick={() => setTab(t.key)}
-              aria-pressed={tab === t.key}
               className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all ${
                 tab === t.key
                   ? 'border-accent/30 bg-accent/20 text-accent'
@@ -529,45 +805,101 @@ export function SportMatchBrowser({
         </div>
       </div>
 
-      {source === 'loading' && groups.groups.length === 0 ? (
-        <div className="rounded-xl border border-border bg-surface px-4 py-12 text-center text-sm text-text-secondary">
-          Checking the match feed…
-        </div>
-      ) : groups.groups.length > 0 ? (
-        <div className="space-y-8">
-          {groups.kind === 'league'
-            ? groups.groups.map(([league, leagueMatches]) => (
-                <CompetitionGroup
-                  key={league}
-                  league={league}
-                  matches={leagueMatches}
-                  oddsByKey={oddsByKey}
-                  demo={source === 'fallback-demo'}
-                />
-              ))
-            : groups.groups.map(([day, dayMatches]) => (
-                <ScheduleGroup
-                  key={day}
-                  day={day}
-                  matches={dayMatches}
-                  oddsByKey={oddsByKey}
-                  demo={source === 'fallback-demo'}
-                />
-              ))}
-        </div>
-      ) : (
-        <div className="rounded-xl border border-border bg-surface px-4 py-16 text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-white/5">
-            <CalendarClock className="h-8 w-8 text-text-tertiary" />
-          </div>
-          <p className="font-medium text-foreground">No {activeLabel.toLowerCase()} matches</p>
-          <p className="mt-1 text-sm text-text-tertiary">
-            {searchQuery
-              ? 'Try a different search query'
-              : 'Check another tab — coverage follows the competition calendar'}
-          </p>
+      {chips.length > 0 && (
+        <div
+          role="group"
+          aria-label={`Filter by ${SPORT_LABELS[sport]} competition`}
+          className="flex flex-wrap items-center gap-2"
+        >
+          {chips.length > 1 && (
+            <button
+              type="button"
+              onClick={() => setChipKey(null)}
+              aria-pressed={activeChip === null}
+              className={`rounded-full border px-3 py-1 text-xs font-semibold transition-all ${
+                activeChip === null
+                  ? 'border-accent/30 bg-accent/20 text-accent'
+                  : 'border-border bg-card text-text-secondary hover:bg-surface-raised'
+              }`}
+            >
+              All competitions · {chipCounts.total}
+            </button>
+          )}
+          {chips.map((chip) => (
+            <button
+              key={chip.key}
+              type="button"
+              onClick={() => setChipKey(chip.key)}
+              aria-pressed={activeChip?.key === chip.key}
+              className={`rounded-full border px-3 py-1 text-xs font-semibold transition-all ${
+                activeChip?.key === chip.key
+                  ? 'border-accent/30 bg-accent/20 text-accent'
+                  : 'border-border bg-card text-text-secondary hover:bg-surface-raised'
+              }`}
+            >
+              {chip.label} · {chipCounts.perChip.get(chip.key) ?? 0}
+            </button>
+          ))}
         </div>
       )}
+
+      <div id={panelId} role="tabpanel" aria-labelledby={tabId(tab)} className="space-y-8">
+        {isLoading ? (
+          <div className="space-y-3">
+            <p className="text-sm text-text-secondary">Checking the match feed…</p>
+            <MatchListSkeleton />
+          </div>
+        ) : groups.groups.length > 0 ? (
+          <div className="space-y-8">
+            {groups.kind === 'league'
+              ? groups.groups.map(([league, leagueMatches]) => (
+                  <CompetitionGroup
+                    key={league}
+                    league={league}
+                    matches={leagueMatches}
+                    oddsByKey={oddsByKey}
+                    demo={source === 'fallback-demo'}
+                    sport={sport}
+                  />
+                ))
+              : groups.groups.map(([day, dayMatches]) => (
+                  <ScheduleGroup
+                    key={day}
+                    day={day}
+                    matches={dayMatches}
+                    oddsByKey={oddsByKey}
+                    demo={source === 'fallback-demo'}
+                    sport={sport}
+                  />
+                ))}
+          </div>
+        ) : isHonestEmpty ? (
+          <div className="rounded-xl border border-border bg-surface px-4 py-16 text-center">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-white/5">
+              <CalendarClock className="h-8 w-8 text-text-tertiary" />
+            </div>
+            <p className="font-medium text-foreground">
+              No {SPORT_LABELS[sport]} games right now
+            </p>
+            <p className="mx-auto mt-1 max-w-md text-sm text-text-tertiary">
+              The live feed has no {SPORT_LABELS[sport]} fixtures listed at the moment. The list
+              fills in as the next slate is published — nothing is guessed in the meantime.
+            </p>
+          </div>
+        ) : (
+          <div className="rounded-xl border border-border bg-surface px-4 py-16 text-center">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-white/5">
+              <CalendarClock className="h-8 w-8 text-text-tertiary" />
+            </div>
+            <p className="font-medium text-foreground">No {activeLabel.toLowerCase()} matches</p>
+            <p className="mt-1 text-sm text-text-tertiary">
+              {searchQuery
+                ? 'Try a different search query'
+                : 'Check another tab — coverage follows the competition calendar'}
+            </p>
+          </div>
+        )}
+      </div>
 
       {anyOdds && (
         <p className="text-[11px] leading-relaxed text-text-tertiary">

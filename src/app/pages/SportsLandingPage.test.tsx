@@ -1,8 +1,9 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { fetchEspnMatches } from '@/app/services/espnMatches';
+import { fetchEspnNews } from '@/app/services/espnNews';
 import { LiveMatch } from '@/app/data/sportsData';
 import { SportsLandingPage } from './SportsLandingPage';
 
@@ -34,10 +35,13 @@ vi.mock('@/app/services/matchOdds', () => ({
 // The per-sport news section below the matches; empty league sets keep the
 // hook on seeded headlines so these tests stay offline.
 vi.mock('@/app/services/espnNews', () => ({
-  fetchEspnNews: vi.fn(),
+  fetchEspnNews: vi.fn(async () => ({ articles: [], leaguesServed: 0 })),
   ESPN_NEWS_LEAGUES_BY_SPORT: {
     soccer: [],
-    basketball: [],
+    basketball: [
+      { path: 'basketball/nba', slug: 'nba', code: 'NBA', label: 'NBA' },
+      { path: 'basketball/wnba', slug: 'wnba', code: 'WNBA', label: 'WNBA' },
+    ],
     football: [],
     baseball: [],
     hockey: [],
@@ -46,6 +50,7 @@ vi.mock('@/app/services/espnNews', () => ({
 }));
 
 const fetchEspnMock = vi.mocked(fetchEspnMatches);
+const fetchNewsMock = vi.mocked(fetchEspnNews);
 
 function live(overrides: Partial<LiveMatch> = {}): LiveMatch {
   return {
@@ -255,5 +260,110 @@ describe('SportsLandingPage match cards', () => {
     });
     expect(card.textContent).toContain('Upcoming');
     expect(card.textContent).not.toContain('Live');
+  });
+});
+
+/**
+ * The basketball landing page carries three competitions at once, so its rows
+ * are chipped and its news rail is pinned to NBA stories (the heading says so).
+ */
+describe('SportsLandingPage basketball depth', () => {
+  const nba = live({
+    id: 9201,
+    sport: 'basketball',
+    league: 'NBA',
+    homeTeam: 'Boston Celtics',
+    awayTeam: 'New York Knicks',
+    homeScore: 0,
+    awayScore: 0,
+    status: 'scheduled',
+    time: '7:30 PM',
+    scheduleDate: 'Oct 22',
+    homeRecord: '2-0',
+    awayRecord: '1-1',
+    homeForm: 'WWLWW',
+    awayForm: 'LLWLL',
+  });
+  const wnba = live({
+    id: 9202,
+    sport: 'basketball',
+    league: 'WNBA',
+    homeTeam: 'Las Vegas Aces',
+    awayTeam: 'New York Liberty',
+    homeScore: 84,
+    awayScore: 79,
+    status: 'final',
+    time: 'FT',
+    homePeriods: [20, 22, 20, 22],
+    awayPeriods: [18, 21, 19, 21],
+  });
+  const college = live({
+    id: 9203,
+    sport: 'basketball',
+    league: 'College Basketball',
+    homeTeam: 'Duke Blue Devils',
+    awayTeam: 'Kansas Jayhawks',
+    homeScore: 0,
+    awayScore: 0,
+    status: 'scheduled',
+    time: '9:00 PM',
+    scheduleDate: 'Nov 12',
+  });
+
+  it('offers NBA / WNBA / College chips over one basketball list', async () => {
+    fetchEspnMock.mockResolvedValue({ matches: [nba, wnba, college], leaguesServed: 3 });
+    renderAt('/nba-scores');
+
+    const group = await screen.findByRole('group', { name: 'Filter by Basketball competition' });
+    expect(within(group).getByRole('button', { name: 'NBA · 1' })).toBeDefined();
+    expect(within(group).getByRole('button', { name: 'WNBA · 1' })).toBeDefined();
+    expect(within(group).getByRole('button', { name: 'College · 1' })).toBeDefined();
+
+    fireEvent.click(within(group).getByRole('button', { name: 'WNBA · 1' }));
+    expect(await screen.findByRole('link', { name: /Las Vegas Aces versus New York Liberty/i })).toBeDefined();
+    expect(screen.queryByRole('link', { name: /Boston Celtics versus New York Knicks/i })).toBeNull();
+  });
+
+  it('drops a non-NBA story from the NBA-headed news rail', async () => {
+    fetchEspnMock.mockResolvedValue({ matches: [nba], leaguesServed: 1 });
+    fetchNewsMock.mockResolvedValue({
+      articles: [
+        {
+          id: 9301,
+          title: 'Celtics rest starters before the opener',
+          excerpt: 'Boston manages its rotation.',
+          image: 'https://cdn.example/nba.jpg',
+          category: 'NBA',
+          author: 'ESPN',
+          time: '20 minutes ago',
+          readTime: '2 min read',
+          url: 'https://www.espn.com/nba/story/_/id/9301',
+          leagueCode: 'NBA',
+          league: 'NBA',
+        },
+        {
+          id: 9302,
+          title: 'Aces clinch the top seed',
+          excerpt: 'Las Vegas rolls into the playoffs.',
+          image: 'https://cdn.example/wnba.jpg',
+          category: 'WNBA',
+          author: 'ESPN',
+          time: '1 hour ago',
+          readTime: '2 min read',
+          url: 'https://www.espn.com/wnba/story/_/id/9302',
+          leagueCode: 'WNBA',
+          league: 'WNBA',
+        },
+      ],
+      leaguesServed: 2,
+    });
+    renderAt('/nba-scores');
+
+    expect(
+      await screen.findByRole('link', { name: 'Read "Celtics rest starters before the opener"' }),
+    ).toBeDefined();
+    // "NBA News" must never carry a WNBA headline.
+    expect(screen.queryByRole('link', { name: 'Read "Aces clinch the top seed"' })).toBeNull();
+    expect(screen.getByRole('heading', { level: 2, name: 'NBA News' })).toBeDefined();
   });
 });

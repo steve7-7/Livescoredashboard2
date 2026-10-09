@@ -43,12 +43,32 @@ export function seedNewsForSport(sport: SportKey): NewsArticle[] {
  * never to an empty section: when nothing is tagged for the league, the whole
  * sport's live list stands in, and only a total outage falls back to seeds.
  * Every app sport — tennis included — has an ESPN news feed behind its
- * section.
+ * section. `updatedAt` carries the moment the live feed last answered, which
+ * the rail turns into an “Updated 2 min ago” line (null on seeds).
  */
-export function useSportNews(sport: SportKey, leagueTest?: LeagueTest) {
+export interface SportNewsOptions {
+  /**
+   * Competition pages that must not show another competition's stories even
+   * when their own feed is thin (`/nba-scores` is headed “NBA News” — a WNBA
+   * story under it would be wrong). Default: fall back to the whole sport
+   * rather than risk an empty section.
+   */
+  strictLeague?: boolean;
+}
+
+export function useSportNews(
+  sport: SportKey,
+  leagueTest?: LeagueTest,
+  options: SportNewsOptions = {},
+) {
   const [articles, setArticles] = useState<NewsArticle[]>(() => seedNewsForSport(sport));
   const [source, setSource] = useState<string>('loading');
   const [loading, setLoading] = useState(true);
+  /**
+   * When the live feed last answered. Null while the rail is showing seeds —
+   * demo stories must never be dated as if they had just come off the wire.
+   */
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const unavailableUntilRef = useRef(0);
@@ -62,6 +82,7 @@ export function useSportNews(sport: SportKey, leagueTest?: LeagueTest) {
     if (leagues.length === 0 || Date.now() < unavailableUntilRef.current) {
       setArticles(seeds);
       setSource('fallback-demo');
+      setUpdatedAt(null);
       setLoading(false);
       return;
     }
@@ -79,11 +100,15 @@ export function useSportNews(sport: SportKey, leagueTest?: LeagueTest) {
 
       if (live.length > 0) {
         const scoped = leagueTest ? live.filter((a) => leagueTest(a.league ?? a.category)) : live;
-        setArticles(scoped.length > 0 ? scoped : live);
+        // Strict pages keep their competition even when that leaves nothing;
+        // the section renders nothing rather than mislabelled stories.
+        setArticles(scoped.length > 0 || options.strictLeague ? scoped : live);
         setSource('espn-live');
+        setUpdatedAt(Date.now());
       } else {
         setArticles(seeds);
         setSource('fallback-demo');
+        setUpdatedAt(null);
         // ESPN returned nothing — back off briefly.
         unavailableUntilRef.current = Date.now() + 60_000;
       }
@@ -94,12 +119,13 @@ export function useSportNews(sport: SportKey, leagueTest?: LeagueTest) {
       if (!controller.signal.aborted) {
         setArticles(seeds);
         setSource('fallback-demo');
+        setUpdatedAt(null);
         unavailableUntilRef.current = Date.now() + POLL_INTERVAL;
       }
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
-  }, [sport, leagueTest]);
+  }, [sport, leagueTest, options.strictLeague]);
 
   useEffect(() => {
     fetchNews();
@@ -110,5 +136,5 @@ export function useSportNews(sport: SportKey, leagueTest?: LeagueTest) {
     };
   }, [fetchNews]);
 
-  return { articles, source, loading, refresh: fetchNews };
+  return { articles, source, loading, updatedAt, refresh: fetchNews };
 }

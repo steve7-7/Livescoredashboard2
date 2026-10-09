@@ -1,7 +1,8 @@
 import { Link } from 'react-router';
-import { ArrowRight, ExternalLink, Loader2, Newspaper, Radio, Wifi } from 'lucide-react';
+import { ArrowRight, Clock, ExternalLink, Loader2, Newspaper, Radio, Wifi } from 'lucide-react';
 import { articleReaderPath, type NewsArticle, type Sport } from '@/app/data/sportsData';
 import { useSportNews } from './useSportNews';
+import { relativeUpdated } from '@/app/services/freshness';
 import type { LeagueTest } from '@/app/hooks/useSportPageMatches';
 
 type SportKey = Exclude<Sport, 'all'>;
@@ -83,8 +84,15 @@ export interface SportNewsSectionProps {
   sport: SportKey;
   /** Narrows live headlines to one competition (NFL page, EPL pages, …). */
   leagueTest?: LeagueTest;
+  /**
+   * Keep the competition filter even when it leaves the section empty, so the
+   * heading and the stories always describe the same competition.
+   */
+  strictLeague?: boolean;
   /** Section heading, e.g. "NBA News". */
   title: string;
+  /** Anchor id so a page-level jump nav can land on the headlines. */
+  id?: string;
 }
 
 /**
@@ -93,14 +101,27 @@ export interface SportNewsSectionProps {
  * Live ESPN headlines replace the seeded fallback per sport; an empty section
  * renders nothing rather than an empty box.
  */
-export function SportNewsSection({ sport, leagueTest, title }: SportNewsSectionProps) {
-  const { articles, source, loading } = useSportNews(sport, leagueTest);
+export function SportNewsSection({
+  sport,
+  leagueTest,
+  strictLeague = false,
+  title,
+  id,
+}: SportNewsSectionProps) {
+  const { articles, source, loading, updatedAt } = useSportNews(sport, leagueTest, {
+    strictLeague,
+  });
   const visible = articles.slice(0, MAX_ARTICLES);
 
   if (!loading && visible.length === 0) return null;
 
   return (
-    <section aria-label={title} className="space-y-6">
+    <section
+      id={id}
+      tabIndex={id ? -1 : undefined}
+      aria-label={title}
+      className="space-y-6"
+    >
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
           <p className="section-title text-xs text-accent">Stay updated</p>
@@ -119,13 +140,22 @@ export function SportNewsSection({ sport, leagueTest, title }: SportNewsSectionP
               Loading...
             </span>
           ) : source === 'espn-live' ? (
-            <span
-              role="status"
-              className="flex items-center gap-1.5 rounded-full border border-green-500/20 bg-green-500/10 px-2.5 py-1 text-green-400"
-            >
-              <Wifi className="h-3 w-3" />
-              Live · ESPN
-            </span>
+            <>
+              <span
+                role="status"
+                className="flex items-center gap-1.5 rounded-full border border-green-500/20 bg-green-500/10 px-2.5 py-1 text-green-400"
+              >
+                <Wifi className="h-3 w-3" />
+                Live · ESPN
+              </span>
+              {/* Only ever shown for live stories — demo seeds carry no date. */}
+              {updatedAt != null && (
+                <span className="flex items-center gap-1.5 text-text-tertiary">
+                  <Clock className="h-3 w-3" aria-hidden="true" />
+                  Updated {relativeUpdated(updatedAt)}
+                </span>
+              )}
+            </>
           ) : (
             <span
               role="status"

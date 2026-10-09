@@ -181,3 +181,56 @@ export async function fetchLeagueTable(ref: EspnLeagueRef): Promise<LeagueTable 
     return null;
   }
 }
+
+/** Conference-split leagues (roadmap 2.3). Kept apart from TABLE_LEAGUES so the
+ *  single-table parser, which reads children[0] for soccer group stages, is
+ *  never asked to pick a conference. */
+export const CONFERENCE_TABLE_LEAGUES: EspnLeagueRef[] = [
+  { sportPath: 'basketball', slug: 'nba', label: 'NBA' },
+];
+
+export interface ConferenceGroup {
+  /** ESPN's conference name, e.g. "Eastern Conference". */
+  name: string;
+  table: LeagueTable;
+}
+
+export interface ConferenceTables {
+  groups: ConferenceGroup[];
+}
+
+/** One table per conference child. Returns null unless at least two conferences
+ *  parse, so a single-table answer is never mistaken for a conference board. */
+export function parseConferenceTables(data: unknown, fallbackLabel: string): ConferenceTables | null {
+  const root = data as (RawGroup & { children?: RawGroup[] }) | null;
+  const children: RawGroup[] = Array.isArray(root?.children) ? root.children : [];
+  const groups: ConferenceGroup[] = [];
+  for (const child of children) {
+    const table = parseTable(child, fallbackLabel);
+    if (!table) continue;
+    const name = text(child?.name) || text(child?.abbreviation) || fallbackLabel;
+    groups.push({ name, table });
+  }
+  return groups.length >= 2 ? { groups } : null;
+}
+
+const conferenceCache = new Map<string, { at: number; tables: ConferenceTables | null }>();
+
+export function clearConferenceCache(): void {
+  conferenceCache.clear();
+}
+
+export async function fetchConferenceTables(ref: EspnLeagueRef): Promise<ConferenceTables | null> {
+  const key = `${ref.sportPath}/${ref.slug}`;
+  const cached = conferenceCache.get(key);
+  if (cached && Date.now() - cached.at < TABLE_TTL_MS) return cached.tables;
+  try {
+    const res = await fetch(`https://site.api.espn.com/apis/v2/sports/${key}/standings`);
+    if (!res.ok) return null;
+    const tables = parseConferenceTables(await res.json(), ref.label);
+    conferenceCache.set(key, { at: Date.now(), tables });
+    return tables;
+  } catch {
+    return null;
+  }
+}

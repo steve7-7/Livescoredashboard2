@@ -55,6 +55,12 @@ jobs:
       - name: Build + chunk and lazy-loading budgets
         run: npm run build:check
 
+      # The basketball landing page drives most Google search traffic; its
+      # prerendered document is asserted after build so a head/H1/JSON-LD
+      # regression fails CI instead of quietly de-indexing the page.
+      - name: Basketball page SEO contract (prerendered output)
+        run: npm run check:nba-seo
+
       - name: Bundle budget + secret scan
         run: node scripts/check-bundle-budget.mjs
 

@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { clearStandingsCache, fetchLeagueTable, parseTable } from './espnStandings';
+import {
+  clearStandingsCache,
+  fetchLeagueTable,
+  parseTable,
+  parseConferenceTables,
+  fetchConferenceTables,
+} from './espnStandings';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -201,5 +207,95 @@ describe('fetchLeagueTable', () => {
   it('resolves null on HTTP failure', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('x', { status: 404 })));
     expect(await fetchLeagueTable(ref)).toBeNull();
+  });
+});
+
+describe('parseConferenceTables (roadmap 2.3)', () => {
+  const conference = (name: string, team: string) => ({
+    name,
+    abbreviation: name.split(' ')[0].slice(0, 4),
+    standings: {
+      seasonDisplayName: '2026-27',
+      entries: [
+        {
+          team: { displayName: team, shortDisplayName: team, abbreviation: 'TST' },
+          stats: [
+            { name: 'rank', value: 1 },
+            { name: 'gamesPlayed', value: 4 },
+            { name: 'wins', value: 3 },
+            { name: 'losses', value: 1 },
+            { name: 'points', value: 6 },
+            { name: 'pointsFor', value: 400 },
+            { name: 'pointsAgainst', value: 380 },
+            { name: 'pointDifferential', value: 20 },
+          ],
+        },
+      ],
+    },
+  });
+
+  it('returns one table per conference, in ESPN order', () => {
+    const tables = parseConferenceTables(
+      {
+        children: [
+          conference('Eastern Conference', 'Boston Celtics'),
+          conference('Western Conference', 'Denver Nuggets'),
+        ],
+      },
+      'NBA',
+    );
+    expect(tables?.groups.map((g) => g.name)).toEqual(['Eastern Conference', 'Western Conference']);
+    expect(tables?.groups[1].table.rows[0].team).toBe('Denver Nuggets');
+    expect(tables?.groups[0].table.seasonLabel).toBe('2026-27');
+  });
+
+  it('returns null for a single-table answer, so it is never read as a conference board', () => {
+    expect(parseConferenceTables({ children: [conference('Eastern Conference', 'Boston Celtics')] }, 'NBA')).toBeNull();
+    expect(parseConferenceTables({ standings: { entries: [] } }, 'NBA')).toBeNull();
+  });
+
+  it('drops a conference with no rows and returns null if fewer than two remain', () => {
+    expect(
+      parseConferenceTables(
+        {
+          children: [
+            conference('Eastern Conference', 'Boston Celtics'),
+            { name: 'Western Conference', standings: { entries: [] } },
+          ],
+        },
+        'NBA',
+      ),
+    ).toBeNull();
+  });
+});
+
+describe('fetchConferenceTables (roadmap 2.3)', () => {
+  const ref = { sportPath: 'basketball', slug: 'nba', label: 'NBA' };
+  const payload = {
+    children: [
+      { name: 'Eastern Conference', standings: { entries: [{ team: { displayName: 'Boston Celtics' }, stats: [{ name: 'wins', value: 3 }] }] } },
+      { name: 'Western Conference', standings: { entries: [{ team: { displayName: 'Denver Nuggets' }, stats: [{ name: 'wins', value: 2 }] }] } },
+    ],
+  };
+
+  it('fetches the NBA standings endpoint and caches briefly', async () => {
+    let seenUrl = '';
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      seenUrl = String(input);
+      return json(payload);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const first = await fetchConferenceTables({ ...ref, slug: 'nba' });
+    const second = await fetchConferenceTables({ ...ref, slug: 'nba' });
+    expect(first?.groups).toHaveLength(2);
+    expect(second).toBe(first);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(seenUrl).toContain('/apis/v2/sports/basketball/nba/standings');
+  });
+
+  it('resolves null on HTTP failure', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('x', { status: 503 })));
+    expect(await fetchConferenceTables({ sportPath: 'basketball', slug: 'nba-unavailable', label: 'NBA' })).toBeNull();
   });
 });

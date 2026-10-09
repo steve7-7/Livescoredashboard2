@@ -6,7 +6,7 @@
  * prevents the HTML Google receives before JavaScript runs from drifting away
  * from the page users see.
  */
-import { TOP_CLUB_HUBS, teamNewsPath, type TeamHub } from '../app/data/teamHubs';
+import { ALL_CLUB_HUBS, teamNewsPath, type TeamHub } from '../app/data/teamHubs';
 
 export interface SeoLink {
   href: string;
@@ -468,6 +468,61 @@ export const SEO_PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
         label: 'Football scores',
         description: 'Switch to ScoreHub football coverage.',
       },
+      // Phase 3.2 (Class B, approved): appended, never replacing the three
+      // above. They give the basketball page exits it did not have — its own
+      // sport hub, the live stream board, the predictions board and the news
+      // section — instead of leaving the page a link dead-end for basketball.
+      {
+        href: '/sport/basketball',
+        label: 'Basketball hub',
+        description: 'Browse ScoreHub basketball coverage and match entry points.',
+      },
+      {
+        href: '/streams',
+        label: 'Live streams',
+        description: 'Find live stream listings across the sports ScoreHub covers.',
+      },
+      {
+        href: '/predictions',
+        label: 'Predictions',
+        description: 'Read score predictions and match previews.',
+      },
+      {
+        href: '/sports-news',
+        label: 'Sports news',
+        description: 'Follow headlines and analysis from the wider ScoreHub news desk.',
+      },
+    ],
+    // Phase 3.1 (Class B, approved): the FAQ block. Every answer describes
+    // behaviour the page actually has — the status tabs, the feed freshness
+    // line, the quarter linescores and the competition chips — and never
+    // promises live data the feeds may not carry.
+    faqs: [
+      {
+        question: 'What time do NBA games start?',
+        answer:
+          'Tip-off times come from the connected basketball feed and are shown in your local time next to each fixture. Games still to be played appear under the upcoming and schedule tabs so you can plan around them.',
+      },
+      {
+        question: 'Where can I find last night’s NBA scores?',
+        answer:
+          'Completed games stay on the page under the finished tab, with the final score, the quarter-by-quarter linescore and each team’s recent form. The Results page collects completed games across every sport ScoreHub covers.',
+      },
+      {
+        question: 'How often do NBA scores update?',
+        answer:
+          'While the page is open it refreshes the basketball feed automatically, and the note beside the source label shows when the feed last updated along with how many games are live and upcoming. Availability can vary by competition and provider.',
+      },
+      {
+        question: 'Can I see quarter-by-quarter NBA scores?',
+        answer:
+          'Yes. Live and finished games show the Q1 to Q4 linescore underneath both teams, and extra periods are labelled OT when a game goes to overtime.',
+      },
+      {
+        question: 'Does ScoreHub cover the WNBA and college basketball?',
+        answer:
+          'Yes. The basketball page carries the NBA, WNBA and men’s college basketball boards together. The competition chips above the match list filter it to one of them, and season records and recent form appear whenever the feed supplies them.',
+      },
     ],
   },
   '/nhl-scores': {
@@ -527,6 +582,77 @@ export const SEO_PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
         description: 'Switch to basketball coverage.',
       },
     ],
+  },
+  // Phase 4.1 (Class B, approved): WNBA landing page. It ships noindex and out
+  // of the sitemap for this release, so the prerendered file can be checked
+  // first. The next deploy flips `indexable` (and the sitemap follows it).
+  '/wnba-scores': {
+    key: 'wnbaScores',
+    path: '/wnba-scores',
+    title: 'WNBA Scores, Fixtures & Results | ScoreHub',
+    description:
+      'Follow WNBA scores, game times, live updates and recent results with ScoreHub basketball coverage.',
+    heading: 'WNBA Scores',
+    eyebrow: 'Basketball coverage',
+    intro:
+      'Find WNBA games, check live score status and review recent results alongside the NBA and wider ScoreHub basketball coverage.',
+    keywords: 'WNBA scores, WNBA results, WNBA fixtures, live WNBA scores, WNBA games',
+    links: [
+      {
+        href: '/nba-scores',
+        label: 'NBA scores',
+        description: 'Follow NBA games, tip-off times and recent results.',
+      },
+      {
+        href: '/sport/basketball',
+        label: 'Basketball hub',
+        description: 'Browse ScoreHub basketball coverage and match entry points.',
+      },
+      {
+        href: '/results',
+        label: 'Recent results',
+        description: 'Review completed scores across every sport ScoreHub covers.',
+      },
+    ],
+    indexable: false,
+  },
+  // Phase 4.2 (Class B, approved): men's college basketball landing page. It
+  // ships noindex and out of the sitemap for this release; the next deploy
+  // flips `indexable` (the sitemap follows it).
+  '/college-basketball-scores': {
+    key: 'collegeBasketballScores',
+    path: '/college-basketball-scores',
+    title: 'College Basketball Scores, Fixtures & Results | ScoreHub',
+    description:
+      'Follow men’s college basketball scores, tip-off times, live updates and recent results with ScoreHub basketball coverage.',
+    heading: 'College Basketball Scores',
+    eyebrow: 'Basketball coverage',
+    intro:
+      'Find NCAA men’s college basketball games, check live score status and review recent results alongside the NBA, WNBA and wider ScoreHub basketball coverage.',
+    keywords: 'college basketball scores, NCAA basketball scores, March Madness scores, college basketball results, college basketball games',
+    links: [
+      {
+        href: '/nba-scores',
+        label: 'NBA scores',
+        description: 'Follow NBA games, tip-off times and recent results.',
+      },
+      {
+        href: '/wnba-scores',
+        label: 'WNBA scores',
+        description: 'Follow WNBA games, times and recent results.',
+      },
+      {
+        href: '/sport/basketball',
+        label: 'Basketball hub',
+        description: 'Browse ScoreHub basketball coverage and match entry points.',
+      },
+      {
+        href: '/results',
+        label: 'Recent results',
+        description: 'Review completed scores across every sport ScoreHub covers.',
+      },
+    ],
+    indexable: false,
   },
   '/mlb-scores': {
     key: 'mlbScores',
@@ -993,7 +1119,10 @@ export const SEO_PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
   // Per-club news hubs (/team/arsenal → "Arsenal News") — generated from the
   // shared team registry so routes, chips, prerender and sitemap all agree.
   ...Object.fromEntries(
-    TOP_CLUB_HUBS.map((hub) => [teamNewsPath(hub.slug), teamSeoDefinition(hub)]),
+    ALL_CLUB_HUBS.map((hub) => [
+      teamNewsPath(hub.slug),
+      { ...teamSeoDefinition(hub), ...(hub.indexable === false ? { indexable: false } : {}) },
+    ]),
   ),
 };
 

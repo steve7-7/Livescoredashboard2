@@ -25,6 +25,8 @@ const PATH_META = {
   '/premier-league-live-scores': 'premierLeagueScores',
   '/premier-league-table': 'premierLeagueTable',
   '/nba-scores': 'nbaScores',
+  '/wnba-scores': 'wnbaScores',
+  '/college-basketball-scores': 'collegeBasketballScores',
   '/mlb-scores': 'mlbScores',
   '/tennis-scores': 'tennisScores',
   '/nhl-scores': 'nhlScores',
