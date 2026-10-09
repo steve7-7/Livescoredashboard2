@@ -320,7 +320,25 @@ New pages only — **never** repurpose `/nba-scores`.
 | 4.1 | `/wnba-scores` | WNBA board is already fetched but has no landing page | `seoPages` entry with unique title/description/H1, prerender, sitemap `hourly/0.7`, header/footer link, guard test — ✅ **shipped in the launch deploy as `noindex` + out of the sitemap; indexing and sitemap follow in the next deploy** (see evidence below). Header link not added — footer only. |
 | 4.2 | `/college-basketball-scores` | Same for the NCAA board | as above — ✅ **shipped in the launch deploy as `noindex` + out of the sitemap; indexing and sitemap follow in the next deploy** (see evidence below). Header link not added — footer only. |
 | 4.3 | `/nba-standings` (or `/nba-table`) | "NBA standings" search intent; needs the conference group picker | 2.3 is done, so this is unblocked — awaiting per-item approval (new URL); must not compete with `/nba-scores` (cross-link both ways) |
-| 4.4 | `/team/<nba-club>` news hubs | reuses the existing `teamHubs` + `/team/:slug` route | extend `teamHubs.ts` with NBA clubs (ESPN team ids), add sitemap entries, one club per release |
+| 4.4 | `/team/<nba-club>` news hubs | reuses the existing `teamHubs` + `/team/:slug` route | extend `teamHubs.ts` with NBA clubs (ESPN team ids), add sitemap entries, one club per release — ✅ **Lakers hub (`/team/los-angeles-lakers`) shipped in the launch deploy as `noindex` + out of the sitemap** (see evidence below) |
+
+#### 4.4 — what shipped, and the evidence
+
+`/team/los-angeles-lakers` is the first NBA club news hub, under the existing `/team/:slug` route. The Lakers live in their own list, `NBA_CLUB_HUBS`, in `teamHubs.ts`. That keeps the Premier League club strips, chips and cards exactly as they were. The route lookup and the SEO generator read both lists through `ALL_CLUB_HUBS`.
+
+**Identifiers.** ESPN team id `13`, abbreviation `LAL`, and the crest `https://a.espncdn.com/i/teamlogos/nba/500/lal.png`. Public ESPN references confirm all three. The sandbox cannot reach ESPN, so the live news feed is not verified from here.
+
+**Launch deploy state.** `indexable: false`, so the prerendered page carries `noindex, nofollow` and is left out of the sitemap. The sitemap priority (`daily/0.6`) is already declared. The next deploy removes the flag, and the guard test that pins it changes in the same commit.
+
+**Known limitation.** On the Lakers page, the "Follow a different club?" strip shows the Premier League clubs. It is the existing `otherTeamHubs` logic, which I did not change, because a test pins its behaviour. A per-league filter is the follow-up.
+
+| Check | Result |
+|---|---|
+| Build vs `9e41a95` | ✅ **44 pages: `team/los-angeles-lakers/index.html` added, 0 of the 43 existing pages changed** |
+| Prerendered file | ✅ H1 "Los Angeles Lakers News", `robots` = `noindex, nofollow`, not in `sitemap.xml` |
+| `nbaClubHubs.guard.test.ts` | ✅ 7 tests: pinned id/abbr/crest, noindex, route lookup case-insensitive, not added to the Premier League strips (length pinned at 6), unique SEO copy, out of the sitemap, Premier League pages unchanged |
+| Removal test | ✅ deleting the Lakers entry fails 5 of the guard tests; the file was restored byte-for-byte |
+| Typecheck · full vitest · `build:check` · `check:nba-seo` · bundle budget · design tokens | ✅ typecheck; 151 files / 1181 tests; all others green |
 
 #### 4.2 — what shipped, and the evidence
 
@@ -406,7 +424,7 @@ New pages only — **never** repurpose `/nba-scores`.
 | 1 | UX polish, empty states, a11y — **code complete**, GSC/Lighthouse baseline still to export | 2–3 days | No | same PR as the roadmap |
 | 2 | Linescores, chips, news, records — **code complete** (2.3 conference grouping deferred to Phase 4) | 3–5 days | No (client-rendered) | 2–3 PRs |
 | 3 | FAQ, links, static snapshot, standings — **3.1 + 3.2 + 3.3 + 3.5 shipped 2026-10-08** (cadence compressed by owner); **3.4 unblocked** by 2.3 and awaiting approval | 2–3 days | **Yes, additive** | 1 item per PR, 72 h apart |
-| 4 | WNBA / college / standings / team hubs — **4.1 `/wnba-scores` and 4.2 `/college-basketball-scores` shipped 2026-10-09 (noindex until the next deploy)**; 4.3 unblocked by 2.3 and awaiting approval, 4.4 next | 1 URL per week | **Yes, new URLs** | 1 PR each |
+| 4 | WNBA / college / standings / team hubs — **4.1 `/wnba-scores` and 4.2 `/college-basketball-scores` shipped 2026-10-09 (noindex until the next deploy)**; 4.3 unblocked by 2.3 and awaiting approval, 4.4 Lakers hub shipped (noindex) with more clubs awaiting approval, one per release | 1 URL per week | **Yes, new URLs** | 1 PR each |
 | 5 | Fetch scope, deferral, CTA, budgets | 2–3 days | No | 1–2 PRs |
 
 **Definition of done for the whole upgrade:** every guardrail test green; `dist/nba-scores/index.html` diff for §3 items 1–7 empty; GSC clicks and impressions for the basketball query set at or above baseline over a 14-day window; LCP no worse than baseline.

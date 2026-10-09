@@ -6,7 +6,7 @@
  * prevents the HTML Google receives before JavaScript runs from drifting away
  * from the page users see.
  */
-import { TOP_CLUB_HUBS, teamNewsPath, type TeamHub } from '../app/data/teamHubs';
+import { ALL_CLUB_HUBS, teamNewsPath, type TeamHub } from '../app/data/teamHubs';
 
 export interface SeoLink {
   href: string;
@@ -1119,7 +1119,10 @@ export const SEO_PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
   // Per-club news hubs (/team/arsenal → "Arsenal News") — generated from the
   // shared team registry so routes, chips, prerender and sitemap all agree.
   ...Object.fromEntries(
-    TOP_CLUB_HUBS.map((hub) => [teamNewsPath(hub.slug), teamSeoDefinition(hub)]),
+    ALL_CLUB_HUBS.map((hub) => [
+      teamNewsPath(hub.slug),
+      { ...teamSeoDefinition(hub), ...(hub.indexable === false ? { indexable: false } : {}) },
+    ]),
   ),
 };
 

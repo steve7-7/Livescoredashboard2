@@ -42,6 +42,7 @@ const PRIORITY: Record<string, { changefreq: SitemapEntry['changefreq']; priorit
   '/team/manchester-city': { changefreq: 'daily', priority: 0.6 },
   '/team/manchester-united': { changefreq: 'daily', priority: 0.6 },
   '/team/tottenham-hotspur': { changefreq: 'daily', priority: 0.6 },
+  '/team/los-angeles-lakers': { changefreq: 'daily', priority: 0.6 },
   '/transfers': { changefreq: 'daily', priority: 0.6 },
   '/premium': { changefreq: 'weekly', priority: 0.6 },
   '/about': { changefreq: 'monthly', priority: 0.4 },
