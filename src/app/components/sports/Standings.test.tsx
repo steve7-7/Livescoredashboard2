@@ -1,7 +1,7 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { fetchLeagueTable } from '@/app/services/espnStandings';
+import { fetchConferenceTables, fetchLeagueTable } from '@/app/services/espnStandings';
 import { standings } from '@/app/data/sportsData';
 import Standings from './Standings';
 
@@ -11,10 +11,13 @@ vi.mock('@/app/services/espnStandings', () => ({
     { sportPath: 'soccer', slug: 'esp.1', label: 'La Liga' },
     { sportPath: 'hockey', slug: 'mens-college-hockey', label: 'NCAA M Hockey' },
   ],
+  CONFERENCE_TABLE_LEAGUES: [{ sportPath: 'basketball', slug: 'nba', label: 'NBA' }],
   fetchLeagueTable: vi.fn(),
+  fetchConferenceTables: vi.fn(),
 }));
 
 const fetchTableMock = vi.mocked(fetchLeagueTable);
+const fetchConferenceMock = vi.mocked(fetchConferenceTables);
 
 function table(seasonLabel: string, team: string) {
   return {
@@ -122,5 +125,34 @@ describe('Standings', () => {
     // GA renders its own column (regression: it used to repeat GF's 88).
     expect(screen.getByText('51')).toBeTruthy();
     expect(screen.getByText('88')).toBeTruthy();
+  });
+
+  it('shows the NBA as conference tables with an East/West picker', async () => {
+    fetchTableMock.mockResolvedValue(table('2026-2027', 'Manchester City'));
+    fetchConferenceMock.mockResolvedValue({
+      groups: [
+        { name: 'Eastern Conference', table: table('2026-27', 'Boston Celtics') },
+        { name: 'Western Conference', table: table('2026-27', 'Denver Nuggets') },
+      ],
+    });
+    render(<Standings standings={standings} />);
+    await screen.findByText('Manchester City');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'NBA' }));
+    expect(await screen.findByText('Boston Celtics')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Eastern Conference' }).getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Western Conference' }));
+    expect(await screen.findByText('Denver Nuggets')).toBeTruthy();
+    expect(screen.queryByText('Boston Celtics')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Western Conference' }).getAttribute('aria-pressed')).toBe('true');
+    expect(fetchConferenceMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not show a conference picker for single-table leagues', async () => {
+    fetchTableMock.mockResolvedValue(table('2026-2027', 'Manchester City'));
+    render(<Standings standings={standings} />);
+    await screen.findByText('Manchester City');
+    expect(screen.queryByRole('group', { name: 'Conference' })).toBeNull();
   });
 });

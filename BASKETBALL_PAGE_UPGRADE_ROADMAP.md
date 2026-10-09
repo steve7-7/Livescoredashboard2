@@ -191,7 +191,7 @@ separately. (`useSportPageMatches`)
 |---|---|---|---|
 | 2.1 | **Q1–Q4/OT linescore** on live and final basketball rows | ✅ | `LiveMatch.homePeriods`/`awayPeriods` (`sportsData.ts`) are filled from ESPN's `linescores` by `readLinescores()` in `espnMatches.ts` and rendered under both teams by `TeamsCell` (labelled `Q1`–`Q4`, then `OT`/`OT2`). The parse stops at the first missing period value — ESPN emits `null` placeholders for unplayed quarters, and shifting the later scores left would print wrong quarters. Attached only when the board is basketball, so baseball innings and hockey periods never leak in. |
 | 2.2 | **League chips inside basketball**: NBA / WNBA / College | ✅ | New `leagueChips` API on the shared browser + a chip row on `/nba-scores` (`BASKETBALL_CHIPS` in `SportsLandingPage.tsx`). Chips are generated only for competitions the feed actually carries, show per-chip counts, scope the status tabs, and add no URLs. One competition in the feed ⇒ no chip row. |
-| 2.3 | **Conference grouping** for the NBA (East/West) | ⏭️ | Not in Phase 2 scope (§8 lists linescores/chips/news/records) and optional by its own acceptance column — the board keeps competition grouping. Deferred with the Phase 4 team/standings work, which already needs ESPN team metadata. |
+| 2.3 | **Conference grouping** for the NBA (East/West) | ✅ **shipped 2026-10-09 (client-only, Class A)** — NBA standings split into East and West with a group picker. The match board keeps competition grouping. See the 2.3 evidence below. |
 | 2.4 | **Records & form**: `homeRecord`/`awayRecord` and last-5 | ✅ | Records were already on the row; the last-five run (`homeForm`/`awayForm`) now rides on basketball rows from the competitor's `form` field, rendered as accessible W/L pills (“Last five: W W L W W” for screen readers). The parse accepts only a 3–10 letter W/L run, so a malformed field renders nothing, and non-basketball boards never attach it. |
 | 2.5 | **Widen basketball news**: WNBA/college feeds | ✅ | `ESPN_NEWS_LEAGUES_BY_SPORT.basketball` now polls `basketball/nba`, `basketball/wnba` and `basketball/mens-college-basketball`; the news-page chooser chip reads “Basketball”. Because `/nba-scores` is headed “NBA News”, that rail passes `strictLeague` and keeps only NBA stories rather than mislabelling a WNBA headline under an NBA heading. |
 | 2.6 | **Odds improvements** for scheduled games (spread/total) | ✅ | `ResolvedOdds` carries the DraftKings `spread`/`total` markets through `useMatchOdds`; basketball rows render them under the price boxes (spread first, then `O/U`) and hide the draw box — an NBA game cannot end level, so a two-way price is the only honest one. No odds ⇒ the existing “Odds soon” label, unchanged. |
@@ -219,14 +219,14 @@ separately. (`useSportPageMatches`)
 
 Each item below changes crawler-visible output **additively**. Ship one deployment at a time, watch 72 h, then ship the next.
 
-**Release 1 — 3.1 FAQ block — shipped 2026-10-08.** **Release 2 — 3.2 internal links — shipped 2026-10-08.** **Release 3 — 3.3 build-time snapshot + 3.5 summary line — shipped 2026-10-08 as one commit.** 3.5's line is rendered by the 3.3 module, so the two could not be split without shipping dead code; the 3.5 section below lists its own evidence. Phase 3 is complete except **3.4**, which stays blocked on 2.3 (conference grouping) and belongs with the Phase 4 team/standings work. The owner compressed the cadence by asking for Phase 3 to continue; the revert is one commit for 3.3+3.5 and one for 3.2.
+**Release 1 — 3.1 FAQ block — shipped 2026-10-08.** **Release 2 — 3.2 internal links — shipped 2026-10-08.** **Release 3 — 3.3 build-time snapshot + 3.5 summary line — shipped 2026-10-08 as one commit.** 3.5's line is rendered by the 3.3 module, so the two could not be split without shipping dead code; the 3.5 section below lists its own evidence. Phase 3 is complete except **3.4**, which 2.3 has now unblocked; it awaits per-item approval (Class B). The owner compressed the cadence by asking for Phase 3 to continue; the revert is one commit for 3.3+3.5 and one for 3.2.
 
 | # | Item | What it adds | Why it is safe | Sign-off |
 |---|---|---|---|---|
 | 3.1 | **FAQ block on `/nba-scores`** | 4–6 Q&As; adds `FAQPage` to the JSON-LD graph | Title/H1/canonical unchanged; matches the pattern already used on `/` and `/football-live-scores` | ✅ **shipped 2026-10-08** |
 | 3.2 | **Extra internal links** (basketball only): `/sport/basketball`, `/streams`, `/predictions`, `/sports-news` | more crawl paths and user exits from a page that is currently a link dead-end for basketball | links are appended, none removed; header/footer untouched | ✅ **shipped 2026-10-08** |
 | 3.3 | **Static snapshot in the prerender** (e.g. last night's NBA finals + today's schedule line) | gives crawlers and slow devices content before JS | additive section below the existing fallback; title/H1/links preserved | ✅ **shipped 2026-10-08** |
-| 3.4 | **NBA standings snapshot** (if 2.3's group picker lands) | offline table like `/premier-league-table` | additive and clearly labelled as a snapshot | ☐ |
+| 3.4 | **NBA standings snapshot** (if 2.3's group picker lands) | offline table like `/premier-league-table` | additive and clearly labelled as a snapshot | ☐ **unblocked** by 2.3 — awaiting per-item approval (Class B) |
 | 3.5 | **"Tonight's games" summary line** in the prerender | freshness signal Google can read | single paragraph, no schema change | ✅ **shipped 2026-10-08** |
 
 **Rule:** each release must keep `dist/nba-scores/index.html` for §3 items 1–7 byte-identical outside the added block. Any diff elsewhere → revert.
@@ -248,6 +248,25 @@ Each item below changes crawler-visible output **additively**. Ship one deployme
 | `node scripts/check-bundle-budget.mjs` | ✅ 119.2 kB gzip largest chunk (limit 260 kB), 498.7 kB total |
 | `node scripts/check-design-tokens.mjs` | ✅ 42 tokens, no brand hexes |
 | **Prerender diff vs `ff7b41a`** | ✅ **40 of 41 HTML pages normalize to identical**; `nba-scores/index.html` differs on **7 lines only** (the JSON-LD script line + the 6 added FAQ lines). `sitemap.xml`, `robots.txt`, `ai-catalog.json`, `llms.txt`, `og-image.png` byte-identical. §3 items 1–7 untouched. |
+
+#### 2.3 — what shipped, and the evidence
+
+**Scope.** The NBA was added to the standings tabs. Its table is split by conference, and a picker switches between the East and the West. This is a client-side change, so it is Class A and needs no approval. The single-table leagues, including soccer, use the same code path as before.
+
+**How it works.**
+- `parseConferenceTables` returns one table per conference child. It returns `null` unless at least two conferences have rows, so a single table is never mistaken for a conference board.
+- `fetchConferenceTables` reads `/apis/v2/sports/basketball/nba/standings` and caches it for 15 minutes, as the single-table fetch does.
+- `Standings.tsx` shows a group picker (`role="group"`, `aria-pressed`) only on conference leagues. The default tab is still the Premier League.
+
+**Caveat, stated plainly.** The sandbox cannot reach ESPN, so the NBA response shape is not verified against live data. The parser follows the shape the repo already relies on for NHL (one child per conference). If the live shape differs, the NBA tab shows the honest "Table unavailable" note. It never shows wrong data. A live check should follow the first deploy.
+
+| Check | Result |
+|---|---|
+| Build vs `340ec42` | ✅ **43 of 43 pages byte-identical** (expected: the change is client-side) |
+| `espnStandings.test.ts` | ✅ parse: one table per conference in ESPN order; single table → `null`; a conference with no rows is dropped. Fetch: NBA endpoint, 15-minute cache, `null` on HTTP failure |
+| `Standings.test.tsx` | ✅ NBA tab → East by default, switch to West, aria-pressed; no picker on single-table leagues |
+| Removal test | ✅ forcing the parser to `null` fails 2 of the new service tests; file restored byte-for-byte |
+| Typecheck · full vitest · `build:check` · `check:nba-seo` · bundle budget · design tokens | ✅ typecheck; 150 files / 1174 tests; all others green |
 
 #### 3.3 — what shipped, and the evidence
 
@@ -300,7 +319,7 @@ New pages only — **never** repurpose `/nba-scores`.
 |---|---|---|---|
 | 4.1 | `/wnba-scores` | WNBA board is already fetched but has no landing page | `seoPages` entry with unique title/description/H1, prerender, sitemap `hourly/0.7`, header/footer link, guard test — ✅ **shipped in the launch deploy as `noindex` + out of the sitemap; indexing and sitemap follow in the next deploy** (see evidence below). Header link not added — footer only. |
 | 4.2 | `/college-basketball-scores` | Same for the NCAA board | as above — ✅ **shipped in the launch deploy as `noindex` + out of the sitemap; indexing and sitemap follow in the next deploy** (see evidence below). Header link not added — footer only. |
-| 4.3 | `/nba-standings` (or `/nba-table`) | "NBA standings" search intent; needs the conference group picker | only after 2.3; must not compete with `/nba-scores` (cross-link both ways) |
+| 4.3 | `/nba-standings` (or `/nba-table`) | "NBA standings" search intent; needs the conference group picker | 2.3 is done, so this is unblocked — awaiting per-item approval (new URL); must not compete with `/nba-scores` (cross-link both ways) |
 | 4.4 | `/team/<nba-club>` news hubs | reuses the existing `teamHubs` + `/team/:slug` route | extend `teamHubs.ts` with NBA clubs (ESPN team ids), add sitemap entries, one club per release |
 
 #### 4.2 — what shipped, and the evidence
@@ -386,8 +405,8 @@ New pages only — **never** repurpose `/nba-scores`.
 | 0 | Baseline, analytics, guardrails | 0.5–1 day | No | 1 PR |
 | 1 | UX polish, empty states, a11y — **code complete**, GSC/Lighthouse baseline still to export | 2–3 days | No | same PR as the roadmap |
 | 2 | Linescores, chips, news, records — **code complete** (2.3 conference grouping deferred to Phase 4) | 3–5 days | No (client-rendered) | 2–3 PRs |
-| 3 | FAQ, links, static snapshot, standings — **3.1 + 3.2 + 3.3 + 3.5 shipped 2026-10-08** (cadence compressed by owner); **3.4 blocked** on the 2.3 group picker | 2–3 days | **Yes, additive** | 1 item per PR, 72 h apart |
-| 4 | WNBA / college / standings / team hubs — **4.1 `/wnba-scores` and 4.2 `/college-basketball-scores` shipped 2026-10-09 (noindex until the next deploy)**; 4.3 blocked on 2.3, 4.4 next | 1 URL per week | **Yes, new URLs** | 1 PR each |
+| 3 | FAQ, links, static snapshot, standings — **3.1 + 3.2 + 3.3 + 3.5 shipped 2026-10-08** (cadence compressed by owner); **3.4 unblocked** by 2.3 and awaiting approval | 2–3 days | **Yes, additive** | 1 item per PR, 72 h apart |
+| 4 | WNBA / college / standings / team hubs — **4.1 `/wnba-scores` and 4.2 `/college-basketball-scores` shipped 2026-10-09 (noindex until the next deploy)**; 4.3 unblocked by 2.3 and awaiting approval, 4.4 next | 1 URL per week | **Yes, new URLs** | 1 PR each |
 | 5 | Fetch scope, deferral, CTA, budgets | 2–3 days | No | 1–2 PRs |
 
 **Definition of done for the whole upgrade:** every guardrail test green; `dist/nba-scores/index.html` diff for §3 items 1–7 empty; GSC clicks and impressions for the basketball query set at or above baseline over a 14-day window; LCP no worse than baseline.
