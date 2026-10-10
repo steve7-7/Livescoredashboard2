@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import type { NewsArticle } from '@/app/data/sportsData';
+import { ALL_CLUB_HUBS, teamNewsPath } from '@/app/data/teamHubs';
+import { SITE_URL } from '@/utils/siteUrl';
 
 /**
  * The per-club news hub (/team/arsenal → "Arsenal News"). The data hook is
@@ -121,5 +123,42 @@ describe('TeamNewsPage', () => {
     renderAt('/team/arsenal');
     fireEvent.click(screen.getByRole('button', { name: /Refresh/i }));
     expect(mockNews.refresh).toHaveBeenCalled();
+  });
+});
+
+describe('team page SEO', () => {
+  const headMeta = (name: string) =>
+    document.querySelector(`meta[name="${name}"]`)?.getAttribute('content') ?? '';
+
+  it('serves the club title, description, canonical and index robots', () => {
+    renderAt('/team/arsenal');
+    const hub = ALL_CLUB_HUBS.find((t) => t.slug === 'arsenal')!;
+    expect(document.title).toBe(`${hub.name} News — Latest Headlines & Updates | ScoreHub`);
+    expect(headMeta('description')).toBe(hub.blurb);
+    expect(headMeta('keywords')).toContain('Arsenal news');
+    expect(headMeta('robots')).toBe('index, follow');
+    const canonical = document.querySelector('link[rel="canonical"]') as HTMLLinkElement;
+    expect(canonical.href).toBe(`${SITE_URL}${teamNewsPath('arsenal')}`);
+  });
+
+  it('emits the club FAQ structured data from the SEO registry', () => {
+    renderAt('/team/chelsea');
+    const jsonld = document.getElementById('scorehub-seo-jsonld');
+    expect(jsonld).toBeTruthy();
+    const graph = JSON.parse(jsonld!.textContent || '');
+    expect(JSON.stringify(graph)).toContain('FAQPage');
+    expect(JSON.stringify(graph)).toContain('Where can I read the latest Chelsea news?');
+  });
+
+  it('serves noindex when the registry gates the club with indexable: false', () => {
+    const hub = ALL_CLUB_HUBS.find((t) => t.slug === 'arsenal')!;
+    const original = hub.indexable;
+    hub.indexable = false;
+    try {
+      renderAt('/team/arsenal');
+      expect(headMeta('robots')).toBe('noindex, nofollow');
+    } finally {
+      hub.indexable = original;
+    }
   });
 });

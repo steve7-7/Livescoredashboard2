@@ -859,6 +859,39 @@ export const SEO_PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
       },
     ],
   },
+  '/previews': {
+    key: 'previews',
+    path: '/previews',
+    title: 'Match Previews & Reports - Premier League, LaLiga, UCL | ScoreHub',
+    description:
+      'All match previews and reports: big matches, form, predictions and full-time results across Premier League, LaLiga, Serie A, Bundesliga, Champions League.',
+    heading: 'Previews & Reports',
+    eyebrow: 'Match previews and full-time reports',
+    intro:
+      'The biggest upcoming ties and the latest finished matches across the top football leagues, ranked by combined league position — read a preview before kickoff or a report after full time.',
+    keywords:
+      'match previews, match reports, football previews, big matches, Premier League previews, Champions League previews',
+    links: [
+      {
+        href: '/matches',
+        label: 'Match center',
+        description: 'Open live scores, fixtures and full match details.',
+      },
+      {
+        href: '/sports-news',
+        label: 'Sports news',
+        description: 'Read match context and competition updates behind the fixtures.',
+      },
+      ...commonLinks,
+    ],
+    faqs: [
+      {
+        question: 'How are the big matches on this page chosen?',
+        answer:
+          'Upcoming fixtures are ranked by the combined league-table position of the two sides, so ties between teams at the top of their tables appear first. Finished matches are ranked the same way.',
+      },
+    ],
+  },
   '/about': {
     key: 'about',
     path: '/about',

@@ -35,6 +35,8 @@ const PRIORITY: Record<string, { changefreq: SitemapEntry['changefreq']; priorit
   // News hub — refreshed continuously as providers publish, so it ranks with
   // the other daily pages rather than falling back to DEFAULT_PRIORITY.
   '/sports-news': { changefreq: 'daily', priority: 0.6 },
+  // Previews & Reports hub — fixture-driven, refreshed around matchdays.
+  '/previews': { changefreq: 'daily', priority: 0.7 },
   // Club news hubs ("Arsenal news" search intent) — as fresh as the news hub.
   '/team/arsenal': { changefreq: 'daily', priority: 0.6 },
   '/team/chelsea': { changefreq: 'daily', priority: 0.6 },

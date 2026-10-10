@@ -30,6 +30,10 @@ export function TeamNewsPage() {
       description: hub.blurb,
       keywords: `${hub.name} news, ${hub.shortName} headlines, ${hub.name} transfers, ${hub.leagueLabel} news`,
       canonicalUrl: `${SITE_URL}${teamNewsPath(hub.slug)}`,
+      // The registry's launch flag gates prerender and sitemap; the runtime
+      // meta must agree, or a noindex club leaks into search on client-side
+      // navigation.
+      robots: hub.indexable === false ? 'noindex, nofollow' : 'index, follow',
     });
   }, [hub]);
 

@@ -100,6 +100,23 @@ describe('team news pages', () => {
   });
 });
 
+describe('previews & reports hub', () => {
+  it('is prerendered, sitemapped and indexable', () => {
+    const def = getSeoPageDefinition('/previews');
+    expect(def, '/previews missing from SEO_PAGE_DEFINITIONS').toBeTruthy();
+    expect(def!.heading).toBe('Previews & Reports');
+    expect(def!.indexable).not.toBe(false);
+    expect(def!.faqs?.length).toBeGreaterThan(0);
+    const locs = [...generateSitemap().matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+    expect(locs).toContain(`${SITE_URL}/previews`);
+  });
+
+  it('keeps the runtime meta and the prerender definition in sync', () => {
+    expect(seoMetaData.previews.title).toBe(getSeoPageDefinition('/previews')!.title);
+    expect(seoMetaData.previews.canonicalUrl).toBe(`${SITE_URL}/previews`);
+  });
+});
+
 describe('per-page SEO metadata', () => {
   it('points every canonical URL at the canonical origin', () => {
     for (const [key, meta] of Object.entries(seoMetaData)) {
