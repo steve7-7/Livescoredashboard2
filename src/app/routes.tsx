@@ -28,7 +28,8 @@ const TransfersPage = lazy(() => import("./pages/TransfersPage"));
  * Single source of truth for routes. Every tab is a real URL:
  *   /                 → dashboard (live scores)
  *   /predictions      → predictions feed
- *   /results          → results & performance
+ *   /results      → results & performance
+ *   /previews     → previews & reports hub (big ties by league position)
  *   /sure-bets        → sure bets
  *   /leaderboard      → accuracy leaderboard
  *   /premium          → premium upgrade
@@ -51,6 +52,7 @@ const MatchCentrePage = lazy(() => import("./pages/MatchCentrePage").then((m) =>
 const MatchCenter = lazy(() => import("./pages/MatchCenter").then((m) => ({ default: m.MatchCenter })));
 const StreamsPage = lazy(() => import("./pages/StreamsPage").then((m) => ({ default: m.StreamsPage })));
 const HighlightsPage = lazy(() => import("./pages/HighlightsPage"));
+const PreviewsPage = lazy(() => import("./pages/PreviewsPage").then((m) => ({ default: m.PreviewsPage })));
 const SportPage = lazy(() => import("./pages/SportPage").then((m) => ({ default: m.SportPage })));
 const ArticleReaderPage = lazy(() => import("./pages/ArticleReaderPage").then((m) => ({ default: m.ArticleReaderPage })));
 
@@ -175,6 +177,16 @@ export const router = createBrowserRouter([
         element: (
           <LazyPage>
             <HighlightsPage />
+          </LazyPage>
+        ),
+      },
+      // Previews & Reports hub — big upcoming ties and latest full-time
+      // results, ranked by combined league position.
+      {
+        path: "previews",
+        element: (
+          <LazyPage>
+            <PreviewsPage />
           </LazyPage>
         ),
       },

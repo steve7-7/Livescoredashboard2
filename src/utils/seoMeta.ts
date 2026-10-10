@@ -99,6 +99,16 @@ export const seoMetaData: Record<string, SEOMeta> = {
     canonicalUrl: `${DOMAIN}/highlights`,
     twitterCard: 'summary_large_image',
   },
+  previews: {
+    title: 'Match Previews & Reports - Premier League, LaLiga, UCL | ScoreHub',
+    description:
+      'All match previews and reports: big matches, form, predictions and full-time results across Premier League, LaLiga, Serie A, Bundesliga, Champions League.',
+    keywords:
+      'match previews, match reports, football previews, big matches, Premier League previews, Champions League previews',
+    ogType: 'website',
+    canonicalUrl: `${DOMAIN}/previews`,
+    twitterCard: 'summary_large_image',
+  },
   matches: {
     title: 'Match Center: Live Scores, Fixtures & Results | ScoreHub',
     description:
