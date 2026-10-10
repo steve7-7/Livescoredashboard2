@@ -117,6 +117,27 @@ describe('team news pages', () => {
   });
 });
 
+describe('basketball social imagery', () => {
+  it('gives the basketball score pages their own card at runtime and prerender', () => {
+    for (const key of ['nbaScores', 'wnbaScores', 'collegeBasketballScores'] as const) {
+      expect(seoMetaData[key].ogImage).toBe(`${SITE_URL}/og-image-basketball.png`);
+    }
+    for (const path of [
+      '/nba-scores',
+      '/wnba-scores',
+      '/college-basketball-scores',
+      '/team/los-angeles-lakers',
+    ]) {
+      expect(getSeoPageDefinition(path)!.ogImage, `${path} prerender card`).toBe(
+        '/og-image-basketball.png',
+      );
+    }
+    // Football pages keep the default card.
+    expect(getSeoPageDefinition('/team/arsenal')!.ogImage).toBeUndefined();
+    expect(getSeoPageDefinition('/')!.ogImage).toBeUndefined();
+  });
+});
+
 describe('previews & reports hub', () => {
   it('is prerendered, sitemapped and indexable', () => {
     const def = getSeoPageDefinition('/previews');

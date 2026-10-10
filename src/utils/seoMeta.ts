@@ -14,6 +14,8 @@ import { SITE_URL } from './siteUrl';
 import { getSeoPageDefinition } from './seoPages';
 
 const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.png`;
+/** Basketball pages (NBA/WNBA/college + basketball club hubs) share their own social card. */
+export const BASKETBALL_OG_IMAGE = `${SITE_URL}/og-image-basketball.png`;
 const SITE_NAME = 'ScoreHub';
 const DOMAIN = SITE_URL;
 
@@ -150,6 +152,7 @@ export const seoMetaData: Record<string, SEOMeta> = {
     description: 'Follow NBA scores, game times, live updates and recent results with ScoreHub basketball coverage.',
     keywords: 'NBA scores, basketball scores, NBA results, NBA fixtures, live NBA scores',
     ogType: 'website',
+    ogImage: BASKETBALL_OG_IMAGE,
     canonicalUrl: `${DOMAIN}/nba-scores`,
     twitterCard: 'summary_large_image',
   },
@@ -158,6 +161,7 @@ export const seoMetaData: Record<string, SEOMeta> = {
     description: 'Follow WNBA scores, game times, live updates and recent results with ScoreHub basketball coverage.',
     keywords: 'WNBA scores, WNBA results, WNBA fixtures, live WNBA scores, WNBA games',
     ogType: 'website',
+    ogImage: BASKETBALL_OG_IMAGE,
     canonicalUrl: `${DOMAIN}/wnba-scores`,
     twitterCard: 'summary_large_image',
   },
@@ -167,6 +171,7 @@ export const seoMetaData: Record<string, SEOMeta> = {
       'Follow men’s college basketball scores, tip-off times, live updates and recent results with ScoreHub basketball coverage.',
     keywords: 'college basketball scores, NCAA basketball scores, March Madness scores, college basketball results, college basketball games',
     ogType: 'website',
+    ogImage: BASKETBALL_OG_IMAGE,
     canonicalUrl: `${DOMAIN}/college-basketball-scores`,
     twitterCard: 'summary_large_image',
   },

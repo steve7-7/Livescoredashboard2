@@ -7,7 +7,7 @@ import { useNews } from '../components/sports/useNewsHook';
 import { articlesForTeam, otherTeamHubs } from '../services/teamNews';
 import { ALL_CLUB_HUBS, TOP_CLUB_HUBS, resolveTeamHub, teamNewsPath } from '../data/teamHubs';
 import { TeamMatchesSection } from '../components/team/TeamMatchesSection';
-import { setPageMeta } from '@/utils/seoMeta';
+import { BASKETBALL_OG_IMAGE, setPageMeta } from '@/utils/seoMeta';
 import { SITE_URL } from '@/utils/siteUrl';
 
 /**
@@ -31,6 +31,8 @@ export function TeamNewsPage() {
       description: hub.blurb,
       keywords: `${hub.name} news, ${hub.shortName} headlines, ${hub.name} transfers, ${hub.leagueLabel} news`,
       canonicalUrl: `${SITE_URL}${teamNewsPath(hub.slug)}`,
+      // Basketball clubs share the basketball social card, not the football one.
+      ...(hub.sportPath === 'basketball' ? { ogImage: BASKETBALL_OG_IMAGE } : {}),
       // The registry's launch flag gates prerender and sitemap; the runtime
       // meta must agree, or a noindex club leaks into search on client-side
       // navigation.
