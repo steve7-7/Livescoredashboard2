@@ -4,6 +4,7 @@ import { absoluteUrl, SITE_URL } from './siteUrl';
 import { generateSitemap } from './sitemapGenerator';
 import { seoMetaData } from './seoMeta';
 import { getSeoPageDefinition } from './seoPages';
+import { ALL_CLUB_HUBS, teamNewsPath } from '../app/data/teamHubs';
 // `?raw` pulls routes.tsx in as source text rather than executing it, so this
 // test needs no Node APIs — tsconfig.json types this tree as `vite/client`
 // only, which has no node:fs / process declarations.
@@ -96,6 +97,22 @@ describe('team news pages', () => {
       expect(def!.heading).toMatch(/ News$/);
       expect(def!.indexable).not.toBe(false);
       expect(locs).toContain(`${SITE_URL}/team/${slug}`);
+    }
+  });
+
+  it('serves every registry hub: definition + sitemap for indexable, noindex for gated', () => {
+    const locs = [...generateSitemap().matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+    for (const hub of ALL_CLUB_HUBS) {
+      const path = teamNewsPath(hub.slug);
+      const def = getSeoPageDefinition(path);
+      expect(def, `${hub.slug} missing from SEO_PAGE_DEFINITIONS`).toBeTruthy();
+      expect(def!.heading).toBe(`${hub.name} News`);
+      if (hub.indexable === false) {
+        expect(def!.indexable).toBe(false);
+        expect(locs).not.toContain(`${SITE_URL}${path}`);
+      } else {
+        expect(locs).toContain(`${SITE_URL}${path}`);
+      }
     }
   });
 });

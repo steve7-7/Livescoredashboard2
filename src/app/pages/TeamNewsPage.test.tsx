@@ -22,6 +22,12 @@ vi.mock('@/app/components/sports/useNewsHook', () => ({
   useNews: () => mockNews,
 }));
 
+// The matches rail polls ESPN's team-schedule endpoint; keep page tests
+// offline — the rail has its own component tests.
+vi.mock('@/app/services/espnSchedule', () => ({
+  fetchTeamSchedule: vi.fn(async () => []),
+}));
+
 const { TeamNewsPage } = await import('./TeamNewsPage');
 
 function article(overrides: Partial<NewsArticle> & { id: number; title: string }): NewsArticle {
@@ -106,7 +112,7 @@ describe('TeamNewsPage', () => {
   });
 
   it('offers a recovery path for unknown club slugs', () => {
-    renderAt('/team/real-madrid');
+    renderAt('/team/not-a-club'); // no such hub in the registry
     expect(screen.getByRole('heading', { level: 1, name: 'Club not found' })).toBeTruthy();
     expect(screen.getByRole('link', { name: /All sports news/i })).toBeTruthy();
     expect(screen.getByRole('link', { name: /Arsenal/i })).toBeTruthy();
