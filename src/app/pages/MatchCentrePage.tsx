@@ -26,6 +26,7 @@ import { setPageMeta } from "@/utils/seoMeta";
 import { absoluteUrl } from "@/utils/siteUrl";
 import { OddsPanel } from '@/app/components/OddsPanel';
 import { MatchScoreHeader } from '@/app/components/match/MatchScoreHeader';
+import { MatchShareSection } from '@/app/components/share/MatchShareSection';
 import { MatchOverviewFacts } from '@/app/components/match/MatchOverviewFacts';
 import { MatchStatsPanel } from '@/app/components/match/MatchStatsPanel';
 import { MatchLineupsPanel } from '@/app/components/match/MatchLineupsPanel';
@@ -317,6 +318,7 @@ export function MatchCentrePage() {
         </p>
       )}
       <MatchScoreHeader match={match} summary={data.summary} detail={data.detail} />
+      <MatchShareSection match={match} demo={demo} />
 
       <div className="sticky top-16 z-30 -mx-3 mt-4 bg-background/95 backdrop-blur sm:static sm:mx-0 sm:rounded-xl sm:border sm:border-border sm:bg-card">
         <div role="tablist" aria-label="Match centre sections"
