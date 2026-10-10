@@ -8,6 +8,9 @@
  */
 import { ALL_CLUB_HUBS, teamNewsPath, type TeamHub } from '../app/data/teamHubs';
 
+/** Relative path of the basketball social card (see seoMeta.BASKETBALL_OG_IMAGE). */
+export const BASKETBALL_OG_PATH = '/og-image-basketball.png';
+
 export interface SeoLink {
   href: string;
   label: string;
@@ -32,6 +35,11 @@ export interface SeoPageDefinition {
   faqs?: SeoFaq[];
   /** Account/developer pages are rendered with noindex and omitted from the sitemap. */
   indexable?: boolean;
+  /**
+   * Per-page social card, relative to the site origin (e.g.
+   * '/og-image-basketball.png'). Prerender defaults to '/og-image.png'.
+   */
+  ogImage?: string;
 }
 
 const commonLinks: SeoLink[] = [
@@ -57,6 +65,8 @@ function teamSeoDefinition(hub: TeamHub): SeoPageDefinition {
   return {
     key: `team-${hub.slug}`,
     path: teamNewsPath(hub.slug),
+    // Basketball clubs share the basketball social card, not the football one.
+    ...(hub.sportPath === 'basketball' ? { ogImage: BASKETBALL_OG_PATH } : {}),
     title: `${hub.name} News — Latest Headlines & Updates | ScoreHub`,
     description: hub.blurb,
     heading: `${hub.name} News`,
@@ -444,6 +454,7 @@ export const SEO_PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
   '/nba-scores': {
     key: 'nbaScores',
     path: '/nba-scores',
+    ogImage: BASKETBALL_OG_PATH,
     title: 'NBA Scores, Fixtures & Results | ScoreHub',
     description:
       'Follow NBA scores, game times, live updates and recent results with ScoreHub basketball coverage.',
@@ -589,6 +600,7 @@ export const SEO_PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
   '/wnba-scores': {
     key: 'wnbaScores',
     path: '/wnba-scores',
+    ogImage: BASKETBALL_OG_PATH,
     title: 'WNBA Scores, Fixtures & Results | ScoreHub',
     description:
       'Follow WNBA scores, game times, live updates and recent results with ScoreHub basketball coverage.',
@@ -622,6 +634,7 @@ export const SEO_PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
   '/college-basketball-scores': {
     key: 'collegeBasketballScores',
     path: '/college-basketball-scores',
+    ogImage: BASKETBALL_OG_PATH,
     title: 'College Basketball Scores, Fixtures & Results | ScoreHub',
     description:
       'Follow men’s college basketball scores, tip-off times, live updates and recent results with ScoreHub basketball coverage.',
@@ -856,6 +869,39 @@ export const SEO_PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
         question: 'Where can I check the score for a news story?',
         answer:
           'Use the related match center link on a story or open the full Match Center to search available live, upcoming and completed fixtures.',
+      },
+    ],
+  },
+  '/previews': {
+    key: 'previews',
+    path: '/previews',
+    title: 'Match Previews & Reports - Premier League, LaLiga, UCL | ScoreHub',
+    description:
+      'All match previews and reports: big matches, form, predictions and full-time results across Premier League, LaLiga, Serie A, Bundesliga, Champions League.',
+    heading: 'Previews & Reports',
+    eyebrow: 'Match previews and full-time reports',
+    intro:
+      'The biggest upcoming ties and the latest finished matches across the top football leagues, ranked by combined league position — read a preview before kickoff or a report after full time.',
+    keywords:
+      'match previews, match reports, football previews, big matches, Premier League previews, Champions League previews',
+    links: [
+      {
+        href: '/matches',
+        label: 'Match center',
+        description: 'Open live scores, fixtures and full match details.',
+      },
+      {
+        href: '/sports-news',
+        label: 'Sports news',
+        description: 'Read match context and competition updates behind the fixtures.',
+      },
+      ...commonLinks,
+    ],
+    faqs: [
+      {
+        question: 'How are the big matches on this page chosen?',
+        answer:
+          'Upcoming fixtures are ranked by the combined league-table position of the two sides, so ties between teams at the top of their tables appear first. Finished matches are ranked the same way.',
       },
     ],
   },

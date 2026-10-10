@@ -14,6 +14,8 @@ import { SITE_URL } from './siteUrl';
 import { getSeoPageDefinition } from './seoPages';
 
 const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.png`;
+/** Basketball pages (NBA/WNBA/college + basketball club hubs) share their own social card. */
+export const BASKETBALL_OG_IMAGE = `${SITE_URL}/og-image-basketball.png`;
 const SITE_NAME = 'ScoreHub';
 const DOMAIN = SITE_URL;
 
@@ -99,6 +101,16 @@ export const seoMetaData: Record<string, SEOMeta> = {
     canonicalUrl: `${DOMAIN}/highlights`,
     twitterCard: 'summary_large_image',
   },
+  previews: {
+    title: 'Match Previews & Reports - Premier League, LaLiga, UCL | ScoreHub',
+    description:
+      'All match previews and reports: big matches, form, predictions and full-time results across Premier League, LaLiga, Serie A, Bundesliga, Champions League.',
+    keywords:
+      'match previews, match reports, football previews, big matches, Premier League previews, Champions League previews',
+    ogType: 'website',
+    canonicalUrl: `${DOMAIN}/previews`,
+    twitterCard: 'summary_large_image',
+  },
   matches: {
     title: 'Match Center: Live Scores, Fixtures & Results | ScoreHub',
     description:
@@ -140,6 +152,7 @@ export const seoMetaData: Record<string, SEOMeta> = {
     description: 'Follow NBA scores, game times, live updates and recent results with ScoreHub basketball coverage.',
     keywords: 'NBA scores, basketball scores, NBA results, NBA fixtures, live NBA scores',
     ogType: 'website',
+    ogImage: BASKETBALL_OG_IMAGE,
     canonicalUrl: `${DOMAIN}/nba-scores`,
     twitterCard: 'summary_large_image',
   },
@@ -148,6 +161,7 @@ export const seoMetaData: Record<string, SEOMeta> = {
     description: 'Follow WNBA scores, game times, live updates and recent results with ScoreHub basketball coverage.',
     keywords: 'WNBA scores, WNBA results, WNBA fixtures, live WNBA scores, WNBA games',
     ogType: 'website',
+    ogImage: BASKETBALL_OG_IMAGE,
     canonicalUrl: `${DOMAIN}/wnba-scores`,
     twitterCard: 'summary_large_image',
   },
@@ -157,6 +171,7 @@ export const seoMetaData: Record<string, SEOMeta> = {
       'Follow men’s college basketball scores, tip-off times, live updates and recent results with ScoreHub basketball coverage.',
     keywords: 'college basketball scores, NCAA basketball scores, March Madness scores, college basketball results, college basketball games',
     ogType: 'website',
+    ogImage: BASKETBALL_OG_IMAGE,
     canonicalUrl: `${DOMAIN}/college-basketball-scores`,
     twitterCard: 'summary_large_image',
   },

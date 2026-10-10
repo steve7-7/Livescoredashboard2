@@ -35,14 +35,8 @@ const PRIORITY: Record<string, { changefreq: SitemapEntry['changefreq']; priorit
   // News hub — refreshed continuously as providers publish, so it ranks with
   // the other daily pages rather than falling back to DEFAULT_PRIORITY.
   '/sports-news': { changefreq: 'daily', priority: 0.6 },
-  // Club news hubs ("Arsenal news" search intent) — as fresh as the news hub.
-  '/team/arsenal': { changefreq: 'daily', priority: 0.6 },
-  '/team/chelsea': { changefreq: 'daily', priority: 0.6 },
-  '/team/liverpool': { changefreq: 'daily', priority: 0.6 },
-  '/team/manchester-city': { changefreq: 'daily', priority: 0.6 },
-  '/team/manchester-united': { changefreq: 'daily', priority: 0.6 },
-  '/team/tottenham-hotspur': { changefreq: 'daily', priority: 0.6 },
-  '/team/los-angeles-lakers': { changefreq: 'daily', priority: 0.6 },
+  // Previews & Reports hub — fixture-driven, refreshed around matchdays.
+  '/previews': { changefreq: 'daily', priority: 0.7 },
   '/transfers': { changefreq: 'daily', priority: 0.6 },
   '/premium': { changefreq: 'weekly', priority: 0.6 },
   '/about': { changefreq: 'monthly', priority: 0.4 },
@@ -52,6 +46,19 @@ const PRIORITY: Record<string, { changefreq: SitemapEntry['changefreq']; priorit
 
 const DEFAULT_PRIORITY = { changefreq: 'monthly' as const, priority: 0.3 };
 
+// Club news hubs ("Arsenal news" search intent) are registry-driven — the
+// list grows without touching this table, so match by prefix.
+const TEAM_PRIORITY: { changefreq: SitemapEntry['changefreq']; priority: number } = {
+  changefreq: 'daily',
+  priority: 0.6,
+};
+
+function priorityFor(path: string): { changefreq: SitemapEntry['changefreq']; priority: number } {
+  if (PRIORITY[path]) return PRIORITY[path];
+  if (path.startsWith('/team/')) return TEAM_PRIORITY;
+  return DEFAULT_PRIORITY;
+}
+
 // The definition list is the source of truth. Account and developer pages are
 // intentionally omitted because SEO budget should go to public content pages.
 const routes: SitemapEntry[] = getIndexableSeoPages()
@@ -59,7 +66,7 @@ const routes: SitemapEntry[] = getIndexableSeoPages()
   .map((page) => ({
     url: page.path,
     lastmod: LAST_MOD,
-    ...(PRIORITY[page.path] || DEFAULT_PRIORITY),
+    ...priorityFor(page.path),
   }));
 
 /**

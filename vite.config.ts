@@ -179,6 +179,8 @@ function renderPrerenderedDocument(
 ) {
   const robots = page.indexable === false ? 'noindex, nofollow' : 'index, follow'
   const canonical = `${siteUrl}${page.path}`
+  // Basketball pages (NBA/WNBA/college + basketball club hubs) ship their own card.
+  const ogImage = `${siteUrl}${page.ogImage || '/og-image.png'}`
   const headTags = `
     <title>${escapeHtml(page.title)}</title>
     <meta name="description" content="${escapeHtml(page.description)}" />
@@ -190,11 +192,11 @@ function renderPrerenderedDocument(
     <meta property="og:type" content="website" />
     <meta property="og:url" content="${escapeHtml(canonical)}" />
     <meta property="og:site_name" content="ScoreHub" />
-    <meta property="og:image" content="${escapeHtml(`${siteUrl}/og-image.png`)}" />
+    <meta property="og:image" content="${escapeHtml(ogImage)}" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="${escapeHtml(page.title)}" />
     <meta name="twitter:description" content="${escapeHtml(page.description)}" />
-    <meta name="twitter:image" content="${escapeHtml(`${siteUrl}/og-image.png`)}" />
+    <meta name="twitter:image" content="${escapeHtml(ogImage)}" />
     <script id="scorehub-seo-jsonld" type="application/ld+json">${escapeJsonForHtml(createSeoJsonLd(page, siteUrl))}</script>`
 
   const cleanTemplate = template

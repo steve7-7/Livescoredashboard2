@@ -4,6 +4,7 @@ import { absoluteUrl, SITE_URL } from './siteUrl';
 import { generateSitemap } from './sitemapGenerator';
 import { seoMetaData } from './seoMeta';
 import { getSeoPageDefinition } from './seoPages';
+import { ALL_CLUB_HUBS, teamNewsPath } from '../app/data/teamHubs';
 // `?raw` pulls routes.tsx in as source text rather than executing it, so this
 // test needs no Node APIs — tsconfig.json types this tree as `vite/client`
 // only, which has no node:fs / process declarations.
@@ -97,6 +98,60 @@ describe('team news pages', () => {
       expect(def!.indexable).not.toBe(false);
       expect(locs).toContain(`${SITE_URL}/team/${slug}`);
     }
+  });
+
+  it('serves every registry hub: definition + sitemap for indexable, noindex for gated', () => {
+    const locs = [...generateSitemap().matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+    for (const hub of ALL_CLUB_HUBS) {
+      const path = teamNewsPath(hub.slug);
+      const def = getSeoPageDefinition(path);
+      expect(def, `${hub.slug} missing from SEO_PAGE_DEFINITIONS`).toBeTruthy();
+      expect(def!.heading).toBe(`${hub.name} News`);
+      if (hub.indexable === false) {
+        expect(def!.indexable).toBe(false);
+        expect(locs).not.toContain(`${SITE_URL}${path}`);
+      } else {
+        expect(locs).toContain(`${SITE_URL}${path}`);
+      }
+    }
+  });
+});
+
+describe('basketball social imagery', () => {
+  it('gives the basketball score pages their own card at runtime and prerender', () => {
+    for (const key of ['nbaScores', 'wnbaScores', 'collegeBasketballScores'] as const) {
+      expect(seoMetaData[key].ogImage).toBe(`${SITE_URL}/og-image-basketball.png`);
+    }
+    for (const path of [
+      '/nba-scores',
+      '/wnba-scores',
+      '/college-basketball-scores',
+      '/team/los-angeles-lakers',
+    ]) {
+      expect(getSeoPageDefinition(path)!.ogImage, `${path} prerender card`).toBe(
+        '/og-image-basketball.png',
+      );
+    }
+    // Football pages keep the default card.
+    expect(getSeoPageDefinition('/team/arsenal')!.ogImage).toBeUndefined();
+    expect(getSeoPageDefinition('/')!.ogImage).toBeUndefined();
+  });
+});
+
+describe('previews & reports hub', () => {
+  it('is prerendered, sitemapped and indexable', () => {
+    const def = getSeoPageDefinition('/previews');
+    expect(def, '/previews missing from SEO_PAGE_DEFINITIONS').toBeTruthy();
+    expect(def!.heading).toBe('Previews & Reports');
+    expect(def!.indexable).not.toBe(false);
+    expect(def!.faqs?.length).toBeGreaterThan(0);
+    const locs = [...generateSitemap().matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+    expect(locs).toContain(`${SITE_URL}/previews`);
+  });
+
+  it('keeps the runtime meta and the prerender definition in sync', () => {
+    expect(seoMetaData.previews.title).toBe(getSeoPageDefinition('/previews')!.title);
+    expect(seoMetaData.previews.canonicalUrl).toBe(`${SITE_URL}/previews`);
   });
 });
 

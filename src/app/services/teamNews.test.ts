@@ -39,7 +39,9 @@ describe('team hub registry', () => {
   it('resolves slugs case-insensitively and rejects unknown clubs', () => {
     expect(resolveTeamHub('Arsenal')?.name).toBe('Arsenal');
     expect(resolveTeamHub('manchester-united')?.name).toBe('Manchester United');
-    expect(resolveTeamHub('real-madrid')).toBeNull();
+    // real-madrid is a covered hub now; unknown slugs still reject.
+    expect(resolveTeamHub('real-madrid')?.name).toBe('Real Madrid');
+    expect(resolveTeamHub('river-plate')).toBeNull();
     expect(resolveTeamHub(undefined)).toBeNull();
   });
 

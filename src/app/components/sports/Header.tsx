@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router';
-import { Search, Menu, X, User, TrendingUp, LogOut, ChevronDown, Crown, Settings, CreditCard, LayoutGrid, Volleyball, Trophy, Dribbble, CircleDot, CircleDashed, Snowflake, Flag, Swords, Gauge, type LucideIcon } from 'lucide-react';
+import { Search, Menu, X, User, LogOut, ChevronDown, Crown, Settings, CreditCard, LayoutGrid, Volleyball, Trophy, Dribbble, CircleDot, CircleDashed, Snowflake, Flag, Swords, Gauge, type LucideIcon } from 'lucide-react';
 import { Sport } from '@/app/data/sportsData';
 import { useAuth } from '@/app/context/AuthContext';
 import { useSportFilter } from '@/app/hooks/useSportFilter';
@@ -59,9 +59,13 @@ const Header: React.FC = () => {
               aria-label="Go to dashboard"
             >
               <div className="relative hidden min-[400px]:block">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent shadow-md transition-transform group-hover:scale-105">
-                  <TrendingUp className="h-5 w-5 text-background" />
-                </div>
+                <img
+                  src="/icon-192.png"
+                  alt=""
+                  width={40}
+                  height={40}
+                  className="h-10 w-10 rounded-xl shadow-md ring-1 ring-white/10 transition-transform group-hover:scale-105"
+                />
                 <div className="absolute -top-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-background bg-accent-success animate-pulse" />
               </div>
               <div>

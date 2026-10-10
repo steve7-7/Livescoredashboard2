@@ -5,8 +5,9 @@ import { PageContainer } from '../components/ui/PageContainer';
 import { NewsArticleCard } from '../components/sports/NewsArticleCard';
 import { useNews } from '../components/sports/useNewsHook';
 import { articlesForTeam, otherTeamHubs } from '../services/teamNews';
-import { TOP_CLUB_HUBS, resolveTeamHub, teamNewsPath } from '../data/teamHubs';
-import { setPageMeta } from '@/utils/seoMeta';
+import { ALL_CLUB_HUBS, TOP_CLUB_HUBS, resolveTeamHub, teamNewsPath } from '../data/teamHubs';
+import { TeamMatchesSection } from '../components/team/TeamMatchesSection';
+import { BASKETBALL_OG_IMAGE, setPageMeta } from '@/utils/seoMeta';
 import { SITE_URL } from '@/utils/siteUrl';
 
 /**
@@ -30,6 +31,12 @@ export function TeamNewsPage() {
       description: hub.blurb,
       keywords: `${hub.name} news, ${hub.shortName} headlines, ${hub.name} transfers, ${hub.leagueLabel} news`,
       canonicalUrl: `${SITE_URL}${teamNewsPath(hub.slug)}`,
+      // Basketball clubs share the basketball social card, not the football one.
+      ...(hub.sportPath === 'basketball' ? { ogImage: BASKETBALL_OG_IMAGE } : {}),
+      // The registry's launch flag gates prerender and sitemap; the runtime
+      // meta must agree, or a noindex club leaks into search on client-side
+      // navigation.
+      robots: hub.indexable === false ? 'noindex, nofollow' : 'index, follow',
     });
   }, [hub]);
 
@@ -124,6 +131,8 @@ export function TeamNewsPage() {
           </div>
         </header>
 
+        <TeamMatchesSection hub={hub} />
+
         <section aria-labelledby="team-news-list-heading">
           <div className="mb-6">
             <p className="section-title text-xs text-accent">Latest coverage</p>
@@ -157,7 +166,7 @@ export function TeamNewsPage() {
             Follow a different club? Every covered team has its own headlines page.
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
-            {otherTeamHubs(hub.slug, TOP_CLUB_HUBS).map((club) => (
+            {otherTeamHubs(hub.slug, ALL_CLUB_HUBS).map((club) => (
               <Link
                 key={club.slug}
                 to={teamNewsPath(club.slug)}
