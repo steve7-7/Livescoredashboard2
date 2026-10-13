@@ -7,6 +7,7 @@
 // normalized and matched across every alias ESPN supplies.
 
 import type { EspnLeagueRef } from './espnLeagueMeta';
+import { espnApiUrl } from './espnProxy';
 
 export interface EspnTeamEntry {
   id: string;
@@ -52,9 +53,7 @@ export function fetchLeagueTeams(sportPath: string, slug: string): Promise<EspnT
   if (cached) return cached;
   const pending = (async (): Promise<EspnTeamEntry[]> => {
     try {
-      const res = await fetch(
-        `https://site.api.espn.com/apis/site/v2/sports/${key}/teams`,
-      );
+      const res = await fetch(espnApiUrl(`site/v2/sports/${key}/teams`));
       if (!res.ok) return [];
       const data = (await res.json()) as {
         sports?: Array<{ leagues?: Array<{ teams?: Array<{ team?: Record<string, unknown> }> }> }>;

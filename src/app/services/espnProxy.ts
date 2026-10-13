@@ -1,0 +1,37 @@
+// Browser-side URL builder for the generic ESPN proxy (`/api/espn`).
+//
+// Every ESPN read in the app goes through this so the browser never opens a
+// connection to `site.api.espn.com` itself — see `api/espn.ts` for the
+// allowlist the server enforces. Centralising the URL shape here means the
+// `path`/`host` parameter names exist in exactly one place.
+
+/** Which ESPN host to read from. `site` is the default. */
+export type EspnApiHost = 'site' | 'web';
+
+export const ESPN_API_PATH = '/api/espn';
+
+/**
+ * Build a same-origin proxy URL for one ESPN resource.
+ *
+ * @param path Tail after `/apis/`, e.g. `site/v2/sports/basketball/nba/news`.
+ * @param params Extra upstream query values (allowlisted server-side).
+ * @param host `web` selects `site.web.api.espn.com`; omitted means `site`.
+ */
+export function espnApiUrl(
+  path: string,
+  params: Record<string, string | number | undefined | null> = {},
+  host: EspnApiHost = 'site',
+): string {
+  // Slashes stay literal, so proxied URLs read like the resource they fetch
+  // (`?path=site/v2/sports/basketball/nba/news`) in devtools, logs and tests.
+  // Everything else is percent-encoded, so a value can never smuggle an `&`,
+  // `=` or `#` into the query.
+  const encode = (value: string) => encodeURIComponent(value).replace(/%2F/gi, '/');
+  const query = [`path=${encode(path)}`];
+  if (host === 'web') query.push('host=web');
+  for (const [name, value] of Object.entries(params)) {
+    if (value === undefined || value === null || value === '') continue;
+    query.push(`${encodeURIComponent(name)}=${encode(String(value))}`);
+  }
+  return `${ESPN_API_PATH}?${query.join('&')}`;
+}

@@ -6,6 +6,7 @@
 // "Relegation", …). Cached briefly: tables move on matchdays, not seconds.
 
 import type { EspnLeagueRef } from './espnLeagueMeta';
+import { espnApiUrl } from './espnProxy';
 
 export interface StandingRow {
   rank: number;
@@ -172,7 +173,7 @@ export async function fetchLeagueTable(ref: EspnLeagueRef): Promise<LeagueTable 
   const cached = tableCache.get(key);
   if (cached && Date.now() - cached.at < TABLE_TTL_MS) return cached.table;
   try {
-    const res = await fetch(`https://site.api.espn.com/apis/v2/sports/${key}/standings`);
+    const res = await fetch(espnApiUrl(`v2/sports/${key}/standings`));
     if (!res.ok) return null;
     const table = parseTable(await res.json(), ref.label);
     tableCache.set(key, { at: Date.now(), table });
@@ -225,7 +226,7 @@ export async function fetchConferenceTables(ref: EspnLeagueRef): Promise<Confere
   const cached = conferenceCache.get(key);
   if (cached && Date.now() - cached.at < TABLE_TTL_MS) return cached.tables;
   try {
-    const res = await fetch(`https://site.api.espn.com/apis/v2/sports/${key}/standings`);
+    const res = await fetch(espnApiUrl(`v2/sports/${key}/standings`));
     if (!res.ok) return null;
     const tables = parseConferenceTables(await res.json(), ref.label);
     conferenceCache.set(key, { at: Date.now(), tables });

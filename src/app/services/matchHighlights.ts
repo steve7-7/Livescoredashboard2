@@ -1,5 +1,6 @@
 import { LiveMatch } from '@/app/data/sportsData';
 import { fetchEspnMatches } from '@/app/services/espnMatches';
+import { espnApiUrl } from '@/app/services/espnProxy';
 import { projectId, publicAnonKey } from '/utils/supabase/info';
 
 export interface HighlightVideo {
@@ -228,7 +229,7 @@ export async function fetchMatchEspnVideos(match: FinishedMatch): Promise<Highli
   if (!ref) return [];
   try {
     const res = await fetch(
-      `https://site.api.espn.com/apis/site/v2/sports/${ref.sportSlug}/summary?event=${encodeURIComponent(ref.eventId)}`,
+      espnApiUrl(`site/v2/sports/${ref.sportSlug}/summary`, { event: ref.eventId }),
       { headers: { Accept: 'application/json' }, credentials: 'omit' },
     );
     if (!res.ok) return [];

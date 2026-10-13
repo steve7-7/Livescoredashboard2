@@ -301,7 +301,8 @@ describe('fetchMatchEspnVideos', () => {
     const videos = await fetchMatchEspnVideos(
       finished({ id: 'espn-soccer/eng.1-401879276' }),
     );
-    expect(seenUrl).toContain('/apis/site/v2/sports/soccer/eng.1/summary?event=401879276');
+    expect(seenUrl).toContain('/api/espn?path=site/v2/sports/soccer/eng.1/summary');
+    expect(seenUrl).toContain('event=401879276');
     expect(videos).toHaveLength(1);
     expect(videos[0].url).toContain('.mp4');
   });

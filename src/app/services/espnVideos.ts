@@ -3,11 +3,11 @@
 // public feeds directly. Parsing and ordering are shared with the API.
 
 import { parseEspnVideoEntries, type HighlightVideo } from './matchHighlights';
+import { espnApiUrl } from './espnProxy';
 import {
   combineEspnVideoFeeds,
   ESPN_CLIP_LIMIT,
   ESPN_NEWS_LIMIT,
-  ESPN_VIDEO_BASE,
   ESPN_VIDEO_LEAGUES,
   isEspnClipApiUrl,
   parseEspnVideoFeed,
@@ -26,7 +26,9 @@ async function fetchLeague(slug: string, label: string): Promise<EspnVideoHighli
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 8_000);
   try {
-    const res = await fetch(`${ESPN_VIDEO_BASE}/${slug}/news?limit=${ESPN_NEWS_LIMIT}`, {
+    const res = await fetch(
+      espnApiUrl(`site/v2/sports/soccer/${slug}/news`, { limit: ESPN_NEWS_LIMIT }),
+      {
       method: 'GET',
       headers: { Accept: 'application/json' },
       credentials: 'omit',

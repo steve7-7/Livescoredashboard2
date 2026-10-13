@@ -7,10 +7,13 @@
 // free and unit-tested in previewsHub.test.ts — the page component only
 // orchestrates fetch + render.
 //
-// Data sources are ESPN's keyless soccer endpoints:
-//   scoreboard — /api/matches/scoreboard (same-origin server proxy)
-//   standings  — https://site.web.api.espn.com/apis/v2/sports/soccer/{slug}/standings
-//                (site.api.espn.com as a fallback mirror)
+// Data sources are ESPN's keyless soccer endpoints, both read through
+// same-origin server proxies so no ESPN request originates in the browser:
+//   scoreboard — /api/matches/scoreboard
+//   standings  — /api/espn (site.web.api.espn.com first, site.api.espn.com
+//                as a fallback mirror)
+
+import { espnApiUrl } from './espnProxy';
 
 export interface HubLeague {
   /** Short badge code, e.g. "EPL". */
@@ -354,7 +357,7 @@ export function pickBigHub(ranked: HubMatch[] | null | undefined, maxN?: number)
 /* ------------------------------------------------------------------ */
 
 const SCOREBOARD_BASE = '/api/matches/scoreboard';
-const STANDINGS_HOSTS = ['https://site.web.api.espn.com', 'https://site.api.espn.com'];
+const STANDINGS_HOSTS: Array<'web' | 'site'> = ['web', 'site'];
 
 /** One league's scoreboard events ([] on any failure — per-league degrade). */
 export async function fetchHubBoard(slug: string): Promise<unknown[]> {
@@ -372,10 +375,11 @@ export async function fetchHubBoard(slug: string): Promise<unknown[]> {
 /** One league's table rows, trying both ESPN hosts ([] on failure). */
 export async function fetchHubTable(slug: string): Promise<HubTableRow[]> {
   const clean = cleanLeagueSlug(slug);
-  const path = `/apis/v2/sports/soccer/${clean}/standings?region=us&lang=en&contentorigin=espn`;
+  const path = `v2/sports/soccer/${clean}/standings`;
+  const params = { region: 'us', lang: 'en', contentorigin: 'espn' };
   for (const host of STANDINGS_HOSTS) {
     try {
-      const r = await fetch(`${host}${path}`);
+      const r = await fetch(espnApiUrl(path, params, host));
       if (!r.ok) continue;
       const rows = parseHubTable(await r.json());
       if (rows.length) return rows;
