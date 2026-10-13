@@ -10,7 +10,6 @@ import type { LiveMatch } from '@/app/data/sportsData';
 import {
   ESPN_MATCH_LEAGUES,
   espnEventToLiveMatches,
-  type EspnMatchLeague,
 } from '@/app/services/espnMatches';
 
 export interface BasketballMatchesResult {
@@ -36,11 +35,6 @@ export interface BasketballMatchesPayload {
 
 const ENDPOINT = '/api/matches/basketball';
 
-/** Basketball league metadata from the shared registry (slug + sport bucket). */
-const BASKETBALL_LEAGUES: EspnMatchLeague[] = ESPN_MATCH_LEAGUES.filter(
-  (l) => l.sport === 'basketball',
-);
-
 /**
  * Fetch basketball scoreboards via the server proxy and normalize them into
  * LiveMatch rows. Never throws — resolves `{ matches: [], leaguesServed: 0 }`
@@ -64,7 +58,7 @@ export async function fetchBasketballMatchesViaServer(): Promise<BasketballMatch
     const matches: LiveMatch[] = [];
 
     for (const lp of payload.leagues) {
-      const league = BASKETBALL_LEAGUES.find((l) => l.slug === lp.slug);
+      const league = ESPN_MATCH_LEAGUES.find((l) => l.sport === 'basketball' && l.slug === lp.slug);
       if (!league) continue;
       const rows = lp.events.flatMap((ev) => {
         try {

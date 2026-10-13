@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 
-import { fetchEspnMatches } from '@/app/services/espnMatches';
+import { fetchBasketballMatchesViaServer } from '@/app/services/basketballMatches';
 import type { LiveMatch } from '@/app/data/sportsData';
 import { SEO_PAGE_DEFINITIONS, getIndexableSeoPages } from '@/utils/seoPages';
 import { seoMetaData } from '@/utils/seoMeta';
@@ -26,8 +26,8 @@ import footerSource from '@/app/components/sports/Footer.tsx?raw';
 import vercelConfig from '../../../vercel.json';
 import { SportsLandingPage } from './SportsLandingPage';
 
-vi.mock('@/app/services/espnMatches', () => ({
-  fetchEspnMatches: vi.fn(),
+vi.mock('@/app/services/basketballMatches', () => ({
+  fetchBasketballMatchesViaServer: vi.fn(),
 }));
 
 vi.mock('@/app/services/streamMatches', async () => {
@@ -59,7 +59,7 @@ vi.mock('@/app/services/espnNews', () => ({
   },
 }));
 
-const fetchEspnMock = vi.mocked(fetchEspnMatches);
+const fetchEspnMock = vi.mocked(fetchBasketballMatchesViaServer);
 
 function basketball(overrides: Partial<LiveMatch> = {}): LiveMatch {
   return {

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import type { LiveMatch, Sport, UpcomingMatch } from '@/app/data/sportsData';
 import { fetchEspnMatches } from '@/app/services/espnMatches';
+import { fetchBasketballMatchesViaServer } from '@/app/services/basketballMatches';
 import {
   matchJoinKey,
   mergeFixtures,
@@ -22,6 +23,10 @@ vi.mock('@/app/services/streamMatches', async () => {
   return { ...actual, fetchStreamListingMatches: vi.fn().mockResolvedValue([]) };
 });
 
+vi.mock('@/app/services/basketballMatches', () => ({
+  fetchBasketballMatchesViaServer: vi.fn(),
+}));
+const fetchBasketballMock = vi.mocked(fetchBasketballMatchesViaServer);
 const fetchEspnMock = vi.mocked(fetchEspnMatches);
 const fetchStreamListingMock = vi.mocked(fetchStreamListingMatches);
 
@@ -318,7 +323,7 @@ describe('useSportPageMatches', () => {
 
 describe('useSportPageMatches — honest empty boards', () => {
   it('reports no-events when a healthy feed has nothing for the sport', async () => {
-    fetchEspnMock.mockResolvedValue({
+    fetchBasketballMock.mockResolvedValue({
       matches: [live({ homeTeam: 'Manchester City', awayTeam: 'Liverpool' })],
       leaguesServed: 1,
     });
@@ -332,7 +337,7 @@ describe('useSportPageMatches — honest empty boards', () => {
   });
 
   it('leaves every other page on the labelled demo fallback', async () => {
-    fetchEspnMock.mockResolvedValue({
+    fetchBasketballMock.mockResolvedValue({
       matches: [live({ homeTeam: 'Manchester City', awayTeam: 'Liverpool' })],
       leaguesServed: 1,
     });
@@ -344,7 +349,7 @@ describe('useSportPageMatches — honest empty boards', () => {
   });
 
   it('still falls back to the labelled demo list when the feed failed outright', async () => {
-    fetchEspnMock.mockRejectedValue(new Error('espn unreachable'));
+    fetchBasketballMock.mockRejectedValue(new Error('espn unreachable'));
     render(<Probe sport="basketball" honestEmpty />);
 
     const probe = await screen.findByTestId('probe');
@@ -353,7 +358,7 @@ describe('useSportPageMatches — honest empty boards', () => {
   });
 
   it('treats a feed that served nothing at all as an outage, not an empty board', async () => {
-    fetchEspnMock.mockResolvedValue({ matches: [], leaguesServed: 0 });
+    fetchBasketballMock.mockResolvedValue({ matches: [], leaguesServed: 0 });
     render(<Probe sport="basketball" honestEmpty />);
 
     const probe = await screen.findByTestId('probe');
@@ -361,7 +366,7 @@ describe('useSportPageMatches — honest empty boards', () => {
   });
 
   it('keeps ESPN rows when the stream listing fails and timestamps the response', async () => {
-    fetchEspnMock.mockResolvedValue({
+    fetchBasketballMock.mockResolvedValue({
       matches: [
         live({
           sport: 'basketball',

@@ -23,7 +23,7 @@ import { clearStreamListingCache } from '@/app/services/streamMatches';
 
 const PRIMARY = '/matches/live';
 const STREAMS = '/streams/live';
-const ESPN = 'site.api.espn.com';
+const ESPN = '/api/matches/scoreboard';
 
 /** Real-shaped payload from the primary feed. */
 const primaryPayload = JSON.stringify({
@@ -165,7 +165,7 @@ describe('useScoreSimulator fallback chain', () => {
     stubRoutes({
       // Route matching is first-fragment-wins, so the eng.1 slate must come
       // before the catch-all empty scoreboard.
-      ['soccer/eng.1/scoreboard']: { body: espnPayload },
+      ['league=soccer/eng.1']: { body: espnPayload },
       [ESPN]: { body: emptyScoreboard },
       [PRIMARY]: { body: primaryPayload },
       [STREAMS]: { body: streamPayload },
@@ -189,7 +189,7 @@ describe('useScoreSimulator fallback chain', () => {
 
   it('serves ESPN basketball when the sport filter is basketball', async () => {
     stubRoutes({
-      ['basketball/nba/scoreboard']: { body: espnNbaPayload },
+      ['league=basketball/nba']: { body: espnNbaPayload },
       [ESPN]: { body: emptyScoreboard },
     });
     render(
@@ -466,7 +466,7 @@ describe('30s background refresh (homepage)', () => {
 
   it('keeps unchanged rows stable while advancing the successful check timestamp', async () => {
     stubRoutes({
-      ['soccer/eng.1/scoreboard']: { body: espnPayload },
+      ['league=soccer/eng.1']: { body: espnPayload },
       [ESPN]: { body: emptyScoreboard },
       [STREAMS]: { body: streamPayload },
     });
@@ -518,7 +518,7 @@ describe('30s background refresh (homepage)', () => {
     });
 
     stubRoutes({
-      ['soccer/eng.1/scoreboard']: { body: espnPayload },
+      ['league=soccer/eng.1']: { body: espnPayload },
       [ESPN]: { body: emptyScoreboard },
       [STREAMS]: { body: streamPayload },
     });
@@ -530,7 +530,7 @@ describe('30s background refresh (homepage)', () => {
     // the eng.1 slate at the new scoreline.
     clearEspnMatchesCache();
     stubRoutes({
-      ['soccer/eng.1/scoreboard']: { body: goalPayload },
+      ['league=soccer/eng.1']: { body: goalPayload },
       [ESPN]: { body: emptyScoreboard },
       [STREAMS]: { body: streamPayload },
     });
