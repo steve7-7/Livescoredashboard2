@@ -7,8 +7,8 @@
 // free and unit-tested in previewsHub.test.ts — the page component only
 // orchestrates fetch + render.
 //
-// Data sources are ESPN's keyless, CORS-open soccer endpoints:
-//   scoreboard — https://site.api.espn.com/apis/site/v2/sports/soccer/{slug}/scoreboard
+// Data sources are ESPN's keyless soccer endpoints:
+//   scoreboard — /api/matches/scoreboard (same-origin server proxy)
 //   standings  — https://site.web.api.espn.com/apis/v2/sports/soccer/{slug}/standings
 //                (site.api.espn.com as a fallback mirror)
 
@@ -353,14 +353,14 @@ export function pickBigHub(ranked: HubMatch[] | null | undefined, maxN?: number)
 /* Fetchers                                                            */
 /* ------------------------------------------------------------------ */
 
-const SCOREBOARD_BASE = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
+const SCOREBOARD_BASE = '/api/matches/scoreboard';
 const STANDINGS_HOSTS = ['https://site.web.api.espn.com', 'https://site.api.espn.com'];
 
 /** One league's scoreboard events ([] on any failure — per-league degrade). */
 export async function fetchHubBoard(slug: string): Promise<unknown[]> {
   try {
     const clean = cleanLeagueSlug(slug);
-    const r = await fetch(`${SCOREBOARD_BASE}/${clean}/scoreboard?limit=100`);
+    const r = await fetch(`${SCOREBOARD_BASE}?league=${encodeURIComponent(`soccer/${clean}`)}&limit=100`);
     if (!r.ok) return [];
     const j = (await r.json()) as { events?: unknown };
     return j && Array.isArray(j.events) ? j.events : [];

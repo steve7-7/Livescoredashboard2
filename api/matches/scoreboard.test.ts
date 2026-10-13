@@ -25,11 +25,23 @@ describe('scoreboard proxy', () => {
     expect(res.json).toHaveBeenCalledWith(payload);
   });
 
+  it('preserves the previews hub event limit', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response('{"events":[]}'));
+    vi.stubGlobal('fetch', fetchMock);
+    await scoreboard({ method: 'GET', query: { league: 'soccer/eng.1', limit: '100' } }, response());
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard?limit=100',
+      expect.any(Object),
+    );
+  });
+
   it.each([
     { league: '../soccer/eng.1' },
     { league: 'soccer/eng.1?url=https://example.com' },
     { league: 'soccer/eng.1', dates: '20261013&other=1' },
     { league: ['soccer/eng.1', 'basketball/nba'] },
+    { league: 'soccer/eng.1', limit: '100&url=bad' },
+    { league: 'soccer/eng.1', limit: '0' },
     {},
   ])('rejects unsafe or malformed queries without fetching: %j', async (query) => {
     const fetchMock = vi.fn();

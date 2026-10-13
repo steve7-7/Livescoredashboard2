@@ -16,15 +16,21 @@ export default async function scoreboard(req: RequestLike, res: ResponseLike) {
   }
   const league = req.query?.league;
   const dates = req.query?.dates;
+  const limit = req.query?.limit;
   // Fixed host, sport allowlist and a single league segment prevent arbitrary
   // URLs, path traversal and query injection from reaching the upstream.
   if (typeof league !== 'string' ||
       !/^(soccer|basketball|football|baseball|hockey|tennis|golf|mma|racing)\/[a-z0-9][a-z0-9._-]{0,79}$/.test(league) ||
-      (dates !== undefined && (typeof dates !== 'string' || !/^\d{8}$/.test(dates)))) {
+      (dates !== undefined && (typeof dates !== 'string' || !/^\d{8}$/.test(dates))) ||
+      (limit !== undefined && (typeof limit !== 'string' || !/^\d{1,3}$/.test(limit) || Number(limit) < 1))) {
     return res.status(400).json({ error: 'Invalid league or date' });
   }
   try {
-    const url = `https://site.api.espn.com/apis/site/v2/sports/${league}/scoreboard${dates ? `?dates=${dates}` : ''}`;
+    const params = new URLSearchParams();
+    if (typeof dates === 'string') params.set('dates', dates);
+    if (typeof limit === 'string') params.set('limit', limit);
+    const query = params.toString();
+    const url = `https://site.api.espn.com/apis/site/v2/sports/${league}/scoreboard${query ? `?${query}` : ''}`;
     const upstream = await fetch(url, {
       headers: { Accept: 'application/json' },
       signal: AbortSignal.timeout(8_000),

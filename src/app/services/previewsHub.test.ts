@@ -383,6 +383,7 @@ describe('fetchHubBoard', () => {
       vi.fn(async () => json({ events: [{ id: '1' }] })),
     );
     expect(await fetchHubBoard('eng.1')).toEqual([{ id: '1' }]);
+    expect(fetch).toHaveBeenCalledWith('/api/matches/scoreboard?league=soccer%2Feng.1&limit=100');
   });
 
   it('returns [] on HTTP errors, bad JSON and network failures', async () => {
@@ -449,7 +450,7 @@ describe('loadPreviewsHub', () => {
       vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);
         if (url.includes('/scoreboard')) {
-          if (!url.includes('/soccer/eng.1/')) return json({ events: [] });
+          if (new URL(url, 'http://localhost').searchParams.get('league') !== 'soccer/eng.1') return json({ events: [] });
           return json({
             events: [
               scoreboardEvent('1001', 'pre', 1, 2, '2026-10-11T15:00:00Z'), // score 3 → big

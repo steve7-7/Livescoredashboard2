@@ -578,7 +578,7 @@ export async function resolveEspnEvent(opts: {
     try {
       let sb = scoreboardCache.get(slug);
       if (opts.force || !sb || Date.now() - sb.ts > SCOREBOARD_TTL_MS) {
-        const raw = await fetchJson(`${ESPN_BASE}/${slug}/scoreboard`);
+        const raw = await fetchJson(`/api/matches/scoreboard?league=${encodeURIComponent(slug)}`);
         sb = { data: raw, ts: Date.now() };
         scoreboardCache.set(slug, sb);
       }
