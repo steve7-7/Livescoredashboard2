@@ -27,7 +27,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 
-import { fetchEspnMatches } from '@/app/services/espnMatches';
+import { fetchBasketballMatchesViaServer } from '@/app/services/basketballMatches';
 import type { LiveMatch } from '@/app/data/sportsData';
 import { SEO_PAGE_DEFINITIONS, getIndexableSeoPages } from '@/utils/seoPages';
 import { seoMetaData } from '@/utils/seoMeta';
@@ -40,8 +40,8 @@ import appLayoutSource from '@/app/components/sports/AppLayout.tsx?raw';
 import vercelConfig from '../../../vercel.json';
 import { SportsLandingPage } from './SportsLandingPage';
 
-vi.mock('@/app/services/espnMatches', () => ({
-  fetchEspnMatches: vi.fn(),
+vi.mock('@/app/services/basketballMatches', () => ({
+  fetchBasketballMatchesViaServer: vi.fn(),
 }));
 
 // The stream-listing supplement is a separate quota-limited product; keep the
@@ -79,7 +79,7 @@ vi.mock('@/app/services/espnNews', () => ({
   },
 }));
 
-const fetchEspnMock = vi.mocked(fetchEspnMatches);
+const fetchEspnMock = vi.mocked(fetchBasketballMatchesViaServer);
 
 function basketball(overrides: Partial<LiveMatch> = {}): LiveMatch {
   return {

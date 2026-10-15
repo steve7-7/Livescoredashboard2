@@ -177,7 +177,8 @@ describe('HighlightsPage ESPN finals', () => {
         if (url.includes('/highlights/finished')) {
           return jsonResponse({ success: true, matches: [] });
         }
-        if (url.includes('/summary?event=')) {
+        // Proxied summary reads: /api/espn?path=…/summary&event=…
+        if (url.includes('/api/espn?path=') && url.includes('/summary')) {
           return jsonResponse({
             videos: [
               {
@@ -201,7 +202,14 @@ describe('HighlightsPage ESPN finals', () => {
     const player = dialog.querySelector('video') as HTMLVideoElement;
     expect(player).toBeTruthy();
     expect(player.getAttribute('src')).toBe('https://media.video-cdn.espn.com/motion/ars-che.mp4');
-    expect(seen.some((u) => u.includes('/apis/site/v2/sports/soccer/eng.1/summary?event=401879276'))).toBe(true);
+    // ESPN reads are proxied now, so the browser requests our own origin.
+    expect(
+      seen.some(
+        (u) =>
+          u.includes('/api/espn?path=site/v2/sports/soccer/eng.1/summary') &&
+          u.includes('event=401879276'),
+      ),
+    ).toBe(true);
   });
 
   it('offers a YouTube search deep link when neither source has clips', async () => {
@@ -213,7 +221,8 @@ describe('HighlightsPage ESPN finals', () => {
         if (url.includes('/highlights/finished')) {
           return jsonResponse({ success: true, matches: [] });
         }
-        if (url.includes('/summary?event=')) {
+        // Proxied summary reads: /api/espn?path=…/summary&event=…
+        if (url.includes('/api/espn?path=') && url.includes('/summary')) {
           return jsonResponse({ videos: [] });
         }
         return jsonResponse({ success: true, highlights: [] });

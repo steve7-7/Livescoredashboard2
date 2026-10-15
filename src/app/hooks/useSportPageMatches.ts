@@ -7,6 +7,7 @@ import {
   type UpcomingMatch,
 } from '@/app/data/sportsData';
 import { fetchEspnMatches } from '@/app/services/espnMatches';
+import { fetchBasketballMatchesViaServer } from '@/app/services/basketballMatches';
 import { fetchStreamListingMatches, mergeStreamListingMatches } from '@/app/services/streamMatches';
 
 /** League predicate for competition-scoped pages (e.g. the NFL page). */
@@ -137,13 +138,24 @@ export function useSportPageMatches(
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
-      let espn: Awaited<ReturnType<typeof fetchEspnMatches>>;
+      let espn: { matches: LiveMatch[]; leaguesServed: number };
+      let espnFailed = false;
       try {
-        // Wider scheduled window than the homepage board: these pages are the
-        // match browser, and sparse sports (F1 race weekends, UFC cards, NHL
-        // slates) must show their real next events instead of falling through
-        // to demo seeds the moment nothing is live *right now*.
-        espn = await fetchEspnMatches({ scheduledHorizonDays: 30 });
+        if (sport === 'basketball') {
+          // Basketball pages fetch ESPN scoreboards through the server proxy
+          // (/api/matches/basketball) instead of calling ESPN from the browser.
+          // The server handler reuses the same normalization logic and
+          // returns already-parsed LiveMatch rows.
+          const result = await fetchBasketballMatchesViaServer();
+          espn = { matches: result.matches, leaguesServed: result.leaguesServed };
+          espnFailed = result.matches.length === 0 && result.leaguesServed === 0;
+        } else {
+          // Wider scheduled window than the homepage board: these pages are the
+          // match browser, and sparse sports (F1 race weekends, UFC cards, NHL
+          // slates) must show their real next events instead of falling through
+          // to demo seeds the moment nothing is live *right now*.
+          espn = await fetchEspnMatches({ scheduledHorizonDays: 30 });
+        }
       } catch {
         if (!cancelled) {
           setFeed({ matches: [], leaguesServed: 0, espnFailed: true, updatedAt: Date.now() });
@@ -168,7 +180,7 @@ export function useSportPageMatches(
       setFeed({
         matches,
         leaguesServed: espn.leaguesServed,
-        espnFailed: false,
+        espnFailed,
         updatedAt: Date.now(),
       });
     };

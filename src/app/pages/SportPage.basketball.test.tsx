@@ -13,10 +13,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import type { LiveMatch } from '@/app/data/sportsData';
-import { fetchEspnMatches } from '@/app/services/espnMatches';
+import { fetchBasketballMatchesViaServer } from '@/app/services/basketballMatches';
 
-vi.mock('@/app/services/espnMatches', () => ({
-  fetchEspnMatches: vi.fn(),
+vi.mock('@/app/services/basketballMatches', () => ({
+  fetchBasketballMatchesViaServer: vi.fn(),
 }));
 
 vi.mock('@/app/services/streamMatches', async () => {
@@ -53,7 +53,7 @@ vi.mock('@/app/components/sports/AppLayout', () => ({
 }));
 
 const { SportPage } = await import('./SportPage');
-const fetchEspnMock = vi.mocked(fetchEspnMatches);
+const fetchEspnMock = vi.mocked(fetchBasketballMatchesViaServer);
 
 function basketball(overrides: Partial<LiveMatch> = {}): LiveMatch {
   return {

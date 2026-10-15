@@ -383,6 +383,7 @@ describe('fetchHubBoard', () => {
       vi.fn(async () => json({ events: [{ id: '1' }] })),
     );
     expect(await fetchHubBoard('eng.1')).toEqual([{ id: '1' }]);
+    expect(fetch).toHaveBeenCalledWith('/api/matches/scoreboard?league=soccer%2Feng.1&limit=100');
   });
 
   it('returns [] on HTTP errors, bad JSON and network failures', async () => {
@@ -400,15 +401,18 @@ describe('fetchHubTable', () => {
       'fetch',
       vi.fn(async (input: RequestInfo | URL) => {
         calls.push(String(input));
-        if (String(input).includes('site.web.api.espn.com')) return json({}, 500);
+        // First mirror = the `web` host, which this test makes fail.
+        if (String(input).includes('host=web')) return json({}, 500);
         return json({ standings: { entries: [{ team: { displayName: 'Arsenal', abbreviation: 'ARS' }, stats: [{ name: 'rank', value: 1 }] }] } });
       }),
     );
     const rows = await fetchHubTable('eng.1');
     expect(rows).toEqual([{ rank: 1, team: 'Arsenal', abbrev: 'ARS' }]);
     expect(calls).toHaveLength(2);
-    expect(calls[0]).toContain('site.web.api.espn.com');
-    expect(calls[1]).toContain('site.api.espn.com');
+    expect(calls[0]).toContain('host=web');
+    expect(calls[1]).not.toContain('host=web');
+    // Both mirrors read the same standings resource through the proxy.
+    expect(decodeURIComponent(calls[1])).toContain('path=v2/sports/soccer/eng.1/standings');
   });
 
   it('returns [] when every mirror fails', async () => {
@@ -449,7 +453,7 @@ describe('loadPreviewsHub', () => {
       vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);
         if (url.includes('/scoreboard')) {
-          if (!url.includes('/soccer/eng.1/')) return json({ events: [] });
+          if (new URL(url, 'http://localhost').searchParams.get('league') !== 'soccer/eng.1') return json({ events: [] });
           return json({
             events: [
               scoreboardEvent('1001', 'pre', 1, 2, '2026-10-11T15:00:00Z'), // score 3 → big

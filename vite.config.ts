@@ -11,6 +11,9 @@ import { SEO_PAGE_DEFINITIONS, type SeoPageDefinition } from './src/utils/seoPag
 import type { NbaSnapshot } from './src/utils/nbaSnapshot'
 import latestHighlights from './api/highlights/latest'
 import trendingMatches from './api/matches/trending'
+import basketballMatches from './api/matches/basketball'
+import scoreboard from './api/matches/scoreboard'
+import espnApi from './api/espn'
 
 
 function figmaAssetResolver() {
@@ -262,13 +265,14 @@ function localApiRoutes() {
     configureServer(server: import('vite').ViteDevServer) {
       const mount = (
         route: string,
-        handler: (req: { method?: string }, res: {
+        handler: (req: { method?: string; query?: Record<string, string> }, res: {
           status: (code: number) => any;
           setHeader: (name: string, value: string) => any;
           json: (body: any) => unknown;
         }) => Promise<unknown>,
       ) => server.middlewares.use(route, async (req, res, next) => {
-        if (req.url && req.url !== '/' && !req.url.startsWith('/?')) return next()
+        const requestUrl = new URL(req.url || '/', 'http://localhost')
+        if (requestUrl.pathname !== '/') return next()
         const reply = {
           status(code: number) { res.statusCode = code; return reply },
           setHeader(name: string, value: string) { res.setHeader(name, value); return reply },
@@ -278,10 +282,14 @@ function localApiRoutes() {
             return reply
           },
         }
-        await handler({ method: req.method }, reply)
+        const query = Object.fromEntries(new URL(req.url || '/', 'http://localhost').searchParams)
+        await handler({ method: req.method, query }, reply)
       })
       mount('/api/highlights/latest', latestHighlights)
       mount('/api/matches/trending', trendingMatches)
+      mount('/api/matches/basketball', basketballMatches)
+      mount('/api/matches/scoreboard', scoreboard)
+      mount('/api/espn', espnApi)
       // Vite's static middleware skips dot-directories, but RFC 8615 puts
       // discovery files like /.well-known/ai-catalog.json there. Serve
       // public/.well-known/* in dev for parity with production, where the

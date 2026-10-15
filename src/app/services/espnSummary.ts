@@ -1,6 +1,7 @@
 import { espnTeamStatistics, espnStatRows, espnLineups, type EspnStatRow } from "./espnMatchData";
 import { publishedEspnBroadcast } from './espnBroadcast';
 import type { MatchLineups } from "./matchLineups";
+import { espnApiUrl } from './espnProxy';
 
 // ESPN public match-summary client.
 //
@@ -140,7 +141,8 @@ export function clearEspnSummaryCache(): void {
   scoreboardCache.clear();
 }
 
-const ESPN_BASE = 'https://site.api.espn.com/apis/site/v2/sports';
+// ESPN API tail for summary reads; the host and allowlist live in api/espn.ts.
+const ESPN_PATH_PREFIX = 'site/v2/sports';
 
 // ─── HTTP helpers ───────────────────────────────────────────────────────────
 
@@ -498,7 +500,7 @@ export async function fetchEspnSummary(
     return cached.data;
   }
 
-  const url = `${ESPN_BASE}/${sportSlug}/summary?event=${encodeURIComponent(eventId)}`;
+  const url = espnApiUrl(`${ESPN_PATH_PREFIX}/${sportSlug}/summary`, { event: eventId });
   try {
     const raw = await fetchJson(url, init);
     const parsed = parseSummary(raw, String(eventId), sportSlug);
@@ -578,7 +580,7 @@ export async function resolveEspnEvent(opts: {
     try {
       let sb = scoreboardCache.get(slug);
       if (opts.force || !sb || Date.now() - sb.ts > SCOREBOARD_TTL_MS) {
-        const raw = await fetchJson(`${ESPN_BASE}/${slug}/scoreboard`);
+        const raw = await fetchJson(`/api/matches/scoreboard?league=${encodeURIComponent(slug)}`);
         sb = { data: raw, ts: Date.now() };
         scoreboardCache.set(slug, sb);
       }

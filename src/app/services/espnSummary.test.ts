@@ -1,5 +1,23 @@
-import { describe, expect, it } from 'vitest';
-import { americanToDecimal, classifyEvent, minuteValue } from './espnSummary';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { americanToDecimal, classifyEvent, minuteValue, resolveEspnEvent, clearEspnSummaryCache } from './espnSummary';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  clearEspnSummaryCache();
+});
+
+it('resolves match events through the same-origin scoreboard proxy', async () => {
+  const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ events: [{
+    id: '123', competitions: [{ competitors: [
+      { homeAway: 'home', team: { displayName: 'Arsenal' } },
+      { homeAway: 'away', team: { displayName: 'Chelsea' } },
+    ] }],
+  }] })));
+  vi.stubGlobal('fetch', fetchMock);
+  expect(await resolveEspnEvent({ homeTeam: 'Arsenal', awayTeam: 'Chelsea', candidateSlugs: ['soccer/eng.1'] }))
+    .toEqual({ eventId: '123', sportSlug: 'soccer/eng.1' });
+  expect(fetchMock).toHaveBeenCalledWith('/api/matches/scoreboard?league=soccer%2Feng.1', expect.any(Object));
+});
 
 describe('ESPN summary helpers', () => {
   describe('americanToDecimal', () => {

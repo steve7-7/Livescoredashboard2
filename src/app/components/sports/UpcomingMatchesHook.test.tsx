@@ -14,7 +14,7 @@ import { clearEspnMatchesCache } from '@/app/services/espnMatches';
  * path — the ATP/WTA tours included — so the hook takes no sport filter.
  */
 
-const ESPN = 'site.api.espn.com';
+const ESPN = '/api/matches/scoreboard';
 const EDGE = '/matches/upcoming';
 
 /** Real-shaped ESPN scoreboard payload: one scheduled event. */
@@ -104,7 +104,7 @@ describe('useUpcomingMatches chain', () => {
   it('prefers ESPN fixtures without touching the edge feed', async () => {
     stubRoutes({
       // First-fragment-wins: only eng.1 serves the event, the rest are empty.
-      ['soccer/eng.1/scoreboard']: { body: espnPayload },
+      ['league=soccer/eng.1']: { body: espnPayload },
       [ESPN]: { body: emptyScoreboard },
       [EDGE]: { body: edgePayload('NBA', 'Edge Home', 'Edge Away') },
     });

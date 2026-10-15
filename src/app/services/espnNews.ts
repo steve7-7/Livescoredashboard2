@@ -7,6 +7,7 @@
 
 import { NewsArticle, NewsTeamTag, Sport } from '@/app/data/sportsData';
 import { normalizeNewsArticle, ApiNewsItem } from '@/app/services/normalizers';
+import { espnApiUrl } from '@/app/services/espnProxy';
 
 export interface EspnNewsLeague {
   /** Full sport path + slug used in the ESPN URL, e.g. "soccer/eng.1". */
@@ -151,7 +152,9 @@ export function articleSportKey(article: NewsArticle): string | null {
   return CATEGORY_SPORT_KEYS[key] ?? null;
 }
 
-const ESPN_BASE = 'https://site.api.espn.com/apis/site/v2/sports';
+// ESPN API tail (host lives in api/espn.ts) — reads go through the
+// same-origin proxy so no ESPN request originates in the browser.
+const ESPN_PATH_PREFIX = 'site/v2/sports';
 const PER_LEAGUE_LIMIT = 10;
 const TOTAL_LIMIT = 24;
 
@@ -221,7 +224,9 @@ function estimateReadTime(text: string): string {
 
 /** Fetch news for a single ESPN league, resilient to individual failures. */
 async function fetchLeague(league: EspnNewsLeague): Promise<NewsArticle[]> {
-  const url = `${ESPN_BASE}/${league.path}/news?limit=${PER_LEAGUE_LIMIT}`;
+  const url = espnApiUrl(`${ESPN_PATH_PREFIX}/${league.path}/news`, {
+    limit: PER_LEAGUE_LIMIT,
+  });
   const res = await fetch(url, {
     method: 'GET',
     headers: { Accept: 'application/json' },

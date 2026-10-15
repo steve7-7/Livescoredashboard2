@@ -1,6 +1,6 @@
 // ESPN public scoreboard client — the app's primary live-matches feed.
 //
-// Hits the keyless, CORS-open endpoint:
+// Fetches through the same-origin server proxy for the keyless endpoint:
 //
 //   https://site.api.espn.com/apis/site/v2/sports/{sport}/{league}/scoreboard
 //
@@ -309,7 +309,7 @@ export const ESPN_MATCH_LEAGUES: EspnMatchLeague[] = [
   { slug: 'racing/f1', sport: 'motorsport', label: 'Formula 1' },
 ];
 
-const ESPN_BASE = 'https://site.api.espn.com/apis/site/v2/sports';
+const SCOREBOARD_ENDPOINT = '/api/matches/scoreboard';
 const CACHE_TTL_MS = 60_000;
 const EMPTY_TTL_MS = 30_000;
 /**
@@ -882,7 +882,7 @@ async function fetchScoreboard(
   league: EspnMatchLeague,
   dates?: string,
 ): Promise<ScoreboardPayload | null> {
-  const url = `${ESPN_BASE}/${league.slug}/scoreboard${dates ? `?dates=${dates}` : ''}`;
+  const url = `${SCOREBOARD_ENDPOINT}?league=${league.slug}${dates ? `&dates=${dates}` : ''}`;
   // Every scoreboard call gets its OWN budget. A caller-side deadline must
   // never cancel this shared fan-out: one slow league (the list-calendar
   // scoreboards — NHL, UFC, F1 — carry whole-season calendars) has to be

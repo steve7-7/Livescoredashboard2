@@ -13,6 +13,7 @@
 // 10 minutes per browser tab.
 
 import { normalizeTeamName } from './espnTeams';
+import { espnApiUrl } from './espnProxy';
 
 export interface ScheduleGame {
   id: string;
@@ -57,9 +58,8 @@ export function clearEspnScheduleCache(): void {
   scheduleCache.clear();
 }
 
-const ESPN_BASE = 'https://site.api.espn.com/apis/site/v2/sports';
-// League-agnostic fallback host (ESPN moved some soccer schedule traffic here).
-const ESPN_WEB_BASE = 'https://site.web.api.espn.com/apis/site/v2/sports';
+// ESPN API tails; hosts and the allowlist live in api/espn.ts.
+const ESPN_PATH_PREFIX = 'site/v2/sports';
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return !!v && typeof v === 'object';
@@ -164,8 +164,13 @@ export async function fetchTeamSchedule(ref: TeamScheduleRef): Promise<ScheduleG
   if (cached && Date.now() - cached.ts < SCHEDULE_TTL_MS) return cached.data;
 
   const urls = [
-    `${ESPN_BASE}/${ref.sportPath}/${ref.slug}/teams/${ref.teamId}/schedule`,
-    `${ESPN_WEB_BASE}/${ref.sportPath}/all/teams/${ref.teamId}/schedule`,
+    espnApiUrl(`${ESPN_PATH_PREFIX}/${ref.sportPath}/${ref.slug}/teams/${ref.teamId}/schedule`),
+    // League-agnostic mirror (ESPN moved some soccer schedule traffic here).
+    espnApiUrl(
+      `${ESPN_PATH_PREFIX}/${ref.sportPath}/all/teams/${ref.teamId}/schedule`,
+      {},
+      'web',
+    ),
   ];
   let lastError: unknown = null;
   for (const url of urls) {

@@ -201,7 +201,7 @@ describe('fetchLeagueTable', () => {
     expect(first?.rows).toHaveLength(2);
     expect(second).toBe(first);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(seenUrl).toContain('/apis/v2/sports/soccer/eng.1/standings');
+    expect(seenUrl).toContain('/api/espn?path=v2/sports/soccer/eng.1/standings');
   });
 
   it('resolves null on HTTP failure', async () => {
@@ -291,7 +291,7 @@ describe('fetchConferenceTables (roadmap 2.3)', () => {
     expect(first?.groups).toHaveLength(2);
     expect(second).toBe(first);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(seenUrl).toContain('/apis/v2/sports/basketball/nba/standings');
+    expect(seenUrl).toContain('/api/espn?path=v2/sports/basketball/nba/standings');
   });
 
   it('resolves null on HTTP failure', async () => {

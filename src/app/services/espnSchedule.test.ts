@@ -99,7 +99,16 @@ describe('fetchTeamSchedule', () => {
 
     const games = await fetchTeamSchedule(ref);
     expect(games).toHaveLength(1);
-    expect(seen[1]).toContain('site.web.api.espn.com/apis/site/v2/sports/soccer/all/teams/359/schedule');
+    // Both attempts now go through the same-origin proxy; the second one asks
+    // for the league-agnostic `web` host mirror.
+    expect(decodeURIComponent(seen[0])).toContain(
+      'path=site/v2/sports/soccer/eng.1/teams/359/schedule',
+    );
+    expect(seen[0]).not.toContain('host=web');
+    expect(seen[1]).toContain('host=web');
+    expect(decodeURIComponent(seen[1])).toContain(
+      'path=site/v2/sports/soccer/all/teams/359/schedule',
+    );
   });
 
   it('resolves [] when both hosts fail, and caches successes', async () => {

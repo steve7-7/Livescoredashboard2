@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { fetchEspnMatches } from '@/app/services/espnMatches';
+import { fetchBasketballMatchesViaServer } from '@/app/services/basketballMatches';
 import { fetchEspnNews } from '@/app/services/espnNews';
 import { LiveMatch } from '@/app/data/sportsData';
 import { SportsLandingPage } from './SportsLandingPage';
@@ -49,6 +50,10 @@ vi.mock('@/app/services/espnNews', () => ({
   },
 }));
 
+vi.mock('@/app/services/basketballMatches', () => ({
+  fetchBasketballMatchesViaServer: vi.fn(),
+}));
+const fetchBasketballMock = vi.mocked(fetchBasketballMatchesViaServer);
 const fetchEspnMock = vi.mocked(fetchEspnMatches);
 const fetchNewsMock = vi.mocked(fetchEspnNews);
 
@@ -311,7 +316,7 @@ describe('SportsLandingPage basketball depth', () => {
   });
 
   it('offers NBA / WNBA / College chips over one basketball list', async () => {
-    fetchEspnMock.mockResolvedValue({ matches: [nba, wnba, college], leaguesServed: 3 });
+    fetchBasketballMock.mockResolvedValue({ matches: [nba, wnba, college], leaguesServed: 3 });
     renderAt('/nba-scores');
 
     const group = await screen.findByRole('group', { name: 'Filter by Basketball competition' });
@@ -325,7 +330,7 @@ describe('SportsLandingPage basketball depth', () => {
   });
 
   it('drops a non-NBA story from the NBA-headed news rail', async () => {
-    fetchEspnMock.mockResolvedValue({ matches: [nba], leaguesServed: 1 });
+    fetchBasketballMock.mockResolvedValue({ matches: [nba], leaguesServed: 1 });
     fetchNewsMock.mockResolvedValue({
       articles: [
         {
