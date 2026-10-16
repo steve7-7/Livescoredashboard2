@@ -14,6 +14,7 @@ import { setPageMeta } from '@/utils/seoMeta';
 const PATH_META = {
   '/': 'home',
   '/predictions': 'predictions',
+  '/predictions/match-details': 'predictions',
   '/results': 'results',
   '/sure-bets': 'sureBets',
   '/leaderboard': 'leaderboard',
