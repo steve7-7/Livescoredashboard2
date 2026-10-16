@@ -2,10 +2,11 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { fetchOdds, type MatchOdds, type OddsOptions, type OddsResponse } from '@/app/services/matchOdds';
+import type { EspnMatchOdds } from '@/app/services/espnOdds';
 import { OddsPanel } from './OddsPanel';
 
 /**
- * OddsPanel behaviour around the DraftKings integration.
+ * OddsPanel behaviour around the odds providers (ESPN, DraftKings, Stake).
  *
  * Only `fetchOdds` is stubbed — the pure helpers the panel renders with
  * (`favouriteLabel`, `impliedProbability`, `formatOdds`) stay real, so a mistake
@@ -45,6 +46,29 @@ const stakeRow: MatchOdds = {
   awayOdds: 2.4,
 };
 
+const espnRow: EspnMatchOdds = {
+  id: '401000001',
+  sport: 'football',
+  homeTeam: 'Seattle Seahawks',
+  awayTeam: 'New England Patriots',
+  league: 'NFL',
+  leaguePath: 'football/nfl',
+  kickoffAt: '2026-10-20T17:00:00Z',
+  venue: null,
+  homeLogo: null,
+  awayLogo: null,
+  eventId: '401000001',
+  competitionId: '401000001-comp',
+  providerName: 'ESPN BET',
+  homeOdds: 1.5,
+  drawOdds: null,
+  awayOdds: 2.6,
+  american: { home: '-200', draw: null, away: '+160' },
+  spread: { line: -3.5, homeOdds: 1.909, awayOdds: 1.909, homeAmerican: '-110', awayAmerican: '-110' },
+  total: { line: 44.5, overOdds: 1.909, underOdds: 1.909, overAmerican: '-110', underAmerican: '-110' },
+  isPremium: false,
+};
+
 const ok = (matches: MatchOdds[], bookmaker: string): OddsResponse => ({
   success: true,
   bookmaker,
@@ -61,10 +85,10 @@ const failed = (error: string): OddsResponse => ({
 });
 
 /** Stub per-provider responses, keyed by the provider the panel asked for. */
-function stubProviders(responses: Partial<Record<'draftkings' | 'stake', OddsResponse>>) {
+function stubProviders(responses: Partial<Record<'espn' | 'draftkings' | 'stake', OddsResponse>>) {
   fetchOddsMock.mockImplementation(async (opts: OddsOptions = {}) => {
     const provider = opts.providers?.[0] ?? 'stake';
-    return responses[provider] ?? failed(`${provider} unhandled`);
+    return responses[provider as keyof typeof responses] ?? failed(`${provider} unhandled`);
   });
 }
 
@@ -85,51 +109,79 @@ afterEach(() => {
 });
 
 describe('provider switcher', () => {
-  it('offers only Stake.com while DraftKings is switched off', async () => {
-    stubProviders({ stake: ok([stakeRow], 'Stake.com') });
+  it('leads with ESPN BET while DraftKings is switched off', async () => {
+    stubProviders({ espn: ok([espnRow], 'ESPN BET'), stake: ok([stakeRow], 'Stake.com') });
     render(<OddsPanel homeTeam="Seattle Seahawks" awayTeam="New England Patriots" />);
 
-    expect(await screen.findByText('1.60')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /draftkings/i })).toBeNull();
-    // The single-provider fast path still carries the Stake defaults.
-    const opts = fetchOddsMock.mock.calls[0][0];
-    expect(opts.providers).toEqual(['stake']);
-    expect(opts.bookmakerName).toBe('Stake.com');
-    expect(opts.bookmakerId).toBe(1);
-  });
-
-  it('leads with DraftKings when it is enabled, and can be switched back', async () => {
-    enableDraftKings();
-    stubProviders({ draftkings: ok([dkRow], 'DraftKings'), stake: ok([stakeRow], 'Stake.com') });
-    render(<OddsPanel homeTeam="Seattle Seahawks" awayTeam="New England Patriots" />);
-
-    const dkButton = await screen.findByRole('button', { name: /draftkings/i });
+    const espnButton = await screen.findByRole('button', { name: /espn bet/i });
     const stakeButton = screen.getByRole('button', { name: /stake\.com/i });
-    expect(dkButton.getAttribute('aria-pressed')).toBe('true');
+    expect(espnButton.getAttribute('aria-pressed')).toBe('true');
     expect(stakeButton.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.queryByRole('button', { name: /draftkings/i })).toBeNull();
 
-    // DraftKings is asked first, with the sport hint and no app matchId —
-    // DraftKings' own event ids would never match ours.
+    // ESPN is asked first, with the sport hint and no app matchId — ESPN's
+    // own event ids would never match ours.
     await waitFor(() => expect(fetchOddsMock).toHaveBeenCalled());
-    expect(fetchOddsMock.mock.calls[0][0].providers).toEqual(['draftkings']);
-    expect(fetchOddsMock.mock.calls[0][0].matchId).toBeUndefined();
-    expect(screen.getByText('1.57')).toBeTruthy();
+    const opts = fetchOddsMock.mock.calls[0][0];
+    expect(opts.providers).toEqual(['espn']);
+    expect(opts.matchId).toBeUndefined();
+    expect(await screen.findByText('1.50')).toBeTruthy();
 
     fireEvent.click(stakeButton);
 
     await waitFor(() => expect(stakeButton.getAttribute('aria-pressed')).toBe('true'));
     const stakeCall = fetchOddsMock.mock.calls.at(-1)![0];
     expect(stakeCall.providers).toEqual(['stake']);
+    // The single-provider fast path still carries the Stake defaults.
+    expect(stakeCall.bookmakerName).toBe('Stake.com');
+    expect(stakeCall.bookmakerId).toBe(1);
+    expect(await screen.findByText('1.60')).toBeTruthy();
+  });
+
+  it('offers all three books when DraftKings is enabled, still leading with ESPN', async () => {
+    enableDraftKings();
+    stubProviders({
+      espn: ok([espnRow], 'ESPN BET'),
+      draftkings: ok([dkRow], 'DraftKings'),
+      stake: ok([stakeRow], 'Stake.com'),
+    });
+    render(<OddsPanel homeTeam="Seattle Seahawks" awayTeam="New England Patriots" />);
+
+    const espnButton = await screen.findByRole('button', { name: /espn bet/i });
+    const dkButton = screen.getByRole('button', { name: /draftkings/i });
+    const stakeButton = screen.getByRole('button', { name: /stake\.com/i });
+    expect(espnButton.getAttribute('aria-pressed')).toBe('true');
+    expect(fetchOddsMock.mock.calls[0][0].providers).toEqual(['espn']);
+    expect(await screen.findByText('1.50')).toBeTruthy();
+
+    fireEvent.click(dkButton);
+    await waitFor(() => expect(dkButton.getAttribute('aria-pressed')).toBe('true'));
+    expect(fetchOddsMock.mock.calls.at(-1)![0].providers).toEqual(['draftkings']);
+    expect(await screen.findByText('1.57')).toBeTruthy();
+
+    fireEvent.click(stakeButton);
+    await waitFor(() => expect(stakeButton.getAttribute('aria-pressed')).toBe('true'));
     expect(await screen.findByText('1.60')).toBeTruthy();
   });
 
   it('sends the app matchId only to the provider that can use it', async () => {
     enableDraftKings();
-    stubProviders({ draftkings: ok([dkRow], 'DraftKings'), stake: ok([stakeRow], 'Stake.com') });
+    stubProviders({
+      espn: ok([espnRow], 'ESPN BET'),
+      draftkings: ok([dkRow], 'DraftKings'),
+      stake: ok([stakeRow], 'Stake.com'),
+    });
     render(<OddsPanel matchId={999} homeTeam="Seattle Seahawks" awayTeam="New England Patriots" sport="football" />);
 
     await waitFor(() => expect(fetchOddsMock).toHaveBeenCalled());
-    expect(fetchOddsMock.mock.calls[0][0]).toMatchObject({ providers: ['draftkings'], sport: 'football' });
+    expect(fetchOddsMock.mock.calls[0][0]).toMatchObject({ providers: ['espn'], sport: 'football' });
+    expect(fetchOddsMock.mock.calls[0][0].matchId).toBeUndefined();
+
+    fireEvent.click(screen.getByRole('button', { name: /draftkings/i }));
+    await waitFor(() =>
+      expect(fetchOddsMock.mock.calls.at(-1)![0]).toMatchObject({ providers: ['draftkings'] }),
+    );
+    expect(fetchOddsMock.mock.calls.at(-1)![0].matchId).toBeUndefined();
 
     fireEvent.click(screen.getByRole('button', { name: /stake\.com/i }));
     await waitFor(() =>
@@ -138,39 +190,61 @@ describe('provider switcher', () => {
   });
 });
 
-describe('DraftKings failure handling', () => {
-  it('falls back to the other book and says so, instead of showing an error', async () => {
+describe('provider failure handling', () => {
+  it('falls back to the next book and says so, instead of showing an error', async () => {
     enableDraftKings();
     stubProviders({
-      draftkings: failed('DraftKings refused the request (HTTP 451) — geo/bot protection'),
+      espn: failed('ESPN request timed out'),
+      draftkings: ok([dkRow], 'DraftKings'),
       stake: ok([stakeRow], 'Stake.com'),
     });
     render(<OddsPanel homeTeam="Seattle Seahawks" awayTeam="New England Patriots" />);
 
     // The visitor still gets prices…
-    expect(await screen.findByText('1.60')).toBeTruthy();
-    expect(screen.getAllByText('Stake.com').length).toBeGreaterThan(0);
-    // …and an honest note about why they are not DraftKings'.
-    const note = screen.getByText(/DraftKings is unavailable/i);
-    expect(note.textContent).toMatch(/HTTP 451/);
-    expect(note.textContent).toMatch(/Stake\.com prices instead/);
+    expect(await screen.findByText('1.57')).toBeTruthy();
+    expect(screen.getAllByText('DraftKings').length).toBeGreaterThan(0);
+    // …and an honest note about why they are not ESPN's.
+    const note = screen.getByText(/ESPN BET is unavailable/i);
+    expect(note.textContent).toMatch(/timed out/);
+    expect(note.textContent).toMatch(/DraftKings prices instead/);
     expect(screen.queryByText(/Odds are temporarily unavailable/i)).toBeNull();
   });
 
-  it('reports both books when neither can answer', async () => {
+  it('falls back from a manually selected book to the first working one', async () => {
     enableDraftKings();
     stubProviders({
+      espn: ok([espnRow], 'ESPN BET'),
+      draftkings: failed('DraftKings refused the request (HTTP 451) — geo/bot protection'),
+      stake: ok([stakeRow], 'Stake.com'),
+    });
+    render(<OddsPanel homeTeam="Seattle Seahawks" awayTeam="New England Patriots" />);
+
+    expect(await screen.findByText('1.50')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /draftkings/i }));
+
+    // DraftKings failed, so ESPN's prices fill in — with an honest note.
+    await waitFor(() => expect(screen.getByText(/DraftKings is unavailable/i)).toBeTruthy());
+    const note = screen.getByText(/DraftKings is unavailable/i);
+    expect(note.textContent).toMatch(/HTTP 451/);
+    expect(note.textContent).toMatch(/ESPN BET prices instead/);
+    expect(screen.getByText('1.50')).toBeTruthy();
+  });
+
+  it('reports every book when none can answer', async () => {
+    enableDraftKings();
+    stubProviders({
+      espn: failed('aggregator down'),
       draftkings: failed('geo-blocked'),
       stake: failed('Request timed out'),
     });
     render(<OddsPanel homeTeam="Seattle Seahawks" awayTeam="New England Patriots" />);
 
     expect(await screen.findByText(/Odds are temporarily unavailable/i)).toBeTruthy();
-    const detail = screen.getByText(/geo-blocked/);
+    const detail = screen.getByText(/aggregator down/);
+    expect(detail.textContent).toMatch(/geo-blocked/);
     expect(detail.textContent).toMatch(/Request timed out/);
-    expect(fetchOddsMock).toHaveBeenCalledTimes(2);
+    expect(fetchOddsMock).toHaveBeenCalledTimes(3);
   });
-
 });
 
 describe('DraftKings market detail', () => {
@@ -244,5 +318,53 @@ describe('DraftKings market detail', () => {
 
     const panel = await screen.findByText(/No odds are posted for this match yet/i);
     expect(within(panel.parentElement!).queryByText('1.57')).toBeNull();
+  });
+});
+
+describe('ESPN market detail', () => {
+  it('renders spread, total and American prices alongside the decimal triple', async () => {
+    stubProviders({ espn: ok([espnRow], 'ESPN BET') });
+    render(<OddsPanel homeTeam="Seattle Seahawks" awayTeam="New England Patriots" />);
+
+    expect(await screen.findByText('1.50')).toBeTruthy();
+    expect(screen.getByText('2.60')).toBeTruthy();
+    expect(screen.getByText('-200')).toBeTruthy();
+    expect(screen.getByText('+160')).toBeTruthy();
+
+    expect(screen.getByText('Spread')).toBeTruthy();
+    expect(screen.getByText('-3.5')).toBeTruthy();
+    expect(screen.getByText('+3.5')).toBeTruthy();
+
+    expect(screen.getByText('Total')).toBeTruthy();
+    expect(screen.getByText('O 44.5')).toBeTruthy();
+    expect(screen.getByText('U 44.5')).toBeTruthy();
+  });
+
+  it('joins an ESPN row by team name when the app matchId cannot match', async () => {
+    stubProviders({ espn: ok([espnRow], 'ESPN BET') });
+    // Our id is 999; ESPN's is 401000001. The join has to be by side names.
+    render(<OddsPanel matchId={999} homeTeam="Seattle Seahawks" awayTeam="New England Patriots" sport="football" />);
+
+    expect(await screen.findByText('1.50')).toBeTruthy();
+    expect(screen.queryByText(/No odds are posted/i)).toBeNull();
+    expect(fetchOddsMock.mock.calls[0][0]).toMatchObject({ providers: ['espn'], sport: 'football' });
+    expect(fetchOddsMock.mock.calls[0][0].matchId).toBeUndefined();
+  });
+
+  it('badges premium ESPN rows without hiding their prices', async () => {
+    const premiumRow: EspnMatchOdds = { ...espnRow, isPremium: true };
+    stubProviders({ espn: ok([premiumRow], 'ESPN BET') });
+    render(<OddsPanel homeTeam="Seattle Seahawks" awayTeam="New England Patriots" />);
+
+    expect(await screen.findByText('1.50')).toBeTruthy();
+    expect(screen.getByText('Premium')).toBeTruthy();
+  });
+
+  it('shows no badge on free ESPN rows', async () => {
+    stubProviders({ espn: ok([espnRow], 'ESPN BET') });
+    render(<OddsPanel homeTeam="Seattle Seahawks" awayTeam="New England Patriots" />);
+
+    expect(await screen.findByText('1.50')).toBeTruthy();
+    expect(screen.queryByText('Premium')).toBeNull();
   });
 });

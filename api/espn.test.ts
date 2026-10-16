@@ -157,6 +157,28 @@ describe('espn proxy', () => {
       );
     });
 
+    it('forwards the core-API betting endpoints', async () => {
+      const fetchMock = vi.fn().mockResolvedValue(new Response('{}'));
+      vi.stubGlobal('fetch', fetchMock);
+      const espnApi = await loadHandler();
+
+      const paths = [
+        'v2/sports/soccer/leagues/eng.1/events/704624/competitions/704624/odds',
+        'v2/sports/soccer/leagues/eng.1/events/704624/competitions/704624/probabilities',
+        'v2/sports/soccer/leagues/eng.1/events/704624/competitions/704624/predictor',
+        'v2/sports/football/leagues/nfl/seasons/2026/futures',
+        'v2/sports/basketball/leagues/nba/seasons/2026/types/2/teams/13/ats',
+        'v2/sports/basketball/leagues/nba/seasons/2026/types/2/teams/13/odds-records',
+      ];
+      for (const path of paths) {
+        await espnApi({ method: 'GET', query: { path, host: 'core', lang: 'en' } }, response());
+        expect(fetchMock).toHaveBeenCalledWith(
+          `https://sports.core.api.espn.com/${path}?lang=en`,
+          expect.any(Object),
+        );
+      }
+    });
+
     it('rejects a non-GET method without touching the network', async () => {
       const fetchMock = vi.fn();
       vi.stubGlobal('fetch', fetchMock);
@@ -192,6 +214,11 @@ describe('espn proxy', () => {
       ['an unlisted core resource', { path: 'v2/sports/soccer/leagues/eng.1/teams', host: 'core' }],
       ['a traversal inside a core athlete path', { path: 'v2/sports/soccer/athletes/../admin', host: 'core' }],
       ['a malformed core season', { path: 'v2/sports/soccer/leagues/eng.1/seasons/20x6/types/1/leaders', host: 'core' }],
+      ['a betting path with a non-numeric event id', { path: 'v2/sports/soccer/leagues/eng.1/events/abc/competitions/704624/odds', host: 'core' }],
+      ['a betting path replayed against the site host', { path: 'v2/sports/soccer/leagues/eng.1/events/704624/competitions/704624/odds', host: 'site' }],
+      ['an unlisted betting resource', { path: 'v2/sports/soccer/leagues/eng.1/events/704624/competitions/704624/spread', host: 'core' }],
+      ['a malformed futures season', { path: 'v2/sports/soccer/leagues/eng.1/seasons/26/futures', host: 'core' }],
+      ['an ATS path without a team id', { path: 'v2/sports/soccer/leagues/eng.1/seasons/2026/types/2/teams/ats', host: 'core' }],
     ];
 
     it.each(rejected)('rejects %s with 400 and never calls upstream', async (_label, query) => {
