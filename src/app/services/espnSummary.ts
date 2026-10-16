@@ -1,10 +1,11 @@
+import { fetchEspn } from './espnTransport';
 import { espnTeamStatistics, espnStatRows, espnLineups, type EspnStatRow } from "./espnMatchData";
 import { publishedEspnBroadcast } from './espnBroadcast';
 import type { MatchLineups } from "./matchLineups";
 
 // ESPN public match-summary client.
 //
-// Hits the keyless, CORS-open endpoint:
+// Hits the keyless, same-origin proxied endpoint:
 //   https://site.api.espn.com/apis/site/v2/sports/{sportSlug}/summary?event={eventId}
 // The response includes:
 //   - header ............ game state, teams, score, clock, venue, broadcast info
@@ -145,7 +146,7 @@ const ESPN_BASE = 'https://site.api.espn.com/apis/site/v2/sports';
 // ─── HTTP helpers ───────────────────────────────────────────────────────────
 
 async function fetchJson(url: string, init?: RequestInit): Promise<unknown> {
-  const res = await fetch(url, {
+  const res = await fetchEspn(url, {
     method: 'GET',
     headers: { Accept: 'application/json' },
     credentials: 'omit',

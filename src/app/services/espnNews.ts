@@ -1,6 +1,7 @@
+import { fetchEspn } from './espnTransport';
 // ESPN public site-API news client.
 //
-// Uses the keyless, CORS-open endpoint `site.api.espn.com/apis/site/v2/sports/soccer/{slug}/news`
+// Uses the keyless, same-origin proxied endpoint `site.api.espn.com/apis/site/v2/sports/soccer/{slug}/news`
 // which the user's vanilla-JS snippet was already calling. We fan out across several league
 // slugs, dedupe by ESPN's numeric article id, sort newest first, and normalize into the app's
 // NewsArticle shape.
@@ -222,7 +223,7 @@ function estimateReadTime(text: string): string {
 /** Fetch news for a single ESPN league, resilient to individual failures. */
 async function fetchLeague(league: EspnNewsLeague): Promise<NewsArticle[]> {
   const url = `${ESPN_BASE}/${league.path}/news?limit=${PER_LEAGUE_LIMIT}`;
-  const res = await fetch(url, {
+  const res = await fetchEspn(url, {
     method: 'GET',
     headers: { Accept: 'application/json' },
     credentials: 'omit',

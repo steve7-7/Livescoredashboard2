@@ -99,7 +99,7 @@ describe('fetchTeamSchedule', () => {
 
     const games = await fetchTeamSchedule(ref);
     expect(games).toHaveLength(1);
-    expect(seen[1]).toContain('site.web.api.espn.com/apis/site/v2/sports/soccer/all/teams/359/schedule');
+    expect(seen[1]).toBe('/api/espn?source=web&path=/apis/site/v2/sports/soccer/all/teams/359/schedule');
   });
 
   it('resolves [] when both hosts fail, and caches successes', async () => {

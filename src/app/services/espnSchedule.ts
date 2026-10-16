@@ -1,6 +1,7 @@
+import { fetchEspn } from './espnTransport';
 // ESPN public team-schedule client — powers Last-5 form and head-to-head.
 //
-// Hits the keyless, CORS-open endpoint:
+// Hits the keyless, same-origin proxied endpoint:
 //   https://site.api.espn.com/apis/site/v2/sports/{sport}/{league}/teams/{teamId}/schedule
 // with a fallback to the league-agnostic host that ESPN moved soccer
 // fixtures to (`site.web.api.espn.com/.../soccer/all/teams/{id}/schedule`).
@@ -134,7 +135,7 @@ function parseScheduleEvent(ev: unknown): ScheduleGame | null {
 }
 
 async function fetchSchedule(url: string): Promise<ScheduleGame[]> {
-  const res = await fetch(url, {
+  const res = await fetchEspn(url, {
     method: 'GET',
     headers: { Accept: 'application/json' },
     credentials: 'omit',

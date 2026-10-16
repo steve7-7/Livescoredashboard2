@@ -1,3 +1,4 @@
+import { fetchEspn } from './espnTransport';
 // ESPN league metadata: country flag, league crest, and current season year.
 //
 // The core-API league object is the only ESPN surface that carries a league's
@@ -371,7 +372,7 @@ export function fetchLeagueMeta(ref: EspnLeagueRef): Promise<EspnLeagueMeta | nu
   if (cached) return cached;
   const pending = (async (): Promise<EspnLeagueMeta | null> => {
     try {
-      const res = await fetch(`https://sports.core.api.espn.com/v2/sports/${key}?lang=en`);
+      const res = await fetchEspn(`https://sports.core.api.espn.com/v2/sports/${ref.sportPath}/leagues/${ref.slug}?lang=en`);
       if (!res.ok) return null;
       const data = (await res.json()) as {
         displayName?: unknown;

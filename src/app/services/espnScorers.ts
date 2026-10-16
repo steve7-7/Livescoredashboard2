@@ -1,3 +1,4 @@
+import { fetchEspn } from './espnTransport';
 // ESPN scoring leaders with player headshots.
 //
 // Per league this costs one leaders call, one (cached) teams call, plus one
@@ -72,7 +73,7 @@ interface LeadersDoc {
 async function fetchAthleteName(athleteRef: string): Promise<string> {
   try {
     const url = athleteRef.replace(/^http:\/\//i, 'https://');
-    const res = await fetch(url);
+    const res = await fetchEspn(url);
     if (!res.ok) return '';
     const data = (await res.json()) as { displayName?: unknown; fullName?: unknown };
     return text(data?.displayName) || text(data?.fullName);
@@ -111,7 +112,7 @@ async function fetchTopScorersForLeague(ref: EspnLeagueRef, limit: number): Prom
   try {
     const meta = await fetchLeagueMeta(ref);
     const year = meta?.seasonYear ?? fallbackSeasonYear();
-    const res = await fetch(
+    const res = await fetchEspn(
       `https://sports.core.api.espn.com/v2/sports/${ref.sportPath}/leagues/${ref.slug}/seasons/${year}/types/1/leaders?lang=en`,
     );
     if (!res.ok) return [];

@@ -1,3 +1,4 @@
+import { fetchEspn } from './espnTransport';
 // Browser-side ESPN clip client. The homepage obtains its listing from
 // /api/highlights/latest; the full highlights page can still read ESPN's
 // public feeds directly. Parsing and ordering are shared with the API.
@@ -26,7 +27,7 @@ async function fetchLeague(slug: string, label: string): Promise<EspnVideoHighli
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 8_000);
   try {
-    const res = await fetch(`${ESPN_VIDEO_BASE}/${slug}/news?limit=${ESPN_NEWS_LIMIT}`, {
+    const res = await fetchEspn(`${ESPN_VIDEO_BASE}/${slug}/news?limit=${ESPN_NEWS_LIMIT}`, {
       method: 'GET',
       headers: { Accept: 'application/json' },
       credentials: 'omit',
@@ -71,7 +72,7 @@ export async function fetchEspnClipVideos(
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 6_000);
     try {
-      const res = await fetch(url, {
+      const res = await fetchEspn(url, {
         method: 'GET',
         headers: { Accept: 'application/json' },
         credentials: 'omit',

@@ -1,6 +1,7 @@
+import { fetchEspn } from './espnTransport';
 // ESPN club directory: team crests, abbreviations, and colors by team name.
 //
-// The site-API `/teams` endpoint is CORS-open and keyless. Squads barely
+// The site-API `/teams` endpoint is keyless and proxied through our API. Squads barely
 // change mid-season, so responses are cached for the session. Lookup is
 // fuzzy: prediction providers spell clubs differently ("Man United" vs
 // "Manchester United", "FC Bayern" vs "Bayern Munich"), so names are
@@ -52,7 +53,7 @@ export function fetchLeagueTeams(sportPath: string, slug: string): Promise<EspnT
   if (cached) return cached;
   const pending = (async (): Promise<EspnTeamEntry[]> => {
     try {
-      const res = await fetch(
+      const res = await fetchEspn(
         `https://site.api.espn.com/apis/site/v2/sports/${key}/teams`,
       );
       if (!res.ok) return [];
