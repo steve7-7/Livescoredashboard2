@@ -13,6 +13,7 @@ import latestHighlights from './api/highlights/latest'
 import trendingMatches from './api/matches/trending'
 import basketballMatches from './api/matches/basketball'
 import scoreboard from './api/matches/scoreboard'
+import leagueLeaders from './api/leaders'
 import espnApi from './api/espn'
 
 
@@ -289,6 +290,7 @@ function localApiRoutes() {
       mount('/api/matches/trending', trendingMatches)
       mount('/api/matches/basketball', basketballMatches)
       mount('/api/matches/scoreboard', scoreboard)
+      mount('/api/leaders', leagueLeaders)
       mount('/api/espn', espnApi)
       // Vite's static middleware skips dot-directories, but RFC 8615 puts
       // discovery files like /.well-known/ai-catalog.json there. Serve

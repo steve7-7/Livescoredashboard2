@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router';
 import { Prediction } from '../../data/mockData';
 import { format } from 'date-fns';
-import { Lock, LockOpen, Info, Bookmark } from 'lucide-react';
+import { Lock, LockOpen, Info, Bookmark, ChevronRight } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSavedPredictions } from '../../hooks/useSavedPredictions';
 import { formatOdds } from '../../utils/formatOdds';
@@ -29,6 +30,7 @@ export function PredictionCard({
 }: PredictionCardProps) {
   const { user } = useAuth();
   const { isSaved, toggleSaved } = useSavedPredictions();
+  const navigate = useNavigate();
   const cardRef = useRef<HTMLElement | null>(null);
   const pickLocked = forceLocked;
   const saved = isSaved(prediction.id);
@@ -223,6 +225,27 @@ export function PredictionCard({
               <p>{prediction.rationale}</p>
             </div>
           )}
+
+          <button
+            type="button"
+            onClick={() => {
+              const params = new URLSearchParams({
+                home_team: prediction.homeTeam,
+                away_team: prediction.awayTeam,
+                league: prediction.league,
+                sport: 'football',
+                tip: prediction.prediction,
+                confidence: String(prediction.confidence),
+                is_premium: String(prediction.isPremium),
+                match_date: prediction.date,
+              });
+              navigate(`/predictions/match-details?${params.toString()}`);
+            }}
+            className="flex w-full items-center justify-center gap-1 rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-surface-raised hover:text-accent"
+          >
+            View match details
+            <ChevronRight className="h-3.5 w-3.5" />
+          </button>
         </div>
       </div>
     </article>

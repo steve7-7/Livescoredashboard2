@@ -6,7 +6,7 @@
 // `path`/`host` parameter names exist in exactly one place.
 
 /** Which ESPN host to read from. `site` is the default. */
-export type EspnApiHost = 'site' | 'web';
+export type EspnApiHost = 'site' | 'web' | 'core';
 
 export const ESPN_API_PATH = '/api/espn';
 
@@ -14,8 +14,12 @@ export const ESPN_API_PATH = '/api/espn';
  * Build a same-origin proxy URL for one ESPN resource.
  *
  * @param path Tail after `/apis/`, e.g. `site/v2/sports/basketball/nba/news`.
+ *             For `host='core'` the full core-API tail, e.g.
+ *             `v2/sports/soccer/leagues/eng.1` (no `/apis` root upstream).
  * @param params Extra upstream query values (allowlisted server-side).
- * @param host `web` selects `site.web.api.espn.com`; omitted means `site`.
+ * @param host `web` selects `site.web.api.espn.com`; `core` selects
+ *             `sports.core.api.espn.com` (league metadata, stat leaders,
+ *             athlete names); omitted means `site`.
  */
 export function espnApiUrl(
   path: string,

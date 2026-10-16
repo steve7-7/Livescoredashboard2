@@ -5,7 +5,7 @@ import { espnApiUrl } from './espnProxy';
 
 // ESPN public match-summary client.
 //
-// Hits the keyless, CORS-open endpoint:
+// Hits the keyless, same-origin proxied endpoint:
 //   https://site.api.espn.com/apis/site/v2/sports/{sportSlug}/summary?event={eventId}
 // The response includes:
 //   - header ............ game state, teams, score, clock, venue, broadcast info
@@ -146,6 +146,7 @@ const ESPN_PATH_PREFIX = 'site/v2/sports';
 
 // ─── HTTP helpers ───────────────────────────────────────────────────────────
 
+// `url` is already a same-origin proxy URL (see espnProxy/espnMatches).
 async function fetchJson(url: string, init?: RequestInit): Promise<unknown> {
   const res = await fetch(url, {
     method: 'GET',
