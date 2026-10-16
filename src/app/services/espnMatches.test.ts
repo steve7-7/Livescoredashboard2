@@ -366,7 +366,7 @@ describe('espnEventToLiveMatch', () => {
 describe('fetchEspnMatches', () => {
   it('fans out across leagues and sorts live first, finals last', async () => {
     stubFetch((url) => {
-      if (url.includes('soccer/eng.1/scoreboard')) {
+      if (url.includes('league=soccer/eng.1')) {
         return { body: scoreboard([scheduledEvent, finalEvent, liveEvent]) };
       }
       return { body: scoreboard([]) };
@@ -565,7 +565,7 @@ describe('fetchEspnMatches', () => {
       date: new Date(Date.now() + 30 * 86_400_000).toISOString(),
     };
     stubFetch((url) => {
-      if (url.includes('soccer/eng.1/scoreboard')) {
+      if (url.includes('league=soccer/eng.1')) {
         return { body: scoreboard([farFuture, liveEvent, finalEvent]) };
       }
       return { body: scoreboard([]) };
@@ -601,7 +601,7 @@ describe('fetchEspnMatches', () => {
     delete datelessFinal.date;
     datelessFinal.id = '999000333';
     stubFetch((url) => {
-      if (url.includes('soccer/eng.1/scoreboard')) {
+      if (url.includes('league=soccer/eng.1')) {
         return { body: scoreboard([staleFinal, finalEvent, datelessFinal, liveEvent]) };
       }
       return { body: scoreboard([]) };
@@ -979,7 +979,7 @@ describe('fetchEspnUpcomingMatches', () => {
   it('keeps scheduled fixtures only, earliest kickoff first', async () => {
     // The same events served on every queried day must dedupe to one row each.
     stubFetch((url) => {
-      if (url.includes('soccer/eng.1/scoreboard')) {
+      if (url.includes('league=soccer/eng.1')) {
         return {
           body: scoreboard([
             fixtureOn('9001', 2, 'Arsenal', 'Chelsea'),
@@ -1005,7 +1005,7 @@ describe('fetchEspnUpcomingMatches', () => {
   it('queries one scoreboard per league per day', async () => {
     const seen = new Set<string>();
     stubFetch((url) => {
-      if (url.includes('site.api.espn.com')) seen.add(url);
+      if (url.startsWith('/api/scoreboard?')) seen.add(url);
       return { body: scoreboard([]) };
     });
 
@@ -1140,7 +1140,7 @@ describe('fetchEspnMatches — single-day queries', () => {
     });
 
     const { matches } = await fetchEspnMatches({ leagues: [SOCCER], dates: '20261020' });
-    expect(urls[0]).toContain('soccer/eng.1/scoreboard?dates=20261020');
+    expect(urls[0]).toContain('league=soccer/eng.1&dates=20261020');
     // Same slate without an explicit day would drop the two horizon outliers.
     expect(matches.map((m) => m.status)).toEqual(['live', 'scheduled', 'final']);
   });
@@ -1187,11 +1187,11 @@ describe('fetchEspnMatches — fair-share windows and resilient fan-out', () => 
     }));
 
     stubFetch((url) => {
-      if (url.includes('soccer/eng.1/scoreboard')) {
+      if (url.includes('league=soccer/eng.1')) {
         return { body: scoreboard([...floodScheduled, ...floodFinals]) };
       }
-      if (url.includes('hockey/nhl/scoreboard')) return { body: scoreboard(nhlRows) };
-      if (url.includes('mma/ufc/scoreboard')) return { body: scoreboard(ufcRows) };
+      if (url.includes('league=hockey/nhl')) return { body: scoreboard(nhlRows) };
+      if (url.includes('league=mma/ufc')) return { body: scoreboard(ufcRows) };
       return { body: scoreboard([]) };
     });
 

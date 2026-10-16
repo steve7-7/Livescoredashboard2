@@ -1,8 +1,10 @@
 // ESPN public scoreboard client — the app's primary live-matches feed.
 //
-// Hits the keyless, CORS-open endpoint:
+// Uses the same-origin /api/scoreboard handler to fetch ESPN's keyless feed:
 //
 //   https://site.api.espn.com/apis/site/v2/sports/{sport}/{league}/scoreboard
+//
+// ESPN does not consistently allow browser CORS requests from every origin.
 //
 // once per configured league, and normalizes every event (live, scheduled and
 // final) into the app's LiveMatch shape. Unlike the quota-limited RapidAPI
@@ -309,7 +311,6 @@ export const ESPN_MATCH_LEAGUES: EspnMatchLeague[] = [
   { slug: 'racing/f1', sport: 'motorsport', label: 'Formula 1' },
 ];
 
-const ESPN_BASE = 'https://site.api.espn.com/apis/site/v2/sports';
 const CACHE_TTL_MS = 60_000;
 const EMPTY_TTL_MS = 30_000;
 /**
@@ -882,7 +883,7 @@ async function fetchScoreboard(
   league: EspnMatchLeague,
   dates?: string,
 ): Promise<ScoreboardPayload | null> {
-  const url = `${ESPN_BASE}/${league.slug}/scoreboard${dates ? `?dates=${dates}` : ''}`;
+  const url = `/api/scoreboard?league=${league.slug}${dates ? `&dates=${dates}` : ''}`;
   // Every scoreboard call gets its OWN budget. A caller-side deadline must
   // never cancel this shared fan-out: one slow league (the list-calendar
   // scoreboards — NHL, UFC, F1 — carry whole-season calendars) has to be
