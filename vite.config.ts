@@ -11,6 +11,7 @@ import { SEO_PAGE_DEFINITIONS, type SeoPageDefinition } from './src/utils/seoPag
 import type { NbaSnapshot } from './src/utils/nbaSnapshot'
 import latestHighlights from './api/highlights/latest'
 import trendingMatches from './api/matches/trending'
+import leagueLeaders from './api/leaders'
 
 
 function figmaAssetResolver() {
@@ -278,10 +279,11 @@ function localApiRoutes() {
             return reply
           },
         }
-        await handler({ method: req.method }, reply)
+        await handler(req, reply)
       })
       mount('/api/highlights/latest', latestHighlights)
       mount('/api/matches/trending', trendingMatches)
+      mount('/api/leaders', leagueLeaders)
       // Vite's static middleware skips dot-directories, but RFC 8615 puts
       // discovery files like /.well-known/ai-catalog.json there. Serve
       // public/.well-known/* in dev for parity with production, where the
