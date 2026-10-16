@@ -5,6 +5,7 @@ import {
   teamFuzzyMatch,
   type DraftKingsOddsOptions,
 } from './draftKingsOdds';
+import { fetchEspnOdds, type EspnOddsOptions } from './espnOdds';
 
 export interface MatchOdds {
   id: string;
@@ -20,13 +21,38 @@ export interface MatchOdds {
 /**
  * Where a price came from.
  *
- * `stake` is the original Make-hosted feed; `draftkings` is the unofficial
- * sportsbook scrape (see DRAFTKINGS_ODDS.md). Both return the same
- * `MatchOdds` shape, so every consumer downstream of `fetchOdds` is
- * provider-agnostic — DraftKings rows simply carry extra optional fields
- * (`spread`, `total`, `american`) that older UI ignores.
+ * `espn` is the keyless scoreboard-embedded feed (see ESPN_ODDS.md);
+ * `draftkings` is the unofficial sportsbook scrape (see DRAFTKINGS_ODDS.md);
+ * `stake` is the original Make-hosted feed. All return the same `MatchOdds`
+ * shape, so every consumer downstream of `fetchOdds` is provider-agnostic —
+ * ESPN and DraftKings rows simply carry extra optional detail (`spread`,
+ * `total`, `american`) that older UI ignores.
  */
-export type OddsProvider = 'draftkings' | 'stake';
+export type OddsProvider = 'espn' | 'draftkings' | 'stake';
+
+/**
+ * Point-market detail on top of the moneyline, shared by the providers that
+ * ship it (ESPN and DraftKings use structurally identical shapes — see the
+ * compat assertion in `espnOdds.test.ts`). Narrow a row to this instead of a
+ * provider-specific type so both feeds render through one component.
+ */
+export interface OddsPointMarkets {
+  american?: { home: string | null; draw: string | null; away: string | null } | null;
+  spread?: {
+    line: number | null;
+    homeOdds: number | null;
+    awayOdds: number | null;
+    homeAmerican?: string | null;
+    awayAmerican?: string | null;
+  } | null;
+  total?: {
+    line: number | null;
+    overOdds: number | null;
+    underOdds: number | null;
+    overAmerican?: string | null;
+    underAmerican?: string | null;
+  } | null;
+}
 
 export interface OddsResponse {
   success: boolean;
@@ -56,20 +82,29 @@ export interface OddsOptions {
   /** Abort the request after this many ms (default 10000). */
   timeoutMs?: number;
   /**
-   * Providers to query, in priority order. Defaults to
-   * `['draftkings', 'stake']` when VITE_ENABLE_DRAFTKINGS_ODDS=true, else
-   * `['stake']` — i.e. the pre-DraftKings behaviour.
+   * Providers to query, in priority order. Defaults to ESPN first —
+   * `['espn', 'draftkings', 'stake']` when VITE_ENABLE_DRAFTKINGS_ODDS=true,
+   * else `['espn', 'stake']` — because the ESPN feed is keyless and shares
+   * the fixtures' own team names, so its rows join exactly.
    */
   providers?: OddsProvider[];
-  /** App `Sport` value, used to narrow the DraftKings slate. Ignored by Stake. */
+  /** App `Sport` value, used to narrow the ESPN/DraftKings slates. Ignored by Stake. */
   sport?: string;
-  /** DraftKings league keys (`nfl`, `epl`, …). Takes precedence over `sport`. */
+  /**
+   * League keys (`nfl`, `epl`, …) or ESPN board paths (`football/nfl`).
+   * Takes precedence over `sport`. Both ESPN and DraftKings understand the
+   * short keys.
+   */
   leagues?: string[];
+  /** ESPN only: cap rows per board (1-12), enabling multi-day backfill. */
+  perLeague?: number;
+  /** ESPN only: day offsets to scan when `perLeague` is set (1-10). */
+  days?: number;
 }
 
 /** Providers used when the caller does not choose. */
 export function defaultOddsProviders(): OddsProvider[] {
-  return draftKingsEnabled() ? ['draftkings', 'stake'] : ['stake'];
+  return draftKingsEnabled() ? ['espn', 'draftkings', 'stake'] : ['espn', 'stake'];
 }
 
 export function buildOddsUrl(opts: OddsOptions = {}): string {
@@ -158,18 +193,31 @@ function toDraftKingsOptions(opts: OddsOptions): DraftKingsOddsOptions {
   };
 }
 
+function toEspnOptions(opts: OddsOptions): EspnOddsOptions {
+  return {
+    leagues: opts.leagues,
+    sport: opts.sport,
+    limit: opts.limit,
+    oddsType: opts.oddsType,
+    timeoutMs: opts.timeoutMs,
+    perLeague: opts.perLeague,
+    days: opts.days,
+  };
+}
+
 function fetchFromProvider(provider: OddsProvider, opts: OddsOptions): Promise<OddsResponse> {
+  if (provider === 'espn') return fetchEspnOdds(toEspnOptions(opts));
   return provider === 'draftkings' ? fetchDraftKingsOdds(toDraftKingsOptions(opts)) : fetchStakeOdds(opts);
 }
 
 /**
  * Query several providers and merge them into one response.
  *
- * DraftKings wins ties because it is listed first: its rows carry spread and
- * total detail the Stake feed does not, and its prices are the ones the UI
- * attributes. Stake.com then fills only the fixtures DraftKings did not cover,
- * which is what makes an outright DraftKings failure (geo-block, bot challenge,
- * renumbered league) invisible to the user rather than an empty odds panel.
+ * The first listed provider wins ties: its rows carry the spread and total
+ * detail the UI attributes, and the later providers fill only the fixtures it
+ * did not cover. That ordering is what makes an outright failure of any one
+ * feed (an ESPN outage, a DraftKings geo-block, a Stake timeout) invisible to
+ * the user rather than an empty odds panel.
  */
 async function fetchMerged(providers: OddsProvider[], opts: OddsOptions): Promise<OddsResponse> {
   const oddsType = opts.oddsType ?? 'prematch';
@@ -180,7 +228,7 @@ async function fetchMerged(providers: OddsProvider[], opts: OddsOptions): Promis
   const contributed = new Map<OddsProvider, number>();
   const errors: string[] = [];
   const warnings: string[] = [];
-  let stakeBookmaker = '';
+  const bookmakers = new Map<OddsProvider, string>();
 
   results.forEach((result, index) => {
     const provider = providers[index];
@@ -189,7 +237,7 @@ async function fetchMerged(providers: OddsProvider[], opts: OddsOptions): Promis
       if (result.error) errors.push(`${provider}: ${result.error}`);
       return;
     }
-    if (provider === 'stake') stakeBookmaker = result.bookmaker || 'Stake.com';
+    const fallbackName = provider === 'espn' ? 'ESPN BET' : provider === 'draftkings' ? 'DraftKings' : 'Stake.com';
     let added = 0;
     for (const match of result.matches) {
       const key = teamPairKey(match.homeTeam, match.awayTeam);
@@ -208,16 +256,18 @@ async function fetchMerged(providers: OddsProvider[], opts: OddsOptions): Promis
       matches.push(match);
       added++;
     }
-    if (added) contributed.set(provider, added);
+    if (added) {
+      contributed.set(provider, added);
+      bookmakers.set(provider, result.bookmaker || fallbackName);
+    }
   });
 
-  const dkCount = contributed.get('draftkings') ?? 0;
-  const stakeCount = contributed.get('stake') ?? 0;
-  const bookmaker =
-    dkCount && stakeCount ? `DraftKings + ${stakeBookmaker || 'Stake.com'}`
-    : dkCount ? 'DraftKings'
-    : stakeCount ? stakeBookmaker || 'Stake.com'
-    : '';
+  // Attribution follows provider order: `ESPN BET + DraftKings + Stake.com`
+  // when all three filled rows, a single name when only one did.
+  const bookmaker = providers
+    .filter((provider) => bookmakers.has(provider))
+    .map((provider) => bookmakers.get(provider) as string)
+    .join(' + ');
 
   return {
     success: matches.length > 0,
@@ -246,7 +296,7 @@ export async function fetchOdds(opts: OddsOptions = {}): Promise<OddsResponse> {
     return fetchFromProvider(providers[0] ?? 'stake', opts);
   }
 
-  const key = `merged:${providers.join('+')}:${buildOddsUrl(opts)}:${opts.sport ?? ''}:${(opts.leagues ?? []).join(',')}`;
+  const key = `merged:${providers.join('+')}:${buildOddsUrl(opts)}:${opts.sport ?? ''}:${(opts.leagues ?? []).join(',')}:${opts.perLeague ?? ''}:${opts.days ?? ''}`;
   const existing = inflight.get(key);
   if (existing) return existing;
 

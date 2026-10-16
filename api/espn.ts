@@ -16,7 +16,9 @@
 //   host  `site` (default) → site.api.espn.com
 //         `web`            → site.web.api.espn.com (ESPN moved some traffic)
 //         `core`           → sports.core.api.espn.com (league metadata,
-//                            stat leaders and athlete names)
+//                            stat leaders, athlete names and betting data:
+//                            event odds, probabilities, predictor, futures,
+//                            ATS and odds records — see ESPN_ODDS.md)
 //
 // Safety: this is an *allowlist* proxy, not an open one. The upstream host is
 // a fixed map (never caller-controlled), `path` must match one of a handful of
@@ -45,6 +47,9 @@ const SPORTS = 'soccer|basketball|football|baseball|hockey|tennis|golf|mma|racin
 const LEAGUE = '[a-z0-9][a-z0-9._-]{0,79}';
 const TEAM_ID = '\\d{1,15}';
 const SEASON = '\\d{4}';
+const SEASON_TYPE = '\\d{1,2}';
+const EVENT_ID = '\\d{1,15}';
+const COMPETITION_ID = '\\d{1,15}';
 
 /**
  * Every upstream shape the app is allowed to read, anchored end to end.
@@ -59,20 +64,34 @@ const SITE_API_PATHS: RegExp[] = [
   // League-agnostic schedule mirror: ESPN serves `{sport}/all/...` on the web host.
   new RegExp(`^site/v2/sports/(?:${SPORTS})/all/teams/${TEAM_ID}/schedule$`),
   new RegExp(`^site/v2/sports/(?:${SPORTS})/(?:${LEAGUE})/summary$`),
+  // League scoreboard for one `dates` day — the predictions page resolves
+  // its fixtures to ESPN event ids through here (see espnSecondOpinion.ts).
+  // Normalized score reads stay on `/api/matches/scoreboard`; this serves
+  // only callers that need raw event/competition ids.
+  new RegExp(`^site/v2/sports/(?:${SPORTS})/(?:${LEAGUE})/scoreboard$`),
   // Core v2 standings (note: no `site/` prefix upstream — different API root).
   new RegExp(`^v2/sports/(?:${SPORTS})/(?:${LEAGUE})/standings$`),
 ];
 
-// Core-API reads: league metadata, stat leaders and athlete names. The core
-// origin has no `/apis` root, so these paths start at `v2/` directly.
+// Core-API reads: league metadata, stat leaders, athlete names and betting
+// data. The core origin has no `/apis` root, so these paths start at `v2/`
+// directly.
 const CORE_API_PATHS: RegExp[] = [
   // League metadata (the shape without `/leagues/` 404s upstream).
   new RegExp(`^v2/sports/(?:${SPORTS})/leagues/${LEAGUE}$`),
   // Season stat leaders, e.g. top scorers.
-  new RegExp(`^v2/sports/(?:${SPORTS})/leagues/${LEAGUE}/seasons/${SEASON}/types/\\d{1,2}/leaders$`),
+  new RegExp(`^v2/sports/(?:${SPORTS})/leagues/${LEAGUE}/seasons/${SEASON}/types/${SEASON_TYPE}/leaders$`),
   // Athlete names — ESPN hands out both the season-scoped and the plain shape.
-  new RegExp(`^v2/sports/(?:${SPORTS})/leagues/${LEAGUE}/seasons/${SEASON}/types/\\d{1,2}/athletes/${TEAM_ID}$`),
+  new RegExp(`^v2/sports/(?:${SPORTS})/leagues/${LEAGUE}/seasons/${SEASON}/types/${SEASON_TYPE}/athletes/${TEAM_ID}$`),
   new RegExp(`^v2/sports/(?:${SPORTS})/athletes/${TEAM_ID}$`),
+  // Betting & odds. Path builders live in `shared/espnOdds.ts` so callers can
+  // never smuggle a traversal into these URLs (see ESPN_ODDS.md).
+  new RegExp(`^v2/sports/(?:${SPORTS})/leagues/${LEAGUE}/events/${EVENT_ID}/competitions/${COMPETITION_ID}/odds$`),
+  new RegExp(`^v2/sports/(?:${SPORTS})/leagues/${LEAGUE}/events/${EVENT_ID}/competitions/${COMPETITION_ID}/probabilities$`),
+  new RegExp(`^v2/sports/(?:${SPORTS})/leagues/${LEAGUE}/events/${EVENT_ID}/competitions/${COMPETITION_ID}/predictor$`),
+  new RegExp(`^v2/sports/(?:${SPORTS})/leagues/${LEAGUE}/seasons/${SEASON}/futures$`),
+  new RegExp(`^v2/sports/(?:${SPORTS})/leagues/${LEAGUE}/seasons/${SEASON}/types/${SEASON_TYPE}/teams/${TEAM_ID}/ats$`),
+  new RegExp(`^v2/sports/(?:${SPORTS})/leagues/${LEAGUE}/seasons/${SEASON}/types/${SEASON_TYPE}/teams/${TEAM_ID}/odds-records$`),
 ];
 
 const PATHS_BY_HOST: Record<HostKey, RegExp[]> = {
@@ -80,6 +99,17 @@ const PATHS_BY_HOST: Record<HostKey, RegExp[]> = {
   web: SITE_API_PATHS,
   core: CORE_API_PATHS,
 };
+
+/**
+ * Pure allowlist check, exported so the core betting path builders in
+ * `shared/espnOdds.ts` can assert their output stays proxy-safe (see
+ * `shared/espnOdds.test.ts`). The handler uses it via `resolveUpstream`.
+ */
+export function isEspnProxyPathAllowed(path: unknown, host: unknown): boolean {
+  if (typeof path !== 'string' || path.length === 0 || path.length > MAX_PATH_LENGTH) return false;
+  if (typeof host !== 'string' || !Object.prototype.hasOwnProperty.call(PATHS_BY_HOST, host)) return false;
+  return PATHS_BY_HOST[host as HostKey].some((pattern) => pattern.test(path));
+}
 
 /** Query parameters that may be forwarded upstream, with their value format. */
 const PARAM_PATTERNS: Record<string, RegExp> = {
@@ -130,11 +160,11 @@ function resolveUpstream(query: RequestLike['query']): { url: string } | { error
     return { error: 'Missing or invalid path' };
   }
 
-  const hostKey = (single(query?.host) ?? 'site') as HostKey;
+  const hostKey = single(query?.host) ?? 'site';
   if (!Object.prototype.hasOwnProperty.call(HOSTS, hostKey)) {
     return { error: 'Unsupported ESPN host' };
   }
-  if (!PATHS_BY_HOST[hostKey].some((pattern) => pattern.test(path))) {
+  if (!isEspnProxyPathAllowed(path, hostKey)) {
     return { error: 'Unsupported ESPN path' };
   }
 

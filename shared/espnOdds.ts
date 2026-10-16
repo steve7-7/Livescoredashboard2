@@ -1,0 +1,644 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// ESPN odds — shared pure helpers.
+//
+// Imported by the Vercel aggregator (`api/matches/odds.ts`) AND the browser
+// client (`src/app/services/espnOdds.ts`), so this module must stay free of
+// runtime globals: no fetch, no DOM, no Deno, no Node APIs. Pure functions,
+// constants and types only.
+//
+// Both tsconfig programs typecheck it (the api program has no DOM lib), and
+// vitest executes it directly from `shared/espnOdds.test.ts`.
+// ─────────────────────────────────────────────────────────────────────────────
+
+// ── League slate ─────────────────────────────────────────────────────────────
+
+export interface OddsLeague {
+  /** ESPN scoreboard path, e.g. `football/nfl`. */
+  path: string;
+  /**
+   * App `Sport` value (`football`, `basketball`, `soccer`, …), so `?sports=`
+   * filters directly against the vocabulary the UI already uses.
+   */
+  sport: string;
+  /** Secondary boards are only fetched when their sport is explicitly requested. */
+  secondary?: boolean;
+}
+
+/**
+ * Every board the odds aggregator may read, in fetch order.
+ *
+ * The primary slate (everything without `secondary`) is deliberately short —
+ * ten boards, one batch — because every entry is one upstream ESPN request per
+ * day offset on each cache miss. Secondary boards ride along only when the
+ * caller asks for their sport. A wrong or dormant slug degrades to zero rows
+ * (the handler treats any non-OK upstream as empty), never to an error.
+ */
+export const ODDS_LEAGUES: OddsLeague[] = [
+  // ── Primary slate: the default when the caller names nothing ──
+  { path: 'football/nfl', sport: 'football' },
+  { path: 'basketball/nba', sport: 'basketball' },
+  { path: 'baseball/mlb', sport: 'baseball' },
+  { path: 'hockey/nhl', sport: 'hockey' },
+  { path: 'soccer/eng.1', sport: 'soccer' },
+  { path: 'soccer/esp.1', sport: 'soccer' },
+  { path: 'soccer/ger.1', sport: 'soccer' },
+  { path: 'soccer/ita.1', sport: 'soccer' },
+  { path: 'soccer/fra.1', sport: 'soccer' },
+  { path: 'soccer/uefa.champions', sport: 'soccer' },
+  // ── Secondary: only on explicit request ──
+  { path: 'football/college-football', sport: 'football', secondary: true },
+  { path: 'basketball/wnba', sport: 'basketball', secondary: true },
+  { path: 'basketball/mens-college-basketball', sport: 'basketball', secondary: true },
+  { path: 'soccer/usa.1', sport: 'soccer', secondary: true },
+  { path: 'soccer/ned.1', sport: 'soccer', secondary: true },
+  { path: 'soccer/por.1', sport: 'soccer', secondary: true },
+  { path: 'soccer/uefa.europa', sport: 'soccer', secondary: true },
+  { path: 'soccer/mex.1', sport: 'soccer', secondary: true },
+  { path: 'soccer/bra.1', sport: 'soccer', secondary: true },
+  { path: 'tennis/atp', sport: 'tennis', secondary: true },
+  { path: 'tennis/wta', sport: 'tennis', secondary: true },
+  { path: 'golf/pga', sport: 'golf', secondary: true },
+  { path: 'mma/ufc', sport: 'mma', secondary: true },
+  { path: 'racing/f1', sport: 'motorsport', secondary: true },
+];
+
+/** Every sport the slate covers, plus the `all` alias for the default slate. */
+export const ODDS_SPORTS: string[] = Array.from(new Set(ODDS_LEAGUES.map((lg) => lg.sport)));
+
+/**
+ * DraftKings league keys → ESPN board paths, so `?leagues=nfl` works wherever
+ * `?leagues=football/nfl` does. The keys mirror `DK_LEAGUES` in
+ * `supabase/functions/draftkings-odds/normalize.ts` and are duplicated
+ * deliberately — that module is Deno-scoped and cannot be imported here.
+ */
+export const DK_LEAGUE_TO_ESPN_PATH: Record<string, string> = {
+  nfl: 'football/nfl',
+  nba: 'basketball/nba',
+  nhl: 'hockey/nhl',
+  mlb: 'baseball/mlb',
+  epl: 'soccer/eng.1',
+  ucl: 'soccer/uefa.champions',
+  laliga: 'soccer/esp.1',
+  bundesliga: 'soccer/ger.1',
+  seriea: 'soccer/ita.1',
+};
+
+// ── Dates ────────────────────────────────────────────────────────────────────
+
+/**
+ * ESPN `dates` parameter for a day offset: `dayStamp(0)` is today, `dayStamp(3)`
+ * is three days out. UTC-based so the server (Vercel runs UTC) and the tests
+ * agree regardless of timezone. `nowMs` exists for tests only.
+ */
+export function dayStamp(offsetDays = 0, nowMs: number = Date.now()): string {
+  const off = Number.isFinite(offsetDays) ? Math.trunc(offsetDays) : 0;
+  const base = Number.isFinite(nowMs) ? nowMs : Date.now();
+  const d = new Date(base + off * 86_400_000);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getUTCFullYear()}${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}`;
+}
+
+// ── Odds maths ───────────────────────────────────────────────────────────────
+
+function round3(value: number): number {
+  return Math.round(value * 1000) / 1000;
+}
+
+/**
+ * American → decimal. `-110` → 1.909, `+150` → 2.5.
+ *
+ * Values with a magnitude below 100 are NOT American odds (even money is
+ * ±100) — they are lines or garbage, and parsing one as odds would invent a
+ * price like 34.33 out of a `-3.5` spread. They resolve to null instead.
+ */
+export function americanToDecimal(american: unknown): number | null {
+  if (american == null || american === '') return null;
+  if (typeof american === 'string' && /^ev(en)?$/i.test(american.trim())) return 2;
+  const n = typeof american === 'number' ? american : parseInt(String(american).replace('+', ''), 10);
+  if (!Number.isFinite(n) || Math.abs(n) < 100) return null;
+  const decimal = n > 0 ? n / 100 + 1 : 100 / Math.abs(n) + 1;
+  return round3(decimal);
+}
+
+/**
+ * Decimal → American label. `1.909` → `-110`, `2.5` → `+150`. The inverse of
+ * `americanToDecimal` (modulo display rounding), so the client can show both
+ * formats from the single decimal the aggregator ships.
+ */
+export function decimalToAmerican(decimal: unknown): string | null {
+  const d = typeof decimal === 'number' ? decimal : Number(decimal);
+  if (!Number.isFinite(d) || d <= 1) return null;
+  if (d >= 2) return `+${Math.round((d - 1) * 100)}`;
+  return `${Math.round(-100 / (d - 1))}`;
+}
+
+/**
+ * Read a price that may be American (`-110`, `"+150"`, `"EV"`) or already
+ * decimal (`1.91`). Non-integer numbers below 100 and dotted numeric strings
+ * are decimal; integers and plain numeric strings are American.
+ */
+export function priceToDecimal(value: unknown): number | null {
+  if (value == null || value === '') return null;
+  if (typeof value === 'number') {
+    if (!Number.isInteger(value)) return value > 1 && value < 100 ? round3(value) : null;
+    return americanToDecimal(value);
+  }
+  const s = String(value).trim();
+  if (/^ev(en)?$/i.test(s)) return 2;
+  if (!/^[+-]?\d+(\.\d+)?$/.test(s)) return null;
+  if (s.includes('.')) {
+    const d = Number(s);
+    return d > 1 && d < 100 ? round3(d) : null;
+  }
+  return americanToDecimal(s);
+}
+
+// ── Betting providers ────────────────────────────────────────────────────────
+
+/**
+ * Core-API betting provider ids → display names. ESPN's scoreboard embeds the
+ * same ids on `competitions[].odds[].provider`, so one table serves both the
+ * scoreboard aggregator and the core-API detail endpoints.
+ */
+export const BETTING_PROVIDERS: Record<string, string> = {
+  '38': 'Caesars',
+  '37': 'FanDuel',
+  '41': 'DraftKings',
+  '58': 'BetMGM',
+  '68': 'ESPN BET',
+  '2000': 'Bet365',
+};
+
+/**
+ * Preference order when one fixture carries several books. ESPN BET leads —
+ * it is the board's own display price and the one most consistently present.
+ */
+export const BETTING_PROVIDER_PRIORITY = ['68', '41', '37', '58', '38', '2000'];
+
+const PROVIDER_NAME_MATCH: Array<[RegExp, string]> = [
+  [/espn/i, 'ESPN BET'],
+  [/draftkings/i, 'DraftKings'],
+  [/fanduel/i, 'FanDuel'],
+  [/betmgm|mgm/i, 'BetMGM'],
+  [/caesars/i, 'Caesars'],
+  [/bet365|365/i, 'Bet365'],
+];
+
+export interface ResolvedProvider {
+  id: string | null;
+  name: string;
+}
+
+/** Canonicalize a scoreboard odds `provider` node to an id + display name. */
+export function resolveProvider(provider: unknown): ResolvedProvider {
+  const rec = isRecord(provider) ? provider : {};
+  const rawId = rec.id ?? rec.providerId;
+  const id = rawId != null && String(rawId).trim() !== '' ? String(rawId).trim() : null;
+  if (id && BETTING_PROVIDERS[id]) return { id, name: BETTING_PROVIDERS[id] };
+  const rawName = typeof rec.name === 'string' ? rec.name.trim() : '';
+  if (rawName) {
+    for (const [pattern, canonical] of PROVIDER_NAME_MATCH) {
+      if (pattern.test(rawName)) return { id, name: canonical };
+    }
+    return { id, name: rawName };
+  }
+  return { id, name: 'ESPN BET' };
+}
+
+// ── Scoreboard odds mapping ──────────────────────────────────────────────────
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return !!v && typeof v === 'object' && !Array.isArray(v);
+}
+
+/** Normalized odds for one fixture, in decimal. Extra detail the UI ignores is fine. */
+export interface MappedOdds {
+  /** 1X2 / moneyline home price. */
+  home: number | null;
+  /** Draw price (soccer/hockey three-way markets). */
+  draw: number | null;
+  /** 1X2 / moneyline away price. */
+  away: number | null;
+  /** Over/under line magnitude (goals/points). */
+  over_under: number | null;
+  over_odds: number | null;
+  under_odds: number | null;
+  /** Home-side handicap (negative means home is favoured). */
+  spread: number | null;
+  spread_home_odds: number | null;
+  spread_away_odds: number | null;
+  /** Display name of the book the prices came from. */
+  provider: string;
+  provider_id: string | null;
+  /** Raw market label, e.g. `"LAL -5.5"`, when ESPN sent one. */
+  details?: string;
+}
+
+/** Moneyline-ish keys, in the order ESPN has used them across sports. */
+function sideMoney(side: unknown): number | null {
+  if (!isRecord(side)) return null;
+  return (
+    priceToDecimal(side.moneyLine) ??
+    priceToDecimal(side.moneyline) ??
+    priceToDecimal(side.odds) ??
+    priceToDecimal(side.price)
+  );
+}
+
+/**
+ * Spread payout for one side. Read ONLY from unambiguous odds keys — never
+ * from `spread` itself, which is the line (`-3.5`), not a price.
+ */
+function sideSpreadOdds(side: unknown): number | null {
+  if (!isRecord(side)) return null;
+  return priceToDecimal(side.spreadOdds);
+}
+
+function lineValue(value: unknown, maxAbs: number): number | null {
+  const n = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN;
+  return Number.isFinite(n) && Math.abs(n) < maxAbs ? n : null;
+}
+
+const TOTAL_DETAILS = /over\s*\/\s*under|o\s*\/\s*u\b|\btotals?\b/i;
+const OVER_DETAILS = /\bover\b|^\s*o\b|\bo\s*[\d.]/i;
+const UNDER_DETAILS = /\bunder\b|^\s*u\b|\bu\s*[\d.]/i;
+const BTTS_DETAILS = /both teams? to score|btts/i;
+
+interface RankedEntry {
+  entry: Record<string, unknown>;
+  rank: number;
+  priority: number;
+  index: number;
+}
+
+function rankEntries(raw: unknown): RankedEntry[] {
+  const list = Array.isArray(raw) ? raw : raw ? [raw] : [];
+  const ranked: RankedEntry[] = [];
+  list.forEach((item, index) => {
+    if (!isRecord(item)) return;
+    const { id } = resolveProvider(item.provider);
+    const rank = id ? BETTING_PROVIDER_PRIORITY.indexOf(id) : -1;
+    const espnPriority = Number(isRecord(item.provider) ? item.provider.priority : NaN);
+    ranked.push({
+      entry: item,
+      rank: rank === -1 ? BETTING_PROVIDER_PRIORITY.length : rank,
+      priority: Number.isFinite(espnPriority) ? espnPriority : Number.MAX_SAFE_INTEGER,
+      index,
+    });
+  });
+  ranked.sort((a, b) => a.rank - b.rank || a.priority - b.priority || a.index - b.index);
+  return ranked;
+}
+
+/**
+ * Map one scoreboard competition's embedded `odds` array to decimal prices.
+ *
+ * Never throws and never invents a price: entries are read through optional
+ * chains, books are preferred in `BETTING_PROVIDER_PRIORITY` order, and each
+ * market is first-non-null-wins across entries so a moneyline from ESPN BET
+ * can combine with an over/under payout FanDuel happened to carry. Anything
+ * unrecognised stays null — the aggregator drops a fixture only when home,
+ * away AND the over/under line are all missing.
+ */
+export function mapOdds(comp: unknown): MappedOdds {
+  const empty: MappedOdds = {
+    home: null,
+    draw: null,
+    away: null,
+    over_under: null,
+    over_odds: null,
+    under_odds: null,
+    spread: null,
+    spread_home_odds: null,
+    spread_away_odds: null,
+    provider: 'ESPN BET',
+    provider_id: null,
+  };
+  if (!isRecord(comp)) return empty;
+  const ranked = rankEntries(comp.odds);
+  if (!ranked.length) return empty;
+
+  const first = resolveProvider(ranked[0].entry.provider);
+  const out: MappedOdds = { ...empty, provider: first.name, provider_id: first.id };
+  const firstDetails = ranked[0].entry.details;
+  if (typeof firstDetails === 'string' && firstDetails.trim()) out.details = firstDetails.trim();
+
+  for (const { entry } of ranked) {
+    const homeSide = entry.homeTeamOdds;
+    const awaySide = entry.awayTeamOdds;
+    const drawSide = entry.drawOdds;
+    const homeMoney = sideMoney(homeSide);
+    const awayMoney = sideMoney(awaySide);
+
+    out.home ??= homeMoney;
+    out.away ??= awayMoney;
+    out.draw ??= sideMoney(drawSide);
+
+    out.spread ??= lineValue(entry.spread, 100);
+    out.spread_home_odds ??= sideSpreadOdds(homeSide);
+    out.spread_away_odds ??= sideSpreadOdds(awaySide);
+
+    const ouLine = lineValue(entry.overUnder ?? entry.over_under ?? entry.total, 1000);
+    out.over_under ??= ouLine;
+
+    // Over/under payouts: ESPN either keys them by `details` ("O 224.5") or
+    // hangs them off an entry carrying the `overUnder` line. BTTS lines are
+    // skipped — they are not over/under payouts.
+    const details = String(entry.details ?? '');
+    const ouEntry = !BTTS_DETAILS.test(details) &&
+      (TOTAL_DETAILS.test(details) || OVER_DETAILS.test(details) || UNDER_DETAILS.test(details) || ouLine != null);
+    if (ouEntry) {
+      // An explicit total label ("O/U", "Over/Under", "Total") prices both
+      // sides even though it also matches one of the single-side patterns.
+      const isTotal = TOTAL_DETAILS.test(details);
+      const hasOver = OVER_DETAILS.test(details);
+      const hasUnder = UNDER_DETAILS.test(details);
+      if (isTotal || (hasOver && hasUnder) || (!hasOver && !hasUnder)) {
+        // "O/U", "Total", or a bare line entry: home money prices the over,
+        // away money the under — the convention `extractOdds` uses. Strictly
+        // one side each: cross-filling here would invent a price the book
+        // never published.
+        out.over_odds ??= homeMoney;
+        out.under_odds ??= awayMoney;
+      } else if (hasOver) {
+        // "O 224.5" / "Over 2.5": this entry prices the over only.
+        out.over_odds ??= homeMoney ?? awayMoney;
+      } else {
+        // "U 224.5" / "Under 2.5": this entry prices the under only.
+        out.under_odds ??= awayMoney ?? homeMoney;
+      }
+    }
+  }
+
+  return out;
+}
+
+// ── Aggregator response contract ─────────────────────────────────────────────
+
+export interface EspnOddsRow {
+  /** ESPN event id — also the row's stable id for client joins. */
+  event_id: string;
+  /** Competition id, for core-API detail reads (`…/events/{id}/competitions/{id}/odds`). */
+  competition_id: string | null;
+  sport: string;
+  league: string;
+  /** ESPN board path the row was read from, e.g. `soccer/eng.1`. */
+  league_path: string;
+  home_team: string;
+  away_team: string;
+  home_logo: string | null;
+  away_logo: string | null;
+  kickoff: string | null;
+  venue: string | null;
+  odds: MappedOdds;
+  /**
+   * Flag-only freemium marker: the first `FREE_MATCHES` rows of a slate are
+   * free, the rest are premium. The server never withholds rows — the UI
+   * decides what to blur or lock.
+   */
+  is_premium: boolean;
+}
+
+export interface EspnOddsPayload {
+  success: boolean;
+  bookmaker: string;
+  provider: 'espn';
+  oddsType: 'prematch';
+  /** Board paths that actually produced fixtures. */
+  leagues: string[];
+  /** Board paths that were requested. */
+  requestedLeagues: string[];
+  matches: EspnOddsRow[];
+  warnings: string[];
+  fetchedAt: string;
+  error?: string;
+}
+
+// ── Core-API betting endpoints ───────────────────────────────────────────────
+//
+// Base: `sports.core.api.espn.com/v2/sports/{sport}/leagues/{league}`
+// Every builder below returns a path the `/api/espn` proxy allowlists for
+// `host=core`, or null when a segment is invalid — so a caller can never
+// smuggle a traversal into the proxy URL.
+
+/** Must stay identical to `SPORTS` in `api/espn.ts`. */
+const CORE_SPORTS = 'soccer|basketball|football|baseball|hockey|tennis|golf|mma|racing';
+
+/** App sport → core-API sport segment (`motorsport` is `racing` upstream). */
+export function coreSportSegment(sport: unknown): string | null {
+  const s = String(sport ?? '').trim().toLowerCase();
+  if (s === 'motorsport') return 'racing';
+  return new RegExp(`^(?:${CORE_SPORTS})$`).test(s) ? s : null;
+}
+
+/** Must stay identical to `LEAGUE` in `api/espn.ts`. */
+function validLeagueSlug(league: unknown): string | null {
+  const s = String(league ?? '').trim();
+  return /^[a-z0-9][a-z0-9._-]{0,79}$/.test(s) ? s : null;
+}
+
+function validNumericId(id: unknown): string | null {
+  const s = String(id ?? '').trim();
+  return /^\d{1,15}$/.test(s) ? s : null;
+}
+
+function validSeason(season: unknown): string | null {
+  const s = String(season ?? '').trim();
+  return /^\d{4}$/.test(s) ? s : null;
+}
+
+function validSeasonType(type: unknown): string | null {
+  const s = String(type ?? '').trim();
+  return /^\d{1,2}$/.test(s) ? s : null;
+}
+
+export interface CoreEventRef {
+  sport: unknown;
+  league: unknown;
+  eventId: unknown;
+  competitionId: unknown;
+}
+
+function coreEventBase(ref: CoreEventRef): string | null {
+  const sport = coreSportSegment(ref.sport);
+  const league = validLeagueSlug(ref.league);
+  const eventId = validNumericId(ref.eventId);
+  const competitionId = validNumericId(ref.competitionId);
+  if (!sport || !league || !eventId || !competitionId) return null;
+  return `v2/sports/${sport}/leagues/${league}/events/${eventId}/competitions/${competitionId}`;
+}
+
+/** Game odds for one event+competition. */
+export function coreEventOddsPath(ref: CoreEventRef): string | null {
+  const base = coreEventBase(ref);
+  return base ? `${base}/odds` : null;
+}
+
+/** Win probabilities for one event+competition. */
+export function coreProbabilitiesPath(ref: CoreEventRef): string | null {
+  const base = coreEventBase(ref);
+  return base ? `${base}/probabilities` : null;
+}
+
+/** ESPN game predictor for one event+competition. */
+export function corePredictorPath(ref: CoreEventRef): string | null {
+  const base = coreEventBase(ref);
+  return base ? `${base}/predictor` : null;
+}
+
+export interface CoreSeasonRef {
+  sport: unknown;
+  league: unknown;
+  season: unknown;
+}
+
+function coreSeasonBase(ref: CoreSeasonRef): string | null {
+  const sport = coreSportSegment(ref.sport);
+  const league = validLeagueSlug(ref.league);
+  const season = validSeason(ref.season);
+  if (!sport || !league || !season) return null;
+  return `v2/sports/${sport}/leagues/${league}/seasons/${season}`;
+}
+
+/** Season futures (championship odds, …). */
+export function coreFuturesPath(ref: CoreSeasonRef): string | null {
+  const base = coreSeasonBase(ref);
+  return base ? `${base}/futures` : null;
+}
+
+export interface CoreTeamOddsRef extends CoreSeasonRef {
+  type: unknown;
+  teamId: unknown;
+}
+
+function coreTeamOddsBase(ref: CoreTeamOddsRef): string | null {
+  const base = coreSeasonBase(ref);
+  const type = validSeasonType(ref.type);
+  const teamId = validNumericId(ref.teamId);
+  if (!base || !type || !teamId) return null;
+  return `${base}/types/${type}/teams/${teamId}`;
+}
+
+/** Against-the-spread records for one team+season. */
+export function coreAtsPath(ref: CoreTeamOddsRef): string | null {
+  const base = coreTeamOddsBase(ref);
+  return base ? `${base}/ats` : null;
+}
+
+/** Team odds records (over/under, …) for one team+season. */
+export function coreOddsRecordsPath(ref: CoreTeamOddsRef): string | null {
+  const base = coreTeamOddsBase(ref);
+  return base ? `${base}/odds-records` : null;
+}
+
+// ── Win probabilities ────────────────────────────────────────────────────────
+
+export interface WinProbabilities {
+  home: number | null;
+  draw: number | null;
+  away: number | null;
+}
+
+function percentValue(value: unknown): number | null {
+  if (value == null || value === '') return null;
+  const n = typeof value === 'number' ? value : Number(String(value).replace('%', '').trim());
+  if (!Number.isFinite(n)) return null;
+  // Core payloads mix 0-1 shares and 0-100 percentages; normalize to percent.
+  const pct = n > 0 && n <= 1 ? n * 100 : n;
+  if (pct < 0 || pct > 100) return null;
+  return Math.round(pct);
+}
+
+/**
+ * Tolerant read of a core-API `probabilities` payload. The endpoint answers
+ * either a single projection object or a time series — a bare array or a
+ * core collection envelope (`{ items: [...] }`) whose entries run oldest to
+ * latest. Series are scanned back to front so the freshest usable entry wins;
+ * ESPN's key names vary by sport and season, so several spellings are tried
+ * and anything missing stays null. Returns null only when no entry parsed
+ * either side at all.
+ */
+export function parseWinProbabilities(payload: unknown): WinProbabilities | null {
+  const entries = probabilityEntries(payload);
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const parsed = readProbabilityEntry(entries[i]);
+    if (parsed) return parsed;
+  }
+  return null;
+}
+
+/**
+ * The `predictor` (Matchup Predictor) equivalent: same `{ home, draw, away }`
+ * read, but the payload nests the chances under team objects (or a
+ * `predictor`/`prediction` wrapper) with wider key variety
+ * (`winPercentage`, `winChance`, `chance`, `probability`, …). Anything
+ * unparseable is null — the caller falls back to `parseWinProbabilities`.
+ */
+export function parsePredictor(payload: unknown): WinProbabilities | null {
+  const entries = probabilityEntries(payload);
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const parsed = readPredictorEntry(entries[i]);
+    if (parsed) return parsed;
+  }
+  return null;
+}
+
+/** Single object → itself; series/envelope → its entries; anything else → []. */
+function probabilityEntries(payload: unknown): Record<string, unknown>[] {
+  if (Array.isArray(payload)) return payload.filter(isRecord);
+  if (!isRecord(payload)) return [];
+  const items = payload.items;
+  if (Array.isArray(items)) return items.filter(isRecord);
+  return [payload];
+}
+
+function teamChance(team: unknown): number | null {
+  // Records only: a bare `homeTeam: "12"` is a team id, not a 12% chance.
+  if (!isRecord(team)) return null;
+  return (
+    percentValue(team.winPercentage) ??
+    percentValue(team.winChance) ??
+    percentValue(team.chance) ??
+    percentValue(team.probability) ??
+    percentValue(team.winProbability) ??
+    percentValue(team.prediction)
+  );
+}
+
+function readProbabilityEntry(entry: Record<string, unknown>): WinProbabilities | null {
+  const home =
+    percentValue(entry.homeWinPercentage) ??
+    percentValue(entry.home) ??
+    teamChance(entry.homeTeam);
+  const away =
+    percentValue(entry.awayWinPercentage) ??
+    percentValue(entry.away) ??
+    teamChance(entry.awayTeam);
+  const draw =
+    percentValue(entry.tiePercentage) ??
+    percentValue(entry.tieWinPercentage) ??
+    percentValue(entry.drawPercentage) ??
+    percentValue(entry.draw) ??
+    teamChance(entry.tie);
+  if (home == null && away == null) return null;
+  return { home, draw, away };
+}
+
+function readPredictorEntry(entry: Record<string, unknown>): WinProbabilities | null {
+  const inner = isRecord(entry.predictor)
+    ? entry.predictor
+    : isRecord(entry.prediction)
+      ? entry.prediction
+      : entry;
+  const home = teamChance(inner.homeTeam) ?? percentValue(inner.homeWinPercentage) ?? percentValue(inner.home);
+  const away = teamChance(inner.awayTeam) ?? percentValue(inner.awayWinPercentage) ?? percentValue(inner.away);
+  const draw =
+    teamChance(inner.tie) ??
+    teamChance(inner.draw) ??
+    percentValue(inner.tiePercentage) ??
+    percentValue(inner.drawPercentage) ??
+    percentValue(inner.tie) ??
+    percentValue(inner.draw);
+  if (home == null && away == null) return null;
+  return { home, draw, away };
+}

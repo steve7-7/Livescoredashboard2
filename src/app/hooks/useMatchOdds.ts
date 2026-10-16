@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { LiveMatch, MatchOddsTriple, Sport } from '@/app/data/sportsData';
-import { fetchOdds, type MatchOdds, type OddsProvider } from '@/app/services/matchOdds';
-import { fuzzyFindOdds, type DraftKingsMatchOdds } from '@/app/services/draftKingsOdds';
+import { fetchOdds, type MatchOdds, type OddsPointMarkets, type OddsProvider } from '@/app/services/matchOdds';
+import { fuzzyFindOdds } from '@/app/services/draftKingsOdds';
+import type { EspnMatchOdds } from '@/app/services/espnOdds';
 import { matchJoinKey } from './useSportPageMatches';
 
 export type OddsOrigin = 'fixture' | 'remote' | 'demo';
 
 /** Spread / over-under markets, when the row's provider shipped them. */
-export type ResolvedSpread = DraftKingsMatchOdds['spread'];
-export type ResolvedTotal = DraftKingsMatchOdds['total'];
+export type ResolvedSpread = OddsPointMarkets['spread'];
+export type ResolvedTotal = OddsPointMarkets['total'];
 
 export interface ResolvedOdds extends MatchOddsTriple {
   origin: OddsOrigin;
@@ -19,6 +20,8 @@ export interface ResolvedOdds extends MatchOddsTriple {
    */
   spread?: ResolvedSpread;
   total?: ResolvedTotal;
+  /** Flag-only freemium marker, when the row's provider sent one. */
+  isPremium?: boolean;
 }
 
 export interface MatchOddsResult {
@@ -84,17 +87,23 @@ function remoteToTriple(m: MatchOdds): MatchOddsTriple | null {
 }
 
 /**
- * DraftKings rows are a superset of the app's `MatchOdds` — they also carry
- * spread and over/under markets, which the type does not declare. Copy them
- * when present so a list row can show the same point markets the match-centre
- * panel does; the app's other provider simply has none.
+ * ESPN and DraftKings rows are supersets of the app's `MatchOdds` — they also
+ * carry spread and over/under markets, which the type does not declare. Copy
+ * them when present so a list row can show the same point markets the
+ * match-centre panel does; the Stake feed simply has none.
  */
 function pointMarketsOf(m: MatchOdds): Pick<ResolvedOdds, 'spread' | 'total'> {
-  const dk = m as Partial<DraftKingsMatchOdds>;
+  const detail = m as Partial<OddsPointMarkets>;
   return {
-    ...(dk.spread ? { spread: dk.spread } : {}),
-    ...(dk.total ? { total: dk.total } : {}),
+    ...(detail.spread ? { spread: detail.spread } : {}),
+    ...(detail.total ? { total: detail.total } : {}),
   };
+}
+
+/** Flag-only freemium marker, when the row's provider sent one. */
+function premiumOf(m: MatchOdds): Pick<ResolvedOdds, 'isPremium'> {
+  const flag = (m as Partial<EspnMatchOdds>).isPremium;
+  return flag == null ? {} : { isPremium: flag };
 }
 
 /**
@@ -116,8 +125,8 @@ export function useMatchOdds(matches: LiveMatch[], demoMode: boolean): MatchOdds
   const [bookmaker, setBookmaker] = useState<string | null>(null);
   const [providers, setProviders] = useState<OddsProvider[]>([]);
 
-  // Narrow the DraftKings slate to the sport being viewed: one league instead
-  // of six upstream requests. 'all' keeps the default slate.
+  // Narrow the ESPN/DraftKings slates to the sport being viewed: one sport's
+  // boards instead of the full default slate. 'all' keeps the default slate.
   const sportHint = useMemo(() => {
     const found = matches.find((m) => m.sport && m.sport !== 'all');
     return found?.sport ?? 'all';
@@ -135,10 +144,12 @@ export function useMatchOdds(matches: LiveMatch[], demoMode: boolean): MatchOdds
     fetchOdds({ limit: 100, oddsType: 'prematch', sport: sportHint })
       .then((res) => {
         if (cancelled || !res.success) return;
-        const joined = new Map<string, MatchOddsTriple & Pick<ResolvedOdds, 'spread' | 'total'>>();
+        const joined = new Map<string, MatchOddsTriple & Pick<ResolvedOdds, 'spread' | 'total' | 'isPremium'>>();
         for (const m of res.matches) {
           const triple = remoteToTriple(m);
-          if (triple) joined.set(matchJoinKey(m.homeTeam, m.awayTeam), { ...triple, ...pointMarketsOf(m) });
+          if (triple) {
+            joined.set(matchJoinKey(m.homeTeam, m.awayTeam), { ...triple, ...pointMarketsOf(m), ...premiumOf(m) });
+          }
         }
         setRemote(joined);
         setRemoteRows(res.matches);
@@ -171,7 +182,7 @@ export function useMatchOdds(matches: LiveMatch[], demoMode: boolean): MatchOdds
         const row = fuzzyFindOdds(remoteRows, m.homeTeam, m.awayTeam);
         if (row) {
           const triple = remoteToTriple(row);
-          if (triple) remoteTriple = { ...triple, ...pointMarketsOf(row) };
+          if (triple) remoteTriple = { ...triple, ...pointMarketsOf(row), ...premiumOf(row) };
         }
       }
       if (remoteTriple) {

@@ -15,22 +15,28 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
-/** Route by URL: the DraftKings proxy vs the Make-hosted Stake feed. */
+/** Route by URL: the ESPN aggregator, the DraftKings proxy, or the Make-hosted Stake feed. */
 function stubRouter(handlers: {
+  espn?: () => Response | Promise<Response>;
   draftkings?: () => Response | Promise<Response>;
   stake?: () => Response | Promise<Response>;
 }) {
   vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     requested.push({ url, init: init ?? {} });
-    const isDk = url.includes('draftkings-odds');
-    const handler = isDk ? handlers.draftkings : handlers.stake;
+    const handler = url.includes('draftkings-odds')
+      ? handlers.draftkings
+      : url.includes('/api/matches/odds')
+        ? handlers.espn
+        : handlers.stake;
     return Promise.resolve(handler ? handler() : json({ success: false, matches: [], error: 'unhandled' }));
   });
 }
 
+const espnCalls = () => requested.filter((r) => r.url.includes('/api/matches/odds'));
 const dkCalls = () => requested.filter((r) => r.url.includes('draftkings-odds'));
-const stakeCalls = () => requested.filter((r) => !r.url.includes('draftkings-odds'));
+const stakeCalls = () =>
+  requested.filter((r) => !r.url.includes('draftkings-odds') && !r.url.includes('/api/matches/odds'));
 
 const dkRow = (id: string, home: string, away: string) => ({
   id,
@@ -58,6 +64,46 @@ const stakeRow = (id: string, home: string, away: string) => ({
   awayOdds: 2.4,
 });
 
+/** Aggregator-shaped row — the ESPN client maps it before the merge sees it. */
+const espnRow = (id: string, home: string, away: string) => ({
+  event_id: id,
+  competition_id: `${id}-comp`,
+  sport: 'football',
+  league: 'NFL',
+  league_path: 'football/nfl',
+  home_team: home,
+  away_team: away,
+  home_logo: null,
+  away_logo: null,
+  kickoff: '2026-10-20T17:00:00Z',
+  venue: null,
+  odds: {
+    home: 1.5,
+    draw: null,
+    away: 2.6,
+    over_under: 44.5,
+    over_odds: 1.909,
+    under_odds: 1.909,
+    spread: -3.5,
+    spread_home_odds: 1.909,
+    spread_away_odds: 1.909,
+    provider: 'ESPN BET',
+    provider_id: '68',
+  },
+  is_premium: false,
+});
+
+const espnPayload = (matches: unknown[]) => ({
+  success: true,
+  bookmaker: 'ESPN BET',
+  provider: 'espn',
+  oddsType: 'prematch',
+  leagues: ['football/nfl'],
+  matches,
+  warnings: [],
+  fetchedAt: '2026-10-16T00:00:00Z',
+});
+
 async function loadService() {
   return await import('./matchOdds');
 }
@@ -80,15 +126,15 @@ afterEach(() => {
 });
 
 describe('defaultOddsProviders', () => {
-  it('is Stake-only unless DraftKings is switched on', async () => {
+  it('leads with ESPN, adding DraftKings only when it is switched on', async () => {
     vi.stubEnv('VITE_ENABLE_DRAFTKINGS_ODDS', 'false');
     const off = await loadService();
-    expect(off.defaultOddsProviders()).toEqual(['stake']);
+    expect(off.defaultOddsProviders()).toEqual(['espn', 'stake']);
 
     vi.stubEnv('VITE_ENABLE_DRAFTKINGS_ODDS', 'true');
     vi.resetModules();
     const on = await loadService();
-    expect(on.defaultOddsProviders()).toEqual(['draftkings', 'stake']);
+    expect(on.defaultOddsProviders()).toEqual(['espn', 'draftkings', 'stake']);
   });
 });
 
@@ -97,9 +143,10 @@ describe('single-provider fast path', () => {
     stubRouter({ stake: () => json({ success: true, bookmaker: 'Stake.com', oddsType: 'prematch', matches: [] }) });
     const { fetchOdds } = await loadService();
 
-    const res = await fetchOdds({ limit: 5, oddsType: 'prematch', sport: 'football' });
+    const res = await fetchOdds({ providers: ['stake'], limit: 5, oddsType: 'prematch', sport: 'football' });
 
     expect(stakeCalls()).toHaveLength(1);
+    expect(espnCalls()).toHaveLength(0);
     expect(dkCalls()).toHaveLength(0);
     // The Stake defaults are applied by the service, not by every caller.
     expect(stakeCalls()[0].url).toContain('bookmakerName=Stake.com');
@@ -121,6 +168,22 @@ describe('single-provider fast path', () => {
     expect(dkCalls()[0].url).toContain('sport=football');
     expect(res.bookmaker).toBe('DraftKings');
     expect(res.matches).toHaveLength(1);
+  });
+
+  it('queries only ESPN when asked for it explicitly', async () => {
+    stubRouter({ espn: () => json(espnPayload([espnRow('e1', 'A', 'B')])) });
+    const { fetchOdds } = await loadService();
+
+    const res = await fetchOdds({ providers: ['espn'], sport: 'football' });
+
+    expect(espnCalls()).toHaveLength(1);
+    expect(dkCalls()).toHaveLength(0);
+    expect(stakeCalls()).toHaveLength(0);
+    expect(espnCalls()[0].url).toContain('/api/matches/odds');
+    expect(espnCalls()[0].url).toContain('sports=football');
+    expect(res.bookmaker).toBe('ESPN BET');
+    expect(res.matches).toHaveLength(1);
+    expect(res.providersUsed).toBeUndefined();
   });
 
   it('preserves the original Stake error strings', async () => {
@@ -163,10 +226,11 @@ describe('merged providers', () => {
     });
     const { fetchOdds } = await loadService();
 
-    const res = await fetchOdds({ limit: 50, oddsType: 'prematch', sport: 'football' });
+    const res = await fetchOdds({ providers: ['draftkings', 'stake'], limit: 50, oddsType: 'prematch', sport: 'football' });
 
     expect(dkCalls()).toHaveLength(1);
     expect(stakeCalls()).toHaveLength(1);
+    expect(espnCalls()).toHaveLength(0);
     expect(res.success).toBe(true);
     expect(res.matches.map((m) => m.id)).toEqual(['dk-1', 'dk-2', 'st-2']);
     // The contested row is DraftKings', so the spread detail survives.
@@ -189,7 +253,7 @@ describe('merged providers', () => {
     });
     const { fetchOdds } = await loadService();
 
-    const res = await fetchOdds({ limit: 50, sport: 'basketball' });
+    const res = await fetchOdds({ providers: ['draftkings', 'stake'], limit: 50, sport: 'basketball' });
 
     expect(res.matches.map((m) => m.id)).toEqual(['dk-1', 'st-1']);
   });
@@ -211,7 +275,7 @@ describe('merged providers', () => {
     });
     const { fetchOdds } = await loadService();
 
-    const res = await fetchOdds({ limit: 50, sport: 'football' });
+    const res = await fetchOdds({ providers: ['draftkings', 'stake'], limit: 50, sport: 'football' });
 
     expect(res.success).toBe(true);
     expect(res.matches).toHaveLength(1);
@@ -231,7 +295,7 @@ describe('merged providers', () => {
     });
     const { fetchOdds } = await loadService();
 
-    const res = await fetchOdds({ limit: 50, sport: 'football' });
+    const res = await fetchOdds({ providers: ['draftkings', 'stake'], limit: 50, sport: 'football' });
 
     expect(res.success).toBe(false);
     expect(res.matches).toEqual([]);
@@ -249,7 +313,7 @@ describe('merged providers', () => {
     });
     const { fetchOdds } = await loadService();
 
-    const res = await fetchOdds({ limit: 50, sport: 'hockey' });
+    const res = await fetchOdds({ providers: ['draftkings', 'stake'], limit: 50, sport: 'hockey' });
 
     expect(res.bookmaker).toBe('DraftKings');
     expect(res.providersUsed).toEqual(['draftkings']);
@@ -264,8 +328,8 @@ describe('merged providers', () => {
     const { fetchOdds } = await loadService();
 
     const [a, b] = await Promise.all([
-      fetchOdds({ limit: 50, sport: 'football' }),
-      fetchOdds({ limit: 50, sport: 'football' }),
+      fetchOdds({ providers: ['draftkings', 'stake'], limit: 50, sport: 'football' }),
+      fetchOdds({ providers: ['draftkings', 'stake'], limit: 50, sport: 'football' }),
     ]);
 
     expect(dkCalls()).toHaveLength(1);
@@ -285,6 +349,98 @@ describe('merged providers', () => {
 
     expect(dkCalls()).toHaveLength(1);
     expect(stakeCalls()).toHaveLength(1);
+  });
+});
+
+describe('espn-first merging', () => {
+  it('lets ESPN win a contested fixture and the other books fill the gaps', async () => {
+    vi.stubEnv('VITE_ENABLE_DRAFTKINGS_ODDS', 'true');
+    stubRouter({
+      espn: () => json(espnPayload([espnRow('espn-1', 'Seattle Seahawks', 'New England Patriots')])),
+      draftkings: () =>
+        json({
+          success: true,
+          bookmaker: 'DraftKings',
+          oddsType: 'prematch',
+          matches: [
+            // Same fixture as espn-1, abbreviated — must not be duplicated.
+            dkRow('dk-1', 'SEA Seahawks', 'NE Patriots'),
+            dkRow('dk-2', 'BUF Bills', 'WAS Commanders'),
+          ],
+        }),
+      stake: () =>
+        json({
+          success: true,
+          bookmaker: 'Stake.com',
+          oddsType: 'prematch',
+          matches: [stakeRow('st-2', 'Dallas Cowboys', 'New York Giants')],
+        }),
+    });
+    const { fetchOdds } = await loadService();
+
+    const res = await fetchOdds({ limit: 50, oddsType: 'prematch', sport: 'football' });
+
+    expect(espnCalls()).toHaveLength(1);
+    expect(dkCalls()).toHaveLength(1);
+    expect(stakeCalls()).toHaveLength(1);
+    expect(res.matches.map((m) => m.id)).toEqual(['espn-1', 'dk-2', 'st-2']);
+    // The contested row is ESPN's, so its spread detail survives.
+    const contested = res.matches[0] as unknown as { spread: { line: number } };
+    expect(contested.spread.line).toBe(-3.5);
+    expect(res.bookmaker).toBe('ESPN BET + DraftKings + Stake.com');
+    expect(res.providersUsed).toEqual(['espn', 'draftkings', 'stake']);
+    expect(res.error).toBeUndefined();
+  });
+
+  it('makes a total ESPN outage invisible', async () => {
+    vi.stubEnv('VITE_ENABLE_DRAFTKINGS_ODDS', 'true');
+    stubRouter({
+      espn: () => json({ success: false, matches: [], error: 'Odds aggregation failed' }, 500),
+      draftkings: () =>
+        json({ success: true, bookmaker: 'DraftKings', matches: [dkRow('dk-1', 'A', 'B')] }),
+      stake: () => json({ success: true, bookmaker: 'Stake.com', matches: [] }),
+    });
+    const { fetchOdds } = await loadService();
+
+    const res = await fetchOdds({ limit: 50, sport: 'football' });
+
+    expect(res.success).toBe(true);
+    expect(res.matches.map((m) => m.id)).toEqual(['dk-1']);
+    expect(res.bookmaker).toBe('DraftKings');
+    expect(res.providersUsed).toEqual(['draftkings']);
+    expect(res.error).toBeUndefined();
+  });
+
+  it('reports every feed when all three fail', async () => {
+    vi.stubEnv('VITE_ENABLE_DRAFTKINGS_ODDS', 'true');
+    stubRouter({
+      espn: () => json({ success: false, matches: [], error: 'ESPN request timed out' }),
+      draftkings: () => json({ success: false, matches: [], error: 'blocked' }, 502),
+      stake: () => json({ success: false, matches: [], error: 'Request timed out' }),
+    });
+    const { fetchOdds } = await loadService();
+
+    const res = await fetchOdds({ limit: 50, sport: 'football' });
+
+    expect(res.success).toBe(false);
+    expect(res.error).toMatch(/espn: ESPN request timed out/);
+    expect(res.error).toMatch(/draftkings: blocked/);
+    expect(res.error).toMatch(/stake: Request timed out/);
+  });
+
+  it('attributes an ESPN-only slate correctly', async () => {
+    stubRouter({
+      espn: () => json(espnPayload([espnRow('espn-1', 'A', 'B')])),
+      stake: () => json({ success: true, bookmaker: 'Stake.com', matches: [] }),
+    });
+    const { fetchOdds } = await loadService();
+
+    const res = await fetchOdds({ limit: 50, sport: 'hockey' });
+
+    expect(espnCalls()).toHaveLength(1);
+    expect(dkCalls()).toHaveLength(0);
+    expect(res.bookmaker).toBe('ESPN BET');
+    expect(res.providersUsed).toEqual(['espn']);
   });
 });
 

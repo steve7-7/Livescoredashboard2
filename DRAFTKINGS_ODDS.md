@@ -77,7 +77,9 @@ VITE_ENABLE_DRAFTKINGS_ODDS=true   # .env locally, Vercel env var in production
 ```
 
 Until **both** are done the app behaves exactly as it did before this change:
-`defaultOddsProviders()` returns `['stake']` and no DraftKings request is made.
+`defaultOddsProviders()` returns `['espn', 'stake']` (see ESPN_ODDS.md for the
+always-on ESPN feed) and no DraftKings request is made. With the flag on, the
+order is `['espn', 'draftkings', 'stake']`.
 
 ---
 
@@ -223,13 +225,14 @@ case, including the one that matters most: `Los Angeles Lakers` must **not** mat
 | `HTTP 403 / 451 / 429` | Geo-block, bot detection, rate limit | Stake.com prices (merged mode) or an error with a "try the other book" hint (panel) |
 | `HTTP 404` | Event-group id renumbered | That league is missing; others still work; warning names the league |
 | Non-JSON body | Akamai/WAF challenge page | Treated as a failure, never parsed as odds |
-| Timeout > 12s | Upstream slow | Falls back to Stake.com |
+| Timeout > 12s | Upstream slow | Falls back to the next provider |
 | `success: false`, 200 | Off-season / empty slate | "No odds are posted for this match yet" |
-| `DK_ODDS_DISABLED=true` | Operator kill switch | Immediate Stake.com fallback |
+| `DK_ODDS_DISABLED=true` | Operator kill switch | Immediate fallback to the next provider |
 
-The merge order is `['draftkings', 'stake']`: DraftKings wins a contested fixture
-(it carries spread and total detail Stake does not), Stake.com fills everything
-else. **A total DraftKings outage is invisible** — that behaviour is a test, not a
+The merge order is `['espn', 'draftkings', 'stake']`: ESPN wins a contested
+fixture (its rows carry spread and total detail and join exactly), DraftKings
+fills the fixtures ESPN did not cover, and Stake.com fills the rest.
+**A total DraftKings outage is invisible** — that behaviour is a test, not a
 hope (`matchOdds.providers.test.ts` → "makes a total DraftKings outage invisible").
 
 ### Kill switches, fastest first
@@ -289,8 +292,8 @@ licensed aggregator that sells DraftKings odds (The Odds API documents
    holding `THE_ODDS_API_KEY` — keys stay server-side, as everywhere else here.
 3. Map its `bookmakers[].markets[].outcomes[].price` into the same `MatchOdds`
    shape; `americanToDecimal()` already exists if it returns American.
-4. Put it **first** in `defaultOddsProviders()` and keep DraftKings as fallback
-   while you compare coverage, then delete this integration.
+4. Put it **ahead of ESPN** in `defaultOddsProviders()` and keep DraftKings as
+   fallback while you compare coverage, then delete this integration.
 
 No UI, hook or test other than the provider list has to change — that is the whole
 reason the seam exists.
@@ -303,4 +306,5 @@ The existing copy is preserved unchanged: every odds surface carries
 *"Odds are for informational purposes only and may shift before kick-off. Must be
 18+. Please gamble responsibly."* DraftKings prices are attributed as
 `bookmaker: "DraftKings"` wherever they are shown, and the panel's merged label
-reads `DraftKings + Stake.com` when both feeds contributed.
+joins every contributing feed in provider order (e.g.
+`ESPN BET + DraftKings + Stake.com`).

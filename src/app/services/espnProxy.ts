@@ -32,7 +32,11 @@ export function espnApiUrl(
   // `=` or `#` into the query.
   const encode = (value: string) => encodeURIComponent(value).replace(/%2F/gi, '/');
   const query = [`path=${encode(path)}`];
-  if (host === 'web') query.push('host=web');
+  // `site` is the server's default and stays implicit; `web` and `core` must
+  // be explicit or the proxy would validate a core path against the site
+  // allowlist and reject it. (The `core` branch was missing until the ESPN
+  // odds work, which silently broke league-meta and top-scorer reads.)
+  if (host !== 'site') query.push(`host=${host}`);
   for (const [name, value] of Object.entries(params)) {
     if (value === undefined || value === null || value === '') continue;
     query.push(`${encodeURIComponent(name)}=${encode(String(value))}`);

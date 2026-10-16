@@ -2,9 +2,10 @@ import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { Prediction } from '../../data/mockData';
 import { format } from 'date-fns';
-import { Lock, LockOpen, Info, Bookmark, ChevronRight } from 'lucide-react';
+import { Lock, LockOpen, Info, Bookmark, ChevronRight, Check, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSavedPredictions } from '../../hooks/useSavedPredictions';
+import { useEspnSecondOpinion, type SecondOpinionView } from '../../hooks/useEspnSecondOpinion';
 import { formatOdds } from '../../utils/formatOdds';
 import { SharePredictionButton } from './SharePredictionButton';
 
@@ -21,6 +22,43 @@ function teamInitial(name: string) {
   return (name || '?').trim().charAt(0).toUpperCase();
 }
 
+function SecondOpinionStrip({
+  opinion,
+  homeTeam,
+  awayTeam,
+}: {
+  opinion: SecondOpinionView;
+  homeTeam: string;
+  awayTeam: string;
+}) {
+  const segments = [
+    { label: homeTeam, value: opinion.home },
+    { label: 'Draw', value: opinion.draw },
+    { label: awayTeam, value: opinion.away },
+  ].filter((s): s is { label: string; value: number } => s.value != null);
+  return (
+    <div className="rounded-md border border-border bg-surface px-3 py-2">
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <span className="min-w-0 truncate text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          {opinion.source === 'predictor' ? 'ESPN Predictor' : 'ESPN win probability'}
+        </span>
+        {opinion.agrees === true ? (
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-accent-success/40 bg-accent-success/15 px-1.5 py-0.5 text-[11px] font-bold text-accent-success">
+            <Check className="h-3 w-3" aria-hidden="true" /> Agrees with pick
+          </span>
+        ) : opinion.agrees === false ? (
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-premium/40 bg-premium/15 px-1.5 py-0.5 text-[11px] font-bold text-premium">
+            <X className="h-3 w-3" aria-hidden="true" /> Differs from pick
+          </span>
+        ) : null}
+      </div>
+      <p className="mt-1 break-words text-sm tabular-nums text-foreground">
+        {segments.map((s) => `${s.label} ${s.value}%`).join(' · ')}
+      </p>
+    </div>
+  );
+}
+
 export function PredictionCard({
   prediction,
   onUpgrade,
@@ -35,6 +73,10 @@ export function PredictionCard({
   const pickLocked = forceLocked;
   const saved = isSaved(prediction.id);
   const oddsLabel = formatOdds(prediction.odds, prediction.pickCode || prediction.prediction);
+  // Disabled on locked cards: a visible ESPN read would leak the pick's direction.
+  const { status: secondOpinionStatus, opinion: secondOpinion } = useEspnSecondOpinion(prediction, {
+    enabled: !pickLocked,
+  });
 
   const handleBookmarkClick = async () => {
     if (!user) {
@@ -189,6 +231,10 @@ export function PredictionCard({
               </span>
             </div>
           )}
+
+          {!pickLocked && secondOpinionStatus === 'ready' && secondOpinion ? (
+            <SecondOpinionStrip opinion={secondOpinion} homeTeam={prediction.homeTeam} awayTeam={prediction.awayTeam} />
+          ) : null}
 
           <div className="flex items-center justify-between px-1">
             <div>
