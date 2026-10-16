@@ -8,6 +8,7 @@
 // only moves on matchdays.
 
 import { fallbackSeasonYear, fetchLeagueMeta, type EspnLeagueRef } from './espnLeagueMeta';
+import { espnApiUrl } from './espnProxy';
 import { fetchLeagueTeams } from './espnTeams';
 
 export interface TopScorerRow {
@@ -71,8 +72,11 @@ interface LeadersDoc {
 
 async function fetchAthleteName(athleteRef: string): Promise<string> {
   try {
-    const url = athleteRef.replace(/^http:\/\//i, 'https://');
-    const res = await fetch(url);
+    // `$ref`s arrive as absolute core-API URLs; replay them through the
+    // same-origin proxy (host allowlists the athlete path shapes).
+    const ref = new URL(athleteRef.replace(/^http:\/\//i, 'https://'));
+    const path = ref.pathname.replace(/^\/+/, '');
+    const res = await fetch(espnApiUrl(path, { lang: ref.searchParams.get('lang') ?? 'en' }, 'core'));
     if (!res.ok) return '';
     const data = (await res.json()) as { displayName?: unknown; fullName?: unknown };
     return text(data?.displayName) || text(data?.fullName);
@@ -112,7 +116,11 @@ async function fetchTopScorersForLeague(ref: EspnLeagueRef, limit: number): Prom
     const meta = await fetchLeagueMeta(ref);
     const year = meta?.seasonYear ?? fallbackSeasonYear();
     const res = await fetch(
-      `https://sports.core.api.espn.com/v2/sports/${ref.sportPath}/leagues/${ref.slug}/seasons/${year}/types/1/leaders?lang=en`,
+      espnApiUrl(
+        `v2/sports/${ref.sportPath}/leagues/${ref.slug}/seasons/${year}/types/1/leaders`,
+        { lang: 'en' },
+        'core',
+      ),
     );
     if (!res.ok) return [];
     const doc = (await res.json()) as LeadersDoc;

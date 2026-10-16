@@ -34,6 +34,23 @@ cp .env.example .env   # optional local runtime vars (see .env.example)
 > Supabase edge-function environment; the browser holds no API keys. If you ever committed
 > real keys, **rotate them** in the provider dashboards.
 
+## Base44 development preview
+
+Run `docker compose -f docker-compose.base44.yml up -d` for a source-mounted Vite
+server on port 3000. Dependencies are installed from the lockfile on startup.
+The Compose service passes through `BASE44_PREVIEW_MODE` (never forces it on);
+no application behavior currently depends on the flag, so leaving it unset
+preserves normal behavior. No external credentials are needed for ESPN feeds.
+
+`GET /api/matches/scoreboard?league=basketball/nba&dates=20261016` forwards only
+validated scoreboard league paths and optional eight-digit dates to ESPN's fixed
+host. The live and upcoming match clients use this same-origin route because
+ESPN's CORS headers are not reliable across browser origins. Basketball stat
+leaders come from `GET /api/leaders?league=nba&stat=points&limit=8`, and every
+other ESPN read goes through the allowlisted `GET /api/espn` proxy (`site`, `web`
+and `core` hosts). Both Vite and Vercel run the same handlers; scores, filtering,
+polling and fallback rules are unchanged.
+
 ## Highlights feed
 
 `GET /api/highlights/latest` serves published ESPN videos (newest first, no invented

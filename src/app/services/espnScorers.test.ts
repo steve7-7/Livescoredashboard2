@@ -38,7 +38,7 @@ describe('fetchTopScorers', () => {
   function stubAll() {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);
-        if (url.includes('/soccer/eng.1?')) {
+        if (url.includes('/soccer/leagues/eng.1&')) {
           return json({ displayName: 'Premier League', season: { year: 2026 } });
         }
         if (url.includes('/leaders')) {
@@ -123,7 +123,7 @@ describe('fetchTopScorers', () => {
       'fetch',
       vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);
-        if (url.includes('/soccer/eng.1?')) return json({ season: { year: 2026 } });
+        if (url.includes('/soccer/leagues/eng.1&')) return json({ season: { year: 2026 } });
         if (url.includes('/leaders')) {
           return json({
             categories: [
@@ -151,7 +151,7 @@ describe('fetchTopScorers', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: RequestInfo | URL) =>
-        String(input).includes('/soccer/eng.1?')
+        String(input).includes('/soccer/leagues/eng.1&')
           ? json({ season: { year: 2026 } })
           : new Response('x', { status: 404 }),
       ),

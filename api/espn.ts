@@ -8,11 +8,15 @@
 // exposure the scoreboard work removed. Routing them through here leaves no
 // ESPN request originating in the browser at all.
 //
-// Shape: GET /api/espn?path=<tail>[&host=site|web][&<allowlisted params>]
+// Shape: GET /api/espn?path=<tail>[&host=site|web|core][&<allowlisted params>]
 //
 //   path  the tail after `/apis/`, e.g. `site/v2/sports/basketball/nba/news`
+//         (for `host=core` the path is the full core-API tail, e.g.
+//          `v2/sports/soccer/leagues/eng.1`)
 //   host  `site` (default) → site.api.espn.com
 //         `web`            → site.web.api.espn.com (ESPN moved some traffic)
+//         `core`           → sports.core.api.espn.com (league metadata,
+//                            stat leaders and athlete names)
 //
 // Safety: this is an *allowlist* proxy, not an open one. The upstream host is
 // a fixed map (never caller-controlled), `path` must match one of a handful of
@@ -24,9 +28,12 @@
 // `@/` imports) because Vite also loads it from its Node config.
 
 // ── Upstream hosts (fixed; callers pick a key, never a URL) ────────────────
+// Values are origin + path root: `site`/`web` serve everything under `/apis`,
+// while the core API has no such prefix.
 const HOSTS = {
-  site: 'https://site.api.espn.com',
-  web: 'https://site.web.api.espn.com',
+  site: 'https://site.api.espn.com/apis',
+  web: 'https://site.web.api.espn.com/apis',
+  core: 'https://sports.core.api.espn.com',
 } as const;
 type HostKey = keyof typeof HOSTS;
 
@@ -37,12 +44,15 @@ const SPORTS = 'soccer|basketball|football|baseball|hockey|tennis|golf|mma|racin
 // One league slug segment (e.g. `eng.1`, `mens-college-basketball`).
 const LEAGUE = '[a-z0-9][a-z0-9._-]{0,79}';
 const TEAM_ID = '\\d{1,15}';
+const SEASON = '\\d{4}';
 
 /**
  * Every upstream shape the app is allowed to read, anchored end to end.
  * Adding a new ESPN endpoint means adding a pattern here — deliberately.
+ * Each host only accepts its own list, so a `site`-shaped path can never be
+ * replayed against the core origin (or the other way round).
  */
-const ALLOWED_PATHS: RegExp[] = [
+const SITE_API_PATHS: RegExp[] = [
   new RegExp(`^site/v2/sports/(?:${SPORTS})/(?:${LEAGUE})/news$`),
   new RegExp(`^site/v2/sports/(?:${SPORTS})/(?:${LEAGUE})/teams$`),
   new RegExp(`^site/v2/sports/(?:${SPORTS})/(?:${LEAGUE})/teams/${TEAM_ID}/schedule$`),
@@ -52,6 +62,24 @@ const ALLOWED_PATHS: RegExp[] = [
   // Core v2 standings (note: no `site/` prefix upstream — different API root).
   new RegExp(`^v2/sports/(?:${SPORTS})/(?:${LEAGUE})/standings$`),
 ];
+
+// Core-API reads: league metadata, stat leaders and athlete names. The core
+// origin has no `/apis` root, so these paths start at `v2/` directly.
+const CORE_API_PATHS: RegExp[] = [
+  // League metadata (the shape without `/leagues/` 404s upstream).
+  new RegExp(`^v2/sports/(?:${SPORTS})/leagues/${LEAGUE}$`),
+  // Season stat leaders, e.g. top scorers.
+  new RegExp(`^v2/sports/(?:${SPORTS})/leagues/${LEAGUE}/seasons/${SEASON}/types/\\d{1,2}/leaders$`),
+  // Athlete names — ESPN hands out both the season-scoped and the plain shape.
+  new RegExp(`^v2/sports/(?:${SPORTS})/leagues/${LEAGUE}/seasons/${SEASON}/types/\\d{1,2}/athletes/${TEAM_ID}$`),
+  new RegExp(`^v2/sports/(?:${SPORTS})/athletes/${TEAM_ID}$`),
+];
+
+const PATHS_BY_HOST: Record<HostKey, RegExp[]> = {
+  site: SITE_API_PATHS,
+  web: SITE_API_PATHS,
+  core: CORE_API_PATHS,
+};
 
 /** Query parameters that may be forwarded upstream, with their value format. */
 const PARAM_PATTERNS: Record<string, RegExp> = {
@@ -101,13 +129,13 @@ function resolveUpstream(query: RequestLike['query']): { url: string } | { error
   if (typeof path !== 'string' || path.length === 0 || path.length > MAX_PATH_LENGTH) {
     return { error: 'Missing or invalid path' };
   }
-  if (!ALLOWED_PATHS.some((pattern) => pattern.test(path))) {
-    return { error: 'Unsupported ESPN path' };
-  }
 
   const hostKey = (single(query?.host) ?? 'site') as HostKey;
   if (!Object.prototype.hasOwnProperty.call(HOSTS, hostKey)) {
     return { error: 'Unsupported ESPN host' };
+  }
+  if (!PATHS_BY_HOST[hostKey].some((pattern) => pattern.test(path))) {
+    return { error: 'Unsupported ESPN path' };
   }
 
   const params = new URLSearchParams();
@@ -126,7 +154,7 @@ function resolveUpstream(query: RequestLike['query']): { url: string } | { error
   }
 
   const search = params.toString();
-  return { url: `${HOSTS[hostKey]}/apis/${path}${search ? `?${search}` : ''}` };
+  return { url: `${HOSTS[hostKey]}/${path}${search ? `?${search}` : ''}` };
 }
 
 function readCache(url: string): unknown | undefined {

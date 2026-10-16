@@ -4,6 +4,7 @@ import { ArrowRight, BarChart3, CalendarDays, ShieldCheck } from 'lucide-react';
 import { PageContainer } from '../components/ui/PageContainer';
 import SportMatchBrowser, { type LeagueChip } from '../components/sports/SportMatchBrowser';
 import SportNewsSection from '../components/sports/SportNewsSection';
+import LeagueLeaders from '../components/sports/LeagueLeaders';
 import SectionJumpBar, { type JumpTarget } from '../components/sports/SectionJumpBar';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { useSportPageMatches, type LeagueTest } from '@/app/hooks/useSportPageMatches';
@@ -107,6 +108,7 @@ const LANDING_FILTERS: Record<string, LandingFilter> = {
 /** Anchor ids the mobile jump bar targets (only rendered on enhanced pages). */
 const MATCHES_SECTION_ID = 'landing-matches';
 const NEWS_SECTION_ID = 'landing-news';
+const LEADERS_SECTION_ID = 'landing-leaders';
 const EXPLORE_SECTION_ID = 'landing-links';
 const FAQ_SECTION_ID = 'landing-faq';
 
@@ -133,8 +135,9 @@ function FilteredBrowser({ filter }: { filter: LandingFilter }) {
 function jumpTargets(page: SeoPageDefinition): JumpTarget[] {
   const targets: JumpTarget[] = [
     { id: MATCHES_SECTION_ID, label: 'Matches' },
-    { id: NEWS_SECTION_ID, label: 'News' },
   ];
+  if (page.key === 'nbaScores') targets.push({ id: LEADERS_SECTION_ID, label: 'Leaders' });
+  targets.push({ id: NEWS_SECTION_ID, label: 'News' });
   if (page.faqs?.length) targets.push({ id: FAQ_SECTION_ID, label: 'FAQs' });
   targets.push({ id: EXPLORE_SECTION_ID, label: 'More' });
   return targets;
@@ -219,6 +222,11 @@ function DataSnapshot({ page }: { page: SeoPageDefinition }) {
       <ErrorBoundary compact label={`${filter.sport} scores`}>
         <FilteredBrowser filter={filter} />
       </ErrorBoundary>
+      {page.key === 'nbaScores' && (
+        <ErrorBoundary compact label="NBA league leaders">
+          <LeagueLeaders league="nba" limit={8} id={LEADERS_SECTION_ID} />
+        </ErrorBoundary>
+      )}
       <ErrorBoundary compact label={`${filter.sport} news`}>
         <SportNewsSection
           sport={filter.sport}

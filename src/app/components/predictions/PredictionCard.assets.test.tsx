@@ -16,6 +16,10 @@ vi.mock('../../hooks/useSavedPredictions', () => ({
   }),
 }));
 
+vi.mock('react-router', () => ({
+  useNavigate: () => vi.fn(),
+}));
+
 const { PredictionCard } = await import('./PredictionCard');
 
 const PREDICTION: Prediction = {

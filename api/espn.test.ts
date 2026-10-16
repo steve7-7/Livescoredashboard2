@@ -110,6 +110,53 @@ describe('espn proxy', () => {
       );
     });
 
+    it('forwards core-API league metadata without the /apis root', async () => {
+      const fetchMock = vi.fn().mockResolvedValue(new Response('{}'));
+      vi.stubGlobal('fetch', fetchMock);
+      const espnApi = await loadHandler();
+
+      await espnApi(
+        { method: 'GET', query: { path: 'v2/sports/soccer/leagues/eng.1', host: 'core', lang: 'en' } },
+        response(),
+      );
+
+      expect(fetchMock).toHaveBeenCalledWith(
+        'https://sports.core.api.espn.com/v2/sports/soccer/leagues/eng.1?lang=en',
+        expect.any(Object),
+      );
+    });
+
+    it('forwards core-API season leaders and athlete names', async () => {
+      const fetchMock = vi.fn().mockResolvedValue(new Response('{}'));
+      vi.stubGlobal('fetch', fetchMock);
+      const espnApi = await loadHandler();
+
+      await espnApi(
+        {
+          method: 'GET',
+          query: {
+            path: 'v2/sports/soccer/leagues/eng.1/seasons/2026/types/1/leaders',
+            host: 'core',
+            lang: 'en',
+          },
+        },
+        response(),
+      );
+      await espnApi(
+        { method: 'GET', query: { path: 'v2/sports/soccer/athletes/253989', host: 'core', lang: 'en' } },
+        response(),
+      );
+
+      expect(fetchMock).toHaveBeenCalledWith(
+        'https://sports.core.api.espn.com/v2/sports/soccer/leagues/eng.1/seasons/2026/types/1/leaders?lang=en',
+        expect.any(Object),
+      );
+      expect(fetchMock).toHaveBeenCalledWith(
+        'https://sports.core.api.espn.com/v2/sports/soccer/athletes/253989?lang=en',
+        expect.any(Object),
+      );
+    });
+
     it('rejects a non-GET method without touching the network', async () => {
       const fetchMock = vi.fn();
       vi.stubGlobal('fetch', fetchMock);
@@ -140,6 +187,11 @@ describe('espn proxy', () => {
       ['an oversized limit', { path: 'site/v2/sports/soccer/eng.1/news', limit: '100000' }],
       ['a non-numeric event id', { path: 'site/v2/sports/soccer/eng.1/summary', event: 'abc' }],
       ['an over-long region', { path: 'site/v2/sports/soccer/eng.1/standings', region: 'usa' }],
+      ['a site-shaped path replayed against the core host', { path: 'site/v2/sports/soccer/eng.1/news', host: 'core' }],
+      ['a core-shaped path replayed against the site host', { path: 'v2/sports/soccer/leagues/eng.1', host: 'site' }],
+      ['an unlisted core resource', { path: 'v2/sports/soccer/leagues/eng.1/teams', host: 'core' }],
+      ['a traversal inside a core athlete path', { path: 'v2/sports/soccer/athletes/../admin', host: 'core' }],
+      ['a malformed core season', { path: 'v2/sports/soccer/leagues/eng.1/seasons/20x6/types/1/leaders', host: 'core' }],
     ];
 
     it.each(rejected)('rejects %s with 400 and never calls upstream', async (_label, query) => {
