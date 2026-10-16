@@ -214,6 +214,43 @@ the thin `fetchCoreBetting()` raw read for the rest.
 
 ---
 
+## Second opinions on the predictions page
+
+Prediction cards (`PredictionCard`) show ESPN's read beneath the published
+pick: the Matchup Predictor where ESPN publishes one, falling back to win
+probabilities, compared against the pick with an *Agrees with pick* /
+*Differs from pick* badge. The RapidAPI pick stays primary — ESPN is
+displayed alongside, never blended into the confidence number.
+
+Pipeline (`src/app/services/espnSecondOpinion.ts`, `useEspnSecondOpinion`):
+
+1. `guessLeagueRef` maps the provider league name to an ESPN board.
+2. The fixture resolves to an event id via that board's raw scoreboard
+   (`/api/espn`, site `…/scoreboard` with `dates` — allowlisted for exactly
+   this; normalized score reads stay on `/api/matches/scoreboard`). The
+   kickoff day is tried first, then ±1 day, because ESPN buckets boards in
+   US Eastern. Boards are cached per league+day, so a page of fixtures
+   costs one scoreboard read per league.
+3. Resolution is exact-first, then one conservative fuzzy pass, and
+   duplicate pairings (postponed + rescheduled legs) resolve to nothing.
+4. The event read tries `predictor`, then `probabilities`. Both parsers
+   (`parsePredictor`, `parseWinProbabilities`) unwrap core collection
+   envelopes and time series, tolerate 0-1 shares and `62%` strings, and
+   never read a team id as a chance.
+5. Agreement needs a single-outcome pick (classic `1`/`X`/`2` codes, or a
+   label naming exactly one side) and an untied ESPN favourite — anything
+   else shows the read with no badge.
+
+Skip rules, all silent: no strip on locked cards (it would leak the pick's
+direction), finished fixtures, post-kickoff fixtures, fixtures more than 7
+days out, or anything ESPN has no read for. The strip labels its source
+(*ESPN Predictor* vs *ESPN win probability*).
+
+Coverage caveat: this lights up where ESPN publishes predictor or
+probability data. The parsers are verified against documented shapes with
+hand-built fixtures, but soccer predictor coverage should be confirmed
+against live ESPN — where there is no read, cards render exactly as before.
+
 ## Failure modes
 
 | Symptom | Cause | What the user sees |
@@ -232,7 +269,7 @@ every contributing feed in order (`ESPN BET + DraftKings + Stake.com`).
 ## Testing
 
 ```bash
-npm test          # 165 files / 1441 tests
+npm test          # 168 files / 1487 tests
 npm run typecheck # both programs (src + api); shared/espnOdds.ts is checked under each
 ```
 
@@ -245,7 +282,10 @@ freemium flags, per-board degradation, caching and in-flight de-duplication,
 proxy allowlisting (including cross-host replay rejection), builder/proxy
 parity, probability parsing, client mapping and never-throw behaviour,
 provider dispatch and merge, fuzzy-dedupe without over-merging, the panel
-switcher, sequential fallback, and premium badging.
+switcher, sequential fallback, premium badging, predictor/probability
+envelope parsing, fixture→event resolution (exact, fuzzy, duplicate
+rejection, neighbour days), pick-outcome parsing and agreement, and the
+card strip (sources, badges, locked-card hiding).
 
 The ESPN payloads in these tests are **hand-built from the documented shape,
 not captured** — this sandbox has no ESPN network route. If ESPN reshapes a

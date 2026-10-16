@@ -15,6 +15,7 @@ import {
   DK_LEAGUE_TO_ESPN_PATH,
   mapOdds,
   ODDS_LEAGUES,
+  parsePredictor,
   parseWinProbabilities,
   priceToDecimal,
   resolveProvider,
@@ -385,5 +386,70 @@ describe('parseWinProbabilities', () => {
     expect(parseWinProbabilities({})).toBeNull();
     expect(parseWinProbabilities(null)).toBeNull();
     expect(parseWinProbabilities({ homeWinPercentage: 500 })).toBeNull();
+  });
+
+  it('takes the latest usable entry from a time series', () => {
+    expect(
+      parseWinProbabilities([
+        { homeWinPercentage: 50, awayWinPercentage: 50 },
+        { homeWinPercentage: 64.8, awayWinPercentage: 35.2 },
+      ]),
+    ).toEqual({ home: 65, draw: null, away: 35 });
+  });
+
+  it('unwraps core collection envelopes and skips dead entries', () => {
+    expect(
+      parseWinProbabilities({
+        count: 3,
+        items: [
+          { homeWinPercentage: 50, awayWinPercentage: 50 },
+          { lastModified: '2026-10-16T00:00:00Z' },
+          'not-an-entry',
+        ],
+      }),
+    ).toEqual({ home: 50, draw: null, away: 50 });
+  });
+
+  it('never reads a team id as a chance', () => {
+    expect(parseWinProbabilities({ homeTeam: '12', awayTeam: '34' })).toBeNull();
+    expect(parseWinProbabilities({ homeTeam: 12, awayTeam: 34 })).toBeNull();
+  });
+});
+
+describe('parsePredictor', () => {
+  it('reads team-nested chances', () => {
+    expect(
+      parsePredictor({
+        homeTeam: { id: '12', winChance: 62.4 },
+        awayTeam: { id: '34', winChance: 37.6 },
+      }),
+    ).toEqual({ home: 62, draw: null, away: 38 });
+  });
+
+  it('unwraps predictor wrappers and reads draw chances', () => {
+    expect(
+      parsePredictor({
+        predictor: {
+          homeTeam: { chance: 0.45 },
+          awayTeam: { chance: 0.28 },
+          tie: { chance: 0.27 },
+        },
+      }),
+    ).toEqual({ home: 45, draw: 27, away: 28 });
+  });
+
+  it('accepts flat predictor payloads', () => {
+    expect(parsePredictor({ homeWinPercentage: 70, awayWinPercentage: 30 })).toEqual({
+      home: 70,
+      draw: null,
+      away: 30,
+    });
+  });
+
+  it('returns null when the payload carries no chances', () => {
+    expect(parsePredictor(null)).toBeNull();
+    expect(parsePredictor({})).toBeNull();
+    expect(parsePredictor({ homeTeam: { id: '12' }, awayTeam: { id: '34' } })).toBeNull();
+    expect(parsePredictor({ items: [] })).toBeNull();
   });
 });

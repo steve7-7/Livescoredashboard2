@@ -64,6 +64,11 @@ const SITE_API_PATHS: RegExp[] = [
   // League-agnostic schedule mirror: ESPN serves `{sport}/all/...` on the web host.
   new RegExp(`^site/v2/sports/(?:${SPORTS})/all/teams/${TEAM_ID}/schedule$`),
   new RegExp(`^site/v2/sports/(?:${SPORTS})/(?:${LEAGUE})/summary$`),
+  // League scoreboard for one `dates` day — the predictions page resolves
+  // its fixtures to ESPN event ids through here (see espnSecondOpinion.ts).
+  // Normalized score reads stay on `/api/matches/scoreboard`; this serves
+  // only callers that need raw event/competition ids.
+  new RegExp(`^site/v2/sports/(?:${SPORTS})/(?:${LEAGUE})/scoreboard$`),
   // Core v2 standings (note: no `site/` prefix upstream — different API root).
   new RegExp(`^v2/sports/(?:${SPORTS})/(?:${LEAGUE})/standings$`),
 ];

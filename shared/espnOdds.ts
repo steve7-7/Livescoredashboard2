@@ -550,25 +550,95 @@ function percentValue(value: unknown): number | null {
 }
 
 /**
- * Tolerant read of a core-API `probabilities` payload. ESPN's key names vary
- * by sport and season, so several spellings are tried and anything missing
- * stays null. Returns null only when neither side parsed at all.
+ * Tolerant read of a core-API `probabilities` payload. The endpoint answers
+ * either a single projection object or a time series — a bare array or a
+ * core collection envelope (`{ items: [...] }`) whose entries run oldest to
+ * latest. Series are scanned back to front so the freshest usable entry wins;
+ * ESPN's key names vary by sport and season, so several spellings are tried
+ * and anything missing stays null. Returns null only when no entry parsed
+ * either side at all.
  */
 export function parseWinProbabilities(payload: unknown): WinProbabilities | null {
-  if (!isRecord(payload)) return null;
+  const entries = probabilityEntries(payload);
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const parsed = readProbabilityEntry(entries[i]);
+    if (parsed) return parsed;
+  }
+  return null;
+}
+
+/**
+ * The `predictor` (Matchup Predictor) equivalent: same `{ home, draw, away }`
+ * read, but the payload nests the chances under team objects (or a
+ * `predictor`/`prediction` wrapper) with wider key variety
+ * (`winPercentage`, `winChance`, `chance`, `probability`, …). Anything
+ * unparseable is null — the caller falls back to `parseWinProbabilities`.
+ */
+export function parsePredictor(payload: unknown): WinProbabilities | null {
+  const entries = probabilityEntries(payload);
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const parsed = readPredictorEntry(entries[i]);
+    if (parsed) return parsed;
+  }
+  return null;
+}
+
+/** Single object → itself; series/envelope → its entries; anything else → []. */
+function probabilityEntries(payload: unknown): Record<string, unknown>[] {
+  if (Array.isArray(payload)) return payload.filter(isRecord);
+  if (!isRecord(payload)) return [];
+  const items = payload.items;
+  if (Array.isArray(items)) return items.filter(isRecord);
+  return [payload];
+}
+
+function teamChance(team: unknown): number | null {
+  // Records only: a bare `homeTeam: "12"` is a team id, not a 12% chance.
+  if (!isRecord(team)) return null;
+  return (
+    percentValue(team.winPercentage) ??
+    percentValue(team.winChance) ??
+    percentValue(team.chance) ??
+    percentValue(team.probability) ??
+    percentValue(team.winProbability) ??
+    percentValue(team.prediction)
+  );
+}
+
+function readProbabilityEntry(entry: Record<string, unknown>): WinProbabilities | null {
   const home =
-    percentValue(payload.homeWinPercentage) ??
-    percentValue(payload.home) ??
-    percentValue(isRecord(payload.homeTeam) ? payload.homeTeam.winPercentage : null);
+    percentValue(entry.homeWinPercentage) ??
+    percentValue(entry.home) ??
+    teamChance(entry.homeTeam);
   const away =
-    percentValue(payload.awayWinPercentage) ??
-    percentValue(payload.away) ??
-    percentValue(isRecord(payload.awayTeam) ? payload.awayTeam.winPercentage : null);
+    percentValue(entry.awayWinPercentage) ??
+    percentValue(entry.away) ??
+    teamChance(entry.awayTeam);
   const draw =
-    percentValue(payload.tiePercentage) ??
-    percentValue(payload.tieWinPercentage) ??
-    percentValue(payload.drawPercentage) ??
-    percentValue(payload.draw);
+    percentValue(entry.tiePercentage) ??
+    percentValue(entry.tieWinPercentage) ??
+    percentValue(entry.drawPercentage) ??
+    percentValue(entry.draw) ??
+    teamChance(entry.tie);
+  if (home == null && away == null) return null;
+  return { home, draw, away };
+}
+
+function readPredictorEntry(entry: Record<string, unknown>): WinProbabilities | null {
+  const inner = isRecord(entry.predictor)
+    ? entry.predictor
+    : isRecord(entry.prediction)
+      ? entry.prediction
+      : entry;
+  const home = teamChance(inner.homeTeam) ?? percentValue(inner.homeWinPercentage) ?? percentValue(inner.home);
+  const away = teamChance(inner.awayTeam) ?? percentValue(inner.awayWinPercentage) ?? percentValue(inner.away);
+  const draw =
+    teamChance(inner.tie) ??
+    teamChance(inner.draw) ??
+    percentValue(inner.tiePercentage) ??
+    percentValue(inner.drawPercentage) ??
+    percentValue(inner.tie) ??
+    percentValue(inner.draw);
   if (home == null && away == null) return null;
   return { home, draw, away };
 }

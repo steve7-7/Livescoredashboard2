@@ -110,6 +110,22 @@ describe('espn proxy', () => {
       );
     });
 
+    it('forwards a league scoreboard for one dates day', async () => {
+      const fetchMock = vi.fn().mockResolvedValue(new Response('{"events":[]}'));
+      vi.stubGlobal('fetch', fetchMock);
+      const espnApi = await loadHandler();
+
+      await espnApi(
+        { method: 'GET', query: { path: 'site/v2/sports/soccer/eng.1/scoreboard', dates: '20261020' } },
+        response(),
+      );
+
+      expect(fetchMock).toHaveBeenCalledWith(
+        'https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard?dates=20261020',
+        expect.any(Object),
+      );
+    });
+
     it('forwards core-API league metadata without the /apis root', async () => {
       const fetchMock = vi.fn().mockResolvedValue(new Response('{}'));
       vi.stubGlobal('fetch', fetchMock);
