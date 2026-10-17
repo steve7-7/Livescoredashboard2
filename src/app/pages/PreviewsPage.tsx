@@ -15,6 +15,7 @@ import { setPageMeta } from '@/utils/seoMeta';
 import { absoluteUrl } from '@/utils/siteUrl';
 import {
   hubKickoff,
+  hubYmd,
   loadPreviewsHub,
   matchHighlightUrl,
   ord,
@@ -29,6 +30,13 @@ type HubState =
 
 function HubCard({ m, kind }: { m: HubMatch; kind: 'preview' | 'report' }) {
   const isReport = kind === 'report';
+  // Upcoming ties open the match preview; reports and sample fixtures keep
+  // their existing Match Centre link.
+  const ymd = hubYmd(m.date);
+  const href =
+    isReport || m.id.startsWith('demo-')
+      ? `/match/${encodeURIComponent(m.id)}`
+      : `/previews/${encodeURIComponent(m.slug)}/${encodeURIComponent(m.id)}${ymd ? `?date=${ymd}` : ''}`;
   const posLine = m.hPos && m.aPos ? `${ord(m.hPos)} vs ${ord(m.aPos)}` : '';
   return (
     <article className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 transition-colors hover:border-accent/40">
@@ -71,7 +79,7 @@ function HubCard({ m, kind }: { m: HubMatch; kind: 'preview' | 'report' }) {
 
       <div className="mt-auto flex flex-wrap items-center gap-4 pt-1">
         <Link
-          to={`/match/${encodeURIComponent(m.id)}`}
+          to={href}
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
         >
           <FileText aria-hidden="true" className="h-4 w-4" />
