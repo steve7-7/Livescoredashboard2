@@ -7,7 +7,7 @@ import {
   parseEspnVideoFeed,
   type EspnVideoHighlight,
   type LatestHighlightsPayload,
-} from '../../src/app/services/espnVideoFeed';
+} from '../../src/app/services/espnVideoFeed.js';
 
 // Vercel serves this file as GET /api/highlights/latest. Vite's development
 // middleware calls the same handler, so clients only ever use a relative URL.
