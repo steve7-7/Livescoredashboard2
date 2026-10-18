@@ -149,8 +149,10 @@ export const seoMetaData: Record<string, SEOMeta> = {
   },
   nbaScores: {
     title: 'NBA Scores, Fixtures & Results | ScoreHub',
-    description: 'Follow NBA scores, game times, live updates and recent results with ScoreHub basketball coverage.',
-    keywords: 'NBA scores, basketball scores, NBA results, NBA fixtures, live NBA scores',
+    description:
+      'Live basketball scores, fixtures and results across the NBA, WNBA, NBA G League, NBA Summer League, NCAA men’s and women’s college basketball, the NBL, FIBA World Cup and Olympic basketball with ScoreHub.',
+    keywords:
+      'NBA scores, WNBA scores, NBA G League scores, NBA Summer League scores, NCAA men’s basketball, NCAA women’s basketball, NBL scores, FIBA World Cup scores, Olympic basketball, live basketball scores, basketball fixtures, basketball results',
     ogType: 'website',
     ogImage: BASKETBALL_OG_IMAGE,
     canonicalUrl: `${DOMAIN}/nba-scores`,
@@ -158,18 +160,18 @@ export const seoMetaData: Record<string, SEOMeta> = {
   },
   wnbaScores: {
     title: 'WNBA Scores, Fixtures & Results | ScoreHub',
-    description: 'Follow WNBA scores, game times, live updates and recent results with ScoreHub basketball coverage.',
-    keywords: 'WNBA scores, WNBA results, WNBA fixtures, live WNBA scores, WNBA games',
+    description: 'Follow WNBA scores, tip-off times, live quarter updates and recent results with ScoreHub women’s basketball coverage.',
+    keywords: 'WNBA scores, WNBA results, WNBA fixtures, live WNBA scores, WNBA games, women’s professional basketball',
     ogType: 'website',
     ogImage: BASKETBALL_OG_IMAGE,
     canonicalUrl: `${DOMAIN}/wnba-scores`,
     twitterCard: 'summary_large_image',
   },
   collegeBasketballScores: {
-    title: 'College Basketball Scores, Fixtures & Results | ScoreHub',
+    title: 'College Basketball Scores — NCAA Men’s & Women’s Hoops | ScoreHub',
     description:
-      'Follow men’s college basketball scores, tip-off times, live updates and recent results with ScoreHub basketball coverage.',
-    keywords: 'college basketball scores, NCAA basketball scores, March Madness scores, college basketball results, college basketball games',
+      'Follow NCAA men’s and women’s college basketball scores, tip-off times, live updates, March Madness brackets and recent results with ScoreHub.',
+    keywords: 'college basketball scores, NCAA men’s basketball, NCAA women’s basketball, March Madness scores, college hoops, college basketball results, NCAA tournament scores',
     ogType: 'website',
     ogImage: BASKETBALL_OG_IMAGE,
     canonicalUrl: `${DOMAIN}/college-basketball-scores`,

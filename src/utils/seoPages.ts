@@ -457,12 +457,13 @@ export const SEO_PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
     ogImage: BASKETBALL_OG_PATH,
     title: 'NBA Scores, Fixtures & Results | ScoreHub',
     description:
-      'Follow NBA scores, game times, live updates and recent results with ScoreHub basketball coverage.',
+      'Live basketball scores, fixtures and results across the NBA, WNBA, NBA G League, NBA Summer League, NCAA men’s and women’s college basketball, the NBL, FIBA World Cup and Olympic basketball with ScoreHub.',
     heading: 'NBA Scores',
     eyebrow: 'Basketball coverage',
     intro:
-      'Find NBA games, check live score status and review recent results alongside the broader ScoreHub basketball and sports match center.',
-    keywords: 'NBA scores, basketball scores, NBA results, NBA fixtures, live NBA scores',
+      'Find NBA games alongside WNBA, G League, Summer League, NCAA men’s and women’s college, NBL and FIBA/Olympic action, check live score status and review recent results across the broader ScoreHub basketball and sports match center.',
+    keywords:
+      'NBA scores, WNBA scores, NBA G League scores, NBA Summer League scores, NCAA men’s basketball, NCAA women’s basketball, NBL scores, FIBA World Cup scores, Olympic basketball, live basketball scores, basketball fixtures, basketball results',
     links: [
       {
         href: '/matches',
@@ -530,9 +531,9 @@ export const SEO_PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
           'Yes. Live and finished games show the Q1 to Q4 linescore underneath both teams, and extra periods are labelled OT when a game goes to overtime.',
       },
       {
-        question: 'Does ScoreHub cover the WNBA and college basketball?',
+        question: 'What other basketball leagues does ScoreHub cover?',
         answer:
-          'Yes. The basketball page carries the NBA, WNBA and men’s college basketball boards together. The competition chips above the match list filter it to one of them, and season records and recent form appear whenever the feed supplies them.',
+          'Beyond the NBA the basketball hub pulls the WNBA, NBA G League, every NBA Summer League (Las Vegas, California Classic, Salt Lake City, Sacramento, Orlando, Golden State), NCAA men’s and women’s college basketball, the Australian NBL, and the FIBA World Cup plus Olympic men’s and women’s basketball. The competition chips above the list filter it to one of them, and season records and recent form appear whenever the feed supplies them.',
       },
     ],
   },
@@ -635,14 +636,14 @@ export const SEO_PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
     key: 'collegeBasketballScores',
     path: '/college-basketball-scores',
     ogImage: BASKETBALL_OG_PATH,
-    title: 'College Basketball Scores, Fixtures & Results | ScoreHub',
+    title: 'College Basketball Scores — NCAA Men’s & Women’s Hoops | ScoreHub',
     description:
-      'Follow men’s college basketball scores, tip-off times, live updates and recent results with ScoreHub basketball coverage.',
+      'Follow NCAA men’s and women’s college basketball scores, tip-off times, live updates, March Madness brackets and recent results with ScoreHub.',
     heading: 'College Basketball Scores',
     eyebrow: 'Basketball coverage',
     intro:
-      'Find NCAA men’s college basketball games, check live score status and review recent results alongside the NBA, WNBA and wider ScoreHub basketball coverage.',
-    keywords: 'college basketball scores, NCAA basketball scores, March Madness scores, college basketball results, college basketball games',
+      'Find NCAA men’s and women’s college basketball games, check live score status and review recent results alongside the NBA, WNBA, G League and wider ScoreHub basketball coverage.',
+    keywords: 'college basketball scores, NCAA men’s basketball, NCAA women’s basketball, March Madness scores, college hoops, college basketball results, NCAA tournament scores',
     links: [
       {
         href: '/nba-scores',
