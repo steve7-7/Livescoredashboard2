@@ -93,6 +93,12 @@ describe('route smoke tests', () => {
     ).toBeTruthy();
   });
 
+  it('renders the match preview page on /previews/:league/:eventId', async () => {
+    // Sample ids answer without a network call, so this stays offline-safe.
+    await renderAt('/previews/eng.1/demo-psg-lil');
+    expect(await screen.findByText(/sample fixture/i)).toBeTruthy();
+  });
+
   it('renders the 404 page for unknown paths', async () => {
     await renderAt('/does-not-exist');
     await waitFor(() => expect(screen.getByText(/Page Not Found/i)).toBeTruthy());

@@ -2,7 +2,7 @@ import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { loadPreviewsHub } from '@/app/services/previewsHub';
+import { hubYmd, loadPreviewsHub } from '@/app/services/previewsHub';
 import type { HubMatch, HubResult } from '@/app/services/previewsHub';
 import PreviewsPage from './PreviewsPage';
 
@@ -65,11 +65,11 @@ describe('PreviewsPage', () => {
     expect(screen.getByText('Latest match reports')).toBeTruthy();
     expect(screen.getByText('More upcoming fixtures')).toBeTruthy();
 
-    // Big-match badge and deep link into the Match Centre.
+    // Big-match badge; upcoming cards open the match preview.
     expect(screen.getByText('Big match')).toBeTruthy();
     const previewLinks = screen.getAllByRole('link', { name: /Read preview/i });
     expect(previewLinks).toHaveLength(2); // big + rest
-    expect(previewLinks[0].getAttribute('href')).toBe('/match/700001');
+    expect(previewLinks[0].getAttribute('href')).toBe(`/previews/eng.1/700001?date=${hubYmd('2026-10-10T15:00:00Z')}`);
 
     // Report card: FT scoreline, report link and YouTube highlights link.
     expect(screen.getByText('FT 2–1')).toBeTruthy();

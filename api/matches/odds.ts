@@ -34,7 +34,7 @@ import {
   type EspnOddsRow,
   type MappedOdds,
   type OddsLeague,
-} from '../../shared/espnOdds';
+} from '../../shared/espnOdds.js';
 
 /** Rows before this index are free; the rest are flagged `is_premium`. */
 export const FREE_MATCHES = 6;

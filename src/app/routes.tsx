@@ -30,6 +30,7 @@ const TransfersPage = lazy(() => import("./pages/TransfersPage"));
  *   /predictions      → predictions feed
  *   /results      → results & performance
  *   /previews     → previews & reports hub (big ties by league position)
+ *   /previews/:league/:eventId → original match preview for one fixture
  *   /sure-bets        → sure bets
  *   /leaderboard      → accuracy leaderboard
  *   /premium          → premium upgrade
@@ -54,6 +55,7 @@ const MatchCenter = lazy(() => import("./pages/MatchCenter").then((m) => ({ defa
 const StreamsPage = lazy(() => import("./pages/StreamsPage").then((m) => ({ default: m.StreamsPage })));
 const HighlightsPage = lazy(() => import("./pages/HighlightsPage"));
 const PreviewsPage = lazy(() => import("./pages/PreviewsPage").then((m) => ({ default: m.PreviewsPage })));
+const MatchPreviewPage = lazy(() => import("./pages/MatchPreviewPage").then((m) => ({ default: m.MatchPreviewPage })));
 const SportPage = lazy(() => import("./pages/SportPage").then((m) => ({ default: m.SportPage })));
 const ArticleReaderPage = lazy(() => import("./pages/ArticleReaderPage").then((m) => ({ default: m.ArticleReaderPage })));
 
@@ -196,6 +198,15 @@ export const router = createBrowserRouter([
         element: (
           <LazyPage>
             <PreviewsPage />
+          </LazyPage>
+        ),
+      },
+      // Per-fixture match preview, linked from the upcoming cards on /previews.
+      {
+        path: "previews/:league/:eventId",
+        element: (
+          <LazyPage>
+            <MatchPreviewPage />
           </LazyPage>
         ),
       },

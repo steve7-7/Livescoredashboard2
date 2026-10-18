@@ -135,7 +135,7 @@ export function cleanLeagueSlug(slug: string | null | undefined): string {
  * "Manchester United"). Returns null when the team isn't in the table
  * (newly promoted sides mid-parse, cup opponents from other divisions…).
  */
-export function hubMatchRow(t: HubTeam, rows: HubTableRow[] | null | undefined): HubTableRow | null {
+export function hubMatchRow<R extends HubTableRow>(t: HubTeam, rows: R[] | null | undefined): R | null {
   const n = hubNorm(t.name);
   const c = hubNorm(t.code);
   const list = rows || [];
