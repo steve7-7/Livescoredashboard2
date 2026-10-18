@@ -66,12 +66,11 @@ export const ODDS_LEAGUES: OddsLeague[] = [
 export const ODDS_SPORTS: string[] = Array.from(new Set(ODDS_LEAGUES.map((lg) => lg.sport)));
 
 /**
- * DraftKings league keys → ESPN board paths, so `?leagues=nfl` works wherever
- * `?leagues=football/nfl` does. The keys mirror `DK_LEAGUES` in
- * `supabase/functions/draftkings-odds/normalize.ts` and are duplicated
- * deliberately — that module is Deno-scoped and cannot be imported here.
+ * Short league keys → ESPN board paths, so `?leagues=nfl` works wherever
+ * `?leagues=football/nfl` does. These are convenience aliases for callers and
+ * links; the ESPN path is always the canonical form.
  */
-export const DK_LEAGUE_TO_ESPN_PATH: Record<string, string> = {
+export const LEAGUE_KEY_TO_ESPN_PATH: Record<string, string> = {
   nfl: 'football/nfl',
   nba: 'basketball/nba',
   nhl: 'hockey/nhl',
@@ -173,7 +172,7 @@ export const BETTING_PROVIDERS: Record<string, string> = {
  * Preference order when one fixture carries several books. ESPN BET leads —
  * it is the board's own display price and the one most consistently present.
  */
-export const BETTING_PROVIDER_PRIORITY = ['68', '41', '37', '58', '38', '2000'];
+export const BETTING_PROVIDER_PRIORITY = ['68', '37', '58', '38', '2000'];
 
 const PROVIDER_NAME_MATCH: Array<[RegExp, string]> = [
   [/espn/i, 'ESPN BET'],
@@ -271,11 +270,31 @@ interface RankedEntry {
   index: number;
 }
 
+/**
+ * Books whose prices this app does not surface.
+ *
+ * The app's bookmaker-specific integrations have been removed. ESPN's board
+ * can still echo those providers on a competition, so their entries are
+ * ignored here rather than relabelled — the app shows ESPN BET (and other
+ * ESPN-listed books) or no price at all.
+ */
+const EXCLUDED_PROVIDER_IDS = new Set(['41']); // ESPN id for DraftKings
+const EXCLUDED_PROVIDER_NAME = /draftkings/i;
+
+function isExcludedProvider(provider: unknown): boolean {
+  const rec = isRecord(provider) ? provider : {};
+  const { id } = resolveProvider(provider);
+  if (id && EXCLUDED_PROVIDER_IDS.has(id)) return true;
+  const name = typeof rec.name === 'string' ? rec.name : '';
+  return EXCLUDED_PROVIDER_NAME.test(name);
+}
+
 function rankEntries(raw: unknown): RankedEntry[] {
   const list = Array.isArray(raw) ? raw : raw ? [raw] : [];
   const ranked: RankedEntry[] = [];
   list.forEach((item, index) => {
     if (!isRecord(item)) return;
+    if (isExcludedProvider(item.provider)) return;
     const { id } = resolveProvider(item.provider);
     const rank = id ? BETTING_PROVIDER_PRIORITY.indexOf(id) : -1;
     const espnPriority = Number(isRecord(item.provider) ? item.provider.priority : NaN);

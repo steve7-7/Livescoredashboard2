@@ -87,7 +87,7 @@ Build a sports prediction platform with monetized premium features around predic
 **Impact:** Very High – revenue driver  
 
 **Tasks:**
-- Identify betting partner(s) (Draftkings, DraftKings API, etc.)
+- Identify betting partner(s) and agree commercial terms
 - Integrate odds feed
 - Build "bet slip" UI
 - Implement affiliate tracking

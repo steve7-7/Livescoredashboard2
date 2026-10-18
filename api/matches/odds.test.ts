@@ -179,7 +179,7 @@ describe('odds aggregator', () => {
     expect(payloadOf(res).requestedLeagues).toHaveLength(3);
   });
 
-  it('accepts explicit ESPN paths and DraftKings league keys', async () => {
+  it('accepts explicit ESPN paths and short league keys', async () => {
     const fetchMock = stubBoards({});
     const res = response();
 

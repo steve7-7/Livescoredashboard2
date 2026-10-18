@@ -12,7 +12,7 @@
 //   sports / sport  app Sport values (`soccer`, `basketball`, …) or `all` for
 //                   the default slate. Secondary boards ride along only when
 //                   their sport is named explicitly.
-//   leagues         ESPN board paths (`football/nfl`) or DraftKings keys
+//   leagues         ESPN board paths (`football/nfl`) or short league keys
 //                   (`nfl`, `epl`, …). Takes precedence over `sports`.
 //   perLeague       1-12: cap rows per board, enabling multi-day backfill.
 //                   0/absent means "today's boards only".
@@ -28,7 +28,7 @@ import {
   ODDS_LEAGUES as LEAGUES,
   dayStamp,
   mapOdds,
-  DK_LEAGUE_TO_ESPN_PATH,
+  LEAGUE_KEY_TO_ESPN_PATH,
   ODDS_SPORTS,
   type EspnOddsPayload,
   type EspnOddsRow,
@@ -109,7 +109,7 @@ function resolveRequest(params: Record<string, unknown>): ResolvedRequest | { er
   const leaguePaths: string[] = [];
   const unknownLeagues: string[] = [];
   for (const token of leagueTokens) {
-    const mapped = DK_LEAGUE_TO_ESPN_PATH[token] ?? token;
+    const mapped = LEAGUE_KEY_TO_ESPN_PATH[token] ?? token;
     if ((SPORT_TOKEN.test(token) || ESPN_PATH_TOKEN.test(token)) && KNOWN_PATHS.has(mapped)) {
       if (!leaguePaths.includes(mapped)) leaguePaths.push(mapped);
     } else if (SPORT_TOKEN.test(token) || ESPN_PATH_TOKEN.test(token)) {

@@ -9,12 +9,10 @@ import {
   formatOdds,
   impliedProbability,
   type MatchOdds,
-  type OddsOptions,
   type OddsPointMarkets,
-  type OddsProvider,
   type OddsResponse,
 } from '@/app/services/matchOdds';
-import { draftKingsEnabled, fuzzyFindOdds } from '@/app/services/draftKingsOdds';
+import { fuzzyFindOdds } from '@/app/services/teamMatch';
 import type { EspnMatchOdds } from '@/app/services/espnOdds';
 import { formatPoint, formatLine } from '@/app/services/oddsFormat';
 
@@ -24,33 +22,13 @@ interface OddsPanelProps {
   /** Home team name — soft fuzzy fallback if the upstream ignores matchId. */
   homeTeam?: string;
   awayTeam?: string;
-  /** App `Sport` value — narrows the DraftKings league slate to one request. */
+  /** App `Sport` value — narrows the odds slate to one request. */
   sport?: string;
   /** Title override */
   title?: string;
   /** Max odds cards to show (default: 1 when matchId set, else 5). */
   limit?: number;
 }
-
-const DEFAULT_BOOKMAKER = 'Stake.com';
-
-/**
- * Providers offered in the switcher, in display order.
- *
- * ESPN leads — it is keyless and shares the fixtures' own team names, so its
- * rows join exactly. DraftKings follows when it is enabled, and Stake.com
- * stays one click away, which is also the escape hatch when the unofficial
- * DraftKings feed is geo-blocked or has been reshaped.
- */
-function availableProviders(): OddsProvider[] {
-  return draftKingsEnabled() ? ['espn', 'draftkings', 'stake'] : ['espn', 'stake'];
-}
-
-const PROVIDER_LABEL: Record<OddsProvider, string> = {
-  espn: 'ESPN BET',
-  draftkings: 'DraftKings',
-  stake: DEFAULT_BOOKMAKER,
-};
 
 function fuzzyFind(matches: MatchOdds[], homeTeam?: string, awayTeam?: string): MatchOdds | null {
   if (!homeTeam && !awayTeam) return matches[0] ?? null;
@@ -72,13 +50,13 @@ function fuzzyFind(matches: MatchOdds[], homeTeam?: string, awayTeam?: string): 
 }
 
 /**
- * Locate this fixture in a provider's slate.
+ * Locate this fixture in the odds slate.
  *
- * DraftKings rows carry its own event ids, so an app `matchId` never matches
- * them — the join has to be by team name. `fuzzyFindOdds` runs first because it
- * handles DraftKings' abbreviated spellings ("WAS Wizards" ↔ "Washington
- * Wizards") and refuses to guess when two fixtures could match; the original
- * substring heuristic stays as the looser last resort.
+ * The feed carries its own event ids, so an app `matchId` usually does not
+ * match — the join has to be by team name. `fuzzyFindOdds` runs first because
+ * it handles abbreviated spellings ("WAS Wizards" ↔ "Washington Wizards")
+ * and refuses to guess when two fixtures could match; the substring heuristic
+ * stays as the looser last resort.
  */
 function findMatch(matches: MatchOdds[], matchId?: string | number, homeTeam?: string, awayTeam?: string): MatchOdds | null {
   if (matchId != null) {
@@ -93,9 +71,9 @@ function findMatch(matches: MatchOdds[], matchId?: string | number, homeTeam?: s
 }
 
 /**
- * Narrow a row to its point-market detail, when its provider shipped any.
- * ESPN and DraftKings rows share the shape (see `OddsPointMarkets`), so one
- * component renders both — the Stake feed simply has none.
+ * Narrow a row to its point-market detail, when the feed shipped any.
+ * See `OddsPointMarkets`; rows without spread/total/american detail simply
+ * render the moneyline grid.
  */
 function asPointMarkets(match: MatchOdds): OddsPointMarkets | null {
   const candidate = match as Partial<OddsPointMarkets>;
@@ -105,74 +83,27 @@ function asPointMarkets(match: MatchOdds): OddsPointMarkets | null {
 }
 
 export function OddsPanel({ matchId, homeTeam, awayTeam, sport, title, limit }: OddsPanelProps) {
-  const providers = availableProviders();
-  const [provider, setProvider] = useState<OddsProvider>(providers[0]);
   const [resp, setResp] = useState<OddsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [fallbackNote, setFallbackNote] = useState<string | null>(null);
 
-  const optionsFor = (next: OddsProvider): OddsOptions => {
-    const opts: OddsOptions = {
-      limit: limit ?? (matchId ? 20 : 5),
-      oddsType: 'prematch',
-      providers: [next],
-    };
-    if (next === 'stake') {
-      // The Make-hosted feed understands the app's own match id; ESPN and
-      // DraftKings carry their own event ids, so it is only sent where it can
-      // actually filter. Those feeds join by team name instead.
-      opts.matchId = matchId;
-      opts.bookmakerName = DEFAULT_BOOKMAKER;
-      opts.bookmakerId = 1;
-    } else {
-      opts.sport = sport;
-    }
-    return opts;
-  };
-
-  const load = async (next: OddsProvider = provider) => {
+  const load = async () => {
     setLoading(true);
     setError(null);
-    setFallbackNote(null);
-
-    let result = await fetchOdds(optionsFor(next));
-    let note: string | null = null;
-    let combinedError: string | null = null;
-
-    // A provider outage should be as invisible here as it already is on the
-    // sport pages, where the merged feed fills in from the next book. Without
-    // this, an undeployed function or a geo-block shows the visitor an error
-    // instead of the prices we do have.
-    if (!result.success && providers.length > 1) {
-      const primaryError = result.error;
-      const failures: Array<string | undefined> = [primaryError];
-      for (const backup of providers.filter((option) => option !== next)) {
-        const backupResult = await fetchOdds(optionsFor(backup));
-        if (backupResult.success) {
-          result = backupResult;
-          note = `${PROVIDER_LABEL[next]} is unavailable${primaryError ? ` (${primaryError})` : ''} — showing ${PROVIDER_LABEL[backup]} prices instead.`;
-          break;
-        }
-        failures.push(backupResult.error);
-      }
-      if (!result.success) {
-        // Every book failed: report all of them, since any one alone would
-        // send the reader debugging the wrong provider.
-        combinedError = failures.filter(Boolean).join('; ') || 'Odds unavailable';
-      }
-    }
-
+    const result = await fetchOdds({
+      limit: limit ?? (matchId ? 20 : 5),
+      oddsType: 'prematch',
+      sport,
+    });
     setResp(result);
-    setFallbackNote(note);
-    setError(result.success ? null : combinedError ?? result.error ?? 'Odds unavailable');
+    setError(result.success ? null : result.error ?? 'Odds unavailable');
     setLoading(false);
   };
 
   useEffect(() => {
-    load(provider);
+    void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [matchId, homeTeam, awayTeam, sport, provider]);
+  }, [matchId, homeTeam, awayTeam, sport]);
 
   const visible: MatchOdds[] = (() => {
     if (!resp?.success) return [];
@@ -199,25 +130,6 @@ export function OddsPanel({ matchId, homeTeam, awayTeam, sport, title, limit }: 
             )}
           </div>
           <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
-            {providers.length > 1 && (
-              <div className="flex max-w-full flex-wrap rounded-lg border border-border bg-white/5 p-0.5" role="group" aria-label="Odds provider">
-                {providers.map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    onClick={() => setProvider(option)}
-                    aria-pressed={provider === option}
-                    className={`min-h-11 rounded-md px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${
-                      provider === option
-                        ? 'bg-accent/20 text-accent'
-                        : 'text-white/60 hover:text-white'
-                    }`}
-                  >
-                    {PROVIDER_LABEL[option]}
-                  </button>
-                ))}
-              </div>
-            )}
             <Button
               variant="outline"
               size="sm"
@@ -230,12 +142,6 @@ export function OddsPanel({ matchId, homeTeam, awayTeam, sport, title, limit }: 
             </Button>
           </div>
         </div>
-
-        {fallbackNote && !loading && (
-          <p className="mb-4 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-[11px] leading-relaxed text-white/70">
-            {fallbackNote}
-          </p>
-        )}
 
         {loading && (
           <div className="flex flex-col items-center justify-center py-12 gap-3 text-white">
@@ -250,10 +156,7 @@ export function OddsPanel({ matchId, homeTeam, awayTeam, sport, title, limit }: 
             <div>
               <p className="font-semibold">Odds are temporarily unavailable.</p>
               <p className="text-amber-200/80">
-                {error}.{' '}
-                {provider === 'draftkings' && providers.length > 1
-                  ? 'DraftKings prices are region-restricted — try the other book.'
-                  : 'Pre-match odds usually appear a few hours before kickoff.'}
+                {error}. Pre-match odds usually appear a few hours before kickoff.
               </p>
             </div>
           </div>
@@ -320,8 +223,8 @@ function OddsRow({ match }: { match: MatchOdds }) {
         <OddsButton label="Away" teamName={match.awayTeam} odds={match.awayOdds} pct={awayP} active={fav === 'away'} american={detail?.american?.away} />
       </div>
 
-      {/* Spread and totals only exist on the ESPN and DraftKings feeds; the
-          three-way grid above is unchanged for every other provider. */}
+      {/* Spread and totals only exist when the feed carries point markets;
+          the three-way grid above renders regardless. */}
       {detail && (detail.spread || detail.total) && (
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           {detail.spread && (

@@ -1,15 +1,13 @@
 // ESPN odds — browser side of the keyless feed.
 //
-// Unlike the DraftKings integration (see DRAFTKINGS_ODDS.md) there is nothing
-// unofficial here: the prices are ESPN's own scoreboard-embedded odds,
-// aggregated server-side by `/api/matches/odds` from ESPN's public boards.
-// The browser never talks to ESPN directly — same-origin only.
+// The prices are ESPN's own scoreboard-embedded odds, aggregated server-side
+// by `/api/matches/odds` from ESPN's public boards. The browser never talks to
+// ESPN directly — same-origin only.
 //
 // The client maps the aggregator's snake_case rows onto the app's `MatchOdds`
-// shape (plus spread/total/American detail, structurally identical to the
-// DraftKings rows so every odds surface renders both), and exposes the
-// core-API betting detail reads (probabilities, predictor, futures, ATS)
-// through the `/api/espn` proxy. See ESPN_ODDS.md.
+// shape (plus spread/total/American detail), and exposes the core-API betting
+// detail reads (probabilities, predictor, futures, ATS) through the
+// `/api/espn` proxy. See ESPN_ODDS.md.
 
 import { espnApiUrl } from './espnProxy';
 import type { MatchOdds, OddsResponse } from './matchOdds';
@@ -73,7 +71,7 @@ export interface EspnOddsResponse extends OddsResponse {
 }
 
 export interface EspnOddsOptions {
-  /** ESPN board paths (`football/nfl`) or DraftKings keys (`nfl`). */
+  /** ESPN board paths (`football/nfl`) or short league keys (`nfl`, `epl`). */
   leagues?: string[];
   /** App `Sport` value — narrows the slate server-side when `leagues` is empty. */
   sport?: string;

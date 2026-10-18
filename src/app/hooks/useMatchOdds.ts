@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { LiveMatch, MatchOddsTriple, Sport } from '@/app/data/sportsData';
-import { fetchOdds, type MatchOdds, type OddsPointMarkets, type OddsProvider } from '@/app/services/matchOdds';
-import { fuzzyFindOdds } from '@/app/services/draftKingsOdds';
+import { fetchOdds, type MatchOdds, type OddsPointMarkets } from '@/app/services/matchOdds';
+import { fuzzyFindOdds } from '@/app/services/teamMatch';
 import type { EspnMatchOdds } from '@/app/services/espnOdds';
 import { matchJoinKey } from './useSportPageMatches';
 
@@ -31,8 +31,6 @@ export interface MatchOddsResult {
   bookmaker: string | null;
   /** True when the shown odds are illustrative demo values, not a real feed. */
   isDemoOdds: boolean;
-  /** Providers that actually contributed a price, for source attribution. */
-  providers: OddsProvider[];
 }
 
 function hashSeed(value: string): number {
@@ -87,10 +85,10 @@ function remoteToTriple(m: MatchOdds): MatchOddsTriple | null {
 }
 
 /**
- * ESPN and DraftKings rows are supersets of the app's `MatchOdds` — they also
- * carry spread and over/under markets, which the type does not declare. Copy
- * them when present so a list row can show the same point markets the
- * match-centre panel does; the Stake feed simply has none.
+ * Odds rows are supersets of the app's `MatchOdds` — they also carry spread
+ * and over/under markets, which the type does not declare. Copy them when
+ * present so a list row can show the same point markets the match-centre
+ * panel does.
  */
 function pointMarketsOf(m: MatchOdds): Pick<ResolvedOdds, 'spread' | 'total'> {
   const detail = m as Partial<OddsPointMarkets>;
@@ -111,22 +109,18 @@ function premiumOf(m: MatchOdds): Pick<ResolvedOdds, 'isPremium'> {
  *
  * Resolution per scheduled match, in order: odds already on the match (seed
  * fixtures carry their own) → the remote odds feed joined by normalized team
- * pair (then by fuzzy team name, because DraftKings abbreviates sides its own
+ * pair (then by fuzzy team name, because a book may abbreviate sides its own
  * way) → deterministic demo odds, but only when the page itself is showing
  * demo data. Live and finished matches resolve nothing: pre-match odds are
  * meaningless once a match has started.
- *
- * Which remote providers are queried is decided in services/matchOdds.ts from
- * VITE_ENABLE_DRAFTKINGS_ODDS; this hook stays provider-agnostic.
  */
 export function useMatchOdds(matches: LiveMatch[], demoMode: boolean): MatchOddsResult {
   const [remote, setRemote] = useState<Map<string, MatchOddsTriple> | null>(null);
   const [remoteRows, setRemoteRows] = useState<MatchOdds[]>([]);
   const [bookmaker, setBookmaker] = useState<string | null>(null);
-  const [providers, setProviders] = useState<OddsProvider[]>([]);
 
-  // Narrow the ESPN/DraftKings slates to the sport being viewed: one sport's
-  // boards instead of the full default slate. 'all' keeps the default slate.
+  // Narrow the slate to the sport being viewed: one sport's boards instead of
+  // the full default slate. 'all' keeps the default slate.
   const sportHint = useMemo(() => {
     const found = matches.find((m) => m.sport && m.sport !== 'all');
     return found?.sport ?? 'all';
@@ -137,7 +131,6 @@ export function useMatchOdds(matches: LiveMatch[], demoMode: boolean): MatchOdds
       setRemote(null);
       setRemoteRows([]);
       setBookmaker(null);
-      setProviders([]);
       return;
     }
     let cancelled = false;
@@ -154,7 +147,6 @@ export function useMatchOdds(matches: LiveMatch[], demoMode: boolean): MatchOdds
         setRemote(joined);
         setRemoteRows(res.matches);
         setBookmaker(res.bookmaker || null);
-        setProviders(res.providersUsed ?? []);
       })
       .catch(() => {
         // Odds are decorative on these pages — a failed feed just leaves the
@@ -199,7 +191,6 @@ export function useMatchOdds(matches: LiveMatch[], demoMode: boolean): MatchOdds
       oddsByKey,
       bookmaker: bookmaker ?? (oddsByKey.size > 0 ? 'Demo' : null),
       isDemoOdds,
-      providers,
     };
-  }, [matches, remote, remoteRows, bookmaker, providers, demoMode]);
+  }, [matches, remote, remoteRows, bookmaker, demoMode]);
 }

@@ -12,7 +12,7 @@ import {
   coreSportSegment,
   dayStamp,
   decimalToAmerican,
-  DK_LEAGUE_TO_ESPN_PATH,
+  LEAGUE_KEY_TO_ESPN_PATH,
   mapOdds,
   ODDS_LEAGUES,
   parsePredictor,
@@ -167,11 +167,29 @@ describe('mapOdds', () => {
     const odds = mapOdds({
       odds: [
         entry({ provider: { id: '999', name: 'Obscure Book' }, homeTeamOdds: { moneyLine: -300 } }),
-        entry({ provider: { id: '41', name: 'DraftKings' }, homeTeamOdds: { moneyLine: -220 } }),
+        entry({ provider: { id: '37', name: 'FanDuel' }, homeTeamOdds: { moneyLine: -220 } }),
       ],
     });
-    expect(odds.provider).toBe('DraftKings');
+    expect(odds.provider).toBe('FanDuel');
     expect(odds.home).toBe(1.455);
+  });
+
+  it('ignores DraftKings entries so its prices are never shown', () => {
+    const onlyDraftKings = mapOdds({
+      odds: [entry({ provider: { id: '41', name: 'DraftKings' }, homeTeamOdds: { moneyLine: -220 } })],
+    });
+    expect(onlyDraftKings.home).toBeNull();
+    expect(onlyDraftKings.provider).toBe('ESPN BET');
+
+    // A supported book still wins when it rides alongside an excluded one.
+    const mixed = mapOdds({
+      odds: [
+        entry({ provider: { id: '41', name: 'DraftKings' }, homeTeamOdds: { moneyLine: -220 } }),
+        entry({ provider: { id: '68', name: 'ESPN BET' }, homeTeamOdds: { moneyLine: -180 } }),
+      ],
+    });
+    expect(mixed.provider).toBe('ESPN BET');
+    expect(mixed.home).toBe(1.556);
   });
 
   it('combines markets across entries instead of dropping them', () => {
@@ -268,9 +286,9 @@ describe('ODDS_LEAGUES', () => {
     expect(secondarySports.has('motorsport')).toBe(true);
   });
 
-  it('maps every DraftKings league key onto a real board', () => {
+  it('maps every short league key onto a real board', () => {
     const paths = new Set(ODDS_LEAGUES.map((lg) => lg.path));
-    for (const path of Object.values(DK_LEAGUE_TO_ESPN_PATH)) {
+    for (const path of Object.values(LEAGUE_KEY_TO_ESPN_PATH)) {
       expect(paths.has(path)).toBe(true);
     }
   });
