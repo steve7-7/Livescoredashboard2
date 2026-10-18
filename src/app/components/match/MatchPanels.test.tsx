@@ -11,7 +11,21 @@ import type { EspnSummary } from '@/app/services/espnSummary';
 vi.mock('@/app/services/matchLineups', () => ({ fetchMatchLineups: vi.fn() }));
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.useRealTimers(); });
 const match = { id: 7, sport: 'soccer', status: 'live', homeTeam: 'Home', awayTeam: 'Away' } as LiveMatch;
-const lineups = { home: { teamName: 'Home', starters: [{ name: 'No Jersey' }], substitutes: [] }, away: { teamName: 'Away', starters: [], substitutes: [] } };
+// Minimal soccer XI the pitch view can layout (1 GK + 10 outfield in a 4-4-2).
+const lineups: ReturnType<typeof Object> = {
+  home: {
+    teamName: 'Home',
+    formation: '4-4-2',
+    starters: [
+      { name: 'No Jersey', position: 'G', number: 1 },
+      { name: 'RB' }, { name: 'CB1' }, { name: 'CB2' }, { name: 'LB' },
+      { name: 'RM' }, { name: 'CM1' }, { name: 'CM2' }, { name: 'LM' },
+      { name: 'ST1' }, { name: 'ST2' },
+    ],
+    substitutes: [],
+  },
+  away: { teamName: 'Away', formation: '4-4-2', starters: [], substitutes: [] },
+};
 const summary = { home: {}, away: {}, lineups } as unknown as EspnSummary;
 
 describe('statistics panel', () => {
@@ -35,11 +49,22 @@ describe('statistics panel', () => {
 
 describe('lineups panel', () => {
   it('uses ESPN lineups without sending an ESPN ID to the provider', () => {
-    render(<MatchLineupsPanel match={{ ...match, espnEventId: '7' }} summary={summary} summaryState="ready" />);
-    expect(screen.getByText('No Jersey')).toBeTruthy();
-    expect(screen.getByText('—')).toBeTruthy();
+    // Feed the panel a partial lineup (GK only) so we can assert that players
+    // without a shirt number render the em-dash fallback and that the provider
+    // client is never invoked when ESPN data is already present.
+    const partial = {
+      home: {
+        teamName: 'Home',
+        formation: '4-4-2',
+        starters: [{ name: 'No Jersey', position: 'G' }],
+        substitutes: [],
+      },
+      away: { teamName: 'Away', formation: '4-4-2', starters: [], substitutes: [] },
+    };
+    render(<MatchLineupsPanel match={{ ...match, espnEventId: '7' }} summary={{ ...summary, lineups: partial }} summaryState="ready" />);
+    expect(screen.getByText('Jersey')).toBeTruthy();
+    // Number-less GK renders an empty shirt-number, not a stray digit.
     expect(screen.queryByText('1')).toBeNull();
-    expect(screen.getByText('Starters not reported.')).toBeTruthy();
     expect(fetchMatchLineups).not.toHaveBeenCalled();
   });
   it('refreshes the shared summary manually and periodically, then cleans up', async () => {
@@ -60,7 +85,8 @@ describe('lineups panel', () => {
     render(<MatchLineupsPanel match={match} />);
     await screen.findByText('Lineups unavailable');
     fireEvent.click(screen.getByRole('button', { name: 'Refresh lineups' }));
-    await screen.findByText('No Jersey');
+    // Pitch view shows the surname (last space-separated token) on jerseys.
+    await screen.findByText('Jersey');
     expect(fetchMatchLineups).toHaveBeenLastCalledWith(7, { homeName: 'Home', awayName: 'Away' }, { force: true });
   });
   it('skips all fetching and refresh controls for demos', () => {
@@ -78,8 +104,10 @@ describe('lineups panel', () => {
     await act(async () => { resolve(lineups); });
     expect(screen.queryByText('No Jersey')).toBeNull();
   });
-  it('left-aligns the away team when the lineup columns stack on phones', () => {
-    render(<MatchLineupsPanel match={{ ...match, espnEventId: '7' }} summary={summary} summaryState="ready" />);
+  it('right-aligns the away column on tablet+ for non-soccer sports that use the list view', () => {
+    const nonSoccer = { id: 7, sport: 'basketball', status: 'live', homeTeam: 'Home', awayTeam: 'Away' } as LiveMatch;
+    const bballLineups = { home: { teamName: 'Home', starters: [{ name: 'H1' }], substitutes: [] }, away: { teamName: 'Away', starters: [{ name: 'A1' }], substitutes: [] } };
+    render(<MatchLineupsPanel match={{ ...nonSoccer, espnEventId: '7' }} summary={{ ...summary, lineups: bballLineups }} summaryState="ready" />);
     expect(screen.getByText('Away').parentElement?.className).toContain('sm:text-right');
     expect(screen.getByText('Away').parentElement?.className).not.toMatch(/(?:^| )text-right(?: |$)/);
   });

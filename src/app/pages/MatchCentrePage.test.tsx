@@ -403,7 +403,12 @@ describe('MatchCentrePage', () => {
     });
     expect(screen.getByText('Ederson')).toBeDefined();
     expect(screen.getByText('Alisson')).toBeDefined();
-    expect(screen.getAllByText('Starting XI')).toHaveLength(2);
+    // Soccer lineups now render the shared Betika-style pitch; bench tables
+    // with POS/#/Player columns replace the old "Starting XI" / "Substitutes"
+    // side-by-side lists. The fixture only gives Man City a substitute.
+    expect(screen.getByText(/Bench/i)).toBeTruthy();
+    expect(screen.getByText('POS')).toBeTruthy();
+    expect(screen.getByText('Ortega')).toBeTruthy();
   });
 
   it('resolves feed matches that are not seeds', () => {
