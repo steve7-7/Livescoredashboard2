@@ -271,9 +271,21 @@ export const ESPN_MATCH_LEAGUES: EspnMatchLeague[] = [
 
   { slug: 'basketball/nba', sport: 'basketball', label: 'NBA' },
   { slug: 'basketball/wnba', sport: 'basketball', label: 'WNBA' },
+  { slug: 'basketball/nba-development', sport: 'basketball', label: 'NBA G League' },
+  { slug: 'basketball/nba-summer-las-vegas', sport: 'basketball', label: 'NBA Summer League (Las Vegas)' },
+  { slug: 'basketball/nba-summer-california', sport: 'basketball', label: 'NBA California Classic' },
+  { slug: 'basketball/nba-summer-sacramento', sport: 'basketball', label: 'NBA Summer League (Sacramento)' },
+  { slug: 'basketball/nba-summer-utah', sport: 'basketball', label: 'NBA Salt Lake City Summer League' },
+  { slug: 'basketball/nba-summer-orlando', sport: 'basketball', label: 'NBA Orlando Summer League' },
+  { slug: 'basketball/nba-summer-golden-state', sport: 'basketball', label: 'NBA Summer League (Golden State)' },
   // Off-season until Nov 2026: contributes no rows until tip-off, then
   // activates automatically (far-future fixtures never reach the feed).
-  { slug: 'basketball/mens-college-basketball', sport: 'basketball', label: 'College Basketball' },
+  { slug: 'basketball/mens-college-basketball', sport: 'basketball', label: "NCAA Men's Basketball" },
+  { slug: 'basketball/womens-college-basketball', sport: 'basketball', label: "NCAA Women's Basketball" },
+  { slug: 'basketball/nbl', sport: 'basketball', label: 'NBL (Australia/New Zealand)' },
+  { slug: 'basketball/fiba', sport: 'basketball', label: 'FIBA World Cup' },
+  { slug: 'basketball/mens-olympics-basketball', sport: 'basketball', label: "Men's Olympic Basketball" },
+  { slug: 'basketball/womens-olympics-basketball', sport: 'basketball', label: "Women's Olympic Basketball" },
   { slug: 'football/nfl', sport: 'football', label: 'NFL' },
   { slug: 'football/college-football', sport: 'football', label: 'College Football' },
   { slug: 'baseball/mlb', sport: 'baseball', label: 'MLB' },

@@ -154,14 +154,20 @@ async function callHandler(): Promise<Captured> {
   return captured;
 }
 
-/** Healthy upstream serving all three basketball boards. */
+/** Healthy upstream serving all basketball boards. */
 function allBoardsUp() {
   return vi.fn(async (url: string | URL) => {
     const target = String(url);
-    if (target.endsWith('basketball/nba/scoreboard')) return jsonResponse(nbaScoreboard());
-    if (target.endsWith('basketball/wnba/scoreboard')) return jsonResponse(wnbaScoreboard());
-    if (target.endsWith('mens-college-basketball/scoreboard')) return jsonResponse(collegeScoreboard());
-    throw new Error(`unexpected upstream call: ${target}`);
+    // Match the full /basketball/<league>/scoreboard suffix so that
+    // `...mens-college-basketball/scoreboard` doesn't also match `womens-...`
+    // (the latter legitimately ends with the former as a string).
+    if (target.endsWith('/basketball/nba/scoreboard')) return jsonResponse(nbaScoreboard());
+    if (target.endsWith('/basketball/wnba/scoreboard')) return jsonResponse(wnbaScoreboard());
+    if (target.endsWith('/basketball/mens-college-basketball/scoreboard')) return jsonResponse(collegeScoreboard());
+    // Every other registered basketball board answers with an empty but valid
+    // payload — only nba/wnba/mens-college carry fake events in this test so
+    // the per-league assertions stay tight.
+    return jsonResponse({ leagues: [{ name: 'Basketball', logos: [] }], events: [] });
   });
 }
 
@@ -187,18 +193,30 @@ describe('basketball server proxy → browser client', () => {
     expect(status).toBe(200);
     expect(payload.success).toBe(true);
     expect(payload.source).toBe('espn');
-    expect((payload.leagues as Array<{ slug: string }>).map((l) => l.slug)).toEqual([
+    const slugs = (payload.leagues as Array<{ slug: string }>).map((l) => l.slug);
+    // The three high-volume boards must always be present.
+    expect(slugs).toEqual(expect.arrayContaining([
       'basketball/nba',
       'basketball/wnba',
       'basketball/mens-college-basketball',
-    ]);
+    ]));
+    // The proxy should serve every expanded international/development/summer
+    // league alongside them.
+    expect(slugs.length).toBeGreaterThan(3);
+    expect(slugs).toEqual(expect.arrayContaining([
+      'basketball/nba-development',
+      'basketball/womens-college-basketball',
+      'basketball/nbl',
+      'basketball/fiba',
+    ]));
     // The label is what the page filters match on — losing it empties a page.
-    expect((payload.leagues as Array<{ leagueName: string }>).map((l) => l.leagueName)).toEqual([
-      'NBA',
-      'WNBA',
-      "NCAA Men's Basketball",
-    ]);
-    expect(upstream).toHaveBeenCalledTimes(3);
+    const names = (payload.leagues as Array<{ slug: string; leagueName: string }>);
+    expect(names.find((l) => l.slug === 'basketball/nba')!.leagueName).toBe('NBA');
+    expect(names.find((l) => l.slug === 'basketball/wnba')!.leagueName).toBe('WNBA');
+    expect(names.find((l) => l.slug === 'basketball/mens-college-basketball')!.leagueName).toBe("NCAA Men's Basketball");
+    // One request per registered league (nba, wnba, g-league, summer, college
+    // men/women, nbl, fiba, olympics).
+    expect(upstream).toHaveBeenCalledTimes(names.length);
   });
 
   it('normalizes the payload into the LiveMatch rows the pages render', async () => {
@@ -208,6 +226,9 @@ describe('basketball server proxy → browser client', () => {
 
     const { matches, leaguesServed } = await loadClient(payload);
 
+    // Only the three boards with fake events (NBA/WNBA/NCAA men) should have
+    // matches; every other board returns empty events and contributes nothing.
+    expect(matches.map((m) => m.league).sort()).toEqual(['NBA', 'WNBA', "NCAA Men's Basketball"].sort());
     expect(leaguesServed).toBe(3);
     expect(matches).toHaveLength(3);
     expect(matches.every((m: LiveMatch) => m.sport === 'basketball')).toBe(true);
@@ -252,7 +273,7 @@ describe('basketball server proxy → browser client', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string | URL) =>
-        String(url).endsWith('basketball/nba/scoreboard')
+        String(url).endsWith('/basketball/nba/scoreboard')
           ? jsonResponse(nbaScoreboard())
           : ({ ok: false, status: 503, json: async () => ({}) } as unknown as Response),
       ),
@@ -314,7 +335,9 @@ describe('basketball server proxy → browser client', () => {
     await callHandler();
     const second = await callHandler();
 
-    expect(upstream).toHaveBeenCalledTimes(3);
+    // One request per registered basketball league, and the second page view
+    // must be served from the in-memory cache without fanning out again.
+    expect(upstream).toHaveBeenCalledTimes(15);
     expect(second.status).toBe(200);
     expect(second.headers['Cache-Control']).toContain('s-maxage');
   });

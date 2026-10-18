@@ -30,18 +30,35 @@ const isNfl: LeagueTest = (league) => {
 };
 
 /**
- * Basketball covers three competitions that the page lists together, so it
- * gets chips instead of one long NBA/WNBA/college list. `\bnba\b` deliberately
- * does not match "WNBA" (no word boundary inside a word), and the college
- * board's label is "College Basketball".
+ * Basketball covers every ESPN basketball league the scoreboard proxy serves
+ * (NBA, WNBA, G League, NCAA men/women, NBA Summer Leagues, NBL, FIBA,
+ * Olympics). Each chip predicate matches the feed's league-name label — which
+ * is what the normalizer stashes on `match.league`. Regexes are anchored so
+ * `\bnba\b` doesn't accidentally match WNBA/G League rows.
  */
-const isNbaOnly: LeagueTest = (league) => /\bnba\b/i.test(league) && !/wnba/i.test(league);
+const isNbaOnly: LeagueTest = (league) => /\bnba\b/i.test(league) && !/wnba|g league|development|summer/i.test(league);
 const isWnba: LeagueTest = (league) => /\bwnba\b/i.test(league);
-const isCollegeBasketball: LeagueTest = (league) => /college|ncaa/i.test(league);
+const isGLg: LeagueTest = (league) => /g league|development/i.test(league);
+const isMensCollege: LeagueTest = (league) => /ncaa men|men's college|mens-college/i.test(league);
+const isWomensCollege: LeagueTest = (league) => /ncaa wom|women's college|womens-college/i.test(league);
+const isSummerLeague: LeagueTest = (league) => /summer league|california classic|salt lake/i.test(league);
+const isNbl: LeagueTest = (league) => /\bnbl\b/i.test(league);
+const isFiba: LeagueTest = (league) => /fiba/i.test(league);
+const isOlympics: LeagueTest = (league) => /olympic/i.test(league);
+// The dedicated `/college-basketball-scores` landing page shows *any* college
+// board — NCAAM, NCAAW, and (for backwards compatibility with demo/seed rows
+// that predate the split) the generic "College Basketball" label.
+const isCollegeBasketball: LeagueTest = (league) =>
+  isMensCollege(league) || isWomensCollege(league) || /college basketball/i.test(league);
 const BASKETBALL_CHIPS: LeagueChip[] = [
   { key: 'nba', label: 'NBA', test: isNbaOnly },
-  { key: 'wnba', label: 'WNBA', test: (league) => /\bwnba\b/i.test(league) },
-  { key: 'college', label: 'College', test: (league) => /college|ncaa/i.test(league) },
+  { key: 'g-league', label: 'G League', test: isGLg },
+  { key: 'summer', label: 'Summer League', test: isSummerLeague },
+  { key: 'wnba', label: 'WNBA', test: isWnba },
+  { key: 'ncaam', label: "Men's College", test: isMensCollege },
+  { key: 'ncaaw', label: "Women's College", test: isWomensCollege },
+  { key: 'nbl', label: 'NBL', test: isNbl },
+  { key: 'intl', label: 'Intl / FIBA / Olympics', test: (league) => isFiba(league) || isOlympics(league) },
 ];
 
 interface LandingFilter {
