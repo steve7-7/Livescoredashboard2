@@ -124,11 +124,13 @@ describe('/nba-scores SEO contract (frozen)', () => {
     expect(page.path).toBe('/nba-scores');
     expect(page.title).toBe('NBA Scores, Fixtures & Results | ScoreHub');
     expect(page.description).toBe(
-      'Follow NBA scores, game times, live updates and recent results with ScoreHub basketball coverage.',
+      'Live basketball scores, fixtures and results across the NBA, WNBA, NBA G League, NBA Summer League, NCAA men’s and women’s college basketball, the NBL, FIBA World Cup and Olympic basketball with ScoreHub.',
     );
     expect(page.heading).toBe('NBA Scores');
     expect(page.eyebrow).toBe('Basketball coverage');
-    expect(page.keywords).toBe('NBA scores, basketball scores, NBA results, NBA fixtures, live NBA scores');
+    expect(page.keywords).toBe(
+      'NBA scores, WNBA scores, NBA G League scores, NBA Summer League scores, NCAA men’s basketball, NCAA women’s basketball, NBL scores, FIBA World Cup scores, Olympic basketball, live basketball scores, basketball fixtures, basketball results',
+    );
     // A noindex flag here would remove the page from Google entirely.
     expect(page.indexable).not.toBe(false);
   });
@@ -199,7 +201,7 @@ describe('/nba-scores Phase 3 additions (crawler-visible, approved)', () => {
       'Where can I find last night’s NBA scores?',
       'How often do NBA scores update?',
       'Can I see quarter-by-quarter NBA scores?',
-      'Does ScoreHub cover the WNBA and college basketball?',
+      'What other basketball leagues does ScoreHub cover?',
     ]);
     // The frozen values next door must be untouched by the addition.
     expect(page.title).toBe('NBA Scores, Fixtures & Results | ScoreHub');

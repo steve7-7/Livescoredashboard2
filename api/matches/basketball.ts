@@ -10,11 +10,37 @@
 // the browser client normalizes them into LiveMatch rows via the shared
 // `espnEventToLiveMatches` converter.
 
-// ── Basketball leagues (the only scoreboards this proxy fetches) ──────────
+// ── Basketball leagues (the scoreboards this proxy fetches) ──────────────
+//
+// Every ESPN basketball slug verified live against site.api.espn.com.
+// Per-league fetches tolerate failure: a dormant/off-season board simply
+// returns empty events, so the page degrades gracefully. Grouped by region
+// so the rendered chips can cluster them.
 const BASKETBALL_LEAGUES = [
+  // ── USA / Canada: pro & women ──────────────────────────────────────────
   { slug: 'basketball/nba', label: 'NBA' },
   { slug: 'basketball/wnba', label: 'WNBA' },
-  { slug: 'basketball/mens-college-basketball', label: 'College Basketball' },
+  { slug: 'basketball/nba-development', label: 'NBA G League' },
+
+  // ── USA: Summer Leagues (off-season; light up July/Aug) ────────────────
+  { slug: 'basketball/nba-summer-las-vegas', label: 'NBA Summer League (Las Vegas)' },
+  { slug: 'basketball/nba-summer-california', label: 'NBA California Classic' },
+  { slug: 'basketball/nba-summer-sacramento', label: 'NBA California Classic (Sacramento)' },
+  { slug: 'basketball/nba-summer-utah', label: 'NBA Salt Lake City Summer League' },
+  { slug: 'basketball/nba-summer-orlando', label: 'NBA Orlando Summer League' },
+  { slug: 'basketball/nba-summer-golden-state', label: 'NBA California Classic (Golden State)' },
+
+  // ── USA: College ───────────────────────────────────────────────────────
+  { slug: 'basketball/mens-college-basketball', label: "NCAA Men's Basketball" },
+  { slug: 'basketball/womens-college-basketball', label: "NCAA Women's Basketball" },
+
+  // ── Oceania ────────────────────────────────────────────────────────────
+  { slug: 'basketball/nbl', label: 'NBL (Australia/New Zealand)' },
+
+  // ── International / National team ──────────────────────────────────────
+  { slug: 'basketball/fiba', label: 'FIBA World Cup' },
+  { slug: 'basketball/mens-olympics-basketball', label: "Men's Olympic Basketball" },
+  { slug: 'basketball/womens-olympics-basketball', label: "Women's Olympic Basketball" },
 ] as const;
 
 const ESPN_BASE = 'https://site.api.espn.com/apis/site/v2/sports';

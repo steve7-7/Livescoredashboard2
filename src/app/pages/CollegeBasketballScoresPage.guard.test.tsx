@@ -107,7 +107,7 @@ describe('/college-basketball-scores definition (Phase 4.2, new URL)', () => {
   });
 
   it('has a title and description distinct from the NBA page', () => {
-    expect(page.title).toBe('College Basketball Scores, Fixtures & Results | ScoreHub');
+    expect(page.title).toBe('College Basketball Scores — NCAA Men’s & Women’s Hoops | ScoreHub');
     expect(page.title).not.toBe(nba.title);
     expect(page.title).not.toBe(wnba.title);
     expect(page.description).not.toBe(nba.description);

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { ArrowRight, BarChart3, CalendarDays, ShieldCheck } from 'lucide-react';
 import { PageContainer } from '../components/ui/PageContainer';
@@ -30,18 +30,89 @@ const isNfl: LeagueTest = (league) => {
 };
 
 /**
- * Basketball covers three competitions that the page lists together, so it
- * gets chips instead of one long NBA/WNBA/college list. `\bnba\b` deliberately
- * does not match "WNBA" (no word boundary inside a word), and the college
- * board's label is "College Basketball".
+ * Basketball covers every ESPN basketball league the scoreboard proxy serves
+ * (NBA, WNBA, G League, NCAA men/women, NBA Summer Leagues, NBL, FIBA,
+ * Olympics). Each chip predicate matches the feed's league-name label — which
+ * is what the normalizer stashes on `match.league`. Regexes are anchored so
+ * `\bnba\b` doesn't accidentally match WNBA/G League rows.
  */
-const isNbaOnly: LeagueTest = (league) => /\bnba\b/i.test(league) && !/wnba/i.test(league);
+const isNbaOnly: LeagueTest = (league) => /\bnba\b/i.test(league) && !/wnba|g league|development|summer/i.test(league);
 const isWnba: LeagueTest = (league) => /\bwnba\b/i.test(league);
-const isCollegeBasketball: LeagueTest = (league) => /college|ncaa/i.test(league);
+const isGLg: LeagueTest = (league) => /g league|development/i.test(league);
+const isMensCollege: LeagueTest = (league) => /ncaa men|men['’]s college|mens-college/i.test(league);
+const isWomensCollege: LeagueTest = (league) => /ncaa wom|women['’]s college|womens-college/i.test(league);
+const isSummerLeague: LeagueTest = (league) => /summer league|california classic|salt lake/i.test(league);
+const isNbl: LeagueTest = (league) => /\bnbl\b/i.test(league);
+const isFiba: LeagueTest = (league) => /fiba/i.test(league);
+const isOlympics: LeagueTest = (league) => /olympic/i.test(league);
+// The dedicated `/college-basketball-scores` landing page shows *any* college
+// board — NCAAM, NCAAW, and (for backwards compatibility with demo/seed rows
+// that predate the split) the generic "College Basketball" label.
+const isCollegeBasketball: LeagueTest = (league) =>
+  isMensCollege(league) || isWomensCollege(league) || /college basketball/i.test(league);
+
+/**
+ * Per-competition SEO overrides applied on the NBA hub when a visitor picks a
+ * chip. Each object is merged on top of the base `nbaScores` meta so the page
+ * title, description and keywords sharpen to the selected competition without
+ * losing the canonical / social-card defaults.
+ */
+interface ChipSeo {
+  title: string;
+  description: string;
+  keywords: string;
+}
+const BASKETBALL_CHIP_SEO: Record<string, ChipSeo> = {
+  nba: {
+    title: 'NBA Scores, Fixtures & Results | ScoreHub',
+    description: 'Follow NBA scores, game times, live quarter-by-quarter updates, linescores and recent results with ScoreHub basketball coverage.',
+    keywords: 'NBA scores, NBA results, NBA fixtures, live NBA scores, NBA games tonight, NBA standings, NBA schedule',
+  },
+  'g-league': {
+    title: 'NBA G League Scores, Fixtures & Results | ScoreHub',
+    description: 'Follow NBA G League scores, tip-off times, live updates and recent results with ScoreHub basketball coverage.',
+    keywords: 'NBA G League scores, G League results, G League fixtures, G League Ignite, G League basketball',
+  },
+  summer: {
+    title: 'NBA Summer League Scores & Results | ScoreHub',
+    description: 'Follow NBA Summer League scores from Las Vegas, California Classic, Salt Lake City, Sacramento, Orlando and Golden State with ScoreHub.',
+    keywords: 'NBA Summer League scores, Las Vegas Summer League, California Classic, Salt Lake Summer League, NBA summer basketball',
+  },
+  wnba: {
+    title: 'WNBA Scores, Fixtures & Results | ScoreHub',
+    description: 'Follow WNBA scores, tip-off times, live quarter updates and recent results with ScoreHub women’s basketball coverage.',
+    keywords: 'WNBA scores, WNBA results, WNBA fixtures, live WNBA scores, WNBA games, women’s basketball',
+  },
+  ncaam: {
+    title: 'NCAA Men’s College Basketball Scores, Fixtures & Results | ScoreHub',
+    description: 'Follow NCAA men’s college basketball scores, tip-off times, live updates, March Madness brackets and recent results with ScoreHub.',
+    keywords: 'NCAA men’s basketball scores, college basketball scores, NCAAM scores, March Madness scores, college hoops',
+  },
+  ncaaw: {
+    title: 'NCAA Women’s College Basketball Scores, Fixtures & Results | ScoreHub',
+    description: 'Follow NCAA women’s college basketball scores, tip-off times, live updates, March Madness brackets and recent results with ScoreHub.',
+    keywords: 'NCAA women’s basketball scores, NCAAW scores, women’s college basketball, March Madness women’s, college hoops',
+  },
+  nbl: {
+    title: 'NBL Scores, Fixtures & Results (Australia/New Zealand) | ScoreHub',
+    description: 'Follow NBL (Australia/New Zealand) scores, tip-off times, live updates and recent results with ScoreHub international basketball coverage.',
+    keywords: 'NBL scores, Australian NBL, New Zealand NBL, NBL fixtures, NBL results, Australian basketball',
+  },
+  intl: {
+    title: 'FIBA & Olympic Basketball Scores, Fixtures & Results | ScoreHub',
+    description: 'Follow FIBA World Cup and Olympic basketball scores for men’s and women’s national-team competition with ScoreHub international coverage.',
+    keywords: 'FIBA World Cup scores, Olympic basketball, FIBA scores, international basketball, national-team basketball',
+  },
+};
 const BASKETBALL_CHIPS: LeagueChip[] = [
   { key: 'nba', label: 'NBA', test: isNbaOnly },
-  { key: 'wnba', label: 'WNBA', test: (league) => /\bwnba\b/i.test(league) },
-  { key: 'college', label: 'College', test: (league) => /college|ncaa/i.test(league) },
+  { key: 'g-league', label: 'G League', test: isGLg },
+  { key: 'summer', label: 'Summer League', test: isSummerLeague },
+  { key: 'wnba', label: 'WNBA', test: isWnba },
+  { key: 'ncaam', label: "Men’s College", test: isMensCollege },
+  { key: 'ncaaw', label: "Women’s College", test: isWomensCollege },
+  { key: 'nbl', label: 'NBL', test: isNbl },
+  { key: 'intl', label: 'Intl / FIBA / Olympics', test: (league) => isFiba(league) || isOlympics(league) },
 ];
 
 interface LandingFilter {
@@ -112,7 +183,13 @@ const LEADERS_SECTION_ID = 'landing-leaders';
 const EXPLORE_SECTION_ID = 'landing-links';
 const FAQ_SECTION_ID = 'landing-faq';
 
-function FilteredBrowser({ filter }: { filter: LandingFilter }) {
+function FilteredBrowser({
+  filter,
+  onChipChange,
+}: {
+  filter: LandingFilter;
+  onChipChange?: (chip: LeagueChip | null) => void;
+}) {
   const { matches, source, updatedAt } = useSportPageMatches(filter.sport, filter.leagueTest, {
     honestEmpty: Boolean(filter.enhance),
   });
@@ -127,6 +204,7 @@ function FilteredBrowser({ filter }: { filter: LandingFilter }) {
       updatedAt={filter.enhance ? updatedAt : undefined}
       showEmptyNotice={Boolean(filter.enhance)}
       leagueChips={filter.chips}
+      onChipChange={onChipChange}
     />
   );
 }
@@ -212,6 +290,28 @@ function DataSnapshot({ page }: { page: SeoPageDefinition }) {
 
   if (!filter) return null;
 
+  // Selected basketball chip drives dynamic SEO. The handler lives here rather
+  // than inside FilteredBrowser so a single chip change can update page title,
+  // description and keywords via setPageMeta — re-using the same client-side
+  // head updater that the route-level useEffect calls on mount.
+  const handleBasketballChip = useCallback(
+    (chip: LeagueChip | null) => {
+      if (page.key !== 'nbaScores') return;
+      const override = chip ? BASKETBALL_CHIP_SEO[chip.key] : undefined;
+      setPageMeta(
+        page.key as Parameters<typeof setPageMeta>[0],
+        override
+          ? {
+              title: override.title,
+              description: override.description,
+              keywords: override.keywords,
+            }
+          : {},
+      );
+    },
+    [page.key],
+  );
+
   return (
     <div className="space-y-10">
       {/* Jump chips are phone-only and purely additive; the enhanced (search
@@ -220,7 +320,10 @@ function DataSnapshot({ page }: { page: SeoPageDefinition }) {
       {/* One failing feed must never take the heading, the jump nav and the
           rest of the page down with it — each block fails on its own. */}
       <ErrorBoundary compact label={`${filter.sport} scores`}>
-        <FilteredBrowser filter={filter} />
+        <FilteredBrowser
+          filter={filter}
+          onChipChange={page.key === 'nbaScores' ? handleBasketballChip : undefined}
+        />
       </ErrorBoundary>
       {page.key === 'nbaScores' && (
         <ErrorBoundary compact label="NBA league leaders">

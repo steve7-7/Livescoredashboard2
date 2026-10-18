@@ -567,6 +567,8 @@ export interface SportMatchBrowserProps {
    * board never shows a chip that can only lead to an empty view.
    */
   leagueChips?: LeagueChip[];
+  /** Fires whenever the visitor picks a chip (or clears back to "All"). */
+  onChipChange?: (chip: LeagueChip | null) => void;
 }
 
 /**
@@ -587,6 +589,7 @@ export function SportMatchBrowser({
   updatedAt = null,
   showEmptyNotice = false,
   leagueChips,
+  onChipChange,
 }: SportMatchBrowserProps) {
   const [tab, setTab] = useState<BrowserTab>('all');
   const { oddsByKey, bookmaker, isDemoOdds } = useMatchOdds(matches, source !== 'espn-live');
@@ -604,6 +607,14 @@ export function SportMatchBrowser({
     [leagueChips, matches],
   );
   const activeChip = chips.find((chip) => chip.key === chipKey) ?? null;
+
+  // Notify the parent whenever the active chip changes so it can swap page
+  // title/description/keywords (SEO) and any other per-chip chrome.
+  useEffect(() => {
+    if (!onChipChange) return;
+    const chip = chips.find((c) => c.key === chipKey) ?? null;
+    onChipChange(chip);
+  }, [chipKey, chips, onChipChange]);
 
   const filtered = useMemo(() => {
     const scoped = activeChip ? matches.filter((m) => activeChip.test(m.league)) : matches;
