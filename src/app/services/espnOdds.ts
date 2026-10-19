@@ -88,7 +88,7 @@ export interface EspnOddsOptions {
 }
 
 export const ESPN_ODDS_ENDPOINT = '/api/matches/odds';
-const BOOKMAKER = 'ESPN BET';
+const BOOKMAKER = 'ESPN';
 
 export function buildEspnOddsUrl(opts: EspnOddsOptions = {}): string {
   const params = new URLSearchParams();

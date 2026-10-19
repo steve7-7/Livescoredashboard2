@@ -108,7 +108,7 @@ describe('resolveProvider', () => {
 
   it('keeps unknown books verbatim instead of misattributing them', () => {
     expect(resolveProvider({ id: '999', name: 'Some New Book' })).toEqual({ id: '999', name: 'Some New Book' });
-    expect(resolveProvider(null)).toEqual({ id: null, name: 'ESPN BET' });
+    expect(resolveProvider(null)).toEqual({ id: null, name: 'ESPN' });
   });
 
   it('covers every priority id', () => {
@@ -221,14 +221,25 @@ describe('mapOdds', () => {
     expect(odds.home).toBe(1.455);
   });
 
-  it('ignores DraftKings entries so its prices are never shown', () => {
-    const onlyDraftKings = mapOdds({
-      odds: [entry({ provider: { id: '41', name: 'DraftKings' }, homeTeamOdds: { moneyLine: -220 } })],
-    });
-    expect(onlyDraftKings.home).toBeNull();
-    expect(onlyDraftKings.provider).toBe('ESPN BET');
+  it('shows DraftKings prices under the neutral ESPN label', () => {
+    // Every NFL/NBA/WNBA/NHL competition on ESPN's public board carries this
+    // provider and nothing else, so dropping it would empty the panel.
+    for (const id of ['41', '100']) {
+      const onlyDraftKings = mapOdds({
+        odds: [entry({ provider: { id, name: 'DraftKings' }, homeTeamOdds: { moneyLine: -220 }, awayTeamOdds: { moneyLine: 180 } })],
+      });
+      expect(onlyDraftKings.home).toBe(1.455);
+      expect(onlyDraftKings.away).toBe(2.8);
+      expect(onlyDraftKings.provider).toBe('ESPN');
+      expect(onlyDraftKings.provider_id).toBeNull();
+    }
 
-    // A supported book still wins when it rides alongside an excluded one.
+    // A nameless provider 100 entry is still recognised by id alone.
+    const byId = mapOdds({ odds: [entry({ provider: { id: '100' }, homeTeamOdds: { moneyLine: -220 } })] });
+    expect(byId.provider).toBe('ESPN');
+    expect(byId.home).toBe(1.455);
+
+    // A published book still wins when it rides alongside a neutralised one.
     const mixed = mapOdds({
       odds: [
         entry({ provider: { id: '41', name: 'DraftKings' }, homeTeamOdds: { moneyLine: -220 } }),
@@ -237,6 +248,16 @@ describe('mapOdds', () => {
     });
     expect(mixed.provider).toBe('ESPN BET');
     expect(mixed.home).toBe(1.556);
+
+    // …and an unknown book outranks the neutral label too.
+    const unknown = mapOdds({
+      odds: [
+        entry({ provider: { id: '100', name: 'DraftKings' }, homeTeamOdds: { moneyLine: -220 } }),
+        entry({ provider: { id: '999', name: 'Obscure Book' }, homeTeamOdds: { moneyLine: -180 } }),
+      ],
+    });
+    expect(unknown.provider).toBe('Obscure Book');
+    expect(unknown.home).toBe(1.556);
   });
 
   it('combines markets across entries instead of dropping them', () => {

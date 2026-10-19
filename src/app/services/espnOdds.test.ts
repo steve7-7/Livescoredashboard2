@@ -172,7 +172,7 @@ describe('espnRowToMatchOdds', () => {
 describe('fetchEspnOdds', () => {
   const successPayload = (matches: unknown[]) => ({
     success: true,
-    bookmaker: 'ESPN BET',
+    bookmaker: 'ESPN',
     provider: 'espn',
     oddsType: 'prematch',
     leagues: ['football/nfl'],

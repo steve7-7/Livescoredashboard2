@@ -100,7 +100,7 @@ describe('useMatchOdds', () => {
   it('joins the remote feed by normalized team pair in live mode', async () => {
     fetchOddsMock.mockResolvedValue({
       success: true,
-      bookmaker: 'ESPN BET',
+      bookmaker: 'ESPN',
       oddsType: 'prematch',
       matches: [
         {
@@ -120,7 +120,7 @@ describe('useMatchOdds', () => {
     const cell = await screen.findByTestId(`odds-${key}`);
     expect(cell.textContent).toContain('2.10/3.40/3.10 (remote)');
     await waitFor(() =>
-      expect(screen.getByTestId('probe').dataset.bookmaker).toBe('ESPN BET'),
+      expect(screen.getByTestId('probe').dataset.bookmaker).toBe('ESPN'),
     );
     expect(screen.getByTestId('probe').dataset.demo).toBe('false');
   });
@@ -128,7 +128,7 @@ describe('useMatchOdds', () => {
   it('prefers odds already on the match over the remote feed', async () => {
     fetchOddsMock.mockResolvedValue({
       success: true,
-      bookmaker: 'ESPN BET',
+      bookmaker: 'ESPN',
       oddsType: 'prematch',
       matches: [
         {

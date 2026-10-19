@@ -345,7 +345,7 @@ async function aggregate(resolved: ResolvedRequest): Promise<EspnOddsPayload> {
 
   return {
     success: list.length > 0,
-    bookmaker: 'ESPN BET',
+    bookmaker: 'ESPN',
     provider: 'espn',
     oddsType: 'prematch',
     leagues: [...served].sort(),
@@ -401,7 +401,7 @@ export default async function oddsApi(req: RequestLike, res: ResponseLike) {
       .status(500)
       .json({
         success: false,
-        bookmaker: 'ESPN BET',
+        bookmaker: 'ESPN',
         provider: 'espn',
         oddsType: 'prematch',
         leagues: [],

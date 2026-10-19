@@ -160,6 +160,7 @@ export function priceToDecimal(value: unknown): number | null {
  * scoreboard aggregator and the core-API detail endpoints.
  */
 export const BETTING_PROVIDERS: Record<string, string> = {
+  '100': 'DraftKings',
   '38': 'Caesars',
   '37': 'FanDuel',
   '41': 'DraftKings',
@@ -173,6 +174,13 @@ export const BETTING_PROVIDERS: Record<string, string> = {
  * it is the board's own display price and the one most consistently present.
  */
 export const BETTING_PROVIDER_PRIORITY = ['68', '37', '58', '38', '2000'];
+
+/**
+ * Book label shown for prices ESPN sources from a brand this app does not
+ * publish. ESPN's public board is effectively a single-book feed, so the
+ * alternative to a neutral label is no odds at all.
+ */
+export const NEUTRAL_BOOK_LABEL = 'ESPN';
 
 const PROVIDER_NAME_MATCH: Array<[RegExp, string]> = [
   [/espn/i, 'ESPN BET'],
@@ -201,7 +209,7 @@ export function resolveProvider(provider: unknown): ResolvedProvider {
     }
     return { id, name: rawName };
   }
-  return { id, name: 'ESPN BET' };
+  return { id, name: NEUTRAL_BOOK_LABEL };
 }
 
 // ── Scoreboard odds mapping ──────────────────────────────────────────────────
@@ -226,7 +234,10 @@ export interface MappedOdds {
   spread: number | null;
   spread_home_odds: number | null;
   spread_away_odds: number | null;
-  /** Display name of the book the prices came from. */
+  /**
+   * Display name of the book the prices came from, or the neutral `ESPN` label
+   * when ESPN only publishes a brand this app does not name.
+   */
   provider: string;
   provider_id: string | null;
   /** Raw market label, e.g. `"LAL -5.5"`, when ESPN sent one. */
@@ -303,25 +314,31 @@ interface RankedEntry {
   rank: number;
   priority: number;
   index: number;
+  /** True when the entry is priced by a brand we display as plain `ESPN`. */
+  neutral: boolean;
 }
 
 /**
- * Books whose prices this app does not surface.
+ * Books whose prices arrive on ESPN's board but whose brand this app does not
+ * publish.
  *
- * The app's bookmaker-specific integrations have been removed. ESPN's board
- * can still echo those providers on a competition, so their entries are
- * ignored here rather than relabelled — the app shows ESPN BET (and other
- * ESPN-listed books) or no price at all.
+ * The app's own bookmaker integrations are gone, and ESPN's public feed is in
+ * practice a DraftKings feed: every NFL/NBA/WNBA/NHL competition sampled on
+ * 2026-10-19 carried provider `100` only (`41` is the older id for the same
+ * book), with Bet365 (`2000`) joining on some soccer. Dropping those entries
+ * empties the odds panel, so they are kept and shown under the neutral
+ * `ESPN` label instead: the prices stay, the brand, logo and deep links do
+ * not. The ids are ranked last so a genuinely open book always wins.
  */
-const EXCLUDED_PROVIDER_IDS = new Set(['41']); // ESPN id for DraftKings
-const EXCLUDED_PROVIDER_NAME = /draftkings/i;
+const NEUTRAL_PROVIDER_IDS = new Set(['41', '100']);
+const NEUTRAL_PROVIDER_NAME = /draftkings/i;
 
-function isExcludedProvider(provider: unknown): boolean {
+function isNeutralProvider(provider: unknown): boolean {
   const rec = isRecord(provider) ? provider : {};
   const { id } = resolveProvider(provider);
-  if (id && EXCLUDED_PROVIDER_IDS.has(id)) return true;
+  if (id && NEUTRAL_PROVIDER_IDS.has(id)) return true;
   const name = typeof rec.name === 'string' ? rec.name : '';
-  return EXCLUDED_PROVIDER_NAME.test(name);
+  return NEUTRAL_PROVIDER_NAME.test(name);
 }
 
 function rankEntries(raw: unknown): RankedEntry[] {
@@ -329,15 +346,22 @@ function rankEntries(raw: unknown): RankedEntry[] {
   const ranked: RankedEntry[] = [];
   list.forEach((item, index) => {
     if (!isRecord(item)) return;
-    if (isExcludedProvider(item.provider)) return;
+    const neutral = isNeutralProvider(item.provider);
     const { id } = resolveProvider(item.provider);
     const rank = id ? BETTING_PROVIDER_PRIORITY.indexOf(id) : -1;
     const espnPriority = Number(isRecord(item.provider) ? item.provider.priority : NaN);
     ranked.push({
       entry: item,
-      rank: rank === -1 ? BETTING_PROVIDER_PRIORITY.length : rank,
+      // Neutral books sit behind both known and unknown books: a published
+      // book's price is always preferred to one shown under a generic label.
+      rank: neutral
+        ? BETTING_PROVIDER_PRIORITY.length + 1
+        : rank === -1
+          ? BETTING_PROVIDER_PRIORITY.length
+          : rank,
       priority: Number.isFinite(espnPriority) ? espnPriority : Number.MAX_SAFE_INTEGER,
       index,
+      neutral,
     });
   });
   ranked.sort((a, b) => a.rank - b.rank || a.priority - b.priority || a.index - b.index);
@@ -349,8 +373,8 @@ function rankEntries(raw: unknown): RankedEntry[] {
  *
  * Never throws and never invents a price: entries are read through optional
  * chains, books are preferred in `BETTING_PROVIDER_PRIORITY` order, and each
- * market is first-non-null-wins across entries so a moneyline from ESPN BET
- * can combine with an over/under payout FanDuel happened to carry. Anything
+ * market is first-non-null-wins across entries so a moneyline from one book
+ * can combine with an over/under payout another happened to carry. Anything
  * unrecognised stays null — the aggregator drops a fixture only when home,
  * away AND the over/under line are all missing.
  */
@@ -365,15 +389,20 @@ export function mapOdds(comp: unknown): MappedOdds {
     spread: null,
     spread_home_odds: null,
     spread_away_odds: null,
-    provider: 'ESPN BET',
+    provider: NEUTRAL_BOOK_LABEL,
     provider_id: null,
   };
   if (!isRecord(comp)) return empty;
   const ranked = rankEntries(comp.odds);
   if (!ranked.length) return empty;
 
-  const first = resolveProvider(ranked[0].entry.provider);
-  const out: MappedOdds = { ...empty, provider: first.name, provider_id: first.id };
+  const selected = ranked[0];
+  const first = resolveProvider(selected.entry.provider);
+  const out: MappedOdds = {
+    ...empty,
+    provider: selected.neutral ? NEUTRAL_BOOK_LABEL : first.name,
+    provider_id: selected.neutral ? null : first.id,
+  };
   const firstDetails = ranked[0].entry.details;
   if (typeof firstDetails === 'string' && firstDetails.trim()) out.details = firstDetails.trim();
 

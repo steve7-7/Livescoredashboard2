@@ -52,7 +52,7 @@ const espnRow = (id: string, home: string, away: string) => ({
 
 const espnPayload = (matches: unknown[]) => ({
   success: true,
-  bookmaker: 'ESPN BET',
+  bookmaker: 'ESPN',
   provider: 'espn',
   oddsType: 'prematch',
   leagues: ['football/nfl'],
@@ -86,7 +86,7 @@ describe('fetchOdds', () => {
     expect(requested[0].url).toContain('sports=football');
     expect(requested[0].url).toContain('limit=20');
     expect(res.success).toBe(true);
-    expect(res.bookmaker).toBe('ESPN BET');
+    expect(res.bookmaker).toBe('ESPN');
     expect(res.matches).toHaveLength(1);
     expect(res.matches[0].homeOdds).toBe(1.5);
   });

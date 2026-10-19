@@ -548,7 +548,7 @@ describe('SportMatchBrowser basketball depth', () => {
           },
         ],
       ]),
-      bookmaker: 'ESPN BET',
+      bookmaker: 'ESPN',
       isDemoOdds: false,
     };
 

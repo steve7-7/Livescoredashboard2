@@ -32,7 +32,7 @@ const espnRow: EspnMatchOdds = {
   awayLogo: null,
   eventId: '401000001',
   competitionId: '401000001-comp',
-  providerName: 'ESPN BET',
+  providerName: 'ESPN',
   homeOdds: 1.5,
   drawOdds: null,
   awayOdds: 2.6,
@@ -52,7 +52,7 @@ const drawRow: MatchOdds = {
   awayOdds: 3.1,
 };
 
-const ok = (matches: MatchOdds[], bookmaker = 'ESPN BET'): OddsResponse => ({
+const ok = (matches: MatchOdds[], bookmaker = 'ESPN'): OddsResponse => ({
   success: true,
   bookmaker,
   oddsType: 'prematch',
@@ -98,7 +98,7 @@ describe('request shape', () => {
     stubOdds(ok([espnRow]));
     render(<OddsPanel homeTeam="Seattle Seahawks" awayTeam="New England Patriots" />);
 
-    expect(await screen.findByText('ESPN BET')).toBeTruthy();
+    expect((await screen.findAllByText('ESPN')).length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: /draftkings/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /stake/i })).toBeNull();
     expect(screen.queryByRole('group', { name: /odds provider/i })).toBeNull();
