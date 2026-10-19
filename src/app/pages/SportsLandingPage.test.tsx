@@ -305,7 +305,7 @@ describe('SportsLandingPage basketball depth', () => {
   const college = live({
     id: 9203,
     sport: 'basketball',
-    league: 'College Basketball',
+    league: "NCAA Men's Basketball",
     homeTeam: 'Duke Blue Devils',
     awayTeam: 'Kansas Jayhawks',
     homeScore: 0,
@@ -315,14 +315,14 @@ describe('SportsLandingPage basketball depth', () => {
     scheduleDate: 'Nov 12',
   });
 
-  it('offers NBA / WNBA / College chips over one basketball list', async () => {
+  it('offers NBA / WNBA / Men\'s College chips over one basketball list', async () => {
     fetchBasketballMock.mockResolvedValue({ matches: [nba, wnba, college], leaguesServed: 3 });
     renderAt('/nba-scores');
 
     const group = await screen.findByRole('group', { name: 'Filter by Basketball competition' });
     expect(within(group).getByRole('button', { name: 'NBA · 1' })).toBeDefined();
     expect(within(group).getByRole('button', { name: 'WNBA · 1' })).toBeDefined();
-    expect(within(group).getByRole('button', { name: 'College · 1' })).toBeDefined();
+    expect(within(group).getByRole('button', { name: "Men’s College · 1" })).toBeDefined();
 
     fireEvent.click(within(group).getByRole('button', { name: 'WNBA · 1' }));
     expect(await screen.findByRole('link', { name: /Las Vegas Aces versus New York Liberty/i })).toBeDefined();

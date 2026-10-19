@@ -604,7 +604,7 @@ export const SEO_PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
     ogImage: BASKETBALL_OG_PATH,
     title: 'WNBA Scores, Fixtures & Results | ScoreHub',
     description:
-      'Follow WNBA scores, game times, live updates and recent results with ScoreHub basketball coverage.',
+      'Follow WNBA scores, tip-off times, live quarter updates and recent results with ScoreHub women’s basketball coverage.',
     heading: 'WNBA Scores',
     eyebrow: 'Basketball coverage',
     intro:
