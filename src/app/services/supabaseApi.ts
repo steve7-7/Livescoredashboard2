@@ -44,8 +44,15 @@ async function requestSupabaseApi<T>(service: string, params: Record<string, str
   }
 
   if (!response.ok) {
-    const message = data && typeof data === 'object' && 'error' in data ? String(data.error) : `Supabase API returned ${response.status}`;
-    throw new Error(message);
+    // RapidAPI quota errors carry `message` (not `error`), and the edge
+    // function forwards the upstream body verbatim. Without reading it the
+    // UI only ever showed "Supabase API returned 429".
+    const record = data && typeof data === 'object' ? (data as Record<string, unknown>) : null;
+    const upstream =
+      (typeof record?.error === 'string' && record.error.trim()) ||
+      (typeof record?.message === 'string' && record.message.trim()) ||
+      '';
+    throw new Error(upstream || `Supabase API returned ${response.status}`);
   }
 
   return data as T;

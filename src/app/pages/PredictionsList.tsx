@@ -113,7 +113,9 @@ export function PredictionsList() {
         setLastRawResponse((predsRes as any).rawResponse);
         setLastApiMeta({
           endpoint: `predictions?market=${selectedMarket}&iso_date=${selectedDate}${selectedFederation ? `&federation=${selectedFederation}` : ''}`,
-          proxy: 'cors-proxy',
+          // The browser goes through the `rapidapi` edge function now; the
+          // old "cors-proxy" label described a retired path.
+          proxy: 'supabase',
         });
       }
 

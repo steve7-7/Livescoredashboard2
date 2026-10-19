@@ -58,10 +58,17 @@ async function callApi<T>(endpoint: string, params?: Record<string, string>): Pr
     const data = await fetchSupabaseApi<T>(service, queryParams);
     return { data, rawResponse: data, error: null, proxy: 'supabase' };
   } catch (error) {
+    const message = error instanceof Error ? error.message : 'Supabase API request failed';
     return {
       data: null,
       rawResponse: null,
-      error: error instanceof Error ? error.message : 'Supabase API request failed',
+      // RapidAPI quotes the plan in its quota error ("... exceeded the MONTHLY
+      // quota ... BASIC"). Keep the word "quota" so the callers' quota
+      // detection (SureBets.describeError) still recognises it, but drop the
+      // upgrade URL from user-facing copy.
+      error: /quota/i.test(message)
+        ? 'The prediction provider quota is exhausted for this period — live predictions are temporarily unavailable.'
+        : message,
       proxy: 'supabase',
     };
   }
@@ -94,44 +101,105 @@ export async function getPredictions(params?: {
   return { data: arr, error: null, rawResponse: res.data };
 }
 
+/** "away_over_05" → "Away Over 0.5", "btts" → "BTTS", "classic" → "Classic". */
+export function marketLabel(key: string): string {
+  if (/^btts$/i.test(key)) return 'BTTS';
+  return key
+    .split(/[_-]+/)
+    .filter(Boolean)
+    .map((word) => {
+      if (/^\d{2}$/.test(word)) return `${word[0]}.${word[1]}`;
+      return word.charAt(0).toUpperCase() + word.slice(1);
+    })
+    .join(' ');
+}
+
 export async function getMarkets(): Promise<{ data: Market[] | null; error: string | null; rawResponse?: any }> {
   const res = await callApi<any>('/list-markets');
   if (!res.data) return { data: null, error: res.error, rawResponse: res.rawResponse };
 
-  let arr: Market[] = [];
-  if (Array.isArray(res.data)) arr = res.data;
-  else if (Array.isArray(res.data.data)) arr = res.data.data;
-  else if (Array.isArray(res.data.markets)) arr = res.data.markets;
-  else if (typeof res.data === 'object') {
-    arr = Object.entries(res.data)
-      .filter(([k]) => !['meta', 'data', 'status'].includes(k))
-      .map(([key, value]) => ({
-        market: key,
-        name: typeof value === 'string' ? value : key,
-      }));
+  const rows: Market[] = [];
+  const seen = new Set<string>();
+  const add = (key: unknown, label?: unknown) => {
+    const market = typeof key === 'string' ? key.trim() : '';
+    if (!market || seen.has(market)) return;
+    seen.add(market);
+    rows.push({
+      market,
+      key: market,
+      name: typeof label === 'string' && label.trim() ? label.trim() : marketLabel(market),
+    });
+  };
+
+  // The live endpoint answers `{ data: { allowed_for_your_subscription: [...],
+  // all: [...] } }`. The old parser filtered out the `data` key and returned an
+  // empty list even though the request succeeded, so the market selector was
+  // always empty.
+  const payload = res.data?.data ?? res.data;
+  const collect = (value: unknown) => {
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        if (typeof item === 'string') add(item);
+        else if (item && typeof item === 'object') {
+          const record = item as Record<string, unknown>;
+          add(record.market ?? record.key ?? record.name, record.name);
+        }
+      }
+    }
+  };
+
+  collect(payload?.allowed_for_your_subscription);
+  collect(payload?.all ?? payload?.markets);
+  if (rows.length === 0) {
+    collect(payload);
+    if (rows.length === 0 && payload && typeof payload === 'object' && !Array.isArray(payload)) {
+      for (const [key, value] of Object.entries(payload)) {
+        if (['meta', 'status', 'data'].includes(key)) continue;
+        add(key, typeof value === 'string' ? value : undefined);
+      }
+    }
   }
 
-  return { data: arr, error: null, rawResponse: res.data };
+  return { data: rows, error: null, rawResponse: res.data };
 }
 
 export async function getFederations(): Promise<{ data: Federation[] | null; error: string | null; rawResponse?: any }> {
   const res = await callApi<any>('/list-federations');
   if (!res.data) return { data: null, error: res.error, rawResponse: res.rawResponse };
 
-  let arr: Federation[] = [];
-  if (Array.isArray(res.data)) arr = res.data;
-  else if (Array.isArray(res.data.data)) arr = res.data.data;
-  else if (Array.isArray(res.data.federations)) arr = res.data.federations;
-  else if (typeof res.data === 'object') {
-    arr = Object.entries(res.data)
-      .filter(([k]) => !['meta', 'data', 'status'].includes(k))
-      .map(([key, value]) => ({
-        federation: key,
-        name: typeof value === 'string' ? value : key,
-      }));
+  const rows: Federation[] = [];
+  const seen = new Set<string>();
+  const add = (key: unknown, label?: unknown) => {
+    const federation = typeof key === 'string' ? key.trim() : '';
+    if (!federation || seen.has(federation)) return;
+    seen.add(federation);
+    rows.push({
+      federation,
+      key: federation,
+      name: typeof label === 'string' && label.trim() ? label.trim() : federation,
+    });
+  };
+
+  // The live endpoint answers `{ data: ["CAF", "AFC", …] }` — an array of
+  // strings. Callers map each row with `f.federation || f.key || f.name`, so
+  // returning bare strings made every federation drop out of the filter.
+  const payload = res.data?.data ?? res.data;
+  if (Array.isArray(payload)) {
+    for (const item of payload) {
+      if (typeof item === 'string') add(item);
+      else if (item && typeof item === 'object') {
+        const record = item as Record<string, unknown>;
+        add(record.federation ?? record.key ?? record.name, record.name);
+      }
+    }
+  } else if (payload && typeof payload === 'object') {
+    for (const [key, value] of Object.entries(payload)) {
+      if (['meta', 'status', 'data'].includes(key)) continue;
+      add(key, typeof value === 'string' ? value : undefined);
+    }
   }
 
-  return { data: arr, error: null, rawResponse: res.data };
+  return { data: rows, error: null, rawResponse: res.data };
 }
 
 // Helper to normalize an API prediction into our app's Prediction shape
