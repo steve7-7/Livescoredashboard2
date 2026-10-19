@@ -66,7 +66,7 @@
 |---|---|---|---|---|
 | 1 | Route path | `/nba-scores` | `src/app/routes.tsx` | `NbaScoresPage.guard.test.tsx` |
 | 2 | `<title>` | `NBA Scores, Fixtures & Results \| ScoreHub` | `seoPages.ts` + `seoMeta.ts` | guard test |
-| 3 | Meta description | `Follow NBA scores, game times…` | `seoPages.ts` + `seoMeta.ts` | guard test |
+| 3 | Meta description | `Live basketball scores, fixtures and results across the NBA, WNBA, NBA G League, NBA Summer League, NCAA men’s and women’s college basketball, the NBL, FIBA World Cup and Olympic basketball with ScoreHub.` (broadened from `Follow NBA scores, game times…` in the PR #33 basketball-hub release) | `seoPages.ts` + `seoMeta.ts` | guard test + `check:nba-seo` |
 | 4 | H1 | `NBA Scores` | `seoPages.ts` (`heading`) | guard test |
 | 5 | Eyebrow | `Basketball coverage` | `seoPages.ts` (`eyebrow`) | guard test |
 | 6 | Canonical | `https://livescoredashboard2.vercel.app/nba-scores` | `seoPages.ts` path + `siteUrl.ts` | guard test |
