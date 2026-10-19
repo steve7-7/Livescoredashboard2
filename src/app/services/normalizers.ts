@@ -354,7 +354,7 @@ export function normalizeMatch(match: ApiMatch): LiveMatch | null {
 
 // ─── News ───────────────────────────────────────────────────────────────────
 
-/** Raw news item as returned by the football-news edge function. */
+/** Raw news item as returned by the ESPN news feed. */
 export interface ApiNewsItem {
   title?: string;
   headline?: string;

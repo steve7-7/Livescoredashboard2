@@ -86,19 +86,17 @@ Use this checklist when moving each RapidAPI integration behind a dedicated Supa
   - Replace standings requests from the shared server function.
   - Preserve `premierLeagueStandings` and `standing` / `standings` / `data` parsing.
 
-- [ ] `supabase/functions/news-feed/index.ts`
-  - Upstream: `football-news11.p.rapidapi.com`
-  - Secret: `RAPIDAPI_FOOTBALL_NEWS_KEY`
-  - Replace or rename `supabase/functions/football-news/index.ts`.
-  - Update `src/app/components/sports/useNewsHook.ts`.
-  - Preserve `fallbackNews`, demo/live mode, and `news` / `data` / `articles` parsing.
+- [x] ~~`supabase/functions/news-feed/index.ts`~~ — **retired (2026-10-19)**
+  - The `football-news` edge function was removed from the repo. News now comes
+    from ESPN via `src/app/services/espnNews.ts` (`useNewsHook.ts`).
+  - `RAPIDAPI_FOOTBALL_NEWS_KEY` is no longer used by the app; remove it from the
+    project's edge-function secrets when convenient.
 
-- [ ] `supabase/functions/transfers/index.ts`
-  - Upstream: `free-api-live-football-data.p.rapidapi.com`
-  - Secret: `RAPIDAPI_FOOTBALL_TRANSFERS_KEY`
-  - Replace or rename `supabase/functions/football-transfers/index.ts`.
-  - Update `src/app/components/sports/useTransfersHook.ts`.
-  - Preserve `fallbackTransfers` and `data` / `transfers` / `results` parsing.
+- [x] ~~`supabase/functions/transfers/index.ts`~~ — **retired (2026-10-19)**
+  - The `football-transfers` edge function was removed from the repo. Transfers
+    now come from ESPN via `src/app/services/espnTransfers.ts` (`useTransfersHook.ts`).
+  - `RAPIDAPI_FOOTBALL_TRANSFERS_KEY` is no longer used by the app; remove it from
+    the project's edge-function secrets when convenient.
 
 ## Client migration checklist
 
