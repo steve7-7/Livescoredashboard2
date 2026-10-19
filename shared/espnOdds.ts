@@ -253,6 +253,41 @@ function sideSpreadOdds(side: unknown): number | null {
   return priceToDecimal(side.spreadOdds);
 }
 
+/**
+ * The live site scoreboard (`site.api.espn.com/.../scoreboard`) nests each
+ * market one level deeper than the core API and keeps the payouts there:
+ *
+ *   "moneyline":   { "home": { "close": { "odds": "-395" }, "open": … }, … }
+ *   "pointSpread": { "home": { "close": { "line": "-7.5", "odds": "-108" } }, … }
+ *   "total":       { "over": { "close": { "line": "o51.5", "odds": "-115" } }, … }
+ *
+ * `homeTeamOdds.moneyLine` / `spreadOdds` are absent in that shape, so without
+ * this reader a scoreboard-sourced competition carries only the two bare line
+ * values (spread + over/under) and every price stays null — which is exactly
+ * what the live `/api/matches/odds` payload showed before this was added.
+ * `close` is the current price; `current` is accepted for the core-API
+ * spelling of the same idea.
+ */
+function marketClose(leg: unknown): Record<string, unknown> | null {
+  if (!isRecord(leg)) return null;
+  const close = leg.close ?? leg.current;
+  return isRecord(close) ? close : null;
+}
+
+function marketPrice(leg: unknown): number | null {
+  const close = marketClose(leg);
+  return close ? priceToDecimal(close.odds) : null;
+}
+
+function marketLine(leg: unknown, maxAbs: number): number | null {
+  const close = marketClose(leg);
+  if (!close) return null;
+  const raw = close.line;
+  // Scoreboard lines arrive as "o51.5"/"u51.5"; the core shape is bare.
+  const cleaned = typeof raw === 'string' ? raw.replace(/^[ou]\s*/i, '') : raw;
+  return lineValue(cleaned, maxAbs);
+}
+
 function lineValue(value: unknown, maxAbs: number): number | null {
   const n = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN;
   return Number.isFinite(n) && Math.abs(n) < maxAbs ? n : null;
@@ -386,6 +421,30 @@ export function mapOdds(comp: unknown): MappedOdds {
         // "U 224.5" / "Under 2.5": this entry prices the under only.
         out.under_odds ??= awayMoney ?? homeMoney;
       }
+    }
+
+    // Site-scoreboard market blocks. Written after the core-shape reads so an
+    // entry carrying both forms keeps the explicit team odds, and read per
+    // market so a book that only publishes a moneyline still contributes it.
+    const moneyline = isRecord(entry.moneyline) ? entry.moneyline : null;
+    if (moneyline) {
+      out.home ??= marketPrice(moneyline.home);
+      out.away ??= marketPrice(moneyline.away);
+      out.draw ??= marketPrice(moneyline.draw);
+    }
+
+    const pointSpread = isRecord(entry.pointSpread) ? entry.pointSpread : null;
+    if (pointSpread) {
+      out.spread_home_odds ??= marketPrice(pointSpread.home);
+      out.spread_away_odds ??= marketPrice(pointSpread.away);
+      out.spread ??= marketLine(pointSpread.home, 100);
+    }
+
+    const total = isRecord(entry.total) ? entry.total : null;
+    if (total) {
+      out.over_odds ??= marketPrice(total.over);
+      out.under_odds ??= marketPrice(total.under);
+      out.over_under ??= marketLine(total.over, 1000) ?? marketLine(total.under, 1000);
     }
   }
 

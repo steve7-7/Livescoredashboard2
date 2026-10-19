@@ -163,6 +163,53 @@ describe('mapOdds', () => {
     expect(odds.over_under).toBe(2.5);
   });
 
+  // Shape copied from the live site scoreboard for NFL event 401873008
+  // (2026-10-19). This is the shape `/api/matches/odds` actually reads; the
+  // core-API shape above is only used by the detail endpoints.
+  const scoreboardEntry = (overrides: Record<string, unknown> = {}) => ({
+    provider: { id: '68', name: 'ESPN BET', priority: 1 },
+    details: 'SF -7.5',
+    overUnder: 51.5,
+    spread: -7.5,
+    awayTeamOdds: { favorite: false, underdog: true },
+    homeTeamOdds: { favorite: true, underdog: false },
+    moneyline: {
+      home: { close: { odds: '-395' }, open: { odds: '-250' } },
+      away: { close: { odds: '+310' }, open: { odds: '+205' } },
+    },
+    pointSpread: {
+      home: { close: { line: '-7.5', odds: '-108' } },
+      away: { close: { line: '+7.5', odds: '-112' } },
+    },
+    total: {
+      over: { close: { line: 'o51.5', odds: '-115' } },
+      under: { close: { line: 'u51.5', odds: '-105' } },
+    },
+    ...overrides,
+  });
+
+  it('reads every payout from the site scoreboard market blocks', () => {
+    const odds = mapOdds({ odds: [scoreboardEntry()] });
+    expect(odds.home).toBe(1.253);
+    expect(odds.away).toBe(4.1);
+    expect(odds.spread).toBe(-7.5);
+    expect(odds.spread_home_odds).toBe(1.926);
+    expect(odds.spread_away_odds).toBe(1.893);
+    expect(odds.over_under).toBe(51.5);
+    expect(odds.over_odds).toBe(1.87);
+    expect(odds.under_odds).toBe(1.952);
+  });
+
+  it('falls back to the close lines when the bare spread/total are absent', () => {
+    const odds = mapOdds({
+      odds: [scoreboardEntry({ spread: null, overUnder: null, details: 'Game' })],
+    });
+    expect(odds.spread).toBe(-7.5);
+    expect(odds.over_under).toBe(51.5);
+    expect(odds.over_odds).toBe(1.87);
+    expect(odds.under_odds).toBe(1.952);
+  });
+
   it('prefers books in priority order, not payload order', () => {
     const odds = mapOdds({
       odds: [
