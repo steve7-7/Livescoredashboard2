@@ -29,8 +29,14 @@ export const ODDS_BOARD_LIMIT = 18;
 export const ODDS_BOARD_DAYS = 2;
 /** Fixtures kept per league, so one busy board cannot crowd out the rest. */
 export const ODDS_BOARD_PER_LEAGUE = 3;
-/** The odds service's "feed answered, zero usable rows" sentinel (see espnOdds). */
-const NO_ROWS_ERROR = /no usable/i;
+/**
+ * "The aggregator answered but published no rows." The odds service reports
+ * both of these as failures (see `fetchEspnOdds`): the mapper's own
+ * `No usable ESPN odds rows`, and an HTTP 2xx whose payload had no fixtures.
+ * Neither is an outage, so both render the empty state — transport errors,
+ * timeouts and 5xx stay on the retry banner.
+ */
+const EMPTY_ANSWER = /no usable|^http 2\d\d$/i;
 
 const SPORT_LABELS: Record<string, string> = {
   soccer: 'Soccer',
@@ -298,10 +304,9 @@ export function OddsMatchBoard() {
           setBookmaker(res.bookmaker || null);
           return;
         }
-        // The odds service reports "the feed answered with nothing to show"
-        // as a failure. That is a quiet slate, not an outage — keep the honest
-        // empty state instead of an error banner.
-        if (NO_ROWS_ERROR.test(res.error ?? '')) {
+        // "Answered with nothing to show" is a quiet slate, not an outage —
+        // keep the honest empty state instead of an error banner.
+        if (EMPTY_ANSWER.test(res.error ?? '')) {
           setRows([]);
           return;
         }
@@ -405,9 +410,10 @@ export function OddsMatchBoard() {
         </div>
       ) : groups.length === 0 ? (
         <div className="rounded-xl border border-border bg-card p-6 text-center">
-          <p className="font-semibold text-foreground">No fixtures with published odds right now</p>
+          <p className="font-semibold text-foreground">No pre-match prices available right now</p>
           <p className="mt-1 text-sm text-text-secondary">
-            Prices are posted closer to kickoff. Check back later or refresh.
+            Prices are posted closer to kickoff. If this persists, the odds feed may be briefly
+            unavailable — refresh to try again.
           </p>
         </div>
       ) : (

@@ -147,8 +147,25 @@ describe('matches-with-odds board', () => {
     });
     mount();
 
-    expect(await screen.findByText('No fixtures with published odds right now')).toBeTruthy();
+    expect(await screen.findByText('No pre-match prices available right now')).toBeTruthy();
     expect(screen.queryByText(/temporarily unavailable/i)).toBeNull();
+  });
+
+  it('treats an aggregator 200 with zero rows as a quiet slate, not an outage', async () => {
+    // What the odds service reports when the board answered but published
+    // nothing: success:false with an HTTP-200 error string and no rows.
+    oddsMock.mockResolvedValue({
+      success: false,
+      bookmaker: 'ESPN',
+      oddsType: 'prematch',
+      matches: [],
+      error: 'HTTP 200',
+      warnings: ['soccer/eng.1: ESPN scoreboard request failed'],
+    });
+    mount();
+
+    expect(await screen.findByText('No pre-match prices available right now')).toBeTruthy();
+    expect(screen.queryByText('Pre-match odds are temporarily unavailable.')).toBeNull();
   });
 
   it('reports a real outage and recovers on refresh', async () => {
