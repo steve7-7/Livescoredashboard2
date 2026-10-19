@@ -94,8 +94,20 @@ function readAwayTeam(match: ApiMatch): string {
 
 function readLeague(match: ApiMatch): string {
   const league = match.league ?? match.tournament ?? match.competition ?? match.league_name;
-  if (league && typeof league === 'object') return readName(league);
-  return String(league || 'Unknown League');
+  if (league && typeof league === 'object') {
+    // Sofascore-shaped events (the live-stream provider) nest the competition
+    // under `tournament.uniqueTournament`; other feeds send `tournament.name`
+    // directly. Both can arrive with a leading space, so trim.
+    const record = league as Record<string, unknown>;
+    const nested = asRecord(record.uniqueTournament) ?? asRecord(record.tournament);
+    const name =
+      readName(record) ||
+      (nested ? readName(nested) : '') ||
+      readName(record.category);
+    return name.trim() || 'Unknown League';
+  }
+  const text = String(league || '').trim();
+  return text || 'Unknown League';
 }
 
 function readScores(match: ApiMatch): { homeScore: number; awayScore: number } {

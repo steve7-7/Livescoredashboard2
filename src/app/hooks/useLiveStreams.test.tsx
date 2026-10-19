@@ -44,7 +44,76 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/**
+ * The stream provider's real `/all-match` payload (captured from production):
+ * a Sofascore-style event with objects for teams/scores/status, a leading
+ * space in some league labels, and both a numeric scoreboard `id` and the
+ * opaque `customId` that `/link/{id}` actually resolves.
+ */
+const realProviderEvent = {
+  id: 16363890,
+  customId: 'lsI',
+  slug: 'tottenham-hotspur-coventry-city',
+  startTimestamp: 1792436400,
+  homeTeam: { name: 'Tottenham Hotspur', shortName: 'Tottenham' },
+  awayTeam: { name: 'Coventry City', shortName: 'Coventry' },
+  homeScore: { current: 2, display: 2 },
+  awayScore: { current: 1, display: 1 },
+  status: { code: 7, type: 'inprogress', description: '2nd half' },
+  tournament: {
+    name: 'Premier League',
+    uniqueTournament: { name: 'Premier League' },
+    category: { name: 'England' },
+  },
+  time: { currentPeriodStartTimestamp: Math.floor(Date.now() / 1000) - 10 * 60 },
+};
+
 describe('stream match normalization', () => {
+  it('maps the real provider listing to watchable cards', () => {
+    const matches = normalizeStreamMatches({ matches: { events: [realProviderEvent] } });
+
+    expect(matches).toHaveLength(1);
+    expect(matches[0]).toMatchObject({
+      id: '16363890',
+      // customId is the only value the provider's /link/{id} resolves.
+      streamId: 'lsI',
+      streamUnavailable: false,
+      homeTeam: 'Tottenham Hotspur',
+      awayTeam: 'Coventry City',
+      homeScore: 2,
+      awayScore: 1,
+      status: 'live',
+      league: 'Premier League',
+    });
+    expect(matches[0].time).toMatch(/'$/);
+    expect(matches[0].kickoffAt).toBe('2026-10-19T19:00:00.000Z');
+  });
+
+  it('trims provider league labels that arrive with a leading space', () => {
+    const matches = normalizeStreamMatches({
+      matches: {
+        events: [
+          {
+            ...realProviderEvent,
+            customId: 'unbsvnb',
+            tournament: { uniqueTournament: { name: ' Premier Division' } },
+          },
+        ],
+      },
+    });
+
+    expect(matches[0].league).toBe('Premier Division');
+  });
+
+  it('keeps scores-only fallback rows in preview mode', () => {
+    const matches = normalizeStreamMatches({
+      matches: [{ ...realProviderEvent, _streamUnavailable: true }],
+    });
+
+    expect(matches[0].streamUnavailable).toBe(true);
+    expect(matches[0].streamId).toBeUndefined();
+  });
+
   it('unwraps nested provider events and keeps football only', () => {
     const matches = normalizeStreamMatches({
       matches: {

@@ -9,11 +9,66 @@ const demoStreamMatches = mockMatches.filter(
 
 type StreamMatch = Match & { streamId?: string; streamUnavailable?: boolean };
 
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' ? (value as Record<string, unknown>) : null;
+}
+
+function readText(...values: unknown[]): string | undefined {
+  for (const value of values) {
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  return undefined;
+}
+
+/**
+ * The id the stream provider's `/link/{id}` endpoint resolves.
+ *
+ * Its `/all-match` listing is a Sofascore-style event feed: every event
+ * carries a numeric scoreboard `id` *and* an opaque `customId` (e.g.
+ * "pxwrxlhyljyvryk") plus a `slug`. Only the opaque values are stream keys —
+ * posting the numeric scoreboard id makes the provider answer
+ * `{"url": ""}`, which surfaced as "Stream not live yet" on every card.
+ * Prefer `customId`, then `slug`, then the numeric id.
+ */
+function readStreamId(rec: Record<string, unknown>): string | undefined {
+  const opaque = readText(rec.customId, rec.customID, rec.streamId, rec.stream_id, rec.slug);
+  if (opaque) return opaque;
+  if (typeof rec.id === 'number' && Number.isFinite(rec.id)) return String(rec.id);
+  return readText(rec.id);
+}
+
+/**
+ * Elapsed minute for a Sofascore-style event. The feed sends period
+ * timestamps rather than a played minute, so derive one from the period start
+ * (45' for the second half) and fall back to an explicit clock when present.
+ */
+function deriveLiveMinute(rec: Record<string, unknown>): string | undefined {
+  const time = asRecord(rec.time);
+
+  const explicit = Number(time?.minute ?? time?.played ?? rec.minute);
+  if (Number.isFinite(explicit) && explicit > 0) return `${Math.floor(explicit)}'`;
+
+  const status = asRecord(rec.status);
+  const description = readText(status?.description)?.toLowerCase() ?? '';
+  const base = /2nd half|second half/.test(description)
+    ? 45
+    : /1st half|first half/.test(description)
+      ? 0
+      : null;
+  const periodStart = Number(time?.currentPeriodStartTimestamp);
+  if (base === null || !Number.isFinite(periodStart) || periodStart <= 0) return undefined;
+
+  const elapsed = Math.floor((Date.now() / 1000 - periodStart) / 60);
+  const minute = Math.min(90, base + Math.max(0, elapsed));
+  return minute > 0 ? `${minute}'` : undefined;
+}
+
 /**
  * Normalize a raw event into the Match shape expected by stream cards.
- * Handles both the primary stream provider (`football-live-stream-api`, which
- * uses `home_name`/`away_name`/`score`/`id`) and the fallback scores provider
- * (AllSports, handled by normalizeMatch).
+ * Handles the flat provider shape (`home_name`/`away_name`/`score`/`id`),
+ * the Sofascore-style event feed the stream provider actually serves
+ * (`homeTeam.name`, `homeScore.current`, `customId`), and the scores-only
+ * AllSports fallback (tagged `_streamUnavailable` server-side).
  */
 function toStreamMatch(raw: unknown, index: number): StreamMatch | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -48,10 +103,11 @@ function toStreamMatch(raw: unknown, index: number): StreamMatch | null {
     }
 
     const rawId = rec.id != null ? String(rec.id) : `stream-match-${index}`;
+    const unavailable = Boolean(rec._streamUnavailable);
 
     return {
       id: rawId,
-      streamId: rawId,
+      streamId: unavailable ? undefined : rawId,
       sport: 'football',
       homeTeam,
       awayTeam,
@@ -59,12 +115,15 @@ function toStreamMatch(raw: unknown, index: number): StreamMatch | null {
       awayScore,
       status: isLive ? 'live' : 'upcoming',
       time: isLive ? 'LIVE' : (rec.kickoff != null ? new Date(String(rec.kickoff)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'TBD'),
-      league,
-      streamUnavailable: Boolean(rec._streamUnavailable),
+      league: league.trim(),
+      streamUnavailable: unavailable,
     };
   }
 
-  // Fallback shape: AllSports / generic ApiMatch.
+  // Fallback shape: AllSports / generic ApiMatch — and the Sofascore-style
+  // listing the stream provider actually returns. `normalizeMatch` already
+  // understands `homeTeam`/`awayTeam` objects, `status` objects and nested
+  // `homeScore.current` scores, so use it for the shared fields.
   const normalized = normalizeMatch(raw as ApiMatch);
   if (!normalized) return null;
 
@@ -72,22 +131,25 @@ function toStreamMatch(raw: unknown, index: number): StreamMatch | null {
   if (normalized.sport !== 'soccer' && normalized.sport !== 'football') return null;
   if (normalized.status === 'final') return null;
 
-  // AllSports listings are scores-only: the card should show a "demo/preview"
-  // state rather than pretending a real stream link exists.
-  const streamUnavailable = Boolean(rec._streamUnavailable) || true;
+  // Only a listing from the stream provider itself carries usable stream ids.
+  // Scores-only fallbacks are tagged `_streamUnavailable` by the edge function.
+  const streamId = rec._streamUnavailable ? undefined : readStreamId(rec);
+  const derivedMinute = normalized.status === 'live' ? deriveLiveMinute(rec) : undefined;
 
   return {
-    id: String(normalized.id || `stream-match-${index}`),
-    streamUnavailable,
+    id: String(normalized.id || readText(rec.customId) || `stream-match-${index}`),
+    streamId,
+    streamUnavailable: Boolean(rec._streamUnavailable) || !streamId,
     sport: 'football',
     homeTeam: normalized.homeTeam,
     awayTeam: normalized.awayTeam,
     homeScore: normalized.homeScore,
     awayScore: normalized.awayScore,
-    status: normalized.status === 'halftime' ? 'live' : normalized.status === 'scheduled' ? 'upcoming' : 'live',
-    time: normalized.time,
-    league: normalized.league,
-    minute: normalized.status === 'live' ? normalized.time : undefined,
+    status: normalized.status === 'scheduled' ? 'upcoming' : 'live',
+    time: normalized.status === 'halftime' ? 'HT' : (derivedMinute ?? normalized.time),
+    minute: normalized.status === 'halftime' ? 'HT' : (derivedMinute ?? normalized.minute),
+    kickoffAt: normalized.kickoffAt,
+    league: normalized.league.trim(),
   };
 }
 
