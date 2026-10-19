@@ -1,7 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { mockMatches, type Match } from '@/app/data/mockData';
 import { normalizeMatch, type ApiMatch } from '@/app/services/normalizers';
 import { extractLiveStreamMatches, getLiveStreamMatches } from '@/app/services/streamApi';
+import {
+  probeStreamCoverage,
+  type StreamCoverage,
+} from '@/app/services/streamCoverage';
 
 const demoStreamMatches = mockMatches.filter(
   (match) => match.status === 'live' && match.sport === 'football',
@@ -171,14 +175,22 @@ export function normalizeStreamMatches(payload: unknown): StreamMatch[] {
     .map((m) => ({ ...m, streamUnavailable: m.streamUnavailable || !linksAvailable }));
 }
 
+export const COVERAGE_UNAVAILABLE_NOTE =
+  'Live video is temporarily unavailable — our stream provider is not returning playable links right now. The scores below are live and still updating; the demo player previews the interface.';
+
 export function useLiveStreams() {
   const [matches, setMatches] = useState<StreamMatch[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [usingDemoData, setUsingDemoData] = useState(false);
   const [streamLinksAvailable, setStreamLinksAvailable] = useState(true);
+  const [coverage, setCoverage] = useState<StreamCoverage>('unknown');
 
-  const fetchStreams = useCallback(async () => {
+  // Latest fetch wins: a slow probe from an earlier load must not overwrite
+  // the verdict of a newer one.
+  const probeToken = useRef(0);
+
+  const fetchStreams = useCallback(async ({ forceProbe = false }: { forceProbe?: boolean } = {}) => {
     setLoading(true);
     setError(null);
 
@@ -189,13 +201,47 @@ export function useLiveStreams() {
       // come back from /all-match, but the "Watch Live" UX is misleading for
       // them — they don't have a stream URL until near kickoff).
       const liveOnly = liveMatches.filter((m) => m.status === 'live');
-      setMatches(liveOnly.length > 0 ? liveOnly : liveMatches);
-      setUsingDemoData(false);
-      setStreamLinksAvailable(
+      const shown = liveOnly.length > 0 ? liveOnly : liveMatches;
+      const linksAvailable =
         payload && typeof payload === 'object'
           ? (payload as StreamListingEnvelope).streamLinksAvailable !== false
-          : true,
-      );
+          : true;
+
+      setMatches(shown);
+      setUsingDemoData(false);
+      setStreamLinksAvailable(linksAvailable);
+      setCoverage('unknown');
+
+      // A healthy listing is not proof of playable video. Probe the provider
+      // itself before promising "Watch" on every card.
+      if (linksAvailable) {
+        const token = ++probeToken.current;
+        probeStreamCoverage(shown, { force: forceProbe })
+          .then((result) => {
+            if (token !== probeToken.current) return;
+            setCoverage(result.state);
+            if (result.state === 'unavailable') {
+              // Provider-wide outage: no card can play, so stop offering it.
+              setStreamLinksAvailable(false);
+              setMatches((current) =>
+                current.map((match) => ({ ...match, streamUnavailable: true })),
+              );
+            } else if (result.state === 'available') {
+              // The provider works, but individual probed matches that came
+              // back empty are genuinely uncovered.
+              setMatches((current) =>
+                current.map((match) =>
+                  result.probed.get(match.id) === false
+                    ? { ...match, streamUnavailable: true }
+                    : match,
+                ),
+              );
+            }
+          })
+          .catch(() => {
+            // A probe must never sink a working page.
+          });
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Live stream listing is unavailable.';
       // Tag demo matches so clicking Watch Live doesn't try to hit a stream
@@ -207,6 +253,7 @@ export function useLiveStreams() {
       setMatches(demoTagged);
       setUsingDemoData(true);
       setStreamLinksAvailable(false);
+      setCoverage('unknown');
       setError(`${message} Showing demo cards.`);
     } finally {
       setLoading(false);
@@ -215,7 +262,15 @@ export function useLiveStreams() {
 
   useEffect(() => {
     fetchStreams();
+    // Invalidate any in-flight probe on unmount so it cannot set state on a
+    // hook that no longer exists.
+    return () => {
+      probeToken.current += 1;
+    };
   }, [fetchStreams]);
+
+  // Wrapped so React's click event is never mistaken for probe options.
+  const refetch = useCallback(() => fetchStreams({ forceProbe: true }), [fetchStreams]);
 
   return {
     matches,
@@ -223,7 +278,10 @@ export function useLiveStreams() {
     error,
     usingDemoData,
     streamLinksAvailable,
-    refetch: fetchStreams,
+    coverage,
+    /** Honest explanation when the provider has no playable video. */
+    coverageNote: coverage === 'unavailable' && !usingDemoData ? COVERAGE_UNAVAILABLE_NOTE : null,
+    refetch,
   };
 }
 

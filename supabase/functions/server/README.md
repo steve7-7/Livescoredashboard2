@@ -90,6 +90,27 @@ plain URL or provider JSON containing an embed URL. Missing coverage, missing se
 upstream errors and malformed responses use non-200 statuses so the client can show the
 right state instead of mistaking an error for an empty live feed.
 
+### Coverage probe (client-side)
+
+A healthy `/streams/live` is not proof of playable video: the provider can return 200
+with dozens of live events while `/stream/:id` answers `{"url": ""}` for all of them
+(lapsed plan, exhausted quota, upstream 500). Without a check the Watch page labels every
+card "Watch" and every click lands on the off-air panel.
+
+`src/app/services/streamCoverage.ts` samples up to three live matches — one per league
+first — and calls `/stream/:id` for each:
+
+| Probe result | UI |
+| --- | --- |
+| At least one playable URL | Cards keep Watch; probed matches that came back empty are marked preview |
+| Every probe answered with no URL | Whole listing flips to video-unavailable; cards show the demo player |
+| Network failure / timeout | `unknown` — nothing flips, because that is the viewer's connection |
+
+The verdict is cached for 5 minutes and shared across mounts, so a page with 50 cards
+costs at most three upstream calls. `unknown` is never cached. The Retry button forces a
+fresh probe. Covered by `src/app/services/streamCoverage.test.ts` and
+`src/app/hooks/useLiveStreams.test.tsx`.
+
 > `FUNCTION_SECRET_CHECKLIST.md` proposes splitting these routes into dedicated functions
 > (`match-highlights`, `highlights-list`, `live-matches`, `standings`, …). None of that
 > exists yet, and its own instruction is *"Deploy functions before switching client

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { normalizeStreamMatches, useLiveStreams } from './useLiveStreams';
+import { clearStreamCoverageCache } from '@/app/services/streamCoverage';
 
 const liveFootballEvent = {
   id: 10,
@@ -14,7 +15,8 @@ const liveFootballEvent = {
 };
 
 function HookProbe() {
-  const { matches, loading, error, usingDemoData } = useLiveStreams();
+  const { matches, loading, error, usingDemoData, coverage, coverageNote, streamLinksAvailable } =
+    useLiveStreams();
   return (
     <div>
       <span data-testid="loading">{String(loading)}</span>
@@ -22,11 +24,18 @@ function HookProbe() {
       <span data-testid="teams">{matches.map((match) => match.homeTeam).join(',')}</span>
       <span data-testid="error">{error ?? ''}</span>
       <span data-testid="demo">{String(usingDemoData)}</span>
+      <span data-testid="coverage">{coverage}</span>
+      <span data-testid="coverage-note">{coverageNote ?? ''}</span>
+      <span data-testid="links">{String(streamLinksAvailable)}</span>
+      <span data-testid="unavailable">
+        {matches.filter((match) => match.streamUnavailable).length}
+      </span>
     </div>
   );
 }
 
 beforeEach(() => {
+  clearStreamCoverageCache();
   vi.stubGlobal(
     'fetch',
     () =>
@@ -186,5 +195,68 @@ describe('useLiveStreams', () => {
     expect(screen.getByTestId('count').textContent).toBe('3');
     expect(screen.getByTestId('demo').textContent).toBe('true');
     expect(screen.getByTestId('error').textContent).toMatch(/Showing demo cards/);
+  });
+
+  it('stops advertising Watch when the provider returns no playable stream', async () => {
+    // Listing is healthy; every per-match link comes back empty — exactly the
+    // production state when the RapidAPI plan/quota is exhausted.
+    vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
+      const url = String(input);
+      const body = url.includes('/streams/live')
+        ? {
+            success: true,
+            streamLinksAvailable: true,
+            matches: {
+              events: [
+                realProviderEvent,
+                {
+                  ...realProviderEvent,
+                  id: 16421072,
+                  customId: 'tgbsjhb',
+                  tournament: { uniqueTournament: { name: 'LaLiga' } },
+                },
+              ],
+            },
+          }
+        : { error: 'Stream API request failed with status 500', details: '{"url":""}' };
+      return Promise.resolve(
+        new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+    });
+
+    render(<HookProbe />);
+
+    await waitFor(() => expect(screen.getByTestId('coverage').textContent).toBe('unavailable'));
+    expect(screen.getByTestId('links').textContent).toBe('false');
+    expect(screen.getByTestId('unavailable').textContent).toBe('2');
+    expect(screen.getByTestId('coverage-note').textContent).toMatch(/temporarily unavailable/);
+    // Still live scores — only the video promise is withdrawn.
+    expect(screen.getByTestId('demo').textContent).toBe('false');
+    expect(screen.getByTestId('count').textContent).toBe('2');
+  });
+
+  it('keeps Watch on cards when the provider serves playable links', async () => {
+    vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
+      const url = String(input);
+      const body = url.includes('/streams/live')
+        ? { success: true, streamLinksAvailable: true, matches: { events: [realProviderEvent] } }
+        : { success: true, streamUrl: 'https://hls.example.test/master.m3u8' };
+      return Promise.resolve(
+        new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+    });
+
+    render(<HookProbe />);
+
+    await waitFor(() => expect(screen.getByTestId('coverage').textContent).toBe('available'));
+    expect(screen.getByTestId('links').textContent).toBe('true');
+    expect(screen.getByTestId('unavailable').textContent).toBe('0');
+    expect(screen.getByTestId('coverage-note').textContent).toBe('');
   });
 });

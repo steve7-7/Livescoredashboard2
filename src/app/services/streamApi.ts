@@ -7,11 +7,20 @@ export const LIVE_STREAMS_URL = `${STREAMS_API_BASE}/streams/live`;
 
 export class StreamApiError extends Error {
   status?: number;
+  /**
+   * `'network'` — the request never got an answer (offline, DNS, timeout).
+   * `'provider'` — we got an answer and it contained no usable stream.
+   *
+   * Callers need the distinction so a user's flaky connection is never
+   * reported as "this provider has no live video".
+   */
+  kind: 'network' | 'provider';
 
-  constructor(message: string, status?: number) {
+  constructor(message: string, status?: number, kind: 'network' | 'provider' = 'provider') {
     super(message);
     this.name = 'StreamApiError';
     this.status = status;
+    this.kind = kind;
   }
 }
 
@@ -53,7 +62,11 @@ async function request(path: string): Promise<unknown> {
       credentials: 'omit',
     });
   } catch {
-    throw new StreamApiError('The stream service is unavailable. Please try again later.');
+    throw new StreamApiError(
+      'The stream service is unavailable. Please try again later.',
+      undefined,
+      'network',
+    );
   }
 
   const payload = await readJsonResponse(response);
