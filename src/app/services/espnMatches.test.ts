@@ -422,7 +422,10 @@ describe('fetchEspnMatches', () => {
         'motorsport',
       ]),
     );
-    expect(ESPN_MATCH_LEAGUES.length).toBe(185);
+    // Bump when the slate grows; the slug check below catches accidental
+    // duplicate entries, which is the failure this guard actually cares about.
+    expect(ESPN_MATCH_LEAGUES.length).toBe(197);
+    expect(new Set(ESPN_MATCH_LEAGUES.map((l) => l.slug)).size).toBe(ESPN_MATCH_LEAGUES.length);
   });
 
   it('includes the expanded league set', () => {

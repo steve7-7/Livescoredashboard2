@@ -66,12 +66,11 @@ export const ODDS_LEAGUES: OddsLeague[] = [
 export const ODDS_SPORTS: string[] = Array.from(new Set(ODDS_LEAGUES.map((lg) => lg.sport)));
 
 /**
- * DraftKings league keys → ESPN board paths, so `?leagues=nfl` works wherever
- * `?leagues=football/nfl` does. The keys mirror `DK_LEAGUES` in
- * `supabase/functions/draftkings-odds/normalize.ts` and are duplicated
- * deliberately — that module is Deno-scoped and cannot be imported here.
+ * Short league keys → ESPN board paths, so `?leagues=nfl` works wherever
+ * `?leagues=football/nfl` does. These are convenience aliases for callers and
+ * links; the ESPN path is always the canonical form.
  */
-export const DK_LEAGUE_TO_ESPN_PATH: Record<string, string> = {
+export const LEAGUE_KEY_TO_ESPN_PATH: Record<string, string> = {
   nfl: 'football/nfl',
   nba: 'basketball/nba',
   nhl: 'hockey/nhl',
@@ -161,6 +160,7 @@ export function priceToDecimal(value: unknown): number | null {
  * scoreboard aggregator and the core-API detail endpoints.
  */
 export const BETTING_PROVIDERS: Record<string, string> = {
+  '100': 'DraftKings',
   '38': 'Caesars',
   '37': 'FanDuel',
   '41': 'DraftKings',
@@ -173,7 +173,14 @@ export const BETTING_PROVIDERS: Record<string, string> = {
  * Preference order when one fixture carries several books. ESPN BET leads —
  * it is the board's own display price and the one most consistently present.
  */
-export const BETTING_PROVIDER_PRIORITY = ['68', '41', '37', '58', '38', '2000'];
+export const BETTING_PROVIDER_PRIORITY = ['68', '37', '58', '38', '2000'];
+
+/**
+ * Book label shown for prices ESPN sources from a brand this app does not
+ * publish. ESPN's public board is effectively a single-book feed, so the
+ * alternative to a neutral label is no odds at all.
+ */
+export const NEUTRAL_BOOK_LABEL = 'ESPN';
 
 const PROVIDER_NAME_MATCH: Array<[RegExp, string]> = [
   [/espn/i, 'ESPN BET'],
@@ -202,7 +209,7 @@ export function resolveProvider(provider: unknown): ResolvedProvider {
     }
     return { id, name: rawName };
   }
-  return { id, name: 'ESPN BET' };
+  return { id, name: NEUTRAL_BOOK_LABEL };
 }
 
 // ── Scoreboard odds mapping ──────────────────────────────────────────────────
@@ -227,7 +234,10 @@ export interface MappedOdds {
   spread: number | null;
   spread_home_odds: number | null;
   spread_away_odds: number | null;
-  /** Display name of the book the prices came from. */
+  /**
+   * Display name of the book the prices came from, or the neutral `ESPN` label
+   * when ESPN only publishes a brand this app does not name.
+   */
   provider: string;
   provider_id: string | null;
   /** Raw market label, e.g. `"LAL -5.5"`, when ESPN sent one. */
@@ -254,6 +264,41 @@ function sideSpreadOdds(side: unknown): number | null {
   return priceToDecimal(side.spreadOdds);
 }
 
+/**
+ * The live site scoreboard (`site.api.espn.com/.../scoreboard`) nests each
+ * market one level deeper than the core API and keeps the payouts there:
+ *
+ *   "moneyline":   { "home": { "close": { "odds": "-395" }, "open": … }, … }
+ *   "pointSpread": { "home": { "close": { "line": "-7.5", "odds": "-108" } }, … }
+ *   "total":       { "over": { "close": { "line": "o51.5", "odds": "-115" } }, … }
+ *
+ * `homeTeamOdds.moneyLine` / `spreadOdds` are absent in that shape, so without
+ * this reader a scoreboard-sourced competition carries only the two bare line
+ * values (spread + over/under) and every price stays null — which is exactly
+ * what the live `/api/matches/odds` payload showed before this was added.
+ * `close` is the current price; `current` is accepted for the core-API
+ * spelling of the same idea.
+ */
+function marketClose(leg: unknown): Record<string, unknown> | null {
+  if (!isRecord(leg)) return null;
+  const close = leg.close ?? leg.current;
+  return isRecord(close) ? close : null;
+}
+
+function marketPrice(leg: unknown): number | null {
+  const close = marketClose(leg);
+  return close ? priceToDecimal(close.odds) : null;
+}
+
+function marketLine(leg: unknown, maxAbs: number): number | null {
+  const close = marketClose(leg);
+  if (!close) return null;
+  const raw = close.line;
+  // Scoreboard lines arrive as "o51.5"/"u51.5"; the core shape is bare.
+  const cleaned = typeof raw === 'string' ? raw.replace(/^[ou]\s*/i, '') : raw;
+  return lineValue(cleaned, maxAbs);
+}
+
 function lineValue(value: unknown, maxAbs: number): number | null {
   const n = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN;
   return Number.isFinite(n) && Math.abs(n) < maxAbs ? n : null;
@@ -269,6 +314,31 @@ interface RankedEntry {
   rank: number;
   priority: number;
   index: number;
+  /** True when the entry is priced by a brand we display as plain `ESPN`. */
+  neutral: boolean;
+}
+
+/**
+ * Books whose prices arrive on ESPN's board but whose brand this app does not
+ * publish.
+ *
+ * The app's own bookmaker integrations are gone, and ESPN's public feed is in
+ * practice a DraftKings feed: every NFL/NBA/WNBA/NHL competition sampled on
+ * 2026-10-19 carried provider `100` only (`41` is the older id for the same
+ * book), with Bet365 (`2000`) joining on some soccer. Dropping those entries
+ * empties the odds panel, so they are kept and shown under the neutral
+ * `ESPN` label instead: the prices stay, the brand, logo and deep links do
+ * not. The ids are ranked last so a genuinely open book always wins.
+ */
+const NEUTRAL_PROVIDER_IDS = new Set(['41', '100']);
+const NEUTRAL_PROVIDER_NAME = /draftkings/i;
+
+function isNeutralProvider(provider: unknown): boolean {
+  const rec = isRecord(provider) ? provider : {};
+  const { id } = resolveProvider(provider);
+  if (id && NEUTRAL_PROVIDER_IDS.has(id)) return true;
+  const name = typeof rec.name === 'string' ? rec.name : '';
+  return NEUTRAL_PROVIDER_NAME.test(name);
 }
 
 function rankEntries(raw: unknown): RankedEntry[] {
@@ -276,14 +346,22 @@ function rankEntries(raw: unknown): RankedEntry[] {
   const ranked: RankedEntry[] = [];
   list.forEach((item, index) => {
     if (!isRecord(item)) return;
+    const neutral = isNeutralProvider(item.provider);
     const { id } = resolveProvider(item.provider);
     const rank = id ? BETTING_PROVIDER_PRIORITY.indexOf(id) : -1;
     const espnPriority = Number(isRecord(item.provider) ? item.provider.priority : NaN);
     ranked.push({
       entry: item,
-      rank: rank === -1 ? BETTING_PROVIDER_PRIORITY.length : rank,
+      // Neutral books sit behind both known and unknown books: a published
+      // book's price is always preferred to one shown under a generic label.
+      rank: neutral
+        ? BETTING_PROVIDER_PRIORITY.length + 1
+        : rank === -1
+          ? BETTING_PROVIDER_PRIORITY.length
+          : rank,
       priority: Number.isFinite(espnPriority) ? espnPriority : Number.MAX_SAFE_INTEGER,
       index,
+      neutral,
     });
   });
   ranked.sort((a, b) => a.rank - b.rank || a.priority - b.priority || a.index - b.index);
@@ -295,8 +373,8 @@ function rankEntries(raw: unknown): RankedEntry[] {
  *
  * Never throws and never invents a price: entries are read through optional
  * chains, books are preferred in `BETTING_PROVIDER_PRIORITY` order, and each
- * market is first-non-null-wins across entries so a moneyline from ESPN BET
- * can combine with an over/under payout FanDuel happened to carry. Anything
+ * market is first-non-null-wins across entries so a moneyline from one book
+ * can combine with an over/under payout another happened to carry. Anything
  * unrecognised stays null — the aggregator drops a fixture only when home,
  * away AND the over/under line are all missing.
  */
@@ -311,15 +389,20 @@ export function mapOdds(comp: unknown): MappedOdds {
     spread: null,
     spread_home_odds: null,
     spread_away_odds: null,
-    provider: 'ESPN BET',
+    provider: NEUTRAL_BOOK_LABEL,
     provider_id: null,
   };
   if (!isRecord(comp)) return empty;
   const ranked = rankEntries(comp.odds);
   if (!ranked.length) return empty;
 
-  const first = resolveProvider(ranked[0].entry.provider);
-  const out: MappedOdds = { ...empty, provider: first.name, provider_id: first.id };
+  const selected = ranked[0];
+  const first = resolveProvider(selected.entry.provider);
+  const out: MappedOdds = {
+    ...empty,
+    provider: selected.neutral ? NEUTRAL_BOOK_LABEL : first.name,
+    provider_id: selected.neutral ? null : first.id,
+  };
   const firstDetails = ranked[0].entry.details;
   if (typeof firstDetails === 'string' && firstDetails.trim()) out.details = firstDetails.trim();
 
@@ -367,6 +450,30 @@ export function mapOdds(comp: unknown): MappedOdds {
         // "U 224.5" / "Under 2.5": this entry prices the under only.
         out.under_odds ??= awayMoney ?? homeMoney;
       }
+    }
+
+    // Site-scoreboard market blocks. Written after the core-shape reads so an
+    // entry carrying both forms keeps the explicit team odds, and read per
+    // market so a book that only publishes a moneyline still contributes it.
+    const moneyline = isRecord(entry.moneyline) ? entry.moneyline : null;
+    if (moneyline) {
+      out.home ??= marketPrice(moneyline.home);
+      out.away ??= marketPrice(moneyline.away);
+      out.draw ??= marketPrice(moneyline.draw);
+    }
+
+    const pointSpread = isRecord(entry.pointSpread) ? entry.pointSpread : null;
+    if (pointSpread) {
+      out.spread_home_odds ??= marketPrice(pointSpread.home);
+      out.spread_away_odds ??= marketPrice(pointSpread.away);
+      out.spread ??= marketLine(pointSpread.home, 100);
+    }
+
+    const total = isRecord(entry.total) ? entry.total : null;
+    if (total) {
+      out.over_odds ??= marketPrice(total.over);
+      out.under_odds ??= marketPrice(total.under);
+      out.over_under ??= marketLine(total.over, 1000) ?? marketLine(total.under, 1000);
     }
   }
 

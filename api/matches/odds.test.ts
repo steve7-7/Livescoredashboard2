@@ -43,7 +43,7 @@ function boardEvent(overrides: Record<string, any> = {}) {
         ],
         odds: [
           {
-            provider: { id: '68', name: 'ESPN BET' },
+            provider: { id: '100', name: 'DraftKings' },
             details: `${home} ${spread}`,
             spread,
             overUnder,
@@ -91,7 +91,7 @@ describe('odds aggregator', () => {
     expect(res.status).toHaveBeenCalledWith(200);
     const payload = payloadOf(res);
     expect(payload.success).toBe(true);
-    expect(payload.bookmaker).toBe('ESPN BET');
+    expect(payload.bookmaker).toBe('ESPN');
     expect(payload.provider).toBe('espn');
     // One fetch per primary board, all on today's board (no dates param).
     const urls = fetchedUrls(fetchMock);
@@ -134,7 +134,7 @@ describe('odds aggregator', () => {
       away: 2.45,
       spread: -3.5,
       over_under: 44.5,
-      provider: 'ESPN BET',
+      provider: 'ESPN',
     });
   });
 
@@ -179,7 +179,7 @@ describe('odds aggregator', () => {
     expect(payloadOf(res).requestedLeagues).toHaveLength(3);
   });
 
-  it('accepts explicit ESPN paths and DraftKings league keys', async () => {
+  it('accepts explicit ESPN paths and short league keys', async () => {
     const fetchMock = stubBoards({});
     const res = response();
 

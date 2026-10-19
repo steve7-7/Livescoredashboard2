@@ -6,20 +6,8 @@ import {
   fetchCoreBetting,
   fetchEspnOdds,
   fetchWinProbabilities,
-  type EspnSpread,
-  type EspnTotal,
 } from './espnOdds';
-import type { DkSpread, DkTotal } from '../../../supabase/functions/draftkings-odds/normalize';
 import type { EspnOddsRow } from '../../../shared/espnOdds';
-
-// The odds panel and the match-list rows render DraftKings and ESPN point
-// markets through the same components, so the shapes must stay identical in
-// both directions. `npm run typecheck` fails if they drift.
-const spreadCompat: DkSpread = {} as EspnSpread;
-const spreadCompatReverse: EspnSpread = {} as DkSpread;
-const totalCompat: DkTotal = {} as EspnTotal;
-const totalCompatReverse: EspnTotal = {} as DkTotal;
-void [spreadCompat, spreadCompatReverse, totalCompat, totalCompatReverse];
 
 function row(overrides: Partial<EspnOddsRow> = {}): EspnOddsRow {
   return {
@@ -184,7 +172,7 @@ describe('espnRowToMatchOdds', () => {
 describe('fetchEspnOdds', () => {
   const successPayload = (matches: unknown[]) => ({
     success: true,
-    bookmaker: 'ESPN BET',
+    bookmaker: 'ESPN',
     provider: 'espn',
     oddsType: 'prematch',
     leagues: ['football/nfl'],

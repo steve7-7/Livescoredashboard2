@@ -12,7 +12,7 @@ import {
   coreSportSegment,
   dayStamp,
   decimalToAmerican,
-  DK_LEAGUE_TO_ESPN_PATH,
+  LEAGUE_KEY_TO_ESPN_PATH,
   mapOdds,
   ODDS_LEAGUES,
   parsePredictor,
@@ -108,7 +108,7 @@ describe('resolveProvider', () => {
 
   it('keeps unknown books verbatim instead of misattributing them', () => {
     expect(resolveProvider({ id: '999', name: 'Some New Book' })).toEqual({ id: '999', name: 'Some New Book' });
-    expect(resolveProvider(null)).toEqual({ id: null, name: 'ESPN BET' });
+    expect(resolveProvider(null)).toEqual({ id: null, name: 'ESPN' });
   });
 
   it('covers every priority id', () => {
@@ -163,15 +163,101 @@ describe('mapOdds', () => {
     expect(odds.over_under).toBe(2.5);
   });
 
+  // Shape copied from the live site scoreboard for NFL event 401873008
+  // (2026-10-19). This is the shape `/api/matches/odds` actually reads; the
+  // core-API shape above is only used by the detail endpoints.
+  const scoreboardEntry = (overrides: Record<string, unknown> = {}) => ({
+    provider: { id: '68', name: 'ESPN BET', priority: 1 },
+    details: 'SF -7.5',
+    overUnder: 51.5,
+    spread: -7.5,
+    awayTeamOdds: { favorite: false, underdog: true },
+    homeTeamOdds: { favorite: true, underdog: false },
+    moneyline: {
+      home: { close: { odds: '-395' }, open: { odds: '-250' } },
+      away: { close: { odds: '+310' }, open: { odds: '+205' } },
+    },
+    pointSpread: {
+      home: { close: { line: '-7.5', odds: '-108' } },
+      away: { close: { line: '+7.5', odds: '-112' } },
+    },
+    total: {
+      over: { close: { line: 'o51.5', odds: '-115' } },
+      under: { close: { line: 'u51.5', odds: '-105' } },
+    },
+    ...overrides,
+  });
+
+  it('reads every payout from the site scoreboard market blocks', () => {
+    const odds = mapOdds({ odds: [scoreboardEntry()] });
+    expect(odds.home).toBe(1.253);
+    expect(odds.away).toBe(4.1);
+    expect(odds.spread).toBe(-7.5);
+    expect(odds.spread_home_odds).toBe(1.926);
+    expect(odds.spread_away_odds).toBe(1.893);
+    expect(odds.over_under).toBe(51.5);
+    expect(odds.over_odds).toBe(1.87);
+    expect(odds.under_odds).toBe(1.952);
+  });
+
+  it('falls back to the close lines when the bare spread/total are absent', () => {
+    const odds = mapOdds({
+      odds: [scoreboardEntry({ spread: null, overUnder: null, details: 'Game' })],
+    });
+    expect(odds.spread).toBe(-7.5);
+    expect(odds.over_under).toBe(51.5);
+    expect(odds.over_odds).toBe(1.87);
+    expect(odds.under_odds).toBe(1.952);
+  });
+
   it('prefers books in priority order, not payload order', () => {
     const odds = mapOdds({
       odds: [
         entry({ provider: { id: '999', name: 'Obscure Book' }, homeTeamOdds: { moneyLine: -300 } }),
-        entry({ provider: { id: '41', name: 'DraftKings' }, homeTeamOdds: { moneyLine: -220 } }),
+        entry({ provider: { id: '37', name: 'FanDuel' }, homeTeamOdds: { moneyLine: -220 } }),
       ],
     });
-    expect(odds.provider).toBe('DraftKings');
+    expect(odds.provider).toBe('FanDuel');
     expect(odds.home).toBe(1.455);
+  });
+
+  it('shows DraftKings prices under the neutral ESPN label', () => {
+    // Every NFL/NBA/WNBA/NHL competition on ESPN's public board carries this
+    // provider and nothing else, so dropping it would empty the panel.
+    for (const id of ['41', '100']) {
+      const onlyDraftKings = mapOdds({
+        odds: [entry({ provider: { id, name: 'DraftKings' }, homeTeamOdds: { moneyLine: -220 }, awayTeamOdds: { moneyLine: 180 } })],
+      });
+      expect(onlyDraftKings.home).toBe(1.455);
+      expect(onlyDraftKings.away).toBe(2.8);
+      expect(onlyDraftKings.provider).toBe('ESPN');
+      expect(onlyDraftKings.provider_id).toBeNull();
+    }
+
+    // A nameless provider 100 entry is still recognised by id alone.
+    const byId = mapOdds({ odds: [entry({ provider: { id: '100' }, homeTeamOdds: { moneyLine: -220 } })] });
+    expect(byId.provider).toBe('ESPN');
+    expect(byId.home).toBe(1.455);
+
+    // A published book still wins when it rides alongside a neutralised one.
+    const mixed = mapOdds({
+      odds: [
+        entry({ provider: { id: '41', name: 'DraftKings' }, homeTeamOdds: { moneyLine: -220 } }),
+        entry({ provider: { id: '68', name: 'ESPN BET' }, homeTeamOdds: { moneyLine: -180 } }),
+      ],
+    });
+    expect(mixed.provider).toBe('ESPN BET');
+    expect(mixed.home).toBe(1.556);
+
+    // …and an unknown book outranks the neutral label too.
+    const unknown = mapOdds({
+      odds: [
+        entry({ provider: { id: '100', name: 'DraftKings' }, homeTeamOdds: { moneyLine: -220 } }),
+        entry({ provider: { id: '999', name: 'Obscure Book' }, homeTeamOdds: { moneyLine: -180 } }),
+      ],
+    });
+    expect(unknown.provider).toBe('Obscure Book');
+    expect(unknown.home).toBe(1.556);
   });
 
   it('combines markets across entries instead of dropping them', () => {
@@ -268,9 +354,9 @@ describe('ODDS_LEAGUES', () => {
     expect(secondarySports.has('motorsport')).toBe(true);
   });
 
-  it('maps every DraftKings league key onto a real board', () => {
+  it('maps every short league key onto a real board', () => {
     const paths = new Set(ODDS_LEAGUES.map((lg) => lg.path));
-    for (const path of Object.values(DK_LEAGUE_TO_ESPN_PATH)) {
+    for (const path of Object.values(LEAGUE_KEY_TO_ESPN_PATH)) {
       expect(paths.has(path)).toBe(true);
     }
   });

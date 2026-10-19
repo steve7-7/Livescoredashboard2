@@ -50,7 +50,7 @@ check(
 );
 check(
   decode(description ?? '') ===
-    'Follow NBA scores, game times, live updates and recent results with ScoreHub basketball coverage.',
+    'Live basketball scores, fixtures and results across the NBA, WNBA, NBA G League, NBA Summer League, NCAA men’s and women’s college basketball, the NBL, FIBA World Cup and Olympic basketball with ScoreHub.',
   `description changed: ${JSON.stringify(description)}`,
 );
 check(robots === 'index, follow', `robots must stay index, follow — got ${JSON.stringify(robots)}`);
@@ -115,7 +115,7 @@ const FAQ_QUESTIONS = [
   'Where can I find last night’s NBA scores?',
   'How often do NBA scores update?',
   'Can I see quarter-by-quarter NBA scores?',
-  'Does ScoreHub cover the WNBA and college basketball?',
+  'What other basketball leagues does ScoreHub cover?',
 ];
 
 check(

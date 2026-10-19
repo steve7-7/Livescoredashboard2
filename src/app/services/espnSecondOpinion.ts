@@ -19,7 +19,7 @@ import {
 import { fetchCoreBetting } from './espnOdds';
 import { espnApiUrl } from './espnProxy';
 import { guessLeagueRef } from './espnLeagueMeta';
-import { teamFuzzyMatch } from './draftKingsOdds';
+import { teamFuzzyMatch } from './teamMatch';
 
 export type OpinionOutcome = 'home' | 'draw' | 'away';
 

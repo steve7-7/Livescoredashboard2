@@ -6,12 +6,19 @@ ATS records) behind the same keyless reads the rest of the app already uses.
 This integration aggregates those prices server-side and serves them as the
 app's default odds feed.
 
-Unlike the DraftKings integration (see DRAFTKINGS_ODDS.md) there is nothing
-unofficial here: no scraping, no bot-gated host, no Terms-of-Service breach,
-no geo-gate, no kill switch. It is **on by default** — `defaultOddsProviders()`
-returns `['espn', 'stake']`, or `['espn', 'draftkings', 'stake']` when
-`VITE_ENABLE_DRAFTKINGS_ODDS=true` — and every other provider fills the gaps
-it leaves.
+There is nothing unofficial here: no scraping, no bot-gated host, no
+Terms-of-Service breach, no geo-gate and no kill switch. **ESPN is the app's
+only odds source** — the previous DraftKings and Stake.com integrations have
+been removed, so `fetchOdds()` always queries this feed.
+
+One caveat worth knowing: ESPN's public board is, in practice, a DraftKings
+feed. Every NFL/NBA/WNBA/NHL competition sampled on 2026-10-19 carried
+provider `100` ("DraftKings") and nothing else, and the real ESPN BET
+provider id (`68`) does not exist for those leagues; some soccer fixtures add
+Bet365 (`2000`). Dropping those entries would leave the panel empty, so their
+prices are shown under the neutral **ESPN** label (`NEUTRAL_BOOK_LABEL`) with
+no book name, logo or deep link, and neutral entries always rank behind a
+published book.
 
 ---
 
@@ -23,9 +30,9 @@ it leaves.
 | `api/matches/odds.ts` | Vercel aggregator: `GET/POST /api/matches/odds`, fans out to ESPN scoreboards, caches 60s |
 | `api/espn.ts` | Proxy allowlist extended with the six core-API betting shapes (odds, probabilities, predictor, futures, ATS, odds-records) |
 | `src/app/services/espnOdds.ts` | Browser client: slate fetching, row mapping, core betting detail reads |
-| `src/app/services/matchOdds.ts` | Provider dispatch + merge, now with `espn` first and the shared `OddsPointMarkets` seam |
-| `src/app/components/OddsPanel.tsx` | Bookmaker switcher leads with ESPN BET; sequential fallback across every book |
-| `src/app/hooks/useMatchOdds.ts` | Sport-page odds resolution, now provider-agnostic over point markets |
+| `src/app/services/matchOdds.ts` | Thin facade over the ESPN client: shared `MatchOdds` / `OddsPointMarkets` types and the join key |
+| `src/app/components/OddsPanel.tsx` | Match-centre odds card: moneyline, spread and totals from ESPN |
+| `src/app/hooks/useMatchOdds.ts` | Sport-page odds resolution over point markets |
 | `src/app/services/espnProxy.ts` | Fixed: `espnApiUrl(..., 'core')` was dropping `host=core`, which 400d every core read (league meta, top scorers) against the site allowlist |
 
 Nothing in the browser ever talks to ESPN directly: the slate goes through
@@ -46,7 +53,7 @@ but the client always sends GET.)
 | Parameter | Meaning |
 | --- | --- |
 | `sports` / `sport` | App `Sport` values (`soccer`, `basketball`, …) or `all` for the default slate |
-| `leagues` | ESPN board paths (`football/nfl`) or DraftKings keys (`nfl`, `epl`, …). Takes precedence over `sports` |
+| `leagues` | ESPN board paths (`football/nfl`) or short league keys (`nfl`, `epl`, …). Takes precedence over `sports` |
 | `perLeague` | 1–12: cap rows per board, enabling multi-day backfill. 0/absent means today's boards only |
 | `days` | 1–10: day offsets to scan when `perLeague` is set |
 | `limit` | 1–48: cap total rows (default 48) |
@@ -60,7 +67,7 @@ already reads `matches[].homeOdds/drawOdds/awayOdds` works after mapping:
 ```jsonc
 {
   "success": true,
-  "bookmaker": "ESPN BET",
+  "bookmaker": "ESPN",
   "provider": "espn",
   "oddsType": "prematch",          // the scoreboard only carries pre-match odds
   "leagues": ["football/nfl"],     // boards that produced fixtures
@@ -88,8 +95,8 @@ already reads `matches[].homeOdds/drawOdds/awayOdds` works after mapping:
         "spread": -3.5,            // home handicap
         "spread_home_odds": 1.909,
         "spread_away_odds": 1.909,
-        "provider": "ESPN BET",
-        "provider_id": "68",
+        "provider": "ESPN",         // neutral label: ESPN's board prices this
+        "provider_id": null,        // fixture with DraftKings (id 100)
         "details": "Seattle Seahawks -3.5"
       },
       "is_premium": false          // flag-only: rows past the free allowance
@@ -152,25 +159,28 @@ The parts most likely to need attention when ESPN reshapes something:
 - **Spread payouts** come only from unambiguous odds keys (`spreadOdds`) —
   never from `spread` itself, which is the line.
 - **Books** are preferred in `BETTING_PROVIDER_PRIORITY` order (ESPN BET,
-  DraftKings, FanDuel, BetMGM, Caesars, Bet365), then by ESPN's own
-  `provider.priority`, then by payload order — and each market is
-  first-non-null-wins across entries, so an ESPN BET moneyline can combine
-  with a FanDuel over/under payout on the same fixture.
+  FanDuel, BetMGM, Caesars, Bet365), then by ESPN's own `provider.priority`,
+  then by payload order — and each market is first-non-null-wins across
+  entries, so one book's moneyline can combine with another's over/under
+  payout on the same fixture. DraftKings entries (ids `41` and `100`) are
+  kept — ESPN rarely publishes anything else — but ranked last and labelled
+  `ESPN`: the prices survive, the brand does not.
 - **Over/under payouts** are keyed by `details`: `O 224.5` prices the over,
   `U 224.5` the under, `O/U`/`Total`/bare lines price both (home money → over,
   away money → under). BTTS lines are skipped — they are not totals.
 - **American labels** are derived back from the decimals client-side
   (`decimalToAmerican`), so the payload ships one format and the UI shows two.
-- **Ambiguity is dropped, never guessed**, exactly like the DraftKings
-  normalizer: a fixture with no moneyline, spread line or total line is
-  skipped, and the client drops rows that map to nothing.
+- **Ambiguity is dropped, never guessed**: a fixture with no moneyline,
+  spread line or total line is skipped, and the client drops rows that map to
+  nothing.
 
 ### Team-name joining
 
-ESPN odds join **exactly**: the prices and most fixtures come from the same
+ESPN odds usually join **exactly**: the prices and fixtures come from the same
 ESPN boards, so `matchJoinKey` equality hits without fuzz. The fuzzy pass
-(`teamFuzzyMatch` in the merge, `fuzzyFindOdds` in the panel) still runs for
-the DraftKings and Stake rows, whose spellings differ.
+(`fuzzyFindOdds` in the panel and sport-page hook, built on `teamFuzzyMatch`
+in `services/teamMatch.ts`) still runs when ESPN abbreviates a side
+("SEA Seahawks" ↔ "Seattle Seahawks").
 
 ---
 
@@ -183,7 +193,7 @@ endpoints (`BETTING_PROVIDERS` in `shared/espnOdds.ts`):
 | --- | --- |
 | Caesars | 38 |
 | FanDuel | 37 |
-| DraftKings | 41 |
+| DraftKings | 41, 100 (prices shown under the neutral `ESPN` label) |
 | BetMGM | 58 |
 | ESPN BET | 68 |
 | Bet365 | 2000 |
@@ -256,33 +266,32 @@ against live ESPN — where there is no read, cards render exactly as before.
 | Symptom | Cause | What the user sees |
 | --- | --- | --- |
 | Board 4xx/5xx or timeout | ESPN outage, dormant board | That board's rows missing; others still work; warning names the board |
-| `success: false`, 200 | Off-season / empty slate | Next provider's prices (merged) or "no odds posted" (panel) |
-| Aggregator unreachable | Deploy/network | Next provider's prices — an ESPN outage is invisible |
+| `success: false`, 200 | Off-season / empty slate | "No odds are posted" |
+| Aggregator unreachable | Deploy/network | The panel says odds are temporarily unavailable; sport pages simply omit prices |
 | Reshaped ESPN payload | ESPN changed shape | Fewer rows (client drops unmappable ones), never a crash |
 
-The merge order is ESPN → DraftKings → Stake: ESPN wins a contested fixture,
-DraftKings fills what ESPN missed, Stake.com fills the rest. Attribution joins
-every contributing feed in order (`ESPN BET + DraftKings + Stake.com`).
+ESPN is the only feed, so there is no merge and no cross-book fallback: the
+response is either ESPN's prices or an honest unavailable state.
 
 ---
 
 ## Testing
 
 ```bash
-npm test          # 168 files / 1487 tests
+npm test          # 167 files / 1442 tests
 npm run typecheck # both programs (src + api); shared/espnOdds.ts is checked under each
 ```
 
 Covered: American↔decimal conversion and round-trips, sub-100 magnitude
 rejection, provider resolution and priority, multi-entry market combining,
 over/under details classification (including the `O/U`-means-both case), BTTS
-rejection, spread-line-vs-payout separation, slate resolution (sports, DK keys,
-explicit paths), per-league backfill and its stop condition, day clamping,
+rejection, spread-line-vs-payout separation, slate resolution (sports, short
+league keys, explicit paths), per-league backfill and its stop condition, day clamping,
 freemium flags, per-board degradation, caching and in-flight de-duplication,
 proxy allowlisting (including cross-host replay rejection), builder/proxy
 parity, probability parsing, client mapping and never-throw behaviour,
-provider dispatch and merge, fuzzy-dedupe without over-merging, the panel
-switcher, sequential fallback, premium badging, predictor/probability
+the neutral-book relabelling, fuzzy joins without over-merging, premium badging,
+predictor/probability
 envelope parsing, fixture→event resolution (exact, fuzzy, duplicate
 rejection, neighbour days), pick-outcome parsing and agreement, and the
 card strip (sources, badges, locked-card hiding).
@@ -298,4 +307,4 @@ board, add the new shape to `mapOdds` and its tests first.
 The existing copy is preserved unchanged: every odds surface carries
 *"Odds are for informational purposes only and may shift before kick-off. Must
 be 18+. Please gamble responsibly."* ESPN prices are attributed as
-`bookmaker: "ESPN BET"` wherever they are shown.
+`bookmaker: "ESPN"` wherever they are shown.

@@ -2,7 +2,12 @@ import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MatchStatsPanel } from './MatchStatsPanel';
-import { MatchLineupsPanel } from './MatchLineupsPanel';
+import {
+  MatchLineupsPanel,
+  parseFormation,
+  positionOnHalfPitch,
+  shortPosition,
+} from './MatchLineupsPanel';
 import { MatchFormPanel } from './MatchFormPanel';
 import { MatchTablePanel } from './MatchTablePanel';
 import { fetchMatchLineups } from '@/app/services/matchLineups';
@@ -104,6 +109,47 @@ describe('lineups panel', () => {
     await act(async () => { resolve(lineups); });
     expect(screen.queryByText('No Jersey')).toBeNull();
   });
+  it('renders one team-sheet card per side with the formation and a real bench table', () => {
+    const soccer = {
+      home: {
+        teamName: 'Arsenal',
+        formation: '4-3-3',
+        starters: [
+          { name: 'David Raya', position: 'Goalkeeper', number: 22 },
+          { name: 'Ben White', position: 'Right Back', number: 4 },
+          { name: 'William Saliba', position: 'Centre Back', number: 2 },
+          { name: 'Gabriel Magalhaes', position: 'Centre Back', number: 6 },
+          { name: 'Oleksandr Zinchenko', position: 'Left Back', number: 35 },
+          { name: 'Declan Rice', position: 'Defensive Midfield', number: 41 },
+          { name: 'Martin Odegaard', position: 'Midfielder', number: 8 },
+          { name: 'Kai Havertz', position: 'Attacking Midfield', number: 29 },
+          { name: 'Bukayo Saka', position: 'Right Wing', number: 7 },
+          { name: 'Gabriel Jesus', position: 'Forward', number: 9 },
+          { name: 'Gabriel Martinelli', position: 'Left Wing', number: 11 },
+        ],
+        substitutes: [{ name: 'Leandro Trossard', position: 'Forward', number: 19 }],
+      },
+      away: { teamName: 'Liverpool', formation: '4-2-3-1', starters: [], substitutes: [] },
+    };
+    render(<MatchLineupsPanel match={{ ...match, espnEventId: '7' }} summary={{ ...summary, lineups: soccer }} summaryState="ready" />);
+    // Each side is its own labelled card rather than one shared pitch.
+    const home = screen.getByRole('article', { name: 'Arsenal lineup' });
+    expect(within(home).getByText('4-3-3')).toBeTruthy();
+    expect(screen.getByRole('article', { name: 'Liverpool lineup' })).toBeTruthy();
+    // The pitch is a labelled group; each shirt keeps number + full name +
+    // position in its accessible name even though only the surname is drawn.
+    expect(within(home).getByRole('group', { name: /Arsenal 4-3-3 starting lineup/ })).toBeTruthy();
+    expect(within(home).getByRole('img', { name: 'Number 4, Ben White, Right Back' })).toBeTruthy();
+    expect(within(home).getByRole('img', { name: 'Number 22, David Raya, Goalkeeper' })).toBeTruthy();
+    // Bench is a table so POS / # / Player stay aligned at every width.
+    const bench = within(home).getByRole('table');
+    expect(within(bench).getByRole('columnheader', { name: 'POS' })).toBeTruthy();
+    expect(within(bench).getByRole('cell', { name: 'FW' })).toBeTruthy();
+    expect(within(bench).getByRole('cell', { name: 'Leandro Trossard' })).toBeTruthy();
+    // No side shows an empty shared pitch, so the away card says so plainly.
+    const away = screen.getByRole('article', { name: 'Liverpool lineup' });
+    expect(within(away).getByText('Starting XI not reported.')).toBeTruthy();
+  });
   it('right-aligns the away column on tablet+ for non-soccer sports that use the list view', () => {
     const nonSoccer = { id: 7, sport: 'basketball', status: 'live', homeTeam: 'Home', awayTeam: 'Away' } as LiveMatch;
     const bballLineups = { home: { teamName: 'Home', starters: [{ name: 'H1' }], substitutes: [] }, away: { teamName: 'Away', starters: [{ name: 'A1' }], substitutes: [] } };
@@ -137,5 +183,116 @@ describe('small-screen match context', () => {
     const region = screen.getByRole('region', { name: 'Scrollable league standings' });
     expect(region.getAttribute('tabindex')).toBe('0');
     expect(region.className).toContain('overflow-x-auto');
+  });
+});
+
+describe('lineup pitch layout', () => {
+  const xi = (names: Array<[string, string]>) =>
+    names.map(([name, position], index) => ({ name, position, number: index + 1 }));
+
+  it('parses only well-formed 10-outfield-player formations', () => {
+    expect(parseFormation('4-3-3')).toEqual([4, 3, 3]);
+    expect(parseFormation('4 - 2 - 3 - 1')).toEqual([4, 2, 3, 1]);
+    expect(parseFormation('3-2-3-2')).toEqual([3, 2, 3, 2]);
+    expect(parseFormation('4-4-3')).toEqual([]);
+    expect(parseFormation('not-published')).toEqual([]);
+    expect(parseFormation(undefined)).toEqual([]);
+  });
+
+  it('maps provider position labels onto the compact bench codes', () => {
+    expect(shortPosition('Goalkeeper')).toBe('GK');
+    expect(shortPosition('Centre Back')).toBe('DF');
+    expect(shortPosition('Defensive Midfield')).toBe('MF');
+    expect(shortPosition('Right Wing')).toBe('FW');
+    expect(shortPosition('CDM')).toBe('MF');
+    expect(shortPosition(undefined)).toBe('—');
+  });
+
+  it('places keeper deepest, defenders behind midfielders and attackers highest', () => {
+    const side = {
+      teamName: 'Home',
+      formation: '4-3-3',
+      starters: xi([
+        ['Keeper', 'Goalkeeper'],
+        ['Right Back', 'Right Back'], ['CB One', 'Centre Back'], ['CB Two', 'Centre Back'], ['Left Back', 'Left Back'],
+        ['Mid One', 'Defensive Midfield'], ['Mid Two', 'Midfielder'], ['Mid Three', 'Attacking Midfield'],
+        ['Wing One', 'Right Wing'], ['Striker', 'Forward'], ['Wing Two', 'Left Wing'],
+      ]),
+      substitutes: [],
+    };
+    const placed = positionOnHalfPitch(side);
+    expect(placed).toHaveLength(11);
+    const byName = (surname: string) => placed.find((p) => p.player.name === surname)!;
+    expect(byName('Keeper').isGk).toBe(true);
+    expect(byName('Keeper').xPct).toBe(50);
+    expect(byName('Keeper').yPct).toBeGreaterThan(byName('CB One').yPct);
+    expect(byName('CB One').yPct).toBeGreaterThan(byName('Mid One').yPct);
+    expect(byName('Mid One').yPct).toBeGreaterThan(byName('Striker').yPct);
+    // Slots stay on the pitch and split the row evenly.
+    for (const p of placed) {
+      expect(p.xPct).toBeGreaterThanOrEqual(0);
+      expect(p.xPct).toBeLessThanOrEqual(100);
+      expect(p.xPct - p.slotPct / 2).toBeGreaterThanOrEqual(0);
+      expect(p.xPct + p.slotPct / 2).toBeLessThanOrEqual(100);
+    }
+    const defenders = placed.filter((p) => p.player.position === 'Centre Back');
+    expect(defenders[0].xPct).not.toBe(defenders[1].xPct);
+  });
+
+  it('groups out-of-order starters by role before assigning formation rows', () => {
+    const side = {
+      teamName: 'Home',
+      formation: '4-4-2',
+      starters: xi([
+        ['Keeper', 'Goalkeeper'],
+        ['Striker One', 'Forward'], ['Striker Two', 'Forward'],
+        ['Left Back', 'Left Back'], ['CB One', 'Centre Back'], ['CB Two', 'Centre Back'], ['Right Back', 'Right Back'],
+        ['Left Mid', 'Left Wing'], ['Mid One', 'Midfielder'], ['Mid Two', 'Midfielder'], ['Right Mid', 'Right Wing'],
+      ]),
+      substitutes: [],
+    };
+    const placed = positionOnHalfPitch(side);
+    const defendersY = placed.filter((p) => /Back|Centre Back/.test(p.player.position)).map((p) => p.yPct);
+    const strikersY = placed.filter((p) => p.player.position === 'Forward').map((p) => p.yPct);
+    expect(new Set(defendersY)).toHaveLength(1);
+    expect(placed.find((p) => p.player.name === 'Striker One')!.yPct).toBeLessThan(placed.find((p) => p.player.name === 'Keeper')!.yPct);
+    expect(defendersY[0]).toBeGreaterThan(strikersY[0]);
+  });
+
+  it('gives a five-line formation five distinct outfield rows without overlap', () => {
+    const side = {
+      teamName: 'Home',
+      formation: '3-2-2-2-1',
+      starters: xi([
+        ['Keeper', 'Goalkeeper'],
+        ['CB One', 'Centre Back'], ['CB Two', 'Centre Back'], ['CB Three', 'Centre Back'],
+        ['Mid One', 'Defensive Midfield'], ['Mid Two', 'Defensive Midfield'],
+        ['Wing One', 'Right Wing'], ['Wing Two', 'Left Wing'],
+        ['Ten One', 'Attacking Midfield'], ['Ten Two', 'Attacking Midfield'],
+        ['Striker', 'Forward'],
+      ]),
+      substitutes: [],
+    };
+    const rows = [...new Set(positionOnHalfPitch(side).filter((p) => !p.isGk).map((p) => p.yPct))];
+    expect(rows).toHaveLength(5);
+    expect(Math.min(...rows)).toBeGreaterThan(10);
+    expect(Math.max(...rows)).toBeLessThan(80);
+    // The widest gap between consecutive rows leaves room for a shirt + label.
+    const sorted = [...rows].sort((a, b) => a - b);
+    const tightest = Math.min(...sorted.slice(1).map((y, i) => y - sorted[i]));
+    expect(tightest).toBeGreaterThan(10);
+  });
+
+  it('falls back to a flat shape when the formation is missing or the XI is partial', () => {
+    const partial = {
+      teamName: 'Home',
+      formation: undefined,
+      starters: xi([['Keeper', 'Goalkeeper'], ['Defender', 'Centre Back']]),
+      substitutes: [],
+    };
+    const placed = positionOnHalfPitch(partial);
+    expect(placed).toHaveLength(2);
+    expect(placed[0].isGk).toBe(true);
+    expect(placed[0].xPct).toBe(50);
   });
 });

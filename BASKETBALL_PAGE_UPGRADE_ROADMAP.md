@@ -66,7 +66,7 @@
 |---|---|---|---|---|
 | 1 | Route path | `/nba-scores` | `src/app/routes.tsx` | `NbaScoresPage.guard.test.tsx` |
 | 2 | `<title>` | `NBA Scores, Fixtures & Results \| ScoreHub` | `seoPages.ts` + `seoMeta.ts` | guard test |
-| 3 | Meta description | `Follow NBA scores, game times…` | `seoPages.ts` + `seoMeta.ts` | guard test |
+| 3 | Meta description | `Live basketball scores, fixtures and results across the NBA, WNBA, NBA G League, NBA Summer League, NCAA men’s and women’s college basketball, the NBL, FIBA World Cup and Olympic basketball with ScoreHub.` (broadened from `Follow NBA scores, game times…` in the PR #33 basketball-hub release) | `seoPages.ts` + `seoMeta.ts` | guard test + `check:nba-seo` |
 | 4 | H1 | `NBA Scores` | `seoPages.ts` (`heading`) | guard test |
 | 5 | Eyebrow | `Basketball coverage` | `seoPages.ts` (`eyebrow`) | guard test |
 | 6 | Canonical | `https://livescoredashboard2.vercel.app/nba-scores` | `seoPages.ts` path + `siteUrl.ts` | guard test |
@@ -194,7 +194,7 @@ separately. (`useSportPageMatches`)
 | 2.3 | **Conference grouping** for the NBA (East/West) | ✅ **shipped 2026-10-09 (client-only, Class A)** — NBA standings split into East and West with a group picker. The match board keeps competition grouping. See the 2.3 evidence below. |
 | 2.4 | **Records & form**: `homeRecord`/`awayRecord` and last-5 | ✅ | Records were already on the row; the last-five run (`homeForm`/`awayForm`) now rides on basketball rows from the competitor's `form` field, rendered as accessible W/L pills (“Last five: W W L W W” for screen readers). The parse accepts only a 3–10 letter W/L run, so a malformed field renders nothing, and non-basketball boards never attach it. |
 | 2.5 | **Widen basketball news**: WNBA/college feeds | ✅ | `ESPN_NEWS_LEAGUES_BY_SPORT.basketball` now polls `basketball/nba`, `basketball/wnba` and `basketball/mens-college-basketball`; the news-page chooser chip reads “Basketball”. Because `/nba-scores` is headed “NBA News”, that rail passes `strictLeague` and keeps only NBA stories rather than mislabelling a WNBA headline under an NBA heading. |
-| 2.6 | **Odds improvements** for scheduled games (spread/total) | ✅ | `ResolvedOdds` carries the DraftKings `spread`/`total` markets through `useMatchOdds`; basketball rows render them under the price boxes (spread first, then `O/U`) and hide the draw box — an NBA game cannot end level, so a two-way price is the only honest one. No odds ⇒ the existing “Odds soon” label, unchanged. |
+| 2.6 | **Odds improvements** for scheduled games (spread/total) | ✅ | `ResolvedOdds` carries the feed's `spread`/`total` markets through `useMatchOdds`; basketball rows render them under the price boxes (spread first, then `O/U`) and hide the draw box — an NBA game cannot end level, so a two-way price is the only honest one. No odds ⇒ the existing “Odds soon” label, unchanged. |
 
 **Deviation to note:** `OddsPanel`'s number formatters moved to `services/oddsFormat.ts` so the panel and the match rows label a spread/total identically; pure extraction, no rendering change.
 

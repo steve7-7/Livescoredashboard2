@@ -1111,8 +1111,10 @@ export async function fetchEspnMatches(
       // Tournament-derived rows (tennis matches) carry no per-match ESPN
       // event id; they dedupe on their own row id instead. Card/weekend rows
       // (MMA fights, F1 sessions) share the parent event id, so the row id
-      // joins the key for those too.
-      const dedupeKey = `${m.espnLeagueSlug}:${m.espnEventId ?? ''}#${m.id}`;
+      // joins the key for those too. The league slug is deliberately NOT part
+      // of the key: one event echoed by two boards (a shared summer-league
+      // fixture, a duplicated slate entry) is still one row on the board.
+      const dedupeKey = `${m.espnEventId ?? ''}#${m.id}`;
       if (seen.has(dedupeKey)) continue;
       seen.add(dedupeKey);
       unique.push(m);
@@ -1242,7 +1244,7 @@ export async function fetchEspnUpcomingMatches(
     const scored: Array<{ fixture: UpcomingMatch; kickoffMs: number }> = [];
     for (const { fixture, kickoffMs } of perDayLeague.flat()) {
       // Row id in every key: flattened card/weekend rows share one event id.
-      const dedupeKey = `${fixture.espnLeagueSlug}:${fixture.espnEventId ?? ''}#${fixture.id}`;
+      const dedupeKey = `${fixture.espnEventId ?? ''}#${fixture.id}`;
       if (seen.has(dedupeKey)) continue;
       seen.add(dedupeKey);
       scored.push({ fixture, kickoffMs });

@@ -3,11 +3,23 @@
 // Reads published ESPN starters from the shared summary; provider matches
 // use the edge lineup endpoint. Only loads/refreshes while the tab is open.
 //
-// Soccer matches render a pitch-style formation view (shirt icons positioned
-// by formation string, modelled after the Betika Livescore lineup screen):
-// jerseys display each player's number, the XI is arranged from goalkeeper
-// (bottom) up through forwards, and substitutes live in a bench table below.
+// Soccer matches render one "team sheet" card per side: a portrait half-pitch
+// with the XI placed by formation (keeper on their own goal line, defenders
+// just outside the box, forwards near the halfway line), plus a bench table.
+// The card is sized by its container (not the viewport), so it stays readable
+// both in the full Match Centre width and in the narrow match-preview rail.
 // Other sports (basketball, NFL, …) keep the compact two-column list.
+//
+// Layout rules that keep the pitch usable at every width:
+//   - the pitch keeps a fixed 2:3 aspect ratio and a max width, so pitch
+//     markings are never stretched (the old `max-height` + `aspect-ratio`
+//     combination distorted it on wide screens);
+//   - each player occupies a label slot sized from the number of players in
+//     their row, so shirts and surnames never overlap;
+//   - rows are spaced from the number of published formation lines, and
+//     five-line formations switch to a denser shirt/name treatment;
+//   - the card is a container-query context, because the panel also renders
+//     in the ~340px match-preview rail where viewport breakpoints lie.
 
 import { useEffect, useMemo, useState } from 'react';
 import { ClipboardList, Loader2, Shirt, RefreshCw } from 'lucide-react';
@@ -24,7 +36,7 @@ import {
 type LineupState = 'loading' | 'ready' | 'unavailable';
 
 // ---------------------------------------------------------------------------
-// Pitch / formation view (soccer only)
+// Formation helpers
 // ---------------------------------------------------------------------------
 
 const FORMATION_RE = /^\d{1,2}(?:-\d{1,2}){1,5}$/;
@@ -49,7 +61,24 @@ export function parseFormation(formation: string | undefined): number[] {
   return rows;
 }
 
-interface PitchPlayer extends LineupPlayer {
+/**
+ * Normalise a provider position label for the compact bench table. Full words
+ * ("Goalkeeper", "Centre Back") become two-letter codes; provider codes
+ * ("GK", "RB", "CDM") are kept as published. Without this, long labels
+ * overflowed the fixed-width POS column.
+ */
+export function shortPosition(position: string | undefined): string {
+  const raw = (position ?? '').trim();
+  if (!raw) return '—';
+  const compact = raw.replace(/[.\s-]/g, '').toLowerCase();
+  if (/^(gk|g|goalkeeper|keeper)$/.test(compact)) return 'GK';
+  if (/midfield|^(m|cm|dm|am|lm|rm|cdm|cam|cmf|mid)$/.test(compact)) return 'MF';
+  if (/back|defen|^(d|c|def|cb|lb|rb|wb|lwb|rwb|sw)$/.test(compact)) return 'DF';
+  if (/forward|striker|attack|wing|^(f|st|cf|ss|lw|rw|fw)$/.test(compact)) return 'FW';
+  return raw.length <= 3 ? raw.toUpperCase() : raw.slice(0, 3).toUpperCase();
+}
+
+export interface PitchPlayer extends LineupPlayer {
   /** Display row index, 0 = back (defenders, closest to own goal). */
   row: number;
   /** Display column index within the row (0 = left-most). */
@@ -57,97 +86,221 @@ interface PitchPlayer extends LineupPlayer {
 }
 
 /**
- * Assign the XI to pitch rows/cols based on the formation. Goalkeeper is row
- * -1 (always first player when position/order implies it, otherwise the first
- * starter is taken as GK). The remaining 10 are split across the outfield
- * rows parsed from `formation`, spread evenly across the width.
+ * Assign the XI to pitch rows based on the formation. Goalkeeper is row -1
+ * (found by position, shirt #1, or the first listed player). The remaining 10
+ * are split across the outfield rows parsed from `formation`, spread evenly
+ * across the width.
  *
- * When a provider lists players in a different order (some sources go
- * goalkeeper-last) we try to detect the GK by jersey number 1 or position
- * "G"/"GK".
+ * Publishers do not always list players in formation order, so outfielders
+ * are stably grouped by position (defence → midfield → attack) before being
+ * dropped into the formation rows. Players without a position keep their
+ * published relative order.
  */
 export function layoutXI(starters: LineupPlayer[], formation: string | undefined): PitchPlayer[] {
-  const rows = parseFormation(formation);
   const list = starters.slice(0, 11);
-  if (list.length < 11 || rows.length === 0) {
-    // Malformed or missing formation — fall back to a flat 4-4-2 style layout
-    // so the pitch still looks sensible.
-    const fallback = [4, 4, 2];
-    return assignToRows(list, fallback);
-  }
-  return assignToRows(list, rows);
+  if (list.length === 0) return [];
+  const rows = parseFormation(formation);
+  // Malformed, missing or partial XI — use a flat 4-4-2 shell so the pitch
+  // still looks sensible while never inventing more players than were sent.
+  return assignToRows(list, rows.length > 0 ? rows : [4, 4, 2]);
+}
+
+function roleRank(player: LineupPlayer): number | null {
+  const pos = shortPosition(player.position);
+  if (pos === 'GK') return 0;
+  if (pos === 'DF') return 1;
+  if (pos === 'MF') return 2;
+  if (pos === 'FW') return 3;
+  return null;
 }
 
 function assignToRows(list: LineupPlayer[], rows: number[]): PitchPlayer[] {
-  // Try to find the GK: known position codes, shirt #1, or simply index 0.
-  const gkPos = /\bg(k|kp)?\b|goalkeeper|keeper/i;
-  let gkIdx = list.findIndex((p) => p.position && gkPos.test(p.position));
+  const gkPos = /^(gk|goalkeeper|keeper)$|^g$/i;
+  let gkIdx = list.findIndex((p) => p.position && gkPos.test(p.position.trim()));
   if (gkIdx === -1) gkIdx = list.findIndex((p) => p.number === 1);
   if (gkIdx === -1) gkIdx = 0;
 
   const gk = list[gkIdx];
   const outfield = list.filter((_, i) => i !== gkIdx);
+  const ordered = [...outfield].sort((a, b) => {
+    const ra = roleRank(a);
+    const rb = roleRank(b);
+    // Unknown positions compare equal, so the native stable sort keeps the
+    // feed's published order for them.
+    return ra === null || rb === null ? 0 : ra - rb;
+  });
 
-  const placed: PitchPlayer[] = [];
-  placed.push({ ...gk, row: -1, col: 0 });
-
+  const placed: PitchPlayer[] = [{ ...gk, row: -1, col: 0 }];
   let cursor = 0;
-  const totalOutfield = Math.min(outfield.length, 10);
-  for (let r = 0; r < rows.length; r += 1) {
-    const count = rows[r];
-    for (let c = 0; c < count; c += 1) {
-      const p = outfield[cursor];
+  rows.forEach((count, row) => {
+    for (let col = 0; col < count && cursor < ordered.length; col += 1) {
+      placed.push({ ...ordered[cursor], row, col });
       cursor += 1;
-      if (!p) break;
-      placed.push({ ...p, row: r, col: c });
     }
+  });
+  // Anything the formation could not fit (partial or unusual XI) joins the
+  // front-most row rather than disappearing.
+  while (cursor < ordered.length) {
+    const row = rows.length - 1;
+    const col = placed.filter((p) => p.row === row).length;
+    placed.push({ ...ordered[cursor], row, col });
+    cursor += 1;
   }
-  // Any leftover outfield players (shouldn't happen if sums to 10) get appended
-  // to the front-most row so nothing is silently dropped.
-  for (let i = totalOutfield; i < outfield.length; i += 1) {
-    const p = outfield[i];
-    const col = placed.filter((x) => x.row === rows.length - 1).length;
-    placed.push({ ...p, row: rows.length - 1, col });
-  }
-  void totalOutfield;
   return placed;
 }
 
+// ---------------------------------------------------------------------------
+// Half-pitch geometry (percentages of the pitch box)
+// ---------------------------------------------------------------------------
+
+export interface PositionedPlayer {
+  player: PitchPlayer;
+  /** Horizontal centre in percent, 0 = left touchline, 100 = right. */
+  xPct: number;
+  /** Vertical centre in percent, 0 = halfway line, 100 = own goal line. */
+  yPct: number;
+  /** Width available for the shirt + name label, in percent of pitch width. */
+  slotPct: number;
+  isGk: boolean;
+}
+
+const GK_Y = 87;
+const DEFENCE_Y = 71;
+const ATTACK_Y = 21;
+
 /**
- * A single player rendered as a numbered jersey above their name on the pitch.
- * When `isGk` is true we render the GK in a contrasting dark kit (matching the
- * Betika reference, where keepers wear a different colour than the outfield
- * shirts).
+ * Place one team's XI on their own half-pitch: keeper on the goal line, the
+ * defensive line just outside the penalty area and the forwards near the
+ * halfway line. Row spacing adapts to the number of published formation
+ * lines so 3-, 4- and 5-line shapes never collide vertically.
+ *
+ * Horizontal slot widths are derived from the players in the row, which is
+ * what keeps long surnames from overlapping on narrow phones.
+ */
+export function positionOnHalfPitch(side: TeamLineup): PositionedPlayer[] {
+  if (!side.starters || side.starters.length === 0) return [];
+  const placed = layoutXI(side.starters, side.formation);
+  const rows = Array.from(new Set(placed.filter((p) => p.row >= 0).map((p) => p.row)))
+    .sort((a, b) => a - b);
+  const outfieldRows = rows.length;
+
+  // Five-line shapes (e.g. 3-2-2-2-1) need a taller band between the box and
+  // the halfway line: the phone theme floors player labels at 12px, so five
+  // tightly packed rows would push a surname into the shirt below. The keeper
+  // moves back a little too, leaving a full gap above their shirt.
+  const dense = outfieldRows >= 5;
+  const defenceY = dense ? 70 : DEFENCE_Y;
+  const attackY = dense ? 15 : ATTACK_Y;
+
+  const out: PositionedPlayer[] = [];
+  const gk = placed.find((p) => p.row === -1);
+  if (gk) out.push({ player: gk, xPct: 50, yPct: dense ? 90 : GK_Y, slotPct: 30, isGk: true });
+  rows.forEach((row, rank) => {
+    const rowPlayers = placed.filter((p) => p.row === row);
+    const count = rowPlayers.length;
+    if (count === 0) return;
+    const yPct = outfieldRows <= 1
+      ? (defenceY + attackY) / 2
+      : defenceY - (rank / (outfieldRows - 1)) * (defenceY - attackY);
+    // Keep each label box inside the touchlines. The width is derived purely
+    // from the share of the row (no fixed cap): a fixed cap looked fine until
+    // a four-man row on a 320px phone, where the last surname ran into the
+    // touchline. Clamping centres by half a slot keeps every name inside.
+    const slotPct = Math.min(34, 96 / count);
+    const inset = slotPct / 2 + 1;
+    const left = Math.max(2, inset);
+    const right = Math.min(98, 100 - inset);
+    rowPlayers.forEach((player, index) => {
+      const xPct = count === 1 ? 50 : left + (index / (count - 1)) * (right - left);
+      out.push({ player, xPct, yPct, slotPct, isGk: false });
+    });
+  });
+
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Pitch rendering
+// ---------------------------------------------------------------------------
+
+function isDark(hex: string | undefined): boolean {
+  if (!hex) return false;
+  const m = hex.replace('#', '');
+  const full = m.length === 3
+    ? m.split('').map((c) => c + c).join('')
+    : m.padEnd(6, '0').slice(0, 6);
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) return false;
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.55;
+}
+
+/**
+ * Pick white vs. black text for the number printed on a jersey so it stays
+ * legible on both light and dark team colours. Returns "unknown" when the
+ * colour is missing.
+ */
+function contrastText(hex: string | undefined): string {
+  if (!hex) return '#ffffff';
+  return isDark(hex) ? '#ffffff' : '#111827';
+}
+
+/**
+ * Screen-reader label for a shirt on the pitch. The visual jersey only shows
+ * the number and surname, so the full name and role are restored here.
+ */
+function playerLabel(player: LineupPlayer, isGk: boolean): string {
+  const bits = [
+    player.number != null ? `Number ${player.number}` : null,
+    player.name || 'Unknown player',
+    player.position || (isGk ? 'Goalkeeper' : null),
+  ].filter(Boolean);
+  return bits.join(', ');
+}
+
+function surname(name: string | undefined): string {
+  const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
+  return parts.length > 0 ? parts[parts.length - 1] : 'Unknown';
+}
+
+/**
+ * A single player rendered as a numbered jersey with their surname below.
+ * `dense` is used for five-line formations, where vertical room is tight.
+ * Keepers wear a contrasting kit (dark, or light grey on dark team colours).
  */
 function Jersey({
   player,
   primary,
   accent,
   isGk = false,
-  size = 'md',
+  dense = false,
 }: {
   player: LineupPlayer;
   primary: string;
   accent: string;
   isGk?: boolean;
-  size?: 'sm' | 'md';
+  dense?: boolean;
 }) {
   const outfieldFill = primary || '#facc15';
   const outfieldNumber = accent || '#111827';
-  // GK kit: default to black with the team's primary as a sleeve/collar accent.
-  // On very dark team colours, invert to a light grey so the GK still stands
-  // out against the dark pitch.
   const gkFill = isDark(primary) ? '#9ca3af' : '#111827';
   const gkNumber = isDark(primary) ? '#111827' : '#f9fafb';
   const shirtFill = isGk ? gkFill : outfieldFill;
   const numberColor = isGk ? gkNumber : outfieldNumber;
   const collarColor = isGk ? primary : accent;
-  const dim = size === 'sm' ? 'h-9 w-8' : 'h-12 w-11';
+  // Shirt size follows the CARD's own width (container query), not the
+  // viewport: the same panel renders in the full-width Match Centre and in the
+  // ~340px match-preview rail, where `sm:` styles would be active but there is
+  // no room for desktop-sized shirts.
+  const shirtSize = dense
+    ? 'h-7 w-6 @min-[380px]:h-8 @min-[380px]:w-7'
+    : 'h-9 w-8 @min-[300px]:h-10 @min-[300px]:w-9 @min-[450px]:h-11 @min-[450px]:w-10';
   return (
-    <div className="flex flex-col items-center gap-0.5 text-center">
+    <div className="flex w-full flex-col items-center gap-0.5 text-center">
       <svg
         viewBox="0 0 48 54"
-        className={`${dim} drop-shadow-[0_2px_3px_rgba(0,0,0,0.6)]`}
+        className={`${shirtSize} shrink-0 drop-shadow-[0_2px_3px_rgba(0,0,0,0.6)]`}
         aria-hidden="true"
       >
         <path
@@ -166,237 +319,203 @@ function Jersey({
           y="35"
           textAnchor="middle"
           fontFamily="ui-sans-serif, system-ui, sans-serif"
-          fontSize={size === 'sm' ? '14' : '16'}
+          fontSize={dense ? '15' : '16'}
           fontWeight="800"
           fill={numberColor}
         >
           {player.number ?? ''}
         </text>
       </svg>
-      <span className="max-w-[76px] text-[11px] font-semibold leading-tight text-white/95">
-        {(player.name || 'Unknown').split(' ').slice(-1)[0]}
+      {/* One line only: the theme floors phone text at 12px, so a two-line
+          surname would grow into the row below on a 320px phone (five-line
+          formations are the tightest). Narrow cards ellipsize inside the row
+          slot; on wide cards the label may spill slightly past its slot, which
+          still clears the neighbouring shirt. The full name stays in the
+          tooltip and the player label's accessible name. */}
+      <span
+        title={player.name || 'Unknown'}
+        className="w-full truncate text-[10px] font-semibold leading-tight text-white/95 @min-[450px]:overflow-visible @min-[450px]:text-[11px]"
+      >
+        {surname(player.name)}
       </span>
     </div>
   );
 }
 
-function isDark(hex: string | undefined): boolean {
-  if (!hex) return false;
-  const m = hex.replace('#', '');
-  const full = m.length === 3
-    ? m.split('').map((c) => c + c).join('')
-    : m.padEnd(6, '0').slice(0, 6);
-  const r = parseInt(full.slice(0, 2), 16);
-  const g = parseInt(full.slice(2, 4), 16);
-  const b = parseInt(full.slice(4, 6), 16);
-  if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) return false;
-  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.55;
-}
-
-interface PositionedPlayer {
-  player: PitchPlayer;
-  /** Horizontal position in percent, 0 = left edge, 100 = right edge. */
-  xPct: number;
-  /** Vertical position in percent, 0 = top (away goal), 100 = bottom (home goal). */
-  yPct: number;
-  isGk: boolean;
+function MiniShirt({ color, accent, stripes = false }: { color: string; accent: string; stripes?: boolean }) {
+  return (
+    <svg viewBox="0 0 48 54" className="h-9 w-8 shrink-0" aria-hidden="true">
+      <path
+        d="M12 6 L4 14 L9 20 L9 50 C9 52 11 53 39 53 C41 53 39 52 39 50 L39 20 L44 14 L36 6 L29 10 C27 12 21 12 19 10 Z"
+        fill={color}
+        stroke="rgba(0,0,0,0.35)"
+        strokeWidth="1"
+      />
+      {stripes && (
+        <>
+          <rect x="20" y="14" width="2" height="38" fill={accent} opacity="0.85" />
+          <rect x="26" y="14" width="2" height="38" fill={accent} opacity="0.85" />
+        </>
+      )}
+    </svg>
+  );
 }
 
 /**
- * Map a team's laid-out XI into absolute (x%, y%) coordinates on the shared
- * pitch. `side` chooses which half the team occupies: "home" attacks from
- * bottom -> top on the LEFT half, "away" attacks from top -> bottom on the
- * RIGHT half so they face each other.
+ * Half-pitch for one team. The container keeps a fixed 2:3 portrait ratio
+ * (same ratio as the 100x150 viewBox) so the drawn markings are never
+ * stretched, and it is capped so a wide match-centre column does not produce
+ * a giant pitch with tiny shirts in the corners.
  */
-function positionedPlayers(
-  side: TeamLineup,
-  which: 'home' | 'away',
-): PositionedPlayer[] {
-  const placed = layoutXI(side.starters, side.formation);
-  const rows = parseFormation(side.formation);
-  const outfieldRows = rows.length > 0 ? rows.length : 3;
-  const gk = placed.find((p) => p.row === -1);
-
-  // Vertical bands: the pitch is divided into (outfieldRows + 2) horizontal
-  // strips (GK row + one per outfield row). We want attackers for home at the
-  // TOP of the pitch (near away goal), defenders lower down, GK at the BOTTOM.
-  // The pitch vertical area we actually use is 6%..94% so no player sits right
-  // on the edge; GK gets its own strip, and outfield rows are distributed in
-  // the middle.
-  const totalBands = outfieldRows + 1; // + GK
-  // Band indices: 0 = top (attackers for home, GK for away), totalBands-1 = bottom
-  // Vertical space for outfield rows lives between y=15 and y=85; GK sits
-  // near their own goal (bottom for home, top for away).
-  const gkY = which === 'home' ? 90 : 10;
-
-  // For outfield: defenders (row=0) closest to own goal, forwards (row=last)
-  // closest to opponent goal. When which=home, defenders are low (y large),
-  // forwards high (y small). When which=away, reversed.
-  const outfieldTop = 22;
-  const outfieldBottom = 78;
-  const outfieldHeight = outfieldBottom - outfieldTop;
-
-  const out: PositionedPlayer[] = [];
-
-  if (gk) {
-    // GK is centered on their goal line within their team's half.
-    const gkX = which === 'home' ? 6 : 94;
-    out.push({ player: gk, xPct: gkX, yPct: gkY, isGk: true });
-  }
-
-  for (let r = 0; r < outfieldRows; r += 1) {
-    const rowPlayers = placed.filter((p) => p.row === r);
-    const count = rowPlayers.length;
-    // For home team: row 0 (defenders) should be near bottom -> higher y; last row (forwards) near top -> lower y.
-    // For away team: we mirror both vertically and horizontally so they face home.
-    const homeProgress = (r + 1) / (outfieldRows + 1); // 0 = first def-row, 1 = last fwd-row
-    const y = which === 'home'
-      ? outfieldBottom - homeProgress * outfieldHeight
-      : outfieldTop + homeProgress * outfieldHeight;
-
-    // Horizontal: distribute across the team's half. Home players live in
-    // x = 10..48 (left half), away in x = 52..90 (right half). Endpoints
-    // inside the centre circle stay clear.
-    const halfLeft = which === 'home' ? 12 : 52;
-    const halfRight = which === 'home' ? 48 : 88;
-    const width = halfRight - halfLeft;
-    rowPlayers.forEach((p, i) => {
-      const col = count === 1 ? 0.5 : i / (count - 1);
-      const x = halfLeft + col * width;
-      out.push({ player: p, xPct: x, yPct: y, isGk: false });
-    });
-  }
-
-  return out;
-}
-
-function SharedPitch({
-  home,
-  away,
-  homePrimary,
-  homeAccent,
-  awayPrimary,
-  awayAccent,
-}: {
-  home: TeamLineup;
-  away: TeamLineup;
-  homePrimary: string;
-  homeAccent: string;
-  awayPrimary: string;
-  awayAccent: string;
-}) {
-  const homePlayers = useMemo(() => positionedPlayers(home, 'home'), [home]);
-  const awayPlayers = useMemo(() => positionedPlayers(away, 'away'), [away]);
-
+function HalfPitch({ side, primary, accent }: { side: TeamLineup; primary: string; accent: string }) {
+  const players = useMemo(() => positionOnHalfPitch(side), [side]);
+  const dense = useMemo(
+    () => new Set(players.filter((p) => !p.isGk).map((p) => p.yPct)).size >= 5,
+    [players],
+  );
+  const formation = side.formation?.trim();
   return (
     <div
-      className="relative overflow-hidden rounded-lg border border-white/10"
+      role="group"
+      aria-label={`${side.teamName}${formation ? ` ${formation}` : ''} starting lineup on the pitch`}
+      className="relative mx-auto w-full max-w-[380px] overflow-hidden rounded-md border border-white/10"
       style={{
-        aspectRatio: '3 / 4',
-        maxHeight: '640px',
-        background: 'linear-gradient(180deg, #1e2533 0%, #1a2030 100%)',
+        aspectRatio: '2 / 3',
+        background:
+          'repeating-linear-gradient(90deg, rgba(255,255,255,0.028) 0 12.5%, rgba(255,255,255,0) 12.5% 25%), linear-gradient(180deg, #1b2531 0%, #131c26 100%)',
       }}
-      aria-label={`${home.teamName} (${home.formation ?? '—'}) vs ${away.teamName} (${away.formation ?? '—'})`}
     >
-      {/* Pitch outline & markings (white lines on dark pitch, per Betika) */}
-      <svg viewBox="0 0 100 133" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full">
-        {/* Outer boundary */}
-        <rect x="3" y="3" width="94" height="127" rx="2" ry="2" fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="0.6" />
-        {/* Halfway line */}
-        <line x1="3" y1="66.5" x2="97" y2="66.5" stroke="rgba(255,255,255,0.35)" strokeWidth="0.6" />
-        {/* Centre circle + spot */}
-        <circle cx="50" cy="66.5" r="9" fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="0.6" />
-        <circle cx="50" cy="66.5" r="0.8" fill="rgba(255,255,255,0.5)" />
-        {/* Home penalty area (bottom) */}
-        <rect x="22" y="106" width="56" height="24" fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="0.6" />
-        <rect x="36" y="118" width="28" height="12" fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="0.6" />
-        <circle cx="50" cy="119" r="0.8" fill="rgba(255,255,255,0.5)" />
-        {/* Away penalty area (top) */}
-        <rect x="22" y="3" width="56" height="24" fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="0.6" />
-        <rect x="36" y="3" width="28" height="12" fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="0.6" />
-        <circle cx="50" cy="14" r="0.8" fill="rgba(255,255,255,0.5)" />
+      <svg
+        viewBox="0 0 100 150"
+        preserveAspectRatio="none"
+        className="pointer-events-none absolute inset-0 h-full w-full"
+        aria-hidden="true"
+      >
+        {/* Touchlines + goal line + halfway line */}
+        <rect x="4" y="4" width="92" height="142" fill="none" stroke="rgba(255,255,255,0.32)" strokeWidth="0.6" />
+        {/* Centre circle (lower half only — the top edge is the halfway line) */}
+        <path d="M 37.6 4 A 12.4 24.8 0 0 0 62.4 4" fill="none" stroke="rgba(255,255,255,0.32)" strokeWidth="0.6" />
+        <circle cx="50" cy="4" r="0.9" fill="rgba(255,255,255,0.45)" />
+        {/* Penalty area, six-yard box, spot and arc */}
+        <rect x="20.4" y="101.4" width="59.2" height="44.6" fill="none" stroke="rgba(255,255,255,0.32)" strokeWidth="0.6" />
+        <rect x="36.5" y="131.1" width="27" height="14.9" fill="none" stroke="rgba(255,255,255,0.32)" strokeWidth="0.6" />
+        <circle cx="50" cy="116.2" r="0.9" fill="rgba(255,255,255,0.45)" />
+        <path d="M 40.1 101.4 A 12.4 24.8 0 0 1 59.9 101.4" fill="none" stroke="rgba(255,255,255,0.32)" strokeWidth="0.6" />
+        {/* Goal */}
+        <rect x="44" y="146" width="12" height="3.5" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.32)" strokeWidth="0.6" />
         {/* Corner arcs */}
-        {[
-          [3, 3, 0], [97, 3, 90], [97, 130, 180], [3, 130, 270],
-        ].map(([cx, cy, rot]) => (
-          <path key={`c-${cx}-${cy}`} d={`M ${cx} ${cy} m -1.5 0 a 1.5 1.5 0 0 1 1.5 -1.5`}
-            transform={`rotate(${rot} ${cx} ${cy})`}
-            fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="0.5" />
-        ))}
+        <path d="M 4 143.3 Q 4 146 5.5 146" fill="none" stroke="rgba(255,255,255,0.32)" strokeWidth="0.6" />
+        <path d="M 96 143.3 Q 96 146 94.5 146" fill="none" stroke="rgba(255,255,255,0.32)" strokeWidth="0.6" />
       </svg>
 
-      {/* Positioned players */}
-      {homePlayers.map((pp, i) => (
+      {players.map((pp, index) => (
         <div
-          key={`h-${pp.player.name || 'p'}-${i}`}
+          key={`${pp.player.name || 'player'}-${index}`}
+          role="img"
+          aria-label={playerLabel(pp.player, pp.isGk)}
           className="absolute -translate-x-1/2 -translate-y-1/2"
-          style={{ left: `${pp.xPct}%`, top: `${pp.yPct}%` }}
+          style={{ left: `${pp.xPct}%`, top: `${pp.yPct}%`, width: `${pp.slotPct}%` }}
         >
-          <Jersey player={pp.player} primary={homePrimary} accent={homeAccent} isGk={pp.isGk} />
-        </div>
-      ))}
-      {awayPlayers.map((pp, i) => (
-        <div
-          key={`a-${pp.player.name || 'p'}-${i}`}
-          className="absolute -translate-x-1/2 -translate-y-1/2"
-          style={{ left: `${pp.xPct}%`, top: `${pp.yPct}%` }}
-        >
-          <Jersey player={pp.player} primary={awayPrimary} accent={awayAccent} isGk={pp.isGk} />
+          <Jersey
+            player={pp.player}
+            primary={primary}
+            accent={accent}
+            isGk={pp.isGk}
+            dense={dense}
+          />
         </div>
       ))}
     </div>
   );
 }
 
-function BenchTable({
-  teamName,
-  subs,
-  primary,
-  accent,
-}: {
-  teamName: string;
-  subs: LineupPlayer[];
-  primary: string;
-  accent: string;
-}) {
-  if (subs.length === 0) return null;
+// ---------------------------------------------------------------------------
+// Team sheet card (soccer)
+// ---------------------------------------------------------------------------
+
+function BenchTable({ subs }: { subs: LineupPlayer[] }) {
   return (
-    <div className="overflow-hidden rounded-lg border border-white/10 bg-black/20">
-      <h4 className="px-3 py-2 text-xs font-bold uppercase tracking-wider text-white/70">
-        {teamName} · Bench
+    <div className="border-t border-border">
+      <h4 className="px-3 pb-1 pt-2.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+        Bench
       </h4>
-      <div className="border-t border-white/10">
-        <div className="grid grid-cols-[3rem_3rem_1fr] gap-x-2 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-white/50">
-          <span>POS</span>
-          <span>#</span>
-          <span>Player</span>
-        </div>
-        {subs.map((p, i) => (
-          <div
-            key={`${p.name || 'sub'}-${i}`}
-            className="grid grid-cols-[3rem_3rem_1fr] items-center gap-x-2 border-t border-white/5 px-3 py-1.5 text-sm text-white/95"
-          >
-            <span className="font-mono text-[12px] font-bold uppercase text-white/70">
-              {p.position ?? '—'}
-            </span>
-            <span className="font-mono text-[12px] text-white/60">{p.number ?? '—'}</span>
-            <span className="truncate">{p.name || 'Unknown'}</span>
-          </div>
-        ))}
+      <div className="overflow-x-auto pb-1">
+        <table className="w-full text-left">
+          <thead>
+            <tr className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <th scope="col" className="w-11 px-3 py-1 font-semibold">POS</th>
+              <th scope="col" className="w-8 py-1 font-semibold">#</th>
+              <th scope="col" className="py-1 pr-3 font-semibold">Player</th>
+            </tr>
+          </thead>
+          <tbody>
+            {subs.map((p, index) => (
+              <tr key={`${p.name || 'sub'}-${index}`} className="border-t border-border/60 text-sm">
+                <td className="whitespace-nowrap px-3 py-1.5 font-mono text-[11px] font-bold text-muted-foreground">
+                  {shortPosition(p.position)}
+                </td>
+                <td className="whitespace-nowrap py-1.5 font-mono text-[11px] text-muted-foreground">
+                  {p.number ?? '—'}
+                </td>
+                <td className="min-w-0 break-words py-1.5 pr-3 text-foreground">
+                  {p.name || 'Unknown'}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   );
 }
 
-function ManagerRow({ teamName }: { teamName: string }) {
-  // ESPN / provider data does not currently expose a manager name. We surface
-  // the row regardless so the layout matches the Betika reference, while
-  // being honest that the manager name is not available from the feed.
+function TeamLineupCard({
+  side,
+  role,
+  primary,
+  accent,
+}: {
+  side: TeamLineup;
+  role: 'Home' | 'Away';
+  primary: string;
+  accent: string;
+}) {
+  const formation = side.formation?.trim();
   return (
-    <div className="flex items-center justify-between border-y border-white/10 px-1 py-2">
-      <span className="text-xs uppercase tracking-wider text-white/50">{teamName} · Manager</span>
-      <span className="text-xs italic text-white/40">Not reported</span>
-    </div>
+    <article
+      aria-label={`${side.teamName} lineup`}
+      className="@container min-w-0 overflow-hidden rounded-lg border border-border bg-background/30"
+    >
+      <header className="flex items-start gap-2 border-b border-border px-3 py-2.5">
+        <MiniShirt color={primary} accent={accent} />
+        <div className="min-w-0 flex-1">
+          <h4 className="break-words text-sm font-bold leading-tight text-foreground">
+            {side.teamName}
+          </h4>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
+            <span className="whitespace-nowrap">{role}</span>
+            <span aria-hidden="true"> · </span>
+            <span className="whitespace-nowrap">Starting XI</span>
+          </p>
+        </div>
+        <span
+          title={formation ? `Formation ${formation}` : 'Formation not reported'}
+          className="shrink-0 rounded-md bg-white/5 px-2 py-1 font-mono text-xs font-bold text-accent"
+        >
+          {formation || '—'}
+        </span>
+      </header>
+
+      {side.starters.length > 0 ? (
+        <div className="p-2 sm:p-3">
+          <HalfPitch side={side} primary={primary} accent={accent} />
+        </div>
+      ) : (
+        <p className="px-3 py-4 text-sm text-muted-foreground">Starting XI not reported.</p>
+      )}
+
+      {side.substitutes.length > 0 && <BenchTable subs={side.substitutes} />}
+    </article>
   );
 }
 
@@ -411,78 +530,27 @@ function SoccerLineupsView({
 }) {
   const homePrimary = homeColor || '#facc15';
   const awayPrimary = awayColor || '#ef4444';
-  const homeAccent = contrastText(homeColor);
-  const awayAccent = contrastText(awayColor);
+  const homeAccent = contrastText(homePrimary);
+  const awayAccent = contrastText(awayPrimary);
   return (
-    <div className="rounded-xl bg-slate-900/95 p-3 sm:p-5">
-      {/* Team header strip, like the Betika header above the pitch */}
-      <div className="mb-3 flex items-center justify-between gap-3 text-white">
-        <div className="flex min-w-0 items-center gap-2">
-          <MiniShirt color={homePrimary} accent={homeAccent} />
-          <div className="min-w-0">
-            <p className="truncate text-sm font-bold sm:text-base">{lineups.home.teamName}</p>
-            <p className="font-mono text-xs text-white/70">{lineups.home.formation ?? '—'}</p>
-          </div>
-        </div>
-        <div className="flex min-w-0 items-center gap-2 text-right">
-          <div className="min-w-0">
-            <p className="truncate text-sm font-bold sm:text-base">{lineups.away.teamName}</p>
-            <p className="font-mono text-xs text-white/70">{lineups.away.formation ?? '—'}</p>
-          </div>
-          <MiniShirt color={awayPrimary} accent={awayAccent} stripes />
-        </div>
-      </div>
-
-      <SharedPitch
-        home={lineups.home}
-        away={lineups.away}
-        homePrimary={homePrimary}
-        homeAccent={homeAccent}
-        awayPrimary={awayPrimary}
-        awayAccent={awayAccent}
-      />
-
-      {/* Manager + bench sections below the pitch, one block per team */}
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <div>
-          <ManagerRow teamName={lineups.home.teamName} />
-          <BenchTable
-            teamName={lineups.home.teamName}
-            subs={lineups.home.substitutes}
-            primary={homePrimary}
-            accent={homeAccent}
-          />
-        </div>
-        <div>
-          <ManagerRow teamName={lineups.away.teamName} />
-          <BenchTable
-            teamName={lineups.away.teamName}
-            subs={lineups.away.substitutes}
-            primary={awayPrimary}
-            accent={awayAccent}
-          />
-        </div>
+    <div className="@container min-w-0">
+      {/* Container query (not a viewport breakpoint): the same panel is used in
+          the full-width Match Centre and the narrow match-preview rail. */}
+      <div className="grid grid-cols-1 gap-3 @min-[640px]:grid-cols-2 @min-[640px]:items-start">
+        <TeamLineupCard
+          side={lineups.home}
+          role="Home"
+          primary={homePrimary}
+          accent={homeAccent}
+        />
+        <TeamLineupCard
+          side={lineups.away}
+          role="Away"
+          primary={awayPrimary}
+          accent={awayAccent}
+        />
       </div>
     </div>
-  );
-}
-
-function MiniShirt({ color, accent, stripes = false }: { color: string; accent: string; stripes?: boolean }) {
-  return (
-    <svg viewBox="0 0 48 54" className="h-10 w-9 shrink-0" aria-hidden="true">
-      <path
-        d="M12 6 L4 14 L9 20 L9 50 C9 52 11 53 39 53 C41 53 39 52 39 50 L39 20 L44 14 L36 6 L29 10 C27 12 21 12 19 10 Z"
-        fill={color}
-        stroke="rgba(0,0,0,0.35)"
-        strokeWidth="1"
-      />
-      {stripes && (
-        <>
-          <rect x="20" y="14" width="2" height="38" fill={accent} opacity="0.85" />
-          <rect x="26" y="14" width="2" height="38" fill={accent} opacity="0.85" />
-        </>
-      )}
-    </svg>
   );
 }
 
@@ -545,6 +613,10 @@ function SideColumn({ side, align, soccer }: { side: TeamLineup; align: 'left' |
     </div>
   );
 }
+
+// ---------------------------------------------------------------------------
+// Panel
+// ---------------------------------------------------------------------------
 
 interface Props {
   match: LiveMatch;
@@ -633,11 +705,8 @@ export function MatchLineupsPanel({ match, disabled = false, summary, summarySta
           : 'No published lineup could be loaded. Coverage varies by competition; refresh closer to kickoff or try again later.'}</p>
       </div> : <>
         {soccer ? (
-          // Tactical pitch view modelled on the Betika Livescore lineup
-          // screen: dark shared pitch, numbered jerseys placed by formation
-          // (home attacking up on the left, away on the right), mini-shirts
-          // + formation string in the header, a manager row, and POS/#/Player
-          // bench tables beneath each side.
+          // One team-sheet card per side: half-pitch with the formation-spaced
+          // XI and the published bench underneath.
           <SoccerLineupsView
             lineups={lineups}
             homeColor={match.homeColor}
@@ -652,24 +721,4 @@ export function MatchLineupsPanel({ match, disabled = false, summary, summarySta
         <p className="mt-4 text-xs text-white">Published lineups · {summary?.lineups ? 'ESPN' : 'Stats provider'} · — means shirt number not reported</p>
       </>}
   </section>;
-}
-
-/**
- * Pick white vs. black text for the number printed on a jersey so it stays
- * legible on both light and dark team colours. Returns "#ffffff" when the
- * colour is missing.
- */
-function contrastText(hex: string | undefined): string {
-  if (!hex) return '#ffffff';
-  const m = hex.replace('#', '');
-  const full = m.length === 3
-    ? m.split('').map((c) => c + c).join('')
-    : m.padEnd(6, '0').slice(0, 6);
-  const r = parseInt(full.slice(0, 2), 16);
-  const g = parseInt(full.slice(2, 4), 16);
-  const b = parseInt(full.slice(4, 6), 16);
-  if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) return '#ffffff';
-  // Perceived luminance (ITU-R BT.601)
-  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return lum > 0.55 ? '#111827' : '#ffffff';
 }

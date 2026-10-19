@@ -19,7 +19,7 @@ vi.mock('@/app/services/matchOdds', () => ({
 
 /**
  * The odds hook is mocked through an override slot so one case can hand the
- * browser a DraftKings row with spread/total detail. Left null, the real hook
+ * browser an odds row with spread/total detail. Left null, the real hook
  * runs (which is what every other case needs — demo odds included).
  */
 const oddsOverride = vi.hoisted(() => ({ value: null as unknown }));
@@ -548,9 +548,8 @@ describe('SportMatchBrowser basketball depth', () => {
           },
         ],
       ]),
-      bookmaker: 'DraftKings',
+      bookmaker: 'ESPN',
       isDemoOdds: false,
-      providers: ['draftkings'],
     };
 
     renderBrowser([priced], { source: 'espn-live', sport: 'basketball' });
