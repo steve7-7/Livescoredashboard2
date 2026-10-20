@@ -14,6 +14,7 @@ import { Crest } from '@/app/components/ui/Crest';
 import { setPageMeta } from '@/utils/seoMeta';
 import { absoluteUrl } from '@/utils/siteUrl';
 import {
+  hubCoverage,
   hubKickoff,
   hubYmd,
   loadPreviewsHub,
@@ -42,6 +43,11 @@ function HubCard({ m, kind }: { m: HubMatch; kind: 'preview' | 'report' }) {
     <article className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 transition-colors hover:border-accent/40">
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <span className="rounded-md bg-accent/10 px-2 py-0.5 font-bold uppercase tracking-wide text-accent">{m.code}</span>
+        {(m.country || m.leagueName) && (
+          <span className="max-w-[16rem] truncate text-text-secondary">
+            {[m.country, m.leagueName].filter(Boolean).join(' · ')}
+          </span>
+        )}
         {m.date && (
           <span className="flex items-center gap-1 text-text-secondary">
             <CalendarClock aria-hidden="true" className="h-3.5 w-3.5" />
@@ -117,6 +123,9 @@ function CardSkeleton() {
 export function PreviewsPage() {
   const [state, setState] = useState<HubState>({ phase: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  // Static: the hub's competition list is a module constant, not feed data, so
+  // the header can state real coverage instead of "top leagues".
+  const coverage = hubCoverage();
 
   useEffect(() => {
     setPageMeta('previews', { canonicalUrl: absoluteUrl('/previews') });
@@ -144,7 +153,8 @@ export function PreviewsPage() {
       <header className="mb-8">
         <h1 className="section-title text-3xl text-foreground sm:text-4xl">Previews &amp; Reports</h1>
         <p className="mt-3 max-w-3xl text-text-secondary">
-          The week&apos;s biggest upcoming ties and the latest full-time results across the top leagues,
+          The week&apos;s biggest upcoming ties and the latest full-time results across{' '}
+          {coverage.competitions} soccer competitions in {coverage.countries} countries and regions,
           ranked by combined league position.
         </p>
       </header>
