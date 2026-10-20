@@ -104,6 +104,18 @@ describe('stream endpoint request contracts', () => {
 
     await expect(getStreamForMatch(MATCH)).rejects.toThrow(/Stream may not be available/);
   });
+
+  it('accepts the provider verbatim `{ url }` payload without a success flag', async () => {
+    // The RapidAPI product answers `{ url: "https://…" }`; an older deployment
+    // of the edge function forwards that unchanged.
+    stubFetch({ url: 'https://football-live-stream.online/?url=https://hls.example.test/master.m3u8' });
+
+    const result = await getStreamForMatch(MATCH);
+
+    expect(extractEmbeddableUrl(result)).toBe(
+      'https://football-live-stream.online/?url=https://hls.example.test/master.m3u8',
+    );
+  });
 });
 
 describe('stream response parsing', () => {

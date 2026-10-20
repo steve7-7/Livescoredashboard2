@@ -17,6 +17,7 @@ import type { Prediction } from '../data/mockData';
 export { isFinishedPrediction, isPendingPrediction };
 import PredictionTrustPanel from '../components/PredictionTrustPanel';
 import SureBetsSection from '../components/predictions/SureBetsSection';
+import OddsMatchBoard from '../components/predictions/OddsMatchBoard';
 import WonPredictionsTicker from '../components/predictions/WonPredictionsTicker';
 import PredictionsHero from '../components/predictions/PredictionsHero';
 
@@ -113,7 +114,9 @@ export function PredictionsList() {
         setLastRawResponse((predsRes as any).rawResponse);
         setLastApiMeta({
           endpoint: `predictions?market=${selectedMarket}&iso_date=${selectedDate}${selectedFederation ? `&federation=${selectedFederation}` : ''}`,
-          proxy: 'cors-proxy',
+          // The browser goes through the `rapidapi` edge function now; the
+          // old "cors-proxy" label described a retired path.
+          proxy: 'supabase',
         });
       }
 
@@ -506,6 +509,11 @@ export function PredictionsList() {
           </CardContent>
         </Card>
       )}
+
+      {/* Fixtures with published prices. Independent of the prediction feed,
+          so the page still lists real matches with real odds when the
+          prediction provider is out of quota. */}
+      <OddsMatchBoard />
 
       {/* The Sure Bets feed, rendered with this page's own cards so the
           premium lock, sharing and crest behaviour stay identical. */}

@@ -2,6 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   HUB_LEAGUES,
   cleanLeagueSlug,
+  hubCountries,
+  hubCountry,
+  hubCoverage,
   collectHub,
   demoHubResult,
   extractStandingsEntries,
@@ -67,6 +70,64 @@ describe('cleanLeagueSlug', () => {
     expect(cleanLeagueSlug('bra.1')).toBe('bra.1');
     expect(cleanLeagueSlug('')).toBe('eng.1');
     expect(cleanLeagueSlug(null)).toBe('eng.1');
+  });
+});
+
+describe('hubCountry', () => {
+  it('maps national competitions to their country, including women\'s and reserve tiers', () => {
+    expect(hubCountry('eng.1')).toBe('England');
+    expect(hubCountry('eng.w.1')).toBe('England');
+    expect(hubCountry('esp.2')).toBe('Spain');
+    expect(hubCountry('sco.tennents_qual')).toBe('Scotland');
+    expect(hubCountry('usa.ncaa.m.1')).toBe('United States');
+    expect(hubCountry('soccer/bra.2')).toBe('Brazil');
+  });
+
+  it('labels cross-border competitions by confederation or scope', () => {
+    expect(hubCountry('uefa.champions')).toBe('Europe');
+    expect(hubCountry('conmebol.libertadores')).toBe('South America');
+    expect(hubCountry('concacaf.gold')).toBe('North America');
+    expect(hubCountry('afc.asian.cup')).toBe('Asia');
+    expect(hubCountry('caf.champions')).toBe('Africa');
+    expect(hubCountry('fifa.worldq.uefa')).toBe('World');
+    expect(hubCountry('club.friendly')).toBe('International');
+  });
+
+  it('never guesses: blank or unknown slugs fall back to International', () => {
+    expect(hubCountry('')).toBe('International');
+    expect(hubCountry(null)).toBe('International');
+    expect(hubCountry('not.a.real.league')).toBe('International');
+  });
+});
+
+describe('hub coverage', () => {
+  it('lists every competition once, without duplicate slugs', () => {
+    const slugs = HUB_LEAGUES.map((l) => l.slug);
+    expect(new Set(slugs).size).toBe(slugs.length);
+  });
+
+  it('covers the competitions ESPN actually serves', () => {
+    const slugs = new Set(HUB_LEAGUES.map((l) => l.slug));
+    // Verified live: both answer with a full season of fixtures.
+    expect(slugs.has('ind.2')).toBe(true);
+    expect(slugs.has('mex.w.1')).toBe(true);
+    // Verified dead: ESPN answers 400 for this slug, so it is not requested.
+    expect(slugs.has('ukr.1')).toBe(false);
+  });
+
+  it('derives countries and coverage counts from the same list', () => {
+    const countries = hubCountries();
+    expect(countries).toContain('England');
+    expect(countries).toContain('Spain');
+    expect(countries).toContain('World');
+    // Sorted, de-duplicated and plural.
+    expect(countries).toEqual([...countries].sort((a, b) => a.localeCompare(b)));
+    expect(new Set(countries).size).toBe(countries.length);
+
+    const coverage = hubCoverage();
+    expect(coverage.competitions).toBe(HUB_LEAGUES.length);
+    expect(coverage.countries).toBe(countries.length);
+    expect(coverage.countries).toBeGreaterThan(50);
   });
 });
 
@@ -285,6 +346,8 @@ describe('collectHub', () => {
     expect(up.hs).toBeNull();
     expect(up.code).toBe('EPL');
     expect(up.slug).toBe('eng.1');
+    expect(up.country).toBe('England');
+    expect(up.leagueName).toBe('Premier League');
 
     const rep = done[0];
     expect(rep.hs).toBe(2);
@@ -479,6 +542,37 @@ describe('loadPreviewsHub', () => {
     expect(result.reports.map((m) => m.id)).toEqual(['1003']);
     expect(result.reports[0].hs).toBe(2);
     expect(result.rest.map((m) => m.id)).toEqual(['1002']);
+  });
+
+  it('only fetches tables for leagues that returned fixtures', async () => {
+    // Every board answers with one final fixture, which would make this test
+    // 232 tables if the loader were unconditional. The point is the opposite:
+    // an empty board must not cost a table request.
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/scoreboard')) {
+        const league = new URL(url, 'http://localhost').searchParams.get('league');
+        if (league !== 'soccer/eng.1') return json({ events: [] });
+        return json({ events: [scoreboardEvent('2001', 'post', 1, 2, '2026-10-10T15:00:00Z')] });
+      }
+      if (url.includes('/standings')) {
+        return json({
+          standings: { entries: [{ team: { displayName: 'Home1' }, stats: [{ name: 'rank', value: 1 }] }] },
+        });
+      }
+      return json({});
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await loadPreviewsHub();
+    expect(result.source).toBe('live');
+
+    const standingsCalls = fetchMock.mock.calls.filter(([input]) => String(input).includes('/standings'));
+    expect(standingsCalls).toHaveLength(1);
+
+    // The board phase still covers every competition in the list.
+    const boardCalls = fetchMock.mock.calls.filter(([input]) => String(input).includes('/scoreboard'));
+    expect(boardCalls).toHaveLength(HUB_LEAGUES.length);
   });
 
   it('falls back to the labelled demo slate when every board is empty', async () => {

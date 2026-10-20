@@ -182,7 +182,16 @@ function StatChip({ icon: Icon, label, value, accent = 'text-accent' }: {
  * Watch page — premium hero + live stream grid + in-app stream viewer.
  */
 export function StreamsPage() {
-  const { matches, loading, error, usingDemoData, streamLinksAvailable, refetch } = useLiveStreams();
+  const {
+    matches,
+    loading,
+    error,
+    usingDemoData,
+    streamLinksAvailable,
+    coverage,
+    coverageNote,
+    refetch,
+  } = useLiveStreams();
   const [heroMatch, setHeroMatch] = useState<Match | null>(null);
 
   const liveFootballMatches = matches.filter(
@@ -287,10 +296,27 @@ export function StreamsPage() {
         {/* Hero content — text on the left, CTA row */}
         <div className="mb-8 grid gap-8 lg:mb-10 lg:grid-cols-[1.1fr_1fr] lg:items-end">
           <div>
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-              <span className="text-xs font-bold uppercase tracking-wider text-emerald-300">
-                On Air Now
+            <div
+              className={
+                'mb-4 inline-flex items-center gap-2 rounded-full border px-3 py-1 ' +
+                (coverage === 'unavailable'
+                  ? 'border-sky-500/30 bg-sky-500/10'
+                  : 'border-emerald-500/30 bg-emerald-500/10')
+              }
+            >
+              <span
+                className={
+                  'h-2 w-2 animate-pulse rounded-full ' +
+                  (coverage === 'unavailable' ? 'bg-sky-400' : 'bg-emerald-400')
+                }
+              />
+              <span
+                className={
+                  'text-xs font-bold uppercase tracking-wider ' +
+                  (coverage === 'unavailable' ? 'text-sky-300' : 'text-emerald-300')
+                }
+              >
+                {coverage === 'unavailable' ? 'Live scores · video offline' : 'On Air Now'}
               </span>
             </div>
             <h1 className="font-display text-4xl font-black uppercase leading-[1.05] tracking-tight text-white sm:text-5xl lg:text-6xl">
@@ -334,7 +360,18 @@ export function StreamsPage() {
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-2">
             <StatChip icon={Radio} label="Live now" value={liveFootballMatches.length} accent="text-red-400" />
             <StatChip icon={Play} label="Ready to stream" value={readyCount} accent="text-emerald-400" />
-            <StatChip icon={Tv} label="Stream links" value={streamLinksAvailable ? 'On' : 'Preview'} accent="text-accent" />
+            <StatChip
+              icon={Tv}
+              label="Stream links"
+              value={
+                coverage === 'unavailable'
+                  ? 'Unavailable'
+                  : streamLinksAvailable
+                    ? 'On'
+                    : 'Preview'
+              }
+              accent={coverage === 'unavailable' ? 'text-sky-300' : 'text-accent'}
+            />
             <StatChip icon={RefreshCw} label="Upcoming" value={upcomingCount} accent="text-white" />
           </div>
         </div>
@@ -400,6 +437,7 @@ export function StreamsPage() {
             error={error}
             usingDemoData={usingDemoData}
             streamLinksAvailable={streamLinksAvailable}
+            coverageNote={coverageNote}
             onRetry={refetch}
             heroMatchId={heroMatch?.id}
             leagueLabels={leagueLabelByRaw}

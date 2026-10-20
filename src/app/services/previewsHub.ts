@@ -109,7 +109,8 @@ export const HUB_LEAGUES: HubLeague[] = [
   { code: 'GRE', slug: 'gre.1', name: 'Super League Greece' },
   { code: 'RUS', slug: 'rus.1', name: 'Russian Premier League' },
   { code: 'RUSPO', slug: 'rus.1.promotion.relegation', name: 'Russian Premier League Play-offs' },
-  { code: 'UKR', slug: 'ukr.1', name: 'Ukrainian Premier League' },
+  // `ukr.1` was removed: ESPN answers 400 for both the scoreboard and the core
+  // league object, so it could only ever contribute a wasted request.
   { code: 'IRL', slug: 'irl.1', name: 'League of Ireland Premier Division' },
   { code: 'CYP', slug: 'cyp.1', name: 'Cypriot First Division' },
   { code: 'ROU', slug: 'rou.1', name: 'Liga I Romania' },
@@ -129,6 +130,8 @@ export const HUB_LEAGUES: HubLeague[] = [
 
   { code: 'LigaMX', slug: 'mex.1', name: 'Liga MX' },
   { code: 'MX2', slug: 'mex.2', name: 'Liga de Expansión MX' },
+  // Liga MX Femenil — live on ESPN, previously absent from the hub.
+  { code: 'LigaMXF', slug: 'mex.w.1', name: 'Liga MX Femenil' },
   { code: 'CAMD', slug: 'mex.campeon', name: 'Campeón de Campeones' },
   { code: 'CCUP', slug: 'campeones.cup', name: 'Campeones Cup' },
 
@@ -182,6 +185,9 @@ export const HUB_LEAGUES: HubLeague[] = [
   { code: 'AUS', slug: 'aus.1', name: 'A-League' },
   { code: 'AUSW', slug: 'aus.w.1', name: 'A-League Women' },
   { code: 'IND', slug: 'ind.1', name: 'Indian Super League' },
+  // ESPN carries the I-League as `ind.2`; it was missing from this list even
+  // though its scoreboard answers with a full season of fixtures.
+  { code: 'IND2', slug: 'ind.2', name: 'I-League' },
   { code: 'SaudiPro', slug: 'ksa.1', name: 'Saudi Pro League' },
   { code: 'KSC', slug: 'ksa.kings.cup', name: 'Saudi King\'s Cup' },
   { code: 'CHN', slug: 'chn.1', name: 'Chinese Super League' },
@@ -299,6 +305,116 @@ export const HUB_LEAGUES: HubLeague[] = [
   { code: 'NONFIFA', slug: 'nonfifa', name: 'Non-FIFA Friendly' },
 ];
 
+/**
+ * Country/region for a competition slug — the country the league belongs to,
+ * or the confederation/scope for a cross-border competition.
+ *
+ * The hub carries no country metadata of its own: ESPN's league objects do,
+ * but reading them would mean one extra request per competition (232 of them)
+ * just to label a card. Slug prefixes are stable and already encode this
+ * (`esp.2` is Spain, `uefa.*` is Europe, `fifa.*` is worldwide), so the mapping
+ * is derived locally and costs nothing.
+ *
+ * Longest national prefix wins, then the confederation families, then the
+ * catch-all. Unknown slugs are labelled "International" rather than guessed.
+ */
+const COUNTRY_BY_PREFIX: ReadonlyArray<readonly [string, string]> = [
+  // National competitions
+  ['eng', 'England'],
+  ['esp', 'Spain'],
+  ['ger', 'Germany'],
+  ['ita', 'Italy'],
+  ['fra', 'France'],
+  ['ned', 'Netherlands'],
+  ['por', 'Portugal'],
+  ['bel', 'Belgium'],
+  ['tur', 'Turkey'],
+  ['sco', 'Scotland'],
+  ['sui', 'Switzerland'],
+  ['aut', 'Austria'],
+  ['den', 'Denmark'],
+  ['swe', 'Sweden'],
+  ['nor', 'Norway'],
+  ['gre', 'Greece'],
+  ['rus', 'Russia'],
+  ['ukr', 'Ukraine'],
+  ['irl', 'Ireland'],
+  ['cyp', 'Cyprus'],
+  ['rou', 'Romania'],
+  ['usa', 'United States'],
+  ['can', 'Canada'],
+  ['mex', 'Mexico'],
+  ['bra', 'Brazil'],
+  ['arg', 'Argentina'],
+  ['col', 'Colombia'],
+  ['chi', 'Chile'],
+  ['uru', 'Uruguay'],
+  ['per', 'Peru'],
+  ['par', 'Paraguay'],
+  ['ecu', 'Ecuador'],
+  ['bol', 'Bolivia'],
+  ['ven', 'Venezuela'],
+  ['hon', 'Honduras'],
+  ['crc', 'Costa Rica'],
+  ['gua', 'Guatemala'],
+  ['slv', 'El Salvador'],
+  ['jpn', 'Japan'],
+  ['aus', 'Australia'],
+  ['ind', 'India'],
+  ['ksa', 'Saudi Arabia'],
+  ['chn', 'China'],
+  ['tha', 'Thailand'],
+  ['mys', 'Malaysia'],
+  ['idn', 'Indonesia'],
+  ['rsa', 'South Africa'],
+  ['nga', 'Nigeria'],
+  ['gha', 'Ghana'],
+  ['ken', 'Kenya'],
+  ['uga', 'Uganda'],
+  // Cross-border competitions
+  ['uefa', 'Europe'],
+  ['conmebol', 'South America'],
+  ['concacaf', 'North America'],
+  ['afc', 'Asia'],
+  ['caf', 'Africa'],
+  ['aff', 'Southeast Asia'],
+  ['fifa', 'World'],
+  // Gulf Cup is a GCC national-team competition, so it is not worldwide.
+  ['global.gulf_cup', 'Asia'],
+  ['global', 'International'],
+  ['club.friendly', 'International'],
+  ['friendly', 'International'],
+  ['nonfifa', 'International'],
+  // MLS vs Liga MX — a CONCACAF club competition.
+  ['campeones.cup', 'North America'],
+];
+
+/** Country or region a competition belongs to (never guessed — see above). */
+export function hubCountry(slug: string | null | undefined): string {
+  const clean = String(slug ?? '').trim().toLowerCase().replace(/^soccer\//, '');
+  if (!clean) return 'International';
+  for (const [prefix, country] of COUNTRY_BY_PREFIX) {
+    if (clean === prefix || clean.startsWith(`${prefix}.`)) return country;
+  }
+  return 'International';
+}
+
+/** Every country/region the hub's competition list touches, alphabetised. */
+export function hubCountries(
+  leagues: ReadonlyArray<{ slug: string }> = HUB_LEAGUES,
+): string[] {
+  return Array.from(new Set(leagues.map((league) => hubCountry(league.slug)))).sort((a, b) =>
+    a.localeCompare(b),
+  );
+}
+
+/** Coverage statement for the page header, derived from the same list. */
+export function hubCoverage(
+  leagues: ReadonlyArray<{ slug: string }> = HUB_LEAGUES,
+): { competitions: number; countries: number } {
+  return { competitions: leagues.length, countries: hubCountries(leagues).length };
+}
+
 export interface HubTeam {
   name: string;
   /** Short code / abbreviation, e.g. "ARS". */
@@ -320,6 +436,12 @@ export interface HubMatch {
   slug: string;
   code: string;
   leagueName: string;
+  /**
+   * Country (or region, for a cross-border competition) the tie belongs to.
+   * Derived from the slug — see `hubCountry`. Optional so hand-built fixtures
+   * and older cached shapes still type-check; the loader always sets it.
+   */
+  country?: string;
   /** ISO kickoff date (empty when the board omits one). */
   date: string;
   /** Kickoff epoch millis — 0 when the date is missing/unparseable. */
@@ -546,6 +668,7 @@ export function collectHub(
       slug: league.slug,
       code: league.code,
       leagueName: league.name,
+      country: hubCountry(league.slug),
       date,
       t: Number.isFinite(parsedDate) ? parsedDate : 0,
       home: H,
@@ -751,26 +874,69 @@ export interface HubResult {
   rest: HubMatch[];
 }
 
+/** Demo rows carry the same derived country the live rows do. */
+function withCountry(match: HubMatch): HubMatch {
+  return { ...match, country: match.country ?? hubCountry(match.slug) };
+}
+
 /** Assemble the demo slate the same way the live pipeline slices it. */
 export function demoHubResult(): HubResult {
   return {
     source: 'demo',
-    big: DEMO_HUB_MATCHES.filter((m) => m.big && m.hs == null),
-    reports: DEMO_HUB_MATCHES.filter((m) => m.hs != null),
-    rest: DEMO_HUB_MATCHES.filter((m) => !m.big && m.hs == null),
+    big: DEMO_HUB_MATCHES.filter((m) => m.big && m.hs == null).map(withCountry),
+    reports: DEMO_HUB_MATCHES.filter((m) => m.hs != null).map(withCountry),
+    rest: DEMO_HUB_MATCHES.filter((m) => !m.big && m.hs == null).map(withCountry),
   };
 }
 
 /**
- * Load the whole hub: every league's scoreboard in parallel, then the league
- * tables, then rank and slice. Never throws — an all-empty scoreboard slate
- * degrades to the labelled demo fallback.
+ * Scoreboards/tables fetched at once.
+ *
+ * The hub covers every competition ESPN carries, which is 232 requests per
+ * phase. Firing them all at once starves the browser's connection pool, and on
+ * Vercel each one is a function invocation — so the fan-out is capped and the
+ * rest queue. Eight keeps the whole slate under a couple of seconds without
+ * tripping ESPN's per-IP pacing.
+ */
+export const HUB_CONCURRENCY = 8;
+
+/** Run `fn` over `items` with at most `limit` promises in flight. */
+async function mapLimit<T, R>(
+  items: readonly T[],
+  limit: number,
+  fn: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let next = 0;
+  const workers = Array.from({ length: Math.min(Math.max(limit, 1), items.length) }, async () => {
+    for (;;) {
+      const index = next++;
+      if (index >= items.length) return;
+      out[index] = await fn(items[index], index);
+    }
+  });
+  await Promise.all(workers);
+  return out;
+}
+
+/**
+ * Load the whole hub: every league's scoreboard, then the tables of the
+ * leagues that actually have fixtures, then rank and slice.
+ *
+ * Tables are only fetched for leagues whose board returned events — a league
+ * with no fixtures cannot contribute a position, so its table would be a
+ * wasted request. On a typical day that is ~20 tables instead of 232.
+ *
+ * Never throws — an all-empty scoreboard slate degrades to the labelled demo
+ * fallback.
  */
 export async function loadPreviewsHub(): Promise<HubResult> {
-  const boards = await Promise.all(HUB_LEAGUES.map((L) => fetchHubBoard(L.slug)));
+  const boards = await mapLimit(HUB_LEAGUES, HUB_CONCURRENCY, (L) => fetchHubBoard(L.slug));
   if (!boards.some((b) => b.length)) return demoHubResult();
 
-  const tables = await Promise.all(HUB_LEAGUES.map((L) => fetchHubTable(L.slug)));
+  const tables = await mapLimit(HUB_LEAGUES, HUB_CONCURRENCY, (L, i) =>
+    boards[i].length ? fetchHubTable(L.slug) : Promise.resolve([] as HubTableRow[]),
+  );
   let upcoming: HubMatch[] = [];
   let finished: HubMatch[] = [];
   boards.forEach((events, i) => {

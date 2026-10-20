@@ -12,6 +12,7 @@ import {
   Signal,
   Sparkles,
   TrendingUp,
+  Tv,
 } from "lucide-react";
 import { LiveStreamViewer } from "./LiveStreamViewer";
 import { Match } from "../data/mockData";
@@ -26,6 +27,11 @@ interface LiveStreamsProps {
   usingDemoData?: boolean;
   /** True when the edge function returned cards with usable stream ids. */
   streamLinksAvailable?: boolean;
+  /**
+   * Honest explanation shown when the coverage probe found no playable video
+   * (provider outage/quota) — as opposed to cards merely lacking an id.
+   */
+  coverageNote?: string | null;
   onRetry?: () => void;
   /** Optional match id that the page hero asked us to open. */
   heroMatchId?: string;
@@ -46,6 +52,7 @@ export function LiveStreams({
   error,
   usingDemoData = false,
   streamLinksAvailable = true,
+  coverageNote,
   onRetry,
   heroMatchId,
   leagueLabels,
@@ -92,15 +99,22 @@ export function LiveStreams({
               {liveFootballMatches.length} LIVE
             </Badge>
             {!streamLinksAvailable && (
-              <Badge className="border border-blue-500/30 bg-blue-500/15 text-blue-300">
+              <Badge
+                className={
+                  coverageNote
+                    ? "border border-sky-500/30 bg-sky-500/15 text-sky-200"
+                    : "border border-blue-500/30 bg-blue-500/15 text-blue-300"
+                }
+              >
                 <Sparkles className="mr-1 h-3 w-3" />
-                Preview mode
+                {coverageNote ? "Video unavailable" : "Preview mode"}
               </Badge>
             )}
           </div>
           <p className="text-sm text-white sm:text-base">
-            Tap a card to tune in. Emerald cards launch a real broadcast; blue cards open the
-            demo preview.
+            {coverageNote
+              ? "Scores and clocks are live. Cards open the demo preview until the video provider recovers."
+              : "Tap a card to tune in. Emerald cards launch a real broadcast; blue cards open the demo preview."}
           </p>
         </div>
         {onRetry && (
@@ -143,6 +157,27 @@ export function LiveStreams({
         <p className="mb-4 text-sm text-amber-300" role="status">
           {error}
         </p>
+      )}
+
+      {!usingDemoData && coverageNote && (
+        <div
+          className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-sky-500/30 bg-sky-500/10 p-3 text-sm text-sky-100"
+          role="status"
+        >
+          <Tv className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="flex-1">{coverageNote}</span>
+          {onRetry && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onRetry}
+              className="border-sky-400/40 text-sky-100 hover:bg-sky-500/20"
+            >
+              <RefreshCw className="mr-2 h-4 w-4" />
+              Check again
+            </Button>
+          )}
+        </div>
       )}
 
       {liveFootballMatches.length === 0 ? (

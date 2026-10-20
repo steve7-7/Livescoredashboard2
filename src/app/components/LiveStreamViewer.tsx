@@ -117,13 +117,15 @@ export function LiveStreamViewer({ match, onClose }: LiveStreamViewerProps) {
 
         {!loading && !error && streamData && embeddableUrl && (
           <div className="relative aspect-video bg-black">
+            {/* Provider player pages open their own pop-out window for
+                fullscreen/mirror selection, so the sandbox must allow popups. */}
             <iframe
               src={embeddableUrl}
               title={`${match.homeTeam} vs ${match.awayTeam} live stream`}
               className="absolute inset-0 h-full w-full"
               allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
               allowFullScreen
-              sandbox="allow-scripts allow-same-origin allow-presentation"
+              sandbox="allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox"
               referrerPolicy="no-referrer"
             />
           </div>

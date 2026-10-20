@@ -7,11 +7,20 @@ export const LIVE_STREAMS_URL = `${STREAMS_API_BASE}/streams/live`;
 
 export class StreamApiError extends Error {
   status?: number;
+  /**
+   * `'network'` — the request never got an answer (offline, DNS, timeout).
+   * `'provider'` — we got an answer and it contained no usable stream.
+   *
+   * Callers need the distinction so a user's flaky connection is never
+   * reported as "this provider has no live video".
+   */
+  kind: 'network' | 'provider';
 
-  constructor(message: string, status?: number) {
+  constructor(message: string, status?: number, kind: 'network' | 'provider' = 'provider') {
     super(message);
     this.name = 'StreamApiError';
     this.status = status;
+    this.kind = kind;
   }
 }
 
@@ -53,7 +62,11 @@ async function request(path: string): Promise<unknown> {
       credentials: 'omit',
     });
   } catch {
-    throw new StreamApiError('The stream service is unavailable. Please try again later.');
+    throw new StreamApiError(
+      'The stream service is unavailable. Please try again later.',
+      undefined,
+      'network',
+    );
   }
 
   const payload = await readJsonResponse(response);
@@ -81,7 +94,7 @@ async function request(path: string): Promise<unknown> {
  */
 export function buildMatchSlug(match: Pick<Match, 'id'> & { streamId?: string | number }): string {
   const id = match.streamId != null ? String(match.streamId) : String(match.id);
-  return id;
+  return id.trim();
 }
 
 export async function getLiveStreamMatches(): Promise<unknown> {
@@ -110,19 +123,35 @@ export async function getStreamForMatch(match: Match & { streamId?: string | num
   }
 
   const record = payload as Record<string, unknown>;
+  const nested =
+    record.data && typeof record.data === 'object'
+      ? (record.data as Record<string, unknown>)
+      : null;
+
   if (record.error) {
     throw new StreamApiError(readErrorMessage(payload, 'No stream is available for this match.'));
   }
 
-  if (!record.success || record.streamData == null || record.streamData === '') {
-    throw new StreamApiError(
-      readErrorMessage(payload, 'No stream is available for this match.'),
-    );
+  // The provider answers `{ url: "https://…" }`; the edge function normally
+  // wraps that as `{ success, streamData, streamUrl }`, but older deployments
+  // (and any future reshaping) return the provider payload verbatim. Accept
+  // every form rather than rejecting a perfectly good link because `success`
+  // is absent.
+  const directUrl = [record.streamUrl, record.url, nested?.streamUrl, nested?.url].find(
+    (value): value is string => typeof value === 'string' && /^https:\/\//i.test(value.trim()),
+  );
+  const streamData =
+    record.streamData ?? nested?.streamData ?? record.stream ?? record.url ?? nested?.url;
+
+  if (directUrl) {
+    return { url: directUrl.trim(), raw: streamData ?? payload };
   }
 
-  // Expose a top-level streamUrl if the edge function pre-parsed it, so the
-  // iframe can use it directly without re-scraping the raw payload.
-  return record.streamUrl ? { url: record.streamUrl, raw: record.streamData } : record.streamData;
+  if (record.success === false || streamData == null || streamData === '') {
+    throw new StreamApiError(readErrorMessage(payload, 'No stream is available for this match.'));
+  }
+
+  return streamData;
 }
 
 /**

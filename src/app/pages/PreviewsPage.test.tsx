@@ -2,7 +2,7 @@ import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { hubYmd, loadPreviewsHub } from '@/app/services/previewsHub';
+import { hubCoverage, hubYmd, loadPreviewsHub } from '@/app/services/previewsHub';
 import type { HubMatch, HubResult } from '@/app/services/previewsHub';
 import PreviewsPage from './PreviewsPage';
 
@@ -81,6 +81,26 @@ describe('PreviewsPage', () => {
 
     // No demo banner on live data.
     expect(screen.queryByText(/sample matches/i)).toBeNull();
+  });
+
+  it('states real competition coverage and labels each card with country + competition', async () => {
+    loadMock.mockResolvedValue({
+      source: 'live',
+      big: [hubMatch({ big: true, country: 'England' })],
+      reports: [],
+      rest: [],
+    });
+    renderPage();
+
+    // The header counts the competitions the hub actually polls, not "top leagues".
+    const { competitions, countries } = hubCoverage();
+    expect(
+      await screen.findByText(
+        new RegExp(`${competitions} soccer competitions in ${countries} countries and regions`),
+      ),
+    ).toBeTruthy();
+    // The card names the competition's country alongside its badge.
+    expect(screen.getByText('England · Premier League')).toBeTruthy();
   });
 
   it('labels the demo fallback slate', async () => {
