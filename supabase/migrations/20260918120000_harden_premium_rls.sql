@@ -31,9 +31,12 @@
 -- ── user_plans ──────────────────────────────────────────────────────────────
 alter table public.user_plans enable row level security;
 
--- Drop the permissive write policies (names from supabase_setup.sql §3).
+-- Drop the permissive write policies (names from supabase_setup.sql §3, plus
+-- the "Users upsert own plan" variant the dashboard editor created — the live
+-- project has that one, not "Users insert own plan", so both are dropped).
 drop policy if exists "Users update own plan" on public.user_plans;
 drop policy if exists "Users insert own plan" on public.user_plans;
+drop policy if exists "Users upsert own plan" on public.user_plans;
 
 -- Re-assert read access for the owner.
 drop policy if exists "Users read own plan" on public.user_plans;
