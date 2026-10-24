@@ -214,3 +214,127 @@ describe('loadFallbackStreams', () => {
     await expect(loadFallbackStreams()).rejects.toMatchObject({ kind: 'provider' });
   });
 });
+
+describe('loadFallbackStreams — pagination', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  /** A provider row with a unique fixture name, so ids stay distinct. */
+  function row(home: string, away: string) {
+    return { ...providerRow, home_team_name: home, away_team_name: away };
+  }
+
+  /**
+   * Serve per-page payloads keyed off the `page` query param. Every call is
+   * recorded so the tests can assert which pages were actually requested.
+   */
+  function stubPages(pages: Record<number, unknown>, options: { failPage?: number } = {}) {
+    const requested: number[] = [];
+    vi.stubGlobal('fetch', (input: string) => {
+      const page = Number(new URL(input).searchParams.get('page') ?? '1');
+      requested.push(page);
+
+      if (options.failPage === page) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ success: false, error: 'upstream exploded' }), {
+            status: 502,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        );
+      }
+
+      return Promise.resolve(
+        new Response(JSON.stringify(pages[page] ?? { success: true, matches: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+    });
+    return requested;
+  }
+
+  function listing(rows: unknown[], totalPages: number) {
+    return { success: true, provider: '1xapi', matches: rows, pagination: { page: 1, totalPages } };
+  }
+
+  it('reads every page so the backup covers the whole live list', async () => {
+    const requested = stubPages({
+      1: listing([row('A United', 'B City'), row('C Town', 'D Rovers')], 3),
+      2: listing([row('E Athletic', 'F Wanderers'), row('G County', 'H Albion')], 3),
+      3: listing([row('I Rangers', 'J Thistle')], 3),
+    });
+
+    const matches = await loadFallbackStreams();
+
+    expect(requested).toEqual([1, 2, 3]);
+    expect(matches).toHaveLength(5);
+    expect(matches.map((match) => match.homeTeam)).toEqual([
+      'A United',
+      'C Town',
+      'E Athletic',
+      'G County',
+      'I Rangers',
+    ]);
+  });
+
+  it('stops at maxPages instead of reading the whole list', async () => {
+    const requested = stubPages(
+      {
+        1: listing([row('A United', 'B City')], 5),
+        2: listing([row('C Town', 'D Rovers')], 5),
+      },
+      {},
+    );
+
+    const matches = await loadFallbackStreams({ maxPages: 2 });
+
+    expect(requested).toEqual([1, 2]);
+    expect(matches).toHaveLength(2);
+  });
+
+  it('keeps the pages that worked when a later page fails', async () => {
+    stubPages(
+      {
+        1: listing([row('A United', 'B City')], 3),
+        2: listing([row('C Town', 'D Rovers')], 3),
+        3: listing([row('E Athletic', 'F Wanderers')], 3),
+      },
+      { failPage: 2 },
+    );
+
+    // A hole in the middle of the listing must not turn into an outage.
+    const matches = await loadFallbackStreams();
+    expect(matches.map((match) => match.homeTeam)).toEqual(['A United', 'E Athletic']);
+  });
+
+  it('still reports an outage when the first page fails', async () => {
+    stubPages({}, { failPage: 1 });
+
+    await expect(loadFallbackStreams()).rejects.toMatchObject({
+      name: 'FallbackStreamError',
+      kind: 'provider',
+    });
+  });
+
+  it('drops a fixture that shifts onto two pages mid-refresh', async () => {
+    stubPages({
+      1: listing([row('A United', 'B City')], 2),
+      2: listing([row('A United', 'B City'), row('C Town', 'D Rovers')], 2),
+    });
+
+    const matches = await loadFallbackStreams();
+
+    expect(matches).toHaveLength(2);
+    expect(matches.filter((match) => match.homeTeam === 'A United')).toHaveLength(1);
+  });
+
+  it('reads a single page when the provider reports no pagination', async () => {
+    const requested = stubPages({ 1: { success: true, matches: [row('A United', 'B City')] } });
+
+    const matches = await loadFallbackStreams();
+
+    expect(requested).toEqual([1]);
+    expect(matches).toHaveLength(1);
+  });
+});

@@ -224,29 +224,48 @@ export function hasPlayableStream(
 
 export interface LoadFallbackOptions {
   signal?: AbortSignal;
+  /**
+   * Most listing pages to read (20 matches each). The edge function clamps at
+   * page 5, so anything above that is pointless.
+   */
+  maxPages?: number;
+}
+
+const DEFAULT_MAX_PAGES = 5;
+
+interface ListingPage {
+  matches: FallbackMatch[];
+  /** How many pages the provider says it has; 1 when it does not say. */
+  totalPages: number;
+}
+
+function isAbort(err: unknown): boolean {
+  return err instanceof DOMException && err.name === 'AbortError';
 }
 
 /**
- * Fetch the backup listing. Throws `FallbackStreamError` — callers must treat a
- * network failure differently from "the provider has nothing live".
+ * Read one page of the listing. Throws `FallbackStreamError` — callers must
+ * treat a network failure differently from "the provider has nothing live".
  */
-export async function loadFallbackStreams(
-  options: LoadFallbackOptions = {},
-): Promise<FallbackMatch[]> {
-  let response: Response;
+async function fetchListingPage(
+  page: number,
+  signal?: AbortSignal,
+): Promise<ListingPage> {
+  const url = page === 1 ? FALLBACK_STREAMS_URL : `${FALLBACK_STREAMS_URL}?page=${page}`;
 
+  let response: Response;
   try {
-    response = await fetch(FALLBACK_STREAMS_URL, {
+    response = await fetch(url, {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${publicAnonKey}`,
         Accept: 'application/json',
       },
       credentials: 'omit',
-      signal: options.signal,
+      signal,
     });
   } catch (err) {
-    if (err instanceof DOMException && err.name === 'AbortError') throw err;
+    if (isAbort(err)) throw err;
     throw new FallbackStreamError(
       'The backup stream service could not be reached.',
       'network',
@@ -275,5 +294,58 @@ export async function loadFallbackStreams(
     throw new FallbackStreamError(message, 'provider', response.status);
   }
 
-  return normalizeFallbackStreams(payload);
+  const pagination =
+    record.pagination && typeof record.pagination === 'object'
+      ? (record.pagination as Record<string, unknown>)
+      : null;
+  const declared = Number(pagination?.totalPages);
+
+  return {
+    matches: normalizeFallbackStreams(payload),
+    totalPages: Number.isFinite(declared) && declared > 0 ? Math.floor(declared) : 1,
+  };
+}
+
+/**
+ * Fetch the backup listing — every page of it.
+ *
+ * The provider paginates 20 live matches at a time, and the live list regularly
+ * runs to three pages. Reading only page 1 left two thirds of the fixtures the
+ * backup source can actually play without a card, so all pages are read and
+ * merged. Pages after the first are fetched in parallel and their failures are
+ * tolerated: a partial listing still plays, and only a failed *first* page is
+ * reported as an outage.
+ */
+export async function loadFallbackStreams(
+  options: LoadFallbackOptions = {},
+): Promise<FallbackMatch[]> {
+  const maxPages = Math.max(1, Math.min(Math.trunc(options.maxPages ?? DEFAULT_MAX_PAGES), DEFAULT_MAX_PAGES));
+
+  const first = await fetchListingPage(1, options.signal);
+  const pagesToRead = Math.min(first.totalPages, maxPages);
+  if (pagesToRead <= 1) return first.matches;
+
+  const rest = await Promise.all(
+    Array.from({ length: pagesToRead - 1 }, (_unused, index) =>
+      fetchListingPage(index + 2, options.signal).catch((err) => {
+        if (isAbort(err)) throw err;
+        return null;
+      }),
+    ),
+  );
+
+  const seen = new Set(first.matches.map((match) => match.id));
+  const merged = [...first.matches];
+
+  for (const page of rest) {
+    if (!page) continue;
+    for (const match of page.matches) {
+      // The live list shifts between requests, so a fixture can appear twice.
+      if (seen.has(match.id)) continue;
+      seen.add(match.id);
+      merged.push(match);
+    }
+  }
+
+  return merged;
 }
