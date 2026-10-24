@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { Card } from "./ui/card";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
@@ -16,6 +16,8 @@ import {
 import { Match } from "../data/mockData";
 import { DemoStreamPlayer } from "./DemoStreamPlayer";
 import { extractEmbeddableUrl, getStreamForMatch } from "../services/streamApi";
+import { hasPlayableStream, isPlayableStreamUrl, type FallbackServer } from "../services/fallbackStreams";
+import { HlsPlayer } from "./livestreams/HlsPlayer";
 import { TeamCrest, teamColor } from "./livestreams/teamCrest";
 import "./livestreams/shimmer.css";
 
@@ -30,14 +32,40 @@ export function LiveStreamViewer({ match, onClose }: LiveStreamViewerProps) {
   const [error, setError] = useState<string | null>(null);
   const [useDemoMode, setUseDemoMode] = useState(false);
 
-  const hasProviderStreamId = Boolean(match.streamId && !match.streamUnavailable);
+  /**
+   * Links from the backup provider arrive with the listing, so they need no
+   * request. A match may carry a single `streamUrl` (older/shape-lighter
+   * callers) or the full `streamServers` list the player can fall through.
+   */
+  const hlsServers: FallbackServer[] = useMemo(() => {
+    // A card the coverage probe marked unavailable must not play — even if a
+    // stale link is still attached to it.
+    if (match.streamUnavailable) return [];
+    const fromList = (match.streamServers ?? []).filter((server) =>
+      isPlayableStreamUrl(server.url),
+    );
+    if (fromList.length > 0) return fromList;
+    if (isPlayableStreamUrl(match.streamUrl)) {
+      return [{ name: 'Live stream', type: 'direct', url: match.streamUrl as string }];
+    }
+    return [];
+  }, [match.streamServers, match.streamUrl, match.streamUnavailable]);
+
+  const canPlay = hasPlayableStream(match) || hlsServers.length > 0;
 
   const fetchStreamLink = useCallback(async () => {
-    setLoading(true);
     setError(null);
     setStreamData(null);
 
-    if (!hasProviderStreamId) {
+    // A direct HLS link needs no per-match lookup — the player handles it.
+    if (hlsServers.length > 0) {
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+
+    if (!canPlay) {
       setError(
         "Live stream links aren't available for this match yet. The listing came from a scores-only source — you can still explore the demo player to preview the interface.",
       );
@@ -53,7 +81,7 @@ export function LiveStreamViewer({ match, onClose }: LiveStreamViewerProps) {
     } finally {
       setLoading(false);
     }
-  }, [match, hasProviderStreamId]);
+  }, [match, canPlay, hlsServers.length]);
 
   useEffect(() => {
     fetchStreamLink();
@@ -76,6 +104,11 @@ export function LiveStreamViewer({ match, onClose }: LiveStreamViewerProps) {
               <span className="font-semibold text-white">Live Stream</span>
             </div>
             <Badge className="animate-pulse bg-red-500 text-white">LIVE</Badge>
+            {match.streamSource === "fallback" && (
+              <Badge className="bg-slate-900/70 text-slate-200 ring-1 ring-white/15">
+                Backup source
+              </Badge>
+            )}
           </div>
           {onClose && (
             <Button
@@ -111,11 +144,20 @@ export function LiveStreamViewer({ match, onClose }: LiveStreamViewerProps) {
             error={error}
             onRetry={fetchStreamLink}
             onDemo={() => setUseDemoMode(true)}
-            hasProviderStreamId={hasProviderStreamId}
+            hasProviderStreamId={canPlay}
           />
         )}
 
-        {!loading && !error && streamData && embeddableUrl && (
+        {!loading && !error && hlsServers.length > 0 && (
+          <div className="relative aspect-video bg-black">
+            <HlsPlayer
+              servers={hlsServers}
+              title={`${match.homeTeam} vs ${match.awayTeam} live stream`}
+            />
+          </div>
+        )}
+
+        {!loading && !error && hlsServers.length === 0 && streamData && embeddableUrl && (
           <div className="relative aspect-video bg-black">
             {/* Provider player pages open their own pop-out window for
                 fullscreen/mirror selection, so the sandbox must allow popups. */}
@@ -131,13 +173,13 @@ export function LiveStreamViewer({ match, onClose }: LiveStreamViewerProps) {
           </div>
         )}
 
-        {!loading && !error && streamData && !embeddableUrl && (
+        {!loading && !error && hlsServers.length === 0 && streamData && !embeddableUrl && (
           <StreamUnavailablePreview
             match={match}
             error="The provider returned stream data, but no embeddable HTTPS link was included."
             onRetry={fetchStreamLink}
             onDemo={() => setUseDemoMode(true)}
-            hasProviderStreamId={hasProviderStreamId}
+            hasProviderStreamId={canPlay}
           />
         )}
       </div>

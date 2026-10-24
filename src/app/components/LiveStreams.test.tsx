@@ -63,4 +63,27 @@ describe('LiveStreams cards', () => {
     expect(screen.queryByText('Lakers')).toBeNull();
     expect(screen.queryByText('City')).toBeNull();
   });
+
+  it('offers Watch on a backup-provider card that carries its own HLS link', async () => {
+    const BACKUP: Match = {
+      ...MATCH,
+      id: 'alt-boca-river',
+      streamId: undefined,
+      streamUrl: 'https://cdn.example.test/live/boca.m3u8?auth=1',
+      streamServers: [
+        { name: 'Server 1', type: 'direct', url: 'https://cdn.example.test/live/boca.m3u8?auth=1' },
+      ],
+      streamSource: 'fallback',
+    };
+
+    render(<LiveStreams matches={[BACKUP]} />);
+
+    // "Watch", not "Preview": the card can play without the primary provider.
+    fireEvent.click(screen.getByRole('button', { name: /^\s*watch(\s+live)?\s*$/i }));
+
+    // The player renders the video element rather than an embed iframe.
+    await waitFor(() =>
+      expect(screen.getByLabelText(/Arsenal vs Chelsea live stream/i)).toBeTruthy(),
+    );
+  });
 });

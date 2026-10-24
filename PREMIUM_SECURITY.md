@@ -20,7 +20,7 @@ POST /functions/v1/verify-payment   { reference }        ← bearer token identi
   ├─ 1. resolve the caller from their Supabase access token
   ├─ 2. GET api.paystack.co/transaction/verify/:reference   ← authoritative check
   ├─ 3. assert status === 'success'
-  ├─ 4. assert amount === 10000 (KSh 100) and currency === 'KES'
+  ├─ 4. assert (amount, currency) ∈ {(10000,KES), (99,USD)}
   ├─ 5. assert metadata.user_id (if present) === caller
   └─ 6. rpc grant_premium_for_reference(...)               ← atomic claim + grant
                                                               (service role)
@@ -86,6 +86,31 @@ supabase db push      # or paste supabase/migrations/20260918120000_harden_premi
 >
 > `supabase/functions/send-contact-email.ts` has the same shape.
 
+### 3.1 Deployed state (project `vgofxfjbcaplgrhodxmn`, 2026-10-24)
+
+| Function (slug) | Version | `verify_jwt` | Role |
+|---|---|---|---|
+| `verify-payment` | 4 | **true** | client-facing activation; called by `AuthContext.requestPlanActivation` |
+| `paystack-webhook-` | 41 | **false** | Paystack server → us; HMAC-SHA512 only, no JWT (Paystack sends none) |
+| `paystack-webhook` | 1 | **false** | thin alias that forwards to `paystack-webhook-` (see below) |
+| `paystack-verify-` | 29 | true | **retired** — returns `410`; it used to grant premium from dev-looking references |
+
+- The webhook slug carries a **trailing dash** (the dashboard created it as
+  `paystack-webhook`, and the platform stored `paystack-webhook-`), so
+  `/functions/v1/paystack-webhook-` is the real function. Because the app, the older docs
+  and possibly the Paystack dashboard use the undashed path, `supabase/functions/paystack-webhook-alias/`
+  is deployed as slug **`paystack-webhook`** and forwards body + signature. Both URLs now
+  answer identically (verified: unsigned → `401` on either).
+- **Use `npm:` import specifiers.** `import { createClient } from "npm:@supabase/supabase-js@2"`
+  plus `Deno.serve(...)`. Functions deployed through the API/dashboard with the older
+  `https://deno.land/std@…` / `https://esm.sh/…` imports fail to boot (`BOOT_ERROR`) on this
+  project — verified by deploying identical bodies with only the imports changed.
+- Migration `20260918120000_harden_premium_rls.sql` is **applied**: `grant_premium_for_reference`
+  + `expire_stale_plans` exist, only `SELECT` policies remain on `user_plans` / `payment_logs`,
+  and `INSERT`/`UPDATE`/`DELETE` are revoked from `anon` + `authenticated`.
+- `paystack-verify-` is kept as a `410` stub rather than deleted so pre-fix builds fail
+  legibly; delete it in the dashboard once no old build is live.
+
 ---
 
 ## 4. Verification checklist
@@ -121,8 +146,10 @@ await sb.from('payment_logs').insert({ user_id: user.id, reference: 'forged-1', 
 
 ### 4.3 The webhook rejects unsigned payloads
 
+> Use the **dashed** slug (`paystack-webhook-`) — the undashed path 404s.
+
 ```bash
-curl -i -X POST "$SUPABASE_URL/functions/v1/paystack-webhook" \
+curl -i -X POST "$SUPABASE_URL/functions/v1/paystack-webhook-" \
   -H 'Content-Type: application/json' \
   -d '{"event":"charge.success","data":{"reference":"forged-ref-123","amount":10000,"currency":"KES","metadata":{"user_id":"<SOME_USER_UUID>"}}}'
 ```
@@ -132,7 +159,7 @@ curl -i -X POST "$SUPABASE_URL/functions/v1/paystack-webhook" \
 Also check the old literal no longer works — this **must** be rejected now:
 
 ```bash
-curl -i -X POST "$SUPABASE_URL/functions/v1/paystack-webhook" \
+curl -i -X POST "$SUPABASE_URL/functions/v1/paystack-webhook-" \
   -H 'Content-Type: application/json' \
   -H 'x-paystack-signature: test-signature' \
   -d '{"event":"charge.success","data":{"reference":"forged-ref-456","amount":10000,"currency":"KES","metadata":{"user_id":"<SOME_USER_UUID>"}}}'
@@ -188,6 +215,24 @@ curl -i -X POST "$SUPABASE_URL/functions/v1/verify-payment" \
 
 **Expected:** `401` (missing bearer token) — never a grant.
 
+### 4.9 Measured on 2026-10-24 (project `vgofxfjbcaplgrhodxmn`)
+
+| Check | Result |
+|---|---|
+| §4.1 self-grant via PostgREST, real user JWT | `403` `42501 permission denied for table user_plans`; row absent |
+| §4.2 forged `payment_logs` insert | same permission denial; nothing written |
+| §4.3 unsigned webhook | `401 {"error":"Unauthorized"}` |
+| §4.3 `x-paystack-signature: test-signature` | `401` (bypass removed) |
+| §4.3 bogus 128-hex signature | `401` |
+| webhook at undashed path (alias) | `401` — mirrors the dashed function |
+| §4.4 / §4.8 `verify-payment` with a fake reference + valid token | `402 "Payment could not be verified"` (Paystack consulted) |
+| §4.8 `verify-payment` without a token | `401 UNAUTHORIZED_NO_AUTH_HEADER` |
+| `grant_premium_for_reference` (as service role, rolled back) | first call `granted:true`, +24h; replay `granted:false`, expiry unchanged |
+| `grant_premium_for_reference` privileges | `anon`/`authenticated` **cannot** execute; `service_role` can |
+
+Still unmeasured: §4.4–§4.7 with a **real** test-mode transaction (needs Paystack test keys
+and a card), and the Paystack dashboard webhook URL.
+
 ---
 
 ## 5. What changed, and why
@@ -212,10 +257,12 @@ curl -i -X POST "$SUPABASE_URL/functions/v1/verify-payment" \
 
 - [ ] Rotate the Paystack key that was committed in git history (`pk_live_…` in `.env`,
       tracked — see `UPGRADE_IDEAS.md` §5.7). Public by design, but rotate to be safe.
-- [ ] Set `PAYSTACK_SECRET_KEY` in edge-function secrets.
+- [x] Set `PAYSTACK_SECRET_KEY` in edge-function secrets (set since 2026-08-30).
 - [ ] Confirm `PAYSTACK_ALLOW_TEST_SIGNATURE` is **unset** in production.
-- [ ] Apply the RLS migration.
-- [ ] Run §4 end to end with test keys before enabling live keys.
+- [x] Apply the RLS migration (applied 2026-10-24).
+- [ ] Run §4 end to end with test keys before enabling live keys (§4.1–§4.3 and §4.8 pass;
+      §4.4–§4.7 still need a real test-mode charge).
+- [x] Make the undashed webhook URL work — `paystack-webhook` alias deployed 2026-10-24.
 - [ ] Decide the price source of truth: `EXPECTED_AMOUNT_KOBO` (edge) and `PLAN.amountInKobo`
       (`PremiumUpgrade.tsx`) are duplicated constants that must stay in sync. Moving the
       price server-side and reading it from one place is the next step.

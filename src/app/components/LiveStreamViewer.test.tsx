@@ -97,4 +97,29 @@ describe('LiveStreamViewer', () => {
     fireEvent.click(screen.getByRole('button', { name: /open demo player/i }));
     expect(screen.getByText('DEMO MODE')).toBeTruthy();
   });
+
+  it('plays a backup-provider HLS link directly, without asking the primary provider', async () => {
+    const BACKUP_MATCH: Match = {
+      ...MATCH,
+      id: 'alt-arsenal-chelsea-1792790400',
+      streamId: undefined,
+      streamUrl: 'https://cdn.example.test/live/arsenal.m3u8?auth=1',
+      streamServers: [
+        { name: 'Server 1', type: 'direct', url: 'https://cdn.example.test/live/arsenal.m3u8?auth=1' },
+        { name: 'Server 2', type: 'referer', url: 'https://cdn.example.test/live/arsenal-2.m3u8?auth=2' },
+      ],
+      streamSource: 'fallback',
+    };
+
+    stubFetch({ error: 'should not be called' }, 500);
+
+    render(<LiveStreamViewer match={BACKUP_MATCH} />);
+
+    await waitFor(() =>
+      expect(screen.getByLabelText(/A\/B United vs Chelsea live stream/i)).toBeTruthy(),
+    );
+    // The link arrived with the listing, so no per-match lookup is needed.
+    expect(requested).toHaveLength(0);
+    expect(screen.getByText(/Backup source/i)).toBeTruthy();
+  });
 });

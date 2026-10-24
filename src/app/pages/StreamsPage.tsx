@@ -10,6 +10,7 @@ import {
   type StreamLeagueIdentity,
 } from '../services/streamLeagueIdentity';
 import { LiveStreams } from '../components/LiveStreams';
+import { hasPlayableStream } from '../services/fallbackStreams';
 import { Match } from '../data/mockData';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -190,6 +191,7 @@ export function StreamsPage() {
     streamLinksAvailable,
     coverage,
     coverageNote,
+    fallbackActive,
     refetch,
   } = useLiveStreams();
   const [heroMatch, setHeroMatch] = useState<Match | null>(null);
@@ -213,9 +215,7 @@ export function StreamsPage() {
     () => (raw: string) => leagueLabelByRaw.get(normalizeStreamLeagueLabel(raw)),
     [leagueLabelByRaw],
   );
-  const readyCount = liveFootballMatches.filter(
-    (m) => m.streamId && !m.streamUnavailable,
-  ).length;
+  const readyCount = liveFootballMatches.filter(hasPlayableStream).length;
 
   // Pick a featured match for the hero when the list loads. Prefer one that
   // has a real stream id so the primary CTA actually launches a stream.
@@ -239,7 +239,7 @@ export function StreamsPage() {
 
     const pick =
       (requestedFixture && findMatchingStreamMatch(liveFootballMatches, requestedFixture)) ||
-      liveFootballMatches.find((m) => m.streamId && !m.streamUnavailable) ||
+      liveFootballMatches.find(hasPlayableStream) ||
       liveFootballMatches[0];
 
     setHeroMatch((prev) => {
@@ -316,7 +316,11 @@ export function StreamsPage() {
                   (coverage === 'unavailable' ? 'text-sky-300' : 'text-emerald-300')
                 }
               >
-                {coverage === 'unavailable' ? 'Live scores · video offline' : 'On Air Now'}
+                {coverage === 'unavailable'
+                  ? 'Live scores · video offline'
+                  : fallbackActive
+                    ? 'On air · backup source'
+                    : 'On Air Now'}
               </span>
             </div>
             <h1 className="font-display text-4xl font-black uppercase leading-[1.05] tracking-tight text-white sm:text-5xl lg:text-6xl">

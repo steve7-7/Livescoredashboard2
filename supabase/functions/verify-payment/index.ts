@@ -1,5 +1,7 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+// Imports are pinned to npm: specifiers — the esm.sh / deno.land CDN imports
+// used by the older functions fail to resolve on this project's edge runtime
+// (deploying them yields BOOT_ERROR), while npm: resolves at boot.
+import { createClient } from "npm:@supabase/supabase-js@2";
 
 /**
  * verify-payment — the client-facing path that activates premium.
@@ -44,7 +46,7 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
-serve(async (req: Request): Promise<Response> => {
+Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
