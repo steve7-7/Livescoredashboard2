@@ -17,6 +17,7 @@ import {
 import { LiveStreamViewer } from "./LiveStreamViewer";
 import { Match } from "../data/mockData";
 import { normalizeStreamLeagueLabel } from "../services/streamLeagueIdentity";
+import { hasPlayableStream } from "../services/fallbackStreams";
 import { motion } from "motion/react";
 import { TeamCrest, teamColor } from "./livestreams/teamCrest";
 import "./livestreams/shimmer.css";
@@ -227,7 +228,9 @@ interface StreamCardProps {
 }
 
 function StreamCard({ match, leagueLabels, onWatch }: StreamCardProps) {
-  const streamReady = Boolean(match.streamId && !match.streamUnavailable);
+  // Watch is offered for both providers: a primary `streamId` (embed fetch) or
+  // a backup `streamUrl` (HLS the player opens directly).
+  const streamReady = hasPlayableStream(match);
   const homeCol = teamColor(match.homeTeam);
   const awayCol = teamColor(match.awayTeam);
   const accentBg = streamReady ? "emerald" : "blue";

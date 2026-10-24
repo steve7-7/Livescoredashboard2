@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
-import { normalizeStreamMatches, useLiveStreams } from './useLiveStreams';
+import {
+  mergeFallbackMatches,
+  normalizeStreamMatches,
+  useLiveStreams,
+} from './useLiveStreams';
 import { clearStreamCoverageCache } from '@/app/services/streamCoverage';
+import type { Match } from '@/app/data/mockData';
+import type { FallbackMatch } from '@/app/services/fallbackStreams';
 
 const liveFootballEvent = {
   id: 10,
@@ -15,8 +21,16 @@ const liveFootballEvent = {
 };
 
 function HookProbe() {
-  const { matches, loading, error, usingDemoData, coverage, coverageNote, streamLinksAvailable } =
-    useLiveStreams();
+  const {
+    matches,
+    loading,
+    error,
+    usingDemoData,
+    coverage,
+    coverageNote,
+    streamLinksAvailable,
+    fallbackActive,
+  } = useLiveStreams();
   return (
     <div>
       <span data-testid="loading">{String(loading)}</span>
@@ -27,6 +41,8 @@ function HookProbe() {
       <span data-testid="coverage">{coverage}</span>
       <span data-testid="coverage-note">{coverageNote ?? ''}</span>
       <span data-testid="links">{String(streamLinksAvailable)}</span>
+      <span data-testid="fallback">{String(fallbackActive)}</span>
+      <span data-testid="first-url">{matches[0]?.streamUrl ?? ''}</span>
       <span data-testid="unavailable">
         {matches.filter((match) => match.streamUnavailable).length}
       </span>
@@ -258,5 +274,158 @@ describe('useLiveStreams', () => {
     expect(screen.getByTestId('links').textContent).toBe('true');
     expect(screen.getByTestId('unavailable').textContent).toBe('0');
     expect(screen.getByTestId('coverage-note').textContent).toBe('');
+  });
+
+  it('serves video from the backup provider when the primary returns no links', async () => {
+    const backupMatch = {
+      match_time: '1792790400',
+      match_status: 'live',
+      home_team_name: 'Tottenham Hotspur',
+      away_team_name: 'Coventry City',
+      homeTeamScore: '1',
+      awayTeamScore: '0',
+      league_name: 'Premier League',
+      servers: [
+        {
+          name: 'Server 1',
+          type: 'direct',
+          url: 'https://cdn.example.test/live/spurs.m3u8?auth=1',
+        },
+      ],
+    };
+
+    vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
+      const url = String(input);
+      const body = url.includes('/stream-fallback')
+        ? { success: true, provider: '1xapi', matches: [backupMatch] }
+        : url.includes('/streams/live')
+          ? {
+              success: true,
+              streamLinksAvailable: true,
+              matches: {
+                events: [
+                  realProviderEvent,
+                  {
+                    ...realProviderEvent,
+                    id: 2,
+                    customId: 'abc',
+                    homeTeam: { name: 'Arsenal' },
+                    awayTeam: { name: 'Chelsea' },
+                  },
+                ],
+              },
+            }
+          : { error: 'Stream API request failed with status 500' };
+      return Promise.resolve(
+        new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+    });
+
+    render(<HookProbe />);
+
+    await waitFor(() => expect(screen.getByTestId('fallback').textContent).toBe('true'));
+    expect(screen.getByTestId('coverage').textContent).toBe('available');
+    expect(screen.getByTestId('links').textContent).toBe('true');
+    // Backup card for the fixture that could play (Spurs/Coventry) + the
+    // score-only card the backup source did not cover (Arsenal/Chelsea).
+    expect(screen.getByTestId('count').textContent).toBe('2');
+    expect(screen.getByTestId('unavailable').textContent).toBe('1');
+    expect(screen.getByTestId('first-url').textContent).toContain('.m3u8');
+    expect(screen.getByTestId('coverage-note').textContent).toMatch(/backup source/i);
+  });
+
+  it('uses the backup provider when the primary listing endpoint fails outright', async () => {
+    vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/stream-fallback')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              success: true,
+              matches: [
+                {
+                  match_status: 'live',
+                  home_team_name: 'Boca Juniors',
+                  away_team_name: 'River Plate',
+                  league_name: 'Liga Profesional',
+                  servers: [
+                    { name: 'S1', type: 'direct', url: 'https://cdn.example.test/boca.m3u8' },
+                  ],
+                },
+              ],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ error: 'Streams listing is not configured' }), {
+          status: 503,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+    });
+
+    render(<HookProbe />);
+
+    await waitFor(() => expect(screen.getByTestId('loading').textContent).toBe('false'));
+    expect(screen.getByTestId('demo').textContent).toBe('false');
+    expect(screen.getByTestId('error').textContent).toBe('');
+    expect(screen.getByTestId('count').textContent).toBe('1');
+    expect(screen.getByTestId('teams').textContent).toBe('Boca Juniors');
+    expect(screen.getByTestId('fallback').textContent).toBe('true');
+  });
+});
+
+describe('mergeFallbackMatches', () => {
+  const card = (id: string, homeTeam: string, awayTeam: string): Match => ({
+    id,
+    sport: 'football',
+    homeTeam,
+    awayTeam,
+    homeScore: 0,
+    awayScore: 0,
+    status: 'live',
+    time: 'LIVE',
+    league: 'League',
+  });
+
+  const backup = (homeTeam: string, awayTeam: string): FallbackMatch => ({
+    ...card(`alt-${homeTeam}`, homeTeam, awayTeam),
+    streamUrl: 'https://cdn.example.test/s.m3u8',
+    streamServers: [{ name: 'S1', type: 'direct', url: 'https://cdn.example.test/s.m3u8' }],
+    streamSource: 'fallback',
+    streamUnavailable: false,
+  });
+
+  it('replaces the primary card for a fixture the backup source can play', () => {
+    const merged = mergeFallbackMatches(
+      [card('1', 'Arsenal', 'Chelsea'), card('2', 'Spurs', 'Coventry')],
+      [backup('Arsenal', 'Chelsea')],
+    );
+
+    expect(merged).toHaveLength(2);
+    // The playable card leads and the dead duplicate is gone.
+    expect(merged[0].streamUrl).toContain('.m3u8');
+    expect(merged.filter((match) => match.homeTeam === 'Arsenal')).toHaveLength(1);
+    expect(merged[1].homeTeam).toBe('Spurs');
+  });
+
+  it('matches names case- and punctuation-insensitively', () => {
+    const merged = mergeFallbackMatches(
+      [card('1', "Nott'm Forest", 'Wolves')],
+      [backup('Nottm Forest', 'Wolves')],
+    );
+
+    expect(merged).toHaveLength(1);
+    expect(merged[0].streamSource).toBe('fallback');
+  });
+
+  it('leaves the primary list untouched when the backup has nothing', () => {
+    const primary = [card('1', 'Arsenal', 'Chelsea')];
+    expect(mergeFallbackMatches(primary, [])).toBe(primary);
   });
 });

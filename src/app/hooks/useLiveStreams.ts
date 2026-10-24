@@ -6,6 +6,10 @@ import {
   probeStreamCoverage,
   type StreamCoverage,
 } from '@/app/services/streamCoverage';
+import {
+  loadFallbackStreams,
+  type FallbackMatch,
+} from '@/app/services/fallbackStreams';
 
 const demoStreamMatches = mockMatches.filter(
   (match) => match.status === 'live' && match.sport === 'football',
@@ -178,6 +182,39 @@ export function normalizeStreamMatches(payload: unknown): StreamMatch[] {
 export const COVERAGE_UNAVAILABLE_NOTE =
   'Live video is temporarily unavailable — our stream provider is not returning playable links right now. The scores below are live and still updating; the demo player previews the interface.';
 
+/** Shown when the backup provider is serving the video instead. */
+export const FALLBACK_ACTIVE_NOTE =
+  'Our main stream provider is down, so these matches are playing from the backup source. Backup coverage is a smaller slice of the live fixtures — the rest keep live scores only.';
+
+/**
+ * Merge backup-provider cards into the primary listing.
+ *
+ * The two feeds describe the same fixtures with different ids, so the join is
+ * on the team names (normalized: case/punctuation-insensitive). A fixture that
+ * the backup source can actually play replaces its primary card — otherwise the
+ * page would show a dead "Preview" card next to a working stream of the same
+ * match. Primary-only fixtures are kept so the page still reports every live
+ * score it knows about; they simply stay in preview mode.
+ */
+export function mergeFallbackMatches<T extends Match>(
+  primary: T[],
+  fallback: FallbackMatch[],
+): Array<T | FallbackMatch> {
+  if (fallback.length === 0) return primary;
+
+  const taken = new Set<string>();
+  for (const match of fallback) {
+    taken.add(`${normalizeTeamName(match.homeTeam)}|${normalizeTeamName(match.awayTeam)}`);
+  }
+
+  const remaining = primary.filter(
+    (match) => !taken.has(`${normalizeTeamName(match.homeTeam)}|${normalizeTeamName(match.awayTeam)}`),
+  );
+
+  // Playable cards lead; score-only cards follow.
+  return [...fallback, ...remaining];
+}
+
 export function useLiveStreams() {
   const [matches, setMatches] = useState<StreamMatch[]>([]);
   const [loading, setLoading] = useState(true);
@@ -185,80 +222,130 @@ export function useLiveStreams() {
   const [usingDemoData, setUsingDemoData] = useState(false);
   const [streamLinksAvailable, setStreamLinksAvailable] = useState(true);
   const [coverage, setCoverage] = useState<StreamCoverage>('unknown');
+  /** True while the page is being served by the backup provider. */
+  const [fallbackActive, setFallbackActive] = useState(false);
 
   // Latest fetch wins: a slow probe from an earlier load must not overwrite
   // the verdict of a newer one.
   const probeToken = useRef(0);
 
-  const fetchStreams = useCallback(async ({ forceProbe = false }: { forceProbe?: boolean } = {}) => {
-    setLoading(true);
-    setError(null);
+  /**
+   * Try the backup provider and, if it has playable matches, put them on the
+   * page. Returns true when the page is now backed by it.
+   *
+   * The primary cards handed in are already marked unavailable — anything the
+   * backup source cannot play must not keep advertising Watch.
+   */
+  const applyFallback = useCallback(
+    async (token: number, primary: StreamMatch[]): Promise<boolean> => {
+      if (token !== probeToken.current) return false;
 
-    try {
-      const payload = await getLiveStreamMatches();
-      const liveMatches = normalizeStreamMatches(payload);
-      // Filter to live football only (matches that haven't kicked off yet also
-      // come back from /all-match, but the "Watch Live" UX is misleading for
-      // them — they don't have a stream URL until near kickoff).
-      const liveOnly = liveMatches.filter((m) => m.status === 'live');
-      const shown = liveOnly.length > 0 ? liveOnly : liveMatches;
-      const linksAvailable =
-        payload && typeof payload === 'object'
-          ? (payload as StreamListingEnvelope).streamLinksAvailable !== false
-          : true;
-
-      setMatches(shown);
-      setUsingDemoData(false);
-      setStreamLinksAvailable(linksAvailable);
-      setCoverage('unknown');
-
-      // A healthy listing is not proof of playable video. Probe the provider
-      // itself before promising "Watch" on every card.
-      if (linksAvailable) {
-        const token = ++probeToken.current;
-        probeStreamCoverage(shown, { force: forceProbe })
-          .then((result) => {
-            if (token !== probeToken.current) return;
-            setCoverage(result.state);
-            if (result.state === 'unavailable') {
-              // Provider-wide outage: no card can play, so stop offering it.
-              setStreamLinksAvailable(false);
-              setMatches((current) =>
-                current.map((match) => ({ ...match, streamUnavailable: true })),
-              );
-            } else if (result.state === 'available') {
-              // The provider works, but individual probed matches that came
-              // back empty are genuinely uncovered.
-              setMatches((current) =>
-                current.map((match) =>
-                  result.probed.get(match.id) === false
-                    ? { ...match, streamUnavailable: true }
-                    : match,
-                ),
-              );
-            }
-          })
-          .catch(() => {
-            // A probe must never sink a working page.
-          });
+      let alt;
+      try {
+        alt = await loadFallbackStreams();
+      } catch {
+        return false; // Backup down too — the honest "video offline" state stands.
       }
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Live stream listing is unavailable.';
-      // Tag demo matches so clicking Watch Live doesn't try to hit a stream
-      // API with a synthetic slug.
-      const demoTagged: StreamMatch[] = demoStreamMatches.map((m) => ({
-        ...m,
-        streamUnavailable: true,
-      }));
-      setMatches(demoTagged);
-      setUsingDemoData(true);
-      setStreamLinksAvailable(false);
-      setCoverage('unknown');
-      setError(`${message} Showing demo cards.`);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+
+      if (token !== probeToken.current || alt.length === 0) return false;
+
+      setMatches(mergeFallbackMatches(primary, alt) as StreamMatch[]);
+      setFallbackActive(true);
+      setCoverage('available');
+      setStreamLinksAvailable(true);
+      setError(null);
+      return true;
+    },
+    [],
+  );
+
+  const fetchStreams = useCallback(
+    async ({ forceProbe = false }: { forceProbe?: boolean } = {}) => {
+      setLoading(true);
+      setError(null);
+      setFallbackActive(false);
+
+      try {
+        const payload = await getLiveStreamMatches();
+        const liveMatches = normalizeStreamMatches(payload);
+        // Filter to live football only (matches that haven't kicked off yet also
+        // come back from /all-match, but the "Watch Live" UX is misleading for
+        // them — they don't have a stream URL until near kickoff).
+        const liveOnly = liveMatches.filter((m) => m.status === 'live');
+        const shown = liveOnly.length > 0 ? liveOnly : liveMatches;
+        const linksAvailable =
+          payload && typeof payload === 'object'
+            ? (payload as StreamListingEnvelope).streamLinksAvailable !== false
+            : true;
+
+        setMatches(shown);
+        setUsingDemoData(false);
+        setStreamLinksAvailable(linksAvailable);
+        setCoverage('unknown');
+
+        // A healthy listing is not proof of playable video. Probe the provider
+        // itself before promising "Watch" on every card.
+        if (linksAvailable) {
+          const token = ++probeToken.current;
+          probeStreamCoverage(shown, { force: forceProbe })
+            .then((result) => {
+              if (token !== probeToken.current) return;
+              setCoverage(result.state);
+              if (result.state === 'unavailable') {
+                // Provider-wide outage: no primary card can play, so withdraw
+                // the promise — then see if the backup source can honour it.
+                setStreamLinksAvailable(false);
+                const deadCards = shown.map((match) => ({
+                  ...match,
+                  streamUnavailable: true,
+                }));
+                setMatches(deadCards);
+                void applyFallback(token, deadCards);
+              } else if (result.state === 'available') {
+                // The provider works, but individual probed matches that came
+                // back empty are genuinely uncovered.
+                setMatches((current) =>
+                  current.map((match) =>
+                    result.probed.get(match.id) === false
+                      ? { ...match, streamUnavailable: true }
+                      : match,
+                  ),
+                );
+              }
+            })
+            .catch(() => {
+              // A probe must never sink a working page.
+            });
+        }
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Live stream listing is unavailable.';
+        const token = ++probeToken.current;
+
+        // The listing itself failed. The backup provider keeps its own list,
+        // so try it before falling back to demo cards.
+        const recovered = await applyFallback(token, []);
+        if (recovered) {
+          setUsingDemoData(false);
+          return;
+        }
+
+        // Tag demo matches so clicking Watch Live doesn't try to hit a stream
+        // API with a synthetic slug.
+        const demoTagged: StreamMatch[] = demoStreamMatches.map((m) => ({
+          ...m,
+          streamUnavailable: true,
+        }));
+        setMatches(demoTagged);
+        setUsingDemoData(true);
+        setStreamLinksAvailable(false);
+        setCoverage('unknown');
+        setError(`${message} Showing demo cards.`);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [applyFallback],
+  );
 
   useEffect(() => {
     fetchStreams();
@@ -272,6 +359,14 @@ export function useLiveStreams() {
   // Wrapped so React's click event is never mistaken for probe options.
   const refetch = useCallback(() => fetchStreams({ forceProbe: true }), [fetchStreams]);
 
+  const coverageNote = usingDemoData
+    ? null
+    : fallbackActive
+      ? FALLBACK_ACTIVE_NOTE
+      : coverage === 'unavailable'
+        ? COVERAGE_UNAVAILABLE_NOTE
+        : null;
+
   return {
     matches,
     loading,
@@ -279,8 +374,10 @@ export function useLiveStreams() {
     usingDemoData,
     streamLinksAvailable,
     coverage,
-    /** Honest explanation when the provider has no playable video. */
-    coverageNote: coverage === 'unavailable' && !usingDemoData ? COVERAGE_UNAVAILABLE_NOTE : null,
+    /** True when the backup provider is supplying the playable matches. */
+    fallbackActive,
+    /** Honest explanation when video is degraded — never fabricated. */
+    coverageNote,
     refetch,
   };
 }

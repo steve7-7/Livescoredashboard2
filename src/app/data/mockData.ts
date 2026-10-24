@@ -45,6 +45,21 @@ export interface Match {
    */
   streamUnavailable?: boolean;
   /**
+   * Direct HLS/MP4 link from the backup stream provider. When present the
+   * viewer plays it directly (hls.js / native HLS) instead of asking the
+   * primary provider for an embed page.
+   */
+  streamUrl?: string;
+  /**
+   * Every playable link for the match, best first. The player falls through
+   * this list when a provider link stops responding. Shape mirrors
+   * `FallbackServer` in `services/fallbackStreams.ts`; declared inline to keep
+   * this data module free of service imports.
+   */
+  streamServers?: Array<{ name: string; type: string; url: string }>;
+  /** Which provider produced the card's video link. */
+  streamSource?: 'primary' | 'fallback';
+  /**
    * ESPN event id + league slug — present when the match came from ESPN's
    * scoreboard feed, letting the detail page pull commentary/boxscore stats
    * directly instead of fuzzy-matching the scoreboard.
