@@ -68,9 +68,9 @@ export function ApiStatus() {
       const liveDataStatus = liveDataRes.ok ? "ok" : "error";
       const liveData = await liveDataRes.json();
 
-      // Check stream API
+      // Check stream API (the listing moved to its own function)
       const streamRes = await fetch(
-        `https://${projectId}.supabase.co/functions/v1/make-server-ed1dd9fb/streams/live`,
+        `https://${projectId}.supabase.co/functions/v1/streams-live`,
         {
           headers: {
             Authorization: `Bearer ${publicAnonKey}`,

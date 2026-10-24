@@ -22,7 +22,7 @@ import { clearStreamListingCache } from '@/app/services/streamMatches';
  */
 
 const PRIMARY = '/matches/live';
-const STREAMS = '/streams/live';
+const STREAMS = 'streams-live';
 const ESPN = '/api/matches/scoreboard';
 
 /** Real-shaped payload from the primary feed. */

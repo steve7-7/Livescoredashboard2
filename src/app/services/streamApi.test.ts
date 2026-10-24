@@ -92,8 +92,19 @@ describe('stream endpoint request contracts', () => {
     await getLiveStreamMatches();
 
     expect(requested).toHaveLength(1);
-    expect(requested[0].url).toMatch(/\/streams\/live$/);
+    // The listing has its own function since Oct 2026: the monolith passed the
+    // provider's 1.4 MB payload straight through.
+    expect(requested[0].url).toMatch(/\/functions\/v1\/streams-live$/);
     expect(requested[0].url).not.toContain('/matches/live');
+  });
+
+  it('keeps per-match lookups on the match server', async () => {
+    stubFetch({ success: true, streamData: 'https://video.example.test/e.m3u8' });
+
+    await getStreamForMatch({ id: '42', streamId: 'PdbsZdb' } as never);
+
+    expect(requested).toHaveLength(1);
+    expect(requested[0].url).toContain('/make-server-ed1dd9fb/stream/PdbsZdb');
   });
 
   it('surfaces a provider error status to the card viewer', async () => {

@@ -1,0 +1,186 @@
+# Live stream — upgrade audit
+
+**Date:** 24 Oct 2026 · **Branch:** `arena/5635718b-livescoredashboard2` (from `main` @ `c38db27`)
+**Verdict:** the feature works, but it is sized for the ~70-match feed it was built against. Today the
+same feed returns **438 live events across 239 competitions, in a 1.4 MB uncached payload**, and
+nothing on the page ever refreshes. Two fixes are correctness bugs, three are scale ceilings, the
+rest is polish.
+
+> **Sprint 1 is done** — see §7 for what shipped, what it measured, and what the next two sprints
+> still owe.
+
+---
+
+## 1. What I measured today
+
+| Probe | Endpoint | Result |
+|---|---|---|
+| 188 | `/functions/v1/make-server-ed1dd9fb/streams/live` | `200`, **1,409,388 bytes**, **438** in-progress events, **239** distinct competitions |
+| 189 | `/functions/v1/make-server-ed1dd9fb/stream/PdbsZdb` | `{"error":"Stream API request failed with status 500","details":"{\"url\":\"\"}"}` — primary provider still dead |
+| 187 | `/functions/v1/stream-fallback` | `200`, 20,245 bytes, **17** matches, 17 playable, 1 page (it was 47 across 3 pages earlier the same day) |
+| — | stream test suites (9 files) | **91 tests green** |
+
+Payload detail: the 438 events alone are **1,545,046 bytes** ≈ **3,528 bytes per event**. That is the
+upstream's full Sofascore-style object — team colours, country, `fieldTranslations` in four languages,
+`uniqueTournament` duplicating `tournament`, `season`, `changes`, `eventFilters`, `subTeams: []` — none
+of which the UI reads.
+
+**Traffic cost per streams-page load:** 1 uncached listing call + up to 3 coverage-probe calls
+(`PROBE_LIMIT = 3`, cached 5 min per tab). During an outage the fallback adds 1–3 more. Navigate away
+and back, and the 1.4 MB listing is fetched again.
+
+---
+
+## 2. How it fits together today
+
+```
+StreamsPage ──useLiveStreams──> /streams/live (make-server, deployed v77)
+                    │                   └─ probe: 3× /stream/:id  → "is the provider alive?"
+                    │
+                    └─ if provider-wide failure ──> /stream-fallback ──> 1xapi (key server-side)
+                                                          └─ HlsPlayer (hls.js/light, lazy)
+                    └─ else ──> iframe embed from the primary provider
+```
+
+Good bones, worth keeping: the backup is a true fallback (never replaces the primary), the key never
+reaches the browser, coverage distinguishes *network failure* from *no video*, and the player fails
+through a server list instead of dying on the first dead link.
+
+---
+
+## 3. Findings
+
+### P0 — correctness (the page currently lies in two places)
+
+**3.1 · "Stream listings refresh automatically" is false.**
+`src/app/pages/StreamsPage.tsx:431` says so; there is no `setInterval`, `visibilitychange` listener or
+polling anywhere in the streams code — `useLiveStreams` fetches once on mount
+(`src/app/hooks/useLiveStreams.ts:350`). A live-scores page that never updates shows stale scores and
+a stale minute for as long as the tab is open.
+
+**3.2 · The hero CTA disagrees with the hero picker.**
+`StreamsPage.tsx:218` and `:242` choose the featured card with `hasPlayableStream` (which understands
+backup HLS links), but `HeroFeaturedMatch` at `StreamsPage.tsx:84` still computes
+`streamReady = Boolean(match.streamId && !match.streamUnavailable)`. A backup-sourced hero — the exact
+case the fallback exists for — renders a blue **"Open Demo Player"** while a fully playable stream sits
+behind it.
+
+**3.3 · The deployed `make-server-ed1dd9fb` is v77, older than the repo.**
+Visible in the probe: the repo's `/stream/:matchId` returns the upstream status, the deployed one
+returns `200` wrapping an error body. Bugs fixed in the repo since v77 are not live.
+
+**3.4 · The fallback only engages when the *whole* provider fails.**
+`useLiveStreams.ts` calls `applyFallback` only when `probeStreamCoverage` returns `unavailable` (or the
+listing throws). If two of three probes succeed, coverage is `available` and the backup never loads —
+every other card the primary cannot actually play keeps its "Watch" label. Per-match fallback is
+missing.
+
+### P1 — scale (what breaks first as traffic grows)
+
+**3.5 · 1.4 MB listing, no cache, no projection.**
+Every load pays for the full upstream object twice: once at the provider, once over the wire. A server
+projection to the ~12 fields the UI reads should land around **150 KB (est., ~10× smaller)**, and a
+30–60 s memo would collapse repeated loads to one upstream call.
+
+**3.6 · Everything renders at once.**
+`LiveStreams.tsx:208` maps every match into a `motion.div` (with a stagger), and
+`StreamsPage.tsx:400` renders **239 league chips**. At today's peak that is 438 animated cards plus
+239 chips on first paint, plus one ESPN metadata fetch per identified league, fired in an unbounded
+`Promise.all` (`streamLeagueIdentity.ts:99`).
+
+**3.7 · `stream-fallback` is callable by anyone.**
+It is deployed with `verify_jwt: false` and `Access-Control-Allow-Origin: *`. The key stays safe, but
+the 50 requests/minute plan is exposed to anyone who finds the URL — and this endpoint is the only
+thing keeping video on the page.
+
+**3.8 · The probe spends quota to confirm a known outage.**
+Three calls per 5 minutes per tab, all of which currently return 500. Negative verdicts should be
+cached longer (10–15 min) and the probe skipped entirely while the last verdict says "unavailable".
+
+### P2 — resilience & operations
+
+**3.9 · No monitoring.** Nothing checks that either provider is alive; the outage that started this
+work was discovered by a user. An hourly scheduled probe that fails loudly (`playable === 0` for both
+sources) is a few dozen lines.
+**3.10 · No last-good cache.** A failed listing drops straight to demo cards; the previous successful
+listing is not kept in `sessionStorage`/`localStorage`.
+**3.11 · No abort on unmount / no pause when hidden.** In-flight fallback requests keep running after
+navigation; polling (once added) must pause on `document.hidden`.
+**3.12 · One backup source.** 1xapi is the single point of failure behind the fallback; it has its own
+outages and only covers matches near kickoff.
+
+### P3 — player & UX
+
+**3.13 · `HlsPlayer` lacks**: quality/level selector, picture-in-picture button, `role="alert"` /
+`aria-live` on the loading and error overlays (screen readers miss state changes today), and any
+`crossOrigin` handling.
+**3.14 · No feedback loop or telemetry.** A viewer whose stream dies has no "report broken" path, and
+nothing records hls.js fatal errors — the same data would tell us which provider/server is degrading.
+**3.15 · No retry backoff.** `failCurrent` walks the server list once; if every link is down the viewer
+gets a Retry button and nothing else.
+
+---
+
+## 4. Recommended sequence
+
+### Sprint 1 — truth & cost (≈half a day, highest value per line)
+1. Project and cache the listing server-side (~350 KB → 60 s memo → `Cache-Control`).
+2. Add auto-refresh: 60 s while visible, pause on `visibilitychange`, "updated 12 s ago" label — or
+   delete the false copy.
+3. Fix `HeroFeaturedMatch` to use `hasPlayableStream` (3.2).
+4. Set `verify_jwt: true` on `stream-fallback` (the client already sends the anon key).
+5. Redeploy `make-server-ed1dd9fb` from the repo (3.3).
+
+### Sprint 2 — fit the real feed (≈1 day)
+6. Cap the grid: "show more" pagination or windowing; collapse league chips to the top 12 + a filter.
+7. Per-match fallback: try the backup for matches the probe marked dead, not only on provider-wide
+   failure.
+8. Probe budget: cache negative verdicts 15 min, skip while unavailable.
+9. Cache the last good listing for instant paint and offline tolerance.
+
+### Sprint 3 — operations & player (≈1–2 days)
+10. Hourly health check for both providers with an alerting channel.
+11. Playback telemetry (fatal hls.js errors, per-server success) + "report broken stream".
+12. Player polish: quality menu, PiP, `aria-live` states, exponential retry.
+
+---
+
+## 5. Test gaps to close alongside
+
+- No tests for the edge function itself (`stream-fallback`): key fall-through, cache hit/miss, 429.
+- No test asserting the listing stays under a payload budget once projection lands.
+- No test that the hero CTA label matches `hasPlayableStream` (regression for 3.2).
+- No coverage for auto-refresh behaviour (fake timers, `visibilitychange`).
+- No end-to-end check that a fallback card plays (jsdom stops at the `<video>` element).
+
+---
+
+## 6. Deliberately not proposed
+
+- **DRM (`.mpd`) support** — the backup provider's DRM links need a licence server we do not have.
+- **A custom player skin / FLV support** — 2 of 17 matches at most, and hls.js already covers the rest.
+- **A third provider right now** — quota, not source count, is the binding constraint; fix 3.5/3.8 first.
+- **Server-side proxying of video bytes** — bandwidth cost with no user-visible gain; the links send
+  `access-control-allow-origin: *`.
+
+---
+
+## 7. Sprint 1 — shipped
+
+| Item | Before | After |
+|---|---|---|
+| Listing payload | 1,409,388 B (438 events, ~3.5 KB each) | **15,419 B** (35 live cards, ~440 B each) |
+| Upstream calls | one per page load | one per 45 s (`X-Cache: HIT`) |
+| Refresh | none, despite copy promising it | 60 s while visible, paused when hidden |
+| Hero CTA | "Open Demo Player" over a working backup stream | uses `hasPlayableStream`, so it reads "Watch Live Now" |
+| `stream-fallback` auth | `verify_jwt: false`, CORS `*` | `verify_jwt: true` — no key = `401`, quota protected |
+| Listing route | `/make-server-ed1dd9fb/streams/live` (deployed v77, older than the repo) | new single-file `streams-live` function, deployable on its own |
+
+**Measurement note:** the provider switched payload shape between the audit and the deploy. The
+1.4 MB sample was a Sofascore-style `{ matches: { events: [...] } }` feed; the current one is a flat
+`{ events: [...] }` list of ~350 B rows with opaque ids (`1l4rjnhnyd9vm7v`) — the ones `/stream/:id`
+resolves. Both shapes are handled by the projection, so the win holds either way; the 15 KB figure is
+the flat shape and would be ~280 KB (est.) for a 438-event Sofascore day.
+
+Still open from §3: per-match backup fallback (3.4), grid/chip pagination (3.6), probe budget (3.8),
+monitoring (3.9), last-good cache (3.10), player polish (3.13–3.15).
