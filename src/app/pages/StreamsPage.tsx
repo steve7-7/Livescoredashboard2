@@ -11,6 +11,7 @@ import {
 } from '../services/streamLeagueIdentity';
 import { LiveStreams } from '../components/LiveStreams';
 import { hasPlayableStream } from '../services/fallbackStreams';
+import { relativeUpdated } from '../services/freshness';
 import { Match } from '../data/mockData';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -71,7 +72,11 @@ function LeagueChip({ identity }: { identity: StreamLeagueIdentity }) {
   );
 }
 
-function HeroFeaturedMatch({
+/**
+ * Exported for the regression test that pins the CTA label to the same rule
+ * the page uses when choosing the featured match.
+ */
+export function HeroFeaturedMatch({
   match,
   onWatch,
   leagueLabel,
@@ -81,7 +86,10 @@ function HeroFeaturedMatch({
   /** Official competition name when the page identified the league via ESPN. */
   leagueLabel?: string;
 }) {
-  const streamReady = Boolean(match.streamId && !match.streamUnavailable);
+  // Same predicate the hero picker uses: a backup HLS link is just as
+  // playable as a primary-provider stream id, and reading only `streamId` put
+  // an "Open Demo Player" button on a card that had a working stream.
+  const streamReady = hasPlayableStream(match);
   const homeColor = teamColor(match.homeTeam);
   const awayColor = teamColor(match.awayTeam);
 
@@ -192,9 +200,16 @@ export function StreamsPage() {
     coverage,
     coverageNote,
     fallbackActive,
+    updatedAt,
     refetch,
   } = useLiveStreams();
   const [heroMatch, setHeroMatch] = useState<Match | null>(null);
+  // Drives the "Updated …" label; 15 s is fine for a minute-scale poll.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 15_000);
+    return () => clearInterval(timer);
+  }, []);
 
   const liveFootballMatches = matches.filter(
     (m) => m.status === 'live' && m.sport === 'football',
@@ -352,6 +367,11 @@ export function StreamsPage() {
                 <ChevronRight className="h-4 w-4 opacity-60" />
               </Button>
             </div>
+            {updatedAt && (
+              <p className="mt-3 text-xs font-medium text-white/60" data-testid="streams-updated">
+                Updated {relativeUpdated(updatedAt, now)} · refreshes every minute
+              </p>
+            )}
             {usingDemoData && error && (
               <div className="mt-5 flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">
                 <span className="mt-0.5 h-2 w-2 shrink-0 animate-pulse rounded-full bg-amber-400" />

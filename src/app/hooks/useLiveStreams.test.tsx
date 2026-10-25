@@ -1,13 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import {
   mergeFallbackMatches,
   normalizeStreamMatches,
+  STREAMS_REFRESH_INTERVAL_MS,
   useLiveStreams,
 } from './useLiveStreams';
 import { clearStreamCoverageCache } from '@/app/services/streamCoverage';
 import type { Match } from '@/app/data/mockData';
 import type { FallbackMatch } from '@/app/services/fallbackStreams';
+
+/** The listing moved to its own function (`/functions/v1/streams-live`). */
+const isListingUrl = (url: unknown) => String(url).includes('streams-live');
 
 const liveFootballEvent = {
   id: 10,
@@ -30,6 +34,7 @@ function HookProbe() {
     coverageNote,
     streamLinksAvailable,
     fallbackActive,
+    updatedAt,
   } = useLiveStreams();
   return (
     <div>
@@ -43,6 +48,7 @@ function HookProbe() {
       <span data-testid="links">{String(streamLinksAvailable)}</span>
       <span data-testid="fallback">{String(fallbackActive)}</span>
       <span data-testid="first-url">{matches[0]?.streamUrl ?? ''}</span>
+      <span data-testid="updated">{updatedAt ?? ''}</span>
       <span data-testid="unavailable">
         {matches.filter((match) => match.streamUnavailable).length}
       </span>
@@ -67,7 +73,18 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  // The refresh tests flip this to simulate a background tab.
+  setVisibility('visible');
 });
+
+/** jsdom has no way to set visibilityState, so define it for the tests. */
+function setVisibility(state: 'visible' | 'hidden') {
+  Object.defineProperty(document, 'visibilityState', {
+    configurable: true,
+    get: () => state,
+  });
+  document.dispatchEvent(new Event('visibilitychange'));
+}
 
 /**
  * The stream provider's real `/all-match` payload (captured from production):
@@ -172,7 +189,7 @@ describe('stream match normalization', () => {
 });
 
 describe('useLiveStreams', () => {
-  it('loads cards from /streams/live and does not fall back on a quiet day', async () => {
+  it('loads cards from the listing and does not fall back on a quiet day', async () => {
     vi.stubGlobal(
       'fetch',
       () =>
@@ -218,7 +235,7 @@ describe('useLiveStreams', () => {
     // production state when the RapidAPI plan/quota is exhausted.
     vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
       const url = String(input);
-      const body = url.includes('/streams/live')
+      const body = isListingUrl(url)
         ? {
             success: true,
             streamLinksAvailable: true,
@@ -257,7 +274,7 @@ describe('useLiveStreams', () => {
   it('keeps Watch on cards when the provider serves playable links', async () => {
     vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
       const url = String(input);
-      const body = url.includes('/streams/live')
+      const body = isListingUrl(url)
         ? { success: true, streamLinksAvailable: true, matches: { events: [realProviderEvent] } }
         : { success: true, streamUrl: 'https://hls.example.test/master.m3u8' };
       return Promise.resolve(
@@ -298,7 +315,7 @@ describe('useLiveStreams', () => {
       const url = String(input);
       const body = url.includes('/stream-fallback')
         ? { success: true, provider: '1xapi', matches: [backupMatch] }
-        : url.includes('/streams/live')
+        : isListingUrl(url)
           ? {
               success: true,
               streamLinksAvailable: true,
@@ -427,5 +444,126 @@ describe('mergeFallbackMatches', () => {
   it('leaves the primary list untouched when the backup has nothing', () => {
     const primary = [card('1', 'Arsenal', 'Chelsea')];
     expect(mergeFallbackMatches(primary, [])).toBe(primary);
+  });
+});
+
+describe('useLiveStreams — automatic refresh', () => {
+  /** A listing response whose cards change per call, so refreshes are visible. */
+  function listingFetch() {
+    let call = 0;
+    const mock = vi.fn(async () => {
+      call += 1;
+      const event = { ...liveFootballEvent, homeTeam: { name: call === 1 ? 'Arsenal' : 'Liverpool' } };
+      return new Response(JSON.stringify({ success: true, matches: [event] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+    vi.stubGlobal('fetch', mock);
+    return mock;
+  }
+
+  const listingCalls = (mock: ReturnType<typeof vi.fn>) =>
+    mock.mock.calls.filter(([url]) => isListingUrl(url)).length;
+
+  it('polls the listing once a minute while the tab is visible', async () => {
+    vi.useFakeTimers();
+    try {
+      const mock = listingFetch();
+
+      render(<HookProbe />);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+
+      expect(screen.getByTestId('teams').textContent).toBe('Arsenal');
+      expect(listingCalls(mock)).toBe(1);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(STREAMS_REFRESH_INTERVAL_MS);
+      });
+
+      expect(listingCalls(mock)).toBe(2);
+      expect(screen.getByTestId('teams').textContent).toBe('Liverpool');
+      // A background refresh must not blank the page behind a spinner.
+      expect(screen.getByTestId('loading').textContent).toBe('false');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('stamps the page with the time it was refreshed', async () => {
+    render(<HookProbe />);
+
+    await waitFor(() => expect(screen.getByTestId('loading').textContent).toBe('false'));
+    expect(screen.getByTestId('updated').textContent).toMatch(/^\d{13}$/);
+  });
+
+  it('stops polling while the tab is hidden and catches up when it returns', async () => {
+    vi.useFakeTimers();
+    try {
+      const mock = listingFetch();
+
+      render(<HookProbe />);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(listingCalls(mock)).toBe(1);
+
+      await act(async () => {
+        setVisibility('hidden');
+        await vi.advanceTimersByTimeAsync(STREAMS_REFRESH_INTERVAL_MS * 3);
+      });
+      expect(listingCalls(mock)).toBe(1);
+
+      await act(async () => {
+        setVisibility('visible');
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(listingCalls(mock)).toBe(2);
+
+      // …and the timer is running again.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(STREAMS_REFRESH_INTERVAL_MS);
+      });
+      expect(listingCalls(mock)).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the cards already on screen when a background refresh fails', async () => {
+    vi.useFakeTimers();
+    try {
+      let call = 0;
+      const mock = vi.fn(async () => {
+        call += 1;
+        if (call === 1) {
+          return new Response(JSON.stringify({ success: true, matches: [liveFootballEvent] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        throw new TypeError('Failed to fetch');
+      });
+      vi.stubGlobal('fetch', mock);
+
+      render(<HookProbe />);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(screen.getByTestId('count').textContent).toBe('1');
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(STREAMS_REFRESH_INTERVAL_MS);
+      });
+
+      // The listing is stale but still displayed — not replaced with demo cards.
+      expect(screen.getByTestId('count').textContent).toBe('1');
+      expect(screen.getByTestId('demo').textContent).toBe('false');
+      expect(screen.getByTestId('error').textContent).not.toBe('');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -1,9 +1,21 @@
 import { projectId, publicAnonKey } from '/utils/supabase/info';
 import type { Match } from '@/app/data/mockData';
 
-const STREAMS_API_BASE = `https://${projectId}.supabase.co/functions/v1/make-server-ed1dd9fb`;
+const FUNCTIONS_BASE = `https://${projectId}.supabase.co/functions/v1`;
 
-export const LIVE_STREAMS_URL = `${STREAMS_API_BASE}/streams/live`;
+/**
+ * Per-match lookups still live on the monolith: `/stream/:id` is a thin proxy
+ * to the provider's `/link/{id}` and does not need the listing's cache.
+ */
+const MATCH_API_BASE = `${FUNCTIONS_BASE}/make-server-ed1dd9fb`;
+
+/**
+ * The listing has its own function since Oct 2026: the monolith passed the
+ * provider's 1.4 MB payload straight through (438 events, ~3.5 KB each), while
+ * `streams-live` keeps only the fields the cards render and caches the result
+ * for 45 s. The response contract is unchanged.
+ */
+export const LIVE_STREAMS_URL = `${FUNCTIONS_BASE}/streams-live`;
 
 export class StreamApiError extends Error {
   status?: number;
@@ -49,11 +61,11 @@ async function readJsonResponse(response: Response): Promise<unknown> {
   }
 }
 
-async function request(path: string): Promise<unknown> {
+async function request(url: string): Promise<unknown> {
   let response: Response;
 
   try {
-    response = await fetch(`${STREAMS_API_BASE}${path}`, {
+    response = await fetch(url, {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${publicAnonKey}`,
@@ -98,7 +110,7 @@ export function buildMatchSlug(match: Pick<Match, 'id'> & { streamId?: string | 
 }
 
 export async function getLiveStreamMatches(): Promise<unknown> {
-  const payload = await request('/streams/live');
+  const payload = await request(LIVE_STREAMS_URL);
   if (payload && typeof payload === 'object' && 'error' in payload) {
     throw new StreamApiError(readErrorMessage(payload, 'The live stream listing is unavailable.'));
   }
@@ -116,7 +128,7 @@ export async function getStreamForMatch(match: Match & { streamId?: string | num
   }
 
   const slug = buildMatchSlug(match);
-  const payload = await request(`/stream/${encodeURIComponent(slug)}`);
+  const payload = await request(`${MATCH_API_BASE}/stream/${encodeURIComponent(slug)}`);
 
   if (!payload || typeof payload !== 'object') {
     throw new StreamApiError('The stream server returned no stream data.');

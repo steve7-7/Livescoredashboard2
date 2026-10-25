@@ -182,6 +182,13 @@ export function normalizeStreamMatches(payload: unknown): StreamMatch[] {
 export const COVERAGE_UNAVAILABLE_NOTE =
   'Live video is temporarily unavailable — our stream provider is not returning playable links right now. The scores below are live and still updating; the demo player previews the interface.';
 
+/**
+ * How often the listing refreshes while the page is visible. Live scores and
+ * the elapsed clock are worthless if they freeze, and the old copy claimed the
+ * listings refreshed automatically when nothing ever re-fetched them.
+ */
+export const STREAMS_REFRESH_INTERVAL_MS = 60_000;
+
 /** Shown when the backup provider is serving the video instead. */
 export const FALLBACK_ACTIVE_NOTE =
   'Our main stream provider is down, so these matches are playing from the backup source. Backup coverage is a smaller slice of the live fixtures — the rest keep live scores only.';
@@ -224,10 +231,16 @@ export function useLiveStreams() {
   const [coverage, setCoverage] = useState<StreamCoverage>('unknown');
   /** True while the page is being served by the backup provider. */
   const [fallbackActive, setFallbackActive] = useState(false);
+  /** When the data on screen was fetched — drives the "Updated …" label. */
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
 
   // Latest fetch wins: a slow probe from an earlier load must not overwrite
   // the verdict of a newer one.
   const probeToken = useRef(0);
+  /** One listing request at a time; a poll must not stack on a slow load. */
+  const inFlight = useRef(false);
+  /** When the last listing attempt started, so a tab return can decide. */
+  const lastFetchAt = useRef(0);
 
   /**
    * Try the backup provider and, if it has playable matches, put them on the
@@ -254,16 +267,25 @@ export function useLiveStreams() {
       setCoverage('available');
       setStreamLinksAvailable(true);
       setError(null);
+      setUpdatedAt(Date.now());
       return true;
     },
     [],
   );
 
   const fetchStreams = useCallback(
-    async ({ forceProbe = false }: { forceProbe?: boolean } = {}) => {
-      setLoading(true);
-      setError(null);
-      setFallbackActive(false);
+    async ({ forceProbe = false, silent = false }: { forceProbe?: boolean; silent?: boolean } = {}) => {
+      // A background refresh must never stack on a request already running,
+      // and never blank the page while it works.
+      if (silent && inFlight.current) return;
+      inFlight.current = true;
+      lastFetchAt.current = Date.now();
+
+      if (!silent) {
+        setLoading(true);
+        setError(null);
+        setFallbackActive(false);
+      }
 
       try {
         const payload = await getLiveStreamMatches();
@@ -282,6 +304,7 @@ export function useLiveStreams() {
         setUsingDemoData(false);
         setStreamLinksAvailable(linksAvailable);
         setCoverage('unknown');
+        setUpdatedAt(Date.now());
 
         // A healthy listing is not proof of playable video. Probe the provider
         // itself before promising "Watch" on every card.
@@ -302,8 +325,11 @@ export function useLiveStreams() {
                 setMatches(deadCards);
                 void applyFallback(token, deadCards);
               } else if (result.state === 'available') {
-                // The provider works, but individual probed matches that came
-                // back empty are genuinely uncovered.
+                // The provider works again — stop advertising the backup even
+                // if a previous cycle put it on the page.
+                setFallbackActive(false);
+                // Individual probed matches that came back empty are genuinely
+                // uncovered.
                 setMatches((current) =>
                   current.map((match) =>
                     result.probed.get(match.id) === false
@@ -319,6 +345,14 @@ export function useLiveStreams() {
         }
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Live stream listing is unavailable.';
+
+        // A background poll that fails must not replace a working page with
+        // demo cards: keep the last good listing and only surface the error.
+        if (silent) {
+          setError(message);
+          return;
+        }
+
         const token = ++probeToken.current;
 
         // The listing itself failed. The backup provider keeps its own list,
@@ -341,7 +375,8 @@ export function useLiveStreams() {
         setCoverage('unknown');
         setError(`${message} Showing demo cards.`);
       } finally {
-        setLoading(false);
+        inFlight.current = false;
+        if (!silent) setLoading(false);
       }
     },
     [applyFallback],
@@ -353,6 +388,53 @@ export function useLiveStreams() {
     // hook that no longer exists.
     return () => {
       probeToken.current += 1;
+    };
+  }, [fetchStreams]);
+
+  /**
+   * Keep the listing fresh while the page is open.
+   *
+   * Live scores and the elapsed clock are the point of the page, and the old
+   * copy promised automatic refresh that did not exist. Polling pauses while
+   * the tab is hidden (a background tab costs the provider quota for nothing)
+   * and catches up on return only if the data has actually aged.
+   */
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+
+    let timer: ReturnType<typeof setInterval> | undefined;
+
+    const stop = () => {
+      if (timer !== undefined) {
+        clearInterval(timer);
+        timer = undefined;
+      }
+    };
+
+    const start = () => {
+      stop();
+      timer = setInterval(() => {
+        if (document.visibilityState === 'visible') void fetchStreams({ silent: true });
+      }, STREAMS_REFRESH_INTERVAL_MS);
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== 'visible') {
+        stop();
+        return;
+      }
+      if (Date.now() - lastFetchAt.current >= STREAMS_REFRESH_INTERVAL_MS) {
+        void fetchStreams({ silent: true });
+      }
+      start();
+    };
+
+    if (document.visibilityState === 'visible') start();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      stop();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, [fetchStreams]);
 
@@ -378,6 +460,8 @@ export function useLiveStreams() {
     fallbackActive,
     /** Honest explanation when video is degraded — never fabricated. */
     coverageNote,
+    /** Epoch ms of the last successful listing, for the "Updated …" label. */
+    updatedAt,
     refetch,
   };
 }
