@@ -1,0 +1,263 @@
+// The SportSRC V2 proxy.
+//
+// What matters here is not the happy path — it is that the browser can never
+// spend the daily allowance on something the page does not need, that a
+// provider failure reaches the page as a classified error, and that the cache
+// actually holds (a proxy that forwards everything would multiply the provider
+// bill by the number of visitors).
+
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { clearSportsrcCache, handleRequest, readQuery } from './index';
+
+const KEY = 'test-key';
+
+function url(pathAndQuery: string): URL {
+  return new URL(`https://example.test/functions/v1/sportsrc${pathAndQuery}`);
+}
+
+function get(pathAndQuery: string): Request {
+  return new Request(url(pathAndQuery).toString(), { method: 'GET' });
+}
+
+function ok(body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+afterEach(() => {
+  clearSportsrcCache();
+  vi.restoreAllMocks();
+});
+
+describe('readQuery — the whitelist', () => {
+  it('builds a matches query with defaults', () => {
+    const query = readQuery(url('?type=matches'));
+    expect(query.target).toContain('type=matches');
+    expect(query.target).toContain('sport=football');
+    expect(query.target).toContain('status=inprogress');
+    expect(query.cacheKey).toBe('matches:football:inprogress:auto');
+  });
+
+  it('passes a date through only when it is a real YYYY-MM-DD', () => {
+    expect(readQuery(url('?type=matches&date=2026-10-26')).target).toContain('date=2026-10-26');
+    // Anything else is dropped, never forwarded — no smuggled parameters.
+    const odd = readQuery(url('?type=matches&date=2026-10-26%26type=scores'));
+    expect(odd.target).not.toContain('scores');
+    expect(odd.target).not.toContain('date=');
+  });
+
+  it('refuses a status the provider charges for', () => {
+    // `scores` is premium-only, 403s on this plan, and still counts.
+    const query = readQuery(url('?type=matches&status=scores'));
+    expect(query.target).toBeNull();
+    expect(query.error).toMatch(/status/i);
+  });
+
+  it('refuses an unknown sport', () => {
+    expect(readQuery(url('?type=matches&sport=curling')).target).toBeNull();
+  });
+
+  it('builds a detail query and encodes the id', () => {
+    const query = readQuery(url('?type=detail&id=abc-DEF_123%3Axyz'));
+    expect(query.target).toContain('type=detail');
+    expect(query.cacheKey).toBe('detail:abc-DEF_123:xyz');
+  });
+
+  it('rejects a detail id that could rewrite the upstream query', () => {
+    for (const bad of ['', '   ', 'a&type=scores', 'abc def', 'x'.repeat(201)]) {
+      const query = readQuery(url(`?type=detail&id=${encodeURIComponent(bad)}`));
+      expect(query.target).toBeNull();
+    }
+  });
+
+  it('refuses an unknown or missing type', () => {
+    expect(readQuery(url('?type=scores')).target).toBeNull();
+    expect(readQuery(url('')).target).toBeNull();
+  });
+});
+
+describe('handleRequest — proxy behaviour', () => {
+  it('attaches the API key server-side and returns the payload', async () => {
+    const fetchImpl = vi.fn(async () =>
+      ok({ success: true, total_matches: 1, data: [{ league: { name: 'Liga' }, matches: [] }] }),
+    );
+
+    const response = await handleRequest(get('?type=matches&sport=football&status=inprogress'), {
+      apiKey: KEY,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as Record<string, unknown>;
+    expect(body.source).toBe('sportsrc-v2');
+    expect(body.total_matches).toBe(1);
+
+    const [target, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(target).toContain('api.sportsrc.org/v2/');
+    expect((init.headers as Record<string, string>)['X-API-KEY']).toBe(KEY);
+  });
+
+  it('never leaks the key in the response', async () => {
+    const fetchImpl = vi.fn(async () => ok({ success: true, data: [] }));
+
+    const response = await handleRequest(get('?type=matches'), {
+      apiKey: KEY,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+
+    expect(await response.text()).not.toContain(KEY);
+  });
+
+  it('serves a repeat request from cache', async () => {
+    const fetchImpl = vi.fn(async () => ok({ success: true, data: [] }));
+    const deps = { apiKey: KEY, fetchImpl: fetchImpl as unknown as typeof fetch };
+
+    const first = await handleRequest(get('?type=matches&sport=football'), deps);
+    const second = await handleRequest(get('?type=matches&sport=football'), deps);
+
+    expect(first.headers.get('X-Cache')).toBe('MISS');
+    expect(second.headers.get('X-Cache')).toBe('HIT');
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('caches per query, so a different sport still hits the provider', async () => {
+    const fetchImpl = vi.fn(async () => ok({ success: true, data: [] }));
+    const deps = { apiKey: KEY, fetchImpl: fetchImpl as unknown as typeof fetch };
+
+    await handleRequest(get('?type=matches&sport=football'), deps);
+    await handleRequest(get('?type=matches&sport=basketball'), deps);
+
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it('coalesces concurrent requests into one upstream call', async () => {
+    let resolve: (value: Response) => void = () => {};
+    const fetchImpl = vi.fn(
+      () => new Promise<Response>((done) => { resolve = done; }),
+    );
+    const deps = { apiKey: KEY, fetchImpl: fetchImpl as unknown as typeof fetch };
+
+    const a = handleRequest(get('?type=matches'), deps);
+    const b = handleRequest(get('?type=matches'), deps);
+    resolve(ok({ success: true, data: [] }));
+
+    const [first, second] = await Promise.all([a, b]);
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not cache a failure — a 429 must lift', async () => {
+    const fetchImpl = vi.fn(async () => new Response('quota', { status: 429 }));
+    const deps = { apiKey: KEY, fetchImpl: fetchImpl as unknown as typeof fetch };
+
+    const first = await handleRequest(get('?type=matches'), deps);
+    const second = await handleRequest(get('?type=matches'), deps);
+
+    expect(first.status).toBe(429);
+    expect(second.status).toBe(429);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('handleRequest — failure classification', () => {
+  const deps = (fetchImpl: typeof fetch, apiKey = KEY) => ({ apiKey, fetchImpl });
+
+  it('reports a missing key as 503 with the secret name', async () => {
+    const response = await handleRequest(get('?type=matches'), {
+      fetchImpl: vi.fn() as unknown as typeof fetch,
+    });
+    expect(response.status).toBe(503);
+    const body = (await response.json()) as Record<string, unknown>;
+    expect(body.missing).toBe('SPORTSRC_V2_KEY');
+  });
+
+  it('rejects a blocked query before spending a request', async () => {
+    const fetchImpl = vi.fn();
+    const response = await handleRequest(
+      get('?type=matches&status=scores'),
+      deps(fetchImpl as unknown as typeof fetch),
+    );
+
+    expect(response.status).toBe(400);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('maps an exhausted allowance to 429 with a readable message', async () => {
+    const response = await handleRequest(
+      get('?type=matches'),
+      deps((async () => new Response('quota', { status: 429 })) as unknown as typeof fetch),
+    );
+
+    expect(response.status).toBe(429);
+    const body = (await response.json()) as Record<string, unknown>;
+    expect(String(body.error)).toMatch(/allowance/i);
+  });
+
+  it('maps a rejected key to 502', async () => {
+    const response = await handleRequest(
+      get('?type=matches'),
+      deps((async () => new Response('nope', { status: 401 })) as unknown as typeof fetch),
+    );
+
+    expect(response.status).toBe(502);
+    const body = (await response.json()) as Record<string, unknown>;
+    expect(String(body.error)).toMatch(/rejected the API key/i);
+  });
+
+  it('surfaces success:false inside a 200', async () => {
+    const response = await handleRequest(
+      get('?type=matches'),
+      deps((async () => ok({ success: false, message: 'Unknown filter' })) as unknown as typeof fetch),
+    );
+
+    expect(response.status).toBe(502);
+    const body = (await response.json()) as Record<string, unknown>;
+    expect(body.error).toBe('Unknown filter');
+  });
+
+  it('classifies an unreachable provider', async () => {
+    const response = await handleRequest(
+      get('?type=matches'),
+      deps((async () => {
+        throw new TypeError('Failed to fetch');
+      }) as unknown as typeof fetch),
+    );
+
+    expect(response.status).toBe(502);
+    const body = (await response.json()) as Record<string, unknown>;
+    expect(String(body.error)).toMatch(/could not be reached/i);
+  });
+
+  it('rejects an HTML body instead of passing it through', async () => {
+    const response = await handleRequest(
+      get('?type=matches'),
+      deps((async () => new Response('<html>gateway</html>', { status: 200 })) as unknown as typeof fetch),
+    );
+
+    expect(response.status).toBe(502);
+  });
+});
+
+describe('handleRequest — CORS and methods', () => {
+  it('answers the preflight', async () => {
+    const response = await handleRequest(
+      new Request(url('?type=matches').toString(), { method: 'OPTIONS' }),
+      { fetchImpl: vi.fn() as unknown as typeof fetch },
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Access-Control-Allow-Origin')).toBe('*');
+  });
+
+  it('refuses anything but GET', async () => {
+    const response = await handleRequest(
+      new Request(url('?type=matches').toString(), { method: 'POST' }),
+      { apiKey: KEY, fetchImpl: vi.fn() as unknown as typeof fetch },
+    );
+
+    expect(response.status).toBe(405);
+  });
+});

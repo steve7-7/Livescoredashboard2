@@ -248,24 +248,45 @@ listing will not return until the plan resets or is upgraded.
 ## 10. Broadcasts — a second provider on its own page
 
 The Watch page answers *"which live match can I watch right now?"*. The second provider
-(`api.sportsrc.org`) answers a different question — *"which matches have a broadcast, and on what
-feeds?"* — and its payload cannot answer the first one: no score, no minute, no live status, only
-teams, badges and a kick-off instant, plus a dozen-plus `embedUrl` feeds per fixture in different
-languages and qualities.
+(`sportsrc.org`) answers a different question — *"which matches have a broadcast, and on what
+feeds?"* — and its payload cannot answer the first one: no minute-by-minute commentary, and its
+feeds are embed pages rather than HLS files. Putting that on the Watch page would mean one of the
+two lying about what it knows, so it lives at **`/broadcasts`**.
 
-Putting that on the Watch page would mean one of the two lying about what it knows, so it lives at
-**`/broadcasts`**:
+The provider ships two APIs, and the page reads both:
+
+| | V2 (`api.sportsrc.org/v2/`) | V1 (`api.sportsrc.org/?data=…`) |
+|---|---|---|
+| Auth | `X-API-KEY` header | none |
+| Listing | fixtures grouped by league, with country, flag, round | flat rows, no competition |
+| Status / score | `inprogress`/`notstarted`, `1st half`, live score | none — inferred from kick-off |
+| Feeds | 2–4 per fixture, `language` usually `"Unknown"` | 10–17 per fixture, labelled (`English - ESPN+`) |
+| Quota | 1,000 requests/day free, every call counts | unmetered |
+
+**V2 is primary.** It is the only one that can group by competition or show a live score, and the
+competition is most of the page. **V1 is the outage path**: when the proxy fails — allowance spent,
+key rejected, function cold — the page falls back to the keyless list and says so in a notice,
+instead of showing "nothing is on".
 
 | Concern | Decision |
 |---|---|
-| Page | `src/app/pages/BroadcastsPage.tsx` — its own route and tab. The Watch page and its services are untouched. |
-| Data | `src/app/services/sportSrcStreams.ts` — V1 endpoint, keyless and CORS-open, so the browser calls it directly. V2 answers 401 without `X-API-KEY` and is unused. |
-| Quota | Results cached in memory for 5 min (mirrors the provider's own `max-age=300`); the fixture detail — and therefore the feeds — is fetched **only when a match is picked**, never for the whole grid. |
-| Player | The provider's embed page in a plain `<iframe>`, **without a `sandbox` attribute** — their integration note says sandboxing breaks their scripts and anti-bot checks. |
+| Proxy | `supabase/functions/sportsrc/index.ts` — the only place `SPORTSRC_V2_KEY` is read. Whitelists `type` ∈ {`matches`,`detail`,`account`}, the statuses, the ten sports, `date`/`id` shapes; `scores` is blocked because it is premium (403) *and still bills the quota*. |
+| Caching | In the proxy: 5 min listings / 10 min detail / 1 min account, plus in-flight coalescing so concurrent visitors make one upstream call. In the client: the same TTLs, so a tab left open costs 12 calls/hour, not one per visitor. |
+| Client | `src/app/services/sportSrcStreams.ts` normalizes both APIs into one card shape. Each match remembers which API its `id` came from; detail calls follow it, because the two id spaces are **not** interchangeable (a V1 id sent to V2 404s, and vice versa). |
+| Player | The provider's embed page in a plain `<iframe>`, **without a `sandbox` attribute** — their integration note says sandboxing breaks their scripts and anti-bot checks. `allow="autoplay; fullscreen; encrypted-media; picture-in-picture"`. |
 | Safety | `embedUrl` and badge URLs are accepted only when they parse as `https:`; a `javascript:`/`data:` value from the provider is dropped rather than rendered. |
-| Honesty | A failed request shows the error, not the empty state — "we could not ask" and "nothing is on" must never look the same. |
+| Honesty | A failed request shows the error, not the empty state — "we could not ask" and "nothing is on" must never look the same. When V2 fails and V1 answers, the page says it is on the backup list and that scores/venues are missing. |
+| Cost | No keys in the bundle. The proxy is deployed with `verify_jwt`, so callers send the public anon key; the browser's CORS preflight is answered 200 by the gateway *before* JWT verification, so a keyed request still works cross-origin. |
 
-Test status: **178 files / 1,672 tests** (was 176 / 1,630). New: 28 for the service (normalizers,
-the https-only guard, the 5-minute cache, network-vs-provider classification) and 13 for the page
-(listing, feeds, iframe-without-sandbox, switching fixtures, provenance copy), plus a route smoke
-test asserting `/broadcasts` renders and reports itself as the active tab.
+Quota discipline is the constraint that shapes the rest: 1,000 calls/day is roughly one every 90
+seconds, so nothing is fetched until it is needed and nothing is fetched twice. The listing loads on
+paint; a fixture's feeds load only when it is picked.
+
+Test status: **179 files / 1,701 tests** (was 176 / 1,630). New: 31 for the service (both normalizers,
+the https-only guard, the V2→V1 fallback, per-source detail routing, the TTL caches,
+network-vs-provider classification) and 17 for the page (league grouping, live score, the backup-list
+notice, lazy feeds, iframe-without-sandbox, dropping the player on fixture switch, provenance copy),
+plus the route smoke test asserting `/broadcasts` renders and reports itself as the active tab.
+The proxy has its own 22 tests in `supabase/functions/sportsrc/index.test.ts`, run with
+`npx vitest run supabase/functions/sportsrc/index.test.ts`.
+
