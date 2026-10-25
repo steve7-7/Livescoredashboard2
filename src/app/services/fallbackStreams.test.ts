@@ -1,12 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  clearUpcomingFallbackCache,
   FallbackStreamError,
   hasPlayableStream,
   isPlayableStreamUrl,
   loadFallbackStreams,
+  loadUpcomingFallbackStreams,
   normalizeFallbackStreams,
+  normalizeUpcomingFallbackStreams,
   pickPlayableServers,
   toFallbackMatch,
+  toUpcomingFallbackMatch,
 } from './fallbackStreams';
 
 /** A row exactly as the backup provider sends it (captured 2026-10-23). */
@@ -336,5 +340,147 @@ describe('loadFallbackStreams — pagination', () => {
 
     expect(requested).toEqual([1]);
     expect(matches).toHaveLength(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Upcoming fixtures
+// ---------------------------------------------------------------------------
+//
+// The provider returns ~20 not-yet-kicked-off fixtures from
+// `?status=upcoming`, and every one of them has an empty `servers` array: the
+// stream links are only published 5–15 minutes before kick-off. `toFallbackMatch`
+// correctly rejects those rows (no playable link), so the section needs its own
+// mapping — otherwise the Watch page has no way to show what is coming up.
+
+/** A real not-yet-kicked-off row (captured 2026-10-25), servers empty. */
+const upcomingRow = {
+  match_time: '1792960200',
+  match_status: 'vs',
+  home_team_name: 'Boca Juniors',
+  away_team_name: 'River Plate',
+  home_team_logo: null,
+  away_team_logo: null,
+  league_name: 'Liga Profesional',
+  servers: [],
+};
+
+describe('toUpcomingFallbackMatch', () => {
+  it('turns a serverless fixture into a listing card with its kick-off time', () => {
+    const match = toUpcomingFallbackMatch(upcomingRow, 0)!;
+
+    expect(match.homeTeam).toBe('Boca Juniors');
+    expect(match.awayTeam).toBe('River Plate');
+    expect(match.status).toBe('upcoming');
+    expect(match.league).toBe('Liga Profesional');
+    expect(match.startsAt).toBe(1792960200000);
+    expect(match.kickoffAt).toBe(new Date(1792960200000).toISOString());
+    // Clock label is locale-formatted; just prove it is not the live sentinel.
+    expect(match.time).not.toBe('LIVE');
+  });
+
+  it('never carries anything that could play', () => {
+    const match = toUpcomingFallbackMatch(upcomingRow, 0)!;
+
+    // The whole point of the type: no Watch button can be offered for it.
+    expect(hasPlayableStream(match)).toBe(false);
+    expect(match).not.toHaveProperty('streamUrl');
+    expect(match).not.toHaveProperty('streamServers');
+    expect(match).not.toHaveProperty('streamId');
+  });
+
+  it('keeps the fixture when the provider omits a kick-off time', () => {
+    const match = toUpcomingFallbackMatch({ ...upcomingRow, match_time: undefined }, 3)!;
+
+    expect(match.startsAt).toBeUndefined();
+    expect(match.time).toBe('TBD');
+  });
+
+  it('rejects rows without both teams', () => {
+    expect(toUpcomingFallbackMatch({ ...upcomingRow, away_team_name: '' }, 0)).toBeNull();
+    expect(toUpcomingFallbackMatch(null, 0)).toBeNull();
+  });
+});
+
+describe('normalizeUpcomingFallbackStreams', () => {
+  it('reads the matches array and drops duplicate fixtures', () => {
+    const payload = { success: true, status: 'upcoming', matches: [upcomingRow, upcomingRow] };
+
+    const matches = normalizeUpcomingFallbackStreams(payload);
+    expect(matches).toHaveLength(1);
+    expect(matches[0].status).toBe('upcoming');
+  });
+
+  it('returns an empty list for a payload with no rows', () => {
+    expect(normalizeUpcomingFallbackStreams({ success: true, matches: [] })).toEqual([]);
+    expect(normalizeUpcomingFallbackStreams(null)).toEqual([]);
+  });
+});
+
+describe('loadUpcomingFallbackStreams', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    clearUpcomingFallbackCache();
+  });
+
+  function stubFetch(payload: unknown, status = 200) {
+    const mock = vi.fn((_input: RequestInfo | URL) =>
+      Promise.resolve(
+        new Response(JSON.stringify(payload), {
+          status,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      ),
+    );
+    vi.stubGlobal('fetch', mock);
+    return mock;
+  }
+
+  it('asks the listing for upcoming fixtures explicitly', async () => {
+    clearUpcomingFallbackCache();
+    const mock = stubFetch({ success: true, matches: [upcomingRow] });
+
+    await loadUpcomingFallbackStreams();
+
+    const url = String(mock.mock.calls[0][0]);
+    expect(url).toContain('status=upcoming');
+    // Without the flag the endpoint would return the live list instead.
+    expect(url).not.toContain('status=live');
+  });
+
+  it('reuses the listing for five minutes instead of polling it', async () => {
+    clearUpcomingFallbackCache();
+    const mock = stubFetch({ success: true, matches: [upcomingRow] });
+
+    const first = await loadUpcomingFallbackStreams({ now: 1_000_000 });
+    const second = await loadUpcomingFallbackStreams({ now: 1_000_000 + 60_000 });
+
+    expect(first).toHaveLength(1);
+    expect(second).toHaveLength(1);
+    expect(mock).toHaveBeenCalledTimes(1);
+
+    // Past the TTL the provider is asked again.
+    await loadUpcomingFallbackStreams({ now: 1_000_000 + 6 * 60_000 });
+    expect(mock).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports a dead connection instead of an empty list', async () => {
+    clearUpcomingFallbackCache();
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+
+    const error = await loadUpcomingFallbackStreams().catch((err) => err);
+    expect(error).toBeInstanceOf(FallbackStreamError);
+    expect(error.kind).toBe('network');
+  });
+
+  it('surfaces a provider failure rather than pretending nothing is scheduled', async () => {
+    clearUpcomingFallbackCache();
+    stubFetch({ success: false, error: 'quota exhausted' }, 502);
+
+    await expect(loadUpcomingFallbackStreams()).rejects.toMatchObject({
+      kind: 'provider',
+      status: 502,
+      message: expect.stringMatching(/quota exhausted/),
+    });
   });
 });

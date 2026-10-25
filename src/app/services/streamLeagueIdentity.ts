@@ -88,6 +88,43 @@ export function identifyStreamLeagues(
 }
 
 /**
+ * How many ESPN metadata lookups may be in flight at once.
+ *
+ * A big live day carries 200+ competitions. Firing every lookup at once (the
+ * original `Promise.all` over the whole list) meant hundreds of parallel
+ * requests from one page view — enough to trip rate limiting and to keep a
+ * phone's radio busy. Six at a time finishes the same work in a few waves.
+ */
+export const LEAGUE_META_CONCURRENCY = 6;
+
+/**
+ * `Promise.all` with a concurrency cap, preserving input order.
+ *
+ * Exported because the ordering and the cap are both easy to get wrong and
+ * worth pinning with tests.
+ */
+export async function mapWithConcurrency<T, R>(
+  items: readonly T[],
+  limit: number,
+  fn: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  const width = Math.max(1, Math.min(Math.trunc(limit), items.length || 1));
+
+  let next = 0;
+  const workers = Array.from({ length: width }, async () => {
+    for (;;) {
+      const index = next++;
+      if (index >= items.length) return;
+      results[index] = await fn(items[index]);
+    }
+  });
+
+  await Promise.all(workers);
+  return results;
+}
+
+/**
  * Hydrate identified leagues with ESPN metadata (name, flag, crest, season
  * year). Entries with no ref pass through untouched. Errors never escape —
  * a league whose fetch fails simply resolves with `meta: null` and the UI
@@ -96,14 +133,11 @@ export function identifyStreamLeagues(
 export async function resolveStreamLeagueMeta(
   identities: StreamLeagueIdentity[],
 ): Promise<StreamLeagueIdentity[]> {
-  const hydrated = await Promise.all(
-    identities.map(async (identity) => {
-      if (!identity.ref) return identity;
-      const meta = await fetchLeagueMeta(identity.ref);
-      return { ...identity, meta };
-    }),
-  );
-  return hydrated;
+  return mapWithConcurrency(identities, LEAGUE_META_CONCURRENCY, async (identity) => {
+    if (!identity.ref) return identity;
+    const meta = await fetchLeagueMeta(identity.ref);
+    return { ...identity, meta };
+  });
 }
 
 /**

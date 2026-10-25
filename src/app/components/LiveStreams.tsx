@@ -4,6 +4,7 @@ import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import {
   AlertTriangle,
+  CalendarClock,
   Clock,
   Eye,
   Play,
@@ -17,10 +18,44 @@ import {
 import { LiveStreamViewer } from "./LiveStreamViewer";
 import { Match } from "../data/mockData";
 import { normalizeStreamLeagueLabel } from "../services/streamLeagueIdentity";
-import { hasPlayableStream } from "../services/fallbackStreams";
+import { hasPlayableStream, type UpcomingMatch } from "../services/fallbackStreams";
 import { motion } from "motion/react";
 import { TeamCrest, teamColor } from "./livestreams/teamCrest";
 import "./livestreams/shimmer.css";
+
+/**
+ * How many cards render before the "show all" control.
+ *
+ * The feed regularly carries 40+ live matches. Rendering every one — each an
+ * animated `motion.div` — made the first paint slow on mid-range phones for
+ * cards nobody had scrolled to yet. Sixteen fills the widest grid.
+ */
+export const INITIAL_VISIBLE_MATCHES = 16;
+
+/**
+ * How many upcoming fixtures render before the "show all" control.
+ *
+ * The section is context, not the main event: a screenful of fixtures that
+ * cannot be watched must not push the live grid below the fold.
+ */
+export const INITIAL_UPCOMING_MATCHES = 8;
+
+/**
+ * Human label for a kick-off instant: "in 40 min", "in 2 h 15 min".
+ *
+ * Returned alongside the clock time because "21:00" alone makes the reader do
+ * the arithmetic — and the whole point of the section is "when is the next one".
+ */
+export function describeKickoff(startsAt: number | undefined, now: number = Date.now()): string | null {
+  if (startsAt === undefined || !Number.isFinite(startsAt)) return null;
+  const diff = startsAt - now;
+  if (diff <= 0) return "kicking off";
+  const minutes = Math.round(diff / 60_000);
+  if (minutes < 60) return `in ${Math.max(1, minutes)} min`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest === 0 ? `in ${hours} h` : `in ${hours} h ${rest} min`;
+}
 
 interface LiveStreamsProps {
   matches: Match[];
@@ -36,6 +71,12 @@ interface LiveStreamsProps {
   onRetry?: () => void;
   /** Optional match id that the page hero asked us to open. */
   heroMatchId?: string;
+  /**
+   * Fixtures that have not kicked off yet. Rendered as a listing-only section
+   * — no Watch button, because the provider only publishes a stream link a few
+   * minutes before kick-off.
+   */
+  upcoming?: UpcomingMatch[];
   /**
    * Provider league label → official competition name (ESPN-verified).
    * Cards show the official name when the label is known, else the raw
@@ -57,12 +98,33 @@ export function LiveStreams({
   onRetry,
   heroMatchId,
   leagueLabels,
+  upcoming,
 }: LiveStreamsProps) {
   const [selectedMatch, setSelectedMatch] = useState<Match | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const [showAllUpcoming, setShowAllUpcoming] = useState(false);
 
   const liveFootballMatches = matches.filter(
     (m) => m.status === "live" && m.sport === "football",
   );
+
+  // Upcoming fixtures are filtered at render time on purpose: a cached listing
+  // painted on the next visit can contain a match that has since kicked off.
+  const upcomingMatches = (upcoming ?? [])
+    .filter((m) => m.sport === "football")
+    .filter((m) => m.startsAt === undefined || m.startsAt > Date.now() - 60_000)
+    .sort(
+      (a, b) => (a.startsAt ?? Number.MAX_SAFE_INTEGER) - (b.startsAt ?? Number.MAX_SAFE_INTEGER),
+    );
+  const visibleUpcoming = showAllUpcoming
+    ? upcomingMatches
+    : upcomingMatches.slice(0, INITIAL_UPCOMING_MATCHES);
+  const hiddenUpcomingCount = upcomingMatches.length - visibleUpcoming.length;
+
+  const visibleMatches = showAll
+    ? liveFootballMatches
+    : liveFootballMatches.slice(0, INITIAL_VISIBLE_MATCHES);
+  const hiddenCount = liveFootballMatches.length - visibleMatches.length;
 
   useEffect(() => {
     function handleOpen(e: Event) {
@@ -189,7 +251,9 @@ export function LiveStreams({
             </div>
             <h3 className="text-xl font-semibold text-white">No live streams right now</h3>
             <p className="mt-2 text-white">
-              Kick-offs are usually added 5–15 minutes before start time. Check back soon.
+              {upcomingMatches.length > 0
+                ? "Nothing has kicked off yet — the next fixtures are listed below. Stream links appear 5–15 minutes before start time."
+                : "Kick-offs are usually added 5–15 minutes before start time. Check back soon."}
             </p>
             {onRetry && (
               <Button
@@ -204,20 +268,131 @@ export function LiveStreams({
           </div>
         </Card>
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4 xl:gap-6">
-          {liveFootballMatches.map((match, index) => (
-            <motion.div
-              key={match.id}
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.25, delay: Math.min(index * 0.04, 0.4) }}
-            >
-              <StreamCard match={match} leagueLabels={leagueLabels} onWatch={() => setSelectedMatch(match)} />
-            </motion.div>
-          ))}
-        </div>
+        <>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4 xl:gap-6">
+            {visibleMatches.map((match, index) => (
+              <motion.div
+                key={match.id}
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.25, delay: Math.min(index * 0.04, 0.4) }}
+              >
+                <StreamCard match={match} leagueLabels={leagueLabels} onWatch={() => setSelectedMatch(match)} />
+              </motion.div>
+            ))}
+          </div>
+          {hiddenCount > 0 && (
+            <div className="mt-5 flex justify-center">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setShowAll(true)}
+                className="gap-2 border-slate-600 text-slate-200 hover:bg-slate-800"
+              >
+                Show all {liveFootballMatches.length} live matches
+                <span className="text-white/60">(+{hiddenCount})</span>
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+
+      {upcomingMatches.length > 0 && (
+        <section className="mt-10" aria-label="Upcoming fixtures">
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <div className="mb-1 flex flex-wrap items-center gap-2">
+                <CalendarClock className="h-5 w-5 text-sky-300" aria-hidden="true" />
+                <h3 className="text-lg font-bold text-white sm:text-xl">Coming up</h3>
+                <Badge className="border border-sky-500/30 bg-sky-500/10 text-sky-200">
+                  {upcomingMatches.length} {upcomingMatches.length === 1 ? "fixture" : "fixtures"}
+                </Badge>
+              </div>
+              <p className="text-xs text-white/80 sm:text-sm">
+                Listing only — stream links appear 5–15 minutes before kick-off.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3 xl:grid-cols-4">
+            {visibleUpcoming.map((match) => (
+              <UpcomingCard key={match.id} match={match} leagueLabels={leagueLabels} />
+            ))}
+          </div>
+
+          {hiddenUpcomingCount > 0 && (
+            <div className="mt-4 flex justify-center">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setShowAllUpcoming(true)}
+                className="gap-2 border-slate-600 text-slate-200 hover:bg-slate-800"
+              >
+                Show all {upcomingMatches.length} upcoming fixtures
+                <span className="text-white/60">(+{hiddenUpcomingCount})</span>
+              </Button>
+            </div>
+          )}
+        </section>
       )}
     </div>
+  );
+}
+
+interface UpcomingCardProps {
+  match: UpcomingMatch;
+  leagueLabels?: ReadonlyMap<string, string>;
+}
+
+/**
+ * One not-yet-kicked-off fixture.
+ *
+ * There is deliberately no button here: the provider publishes the stream key
+ * a few minutes before kick-off, so a Watch CTA would either 404 or open the
+ * demo player over a match that has not started. The card states when it
+ * starts and nothing more.
+ */
+function UpcomingCard({ match, leagueLabels }: UpcomingCardProps) {
+  const relative = describeKickoff(match.startsAt);
+  const league =
+    (match.league && leagueLabels?.get(normalizeStreamLeagueLabel(match.league))) || match.league;
+
+  return (
+    <Card className="flex h-full flex-col justify-between gap-3 border-slate-700/50 bg-slate-900/40 p-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-sky-200 ring-1 ring-sky-400/25 sm:text-[11px]">
+          <Clock className="h-3 w-3" aria-hidden="true" />
+          {match.time}
+          {relative ? <span className="font-normal normal-case text-sky-200/70">· {relative}</span> : null}
+        </span>
+        <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-white/70 sm:text-[11px]">
+          {league}
+        </span>
+      </div>
+
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-1 flex-col items-center gap-1 text-center">
+          <TeamBadge name={match.homeTeam} size="xs" />
+          <p className="w-full truncate text-[11px] font-bold leading-tight text-white sm:text-sm">
+            {match.homeTeam}
+          </p>
+        </div>
+        <span className="shrink-0 text-[10px] font-semibold uppercase tracking-widest text-white/50 sm:text-xs">
+          vs
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col items-center gap-1 text-center">
+          <TeamBadge name={match.awayTeam} size="xs" />
+          <p className="w-full truncate text-[11px] font-bold leading-tight text-white sm:text-sm">
+            {match.awayTeam}
+          </p>
+        </div>
+      </div>
+
+      <p className="flex items-center gap-1 text-[10px] text-white/60 sm:text-[11px]">
+        <Tv className="h-3 w-3 shrink-0" aria-hidden="true" />
+        Stream links open near kick-off
+      </p>
+    </Card>
   );
 }
 

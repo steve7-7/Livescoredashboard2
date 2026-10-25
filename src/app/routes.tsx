@@ -53,6 +53,9 @@ const MatchCentrePage = lazy(() => import("./pages/MatchCentrePage").then((m) =>
 const MatchDetailsPage = lazy(() => import("./pages/MatchDetailsPage"));
 const MatchCenter = lazy(() => import("./pages/MatchCenter").then((m) => ({ default: m.MatchCenter })));
 const StreamsPage = lazy(() => import("./pages/StreamsPage").then((m) => ({ default: m.StreamsPage })));
+// A second, independent broadcast provider. Deliberately a separate route: its
+// payload has no scores or live status, so it cannot share the Watch page.
+const BroadcastsPage = lazy(() => import("./pages/BroadcastsPage").then((m) => ({ default: m.BroadcastsPage })));
 const HighlightsPage = lazy(() => import("./pages/HighlightsPage"));
 const PreviewsPage = lazy(() => import("./pages/PreviewsPage").then((m) => ({ default: m.PreviewsPage })));
 const MatchPreviewPage = lazy(() => import("./pages/MatchPreviewPage").then((m) => ({ default: m.MatchPreviewPage })));
@@ -180,6 +183,14 @@ export const router = createBrowserRouter([
         element: (
           <LazyPage>
             <StreamsPage />
+          </LazyPage>
+        ),
+      },
+      {
+        path: "broadcasts",
+        element: (
+          <LazyPage>
+            <BroadcastsPage />
           </LazyPage>
         ),
       },

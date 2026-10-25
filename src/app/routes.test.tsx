@@ -49,7 +49,10 @@ describe('route smoke tests', () => {
     expect(screen.queryByRole('heading', { level: 2, name: 'Popular Leagues' })).toBeNull();
     expect(screen.getByRole('navigation', { name: 'Popular leagues' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'History Predictions' })).toBeNull();
-  }, 15000);
+    // This test waits up to 30 s for the headlines rail above, so its own
+    // budget has to be at least that — the old 15 s cap contradicted the wait
+    // inside it and failed on slower CI runners (~11 s locally, >15 s there).
+  }, 40000);
 
   it('renders Popular Leagues on the Match Center route', async () => {
     await renderAt('/matches');
@@ -97,6 +100,16 @@ describe('route smoke tests', () => {
     // Sample ids answer without a network call, so this stays offline-safe.
     await renderAt('/previews/eng.1/demo-psg-lil');
     expect(await screen.findByText(/sample fixture/i)).toBeTruthy();
+  });
+
+  it('renders the Broadcasts page on its own route', async () => {
+    // The page is a lazy chunk behind its own URL, and the tab bar must report
+    // it as the active one — a private route nobody can find is not shipped.
+    await renderAt('/broadcasts');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Broadcasts' }, { timeout: 5000 })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Broadcasts' }).getAttribute('aria-selected')).toBe('true');
+    // It must not be the Watch page under a different URL.
+    expect(screen.queryByRole('heading', { level: 2, name: 'Live Matches' })).toBeNull();
   });
 
   it('renders the 404 page for unknown paths', async () => {

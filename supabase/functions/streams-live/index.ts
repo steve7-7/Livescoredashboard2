@@ -31,6 +31,19 @@ const UPSTREAM_HOST = "football-live-stream-api.p.rapidapi.com";
 const CACHE_TTL_MS = 45_000;
 const API_KEY_NAME = "RAPIDAPI_FOOTBALL_LIVE_STREAM_KEY";
 
+/**
+ * How far ahead "coming up" reaches, and how many fixtures it carries.
+ *
+ * Six hours covers the rest of tonight's card; anything further out is noise on
+ * a page about what is on now. The cap keeps the payload flat (≈440 B a row)
+ * and stops a fixture list of thousands from crowding out the live cards.
+ *
+ * Links only appear close to kick-off, so these arrive as listing-only cards:
+ * the page shows them with a kick-off time and no Watch button.
+ */
+export const UPCOMING_WINDOW_MS = 6 * 60 * 60 * 1000;
+export const MAX_UPCOMING = 12;
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
@@ -153,8 +166,8 @@ export function projectEvent(raw: unknown): Rec | null {
  *
  * Mirrors the client's status rules closely enough to filter the payload, and
  * is deliberately conservative: anything it cannot classify is treated as not
- * live, so it is only dropped when the listing also has matches that *are*
- * live (an all-upcoming listing must still render).
+ * live, so a fixture never appears in the playable grid unless it is definitely
+ * in play. Coming-up fixtures are found separately by `isUpcomingEvent`.
  */
 export function isLiveEvent(raw: unknown): boolean {
   const record = asRec(raw);
@@ -174,6 +187,41 @@ export function isLiveEvent(raw: unknown): boolean {
   const flat = String(record.status ?? record.match_status ?? record.event_status ?? "").toLowerCase();
   if (/\b(finished|final|ended|full.?time)\b/.test(flat)) return false;
   return /live|in.?play|1h|2h|half/.test(flat);
+}
+
+/**
+ * A fixture that has not started yet, close enough to kick-off to be worth
+ * listing.
+ *
+ * Deliberately strict: it needs a parseable `startTimestamp` inside the window
+ * and must not look live or finished. The provider sends unix seconds; a
+ * millisecond value is guarded against because a 1000× mistake would put every
+ * fixture in 1970 and silently empty the section.
+ */
+export function isUpcomingEvent(raw: unknown, nowMs: number = Date.now()): boolean {
+  const record = asRec(raw);
+  if (!record) return false;
+  if (isLiveEvent(record)) return false;
+
+  const status = asRec(record.status);
+  if (status?.finished === true) return false;
+
+  const rawStart = Number(record.startTimestamp ?? record.start_time);
+  if (!Number.isFinite(rawStart) || rawStart <= 0) return false;
+  const startMs = rawStart > 1e12 ? rawStart : rawStart * 1000;
+
+  // A couple of minutes of grace: the provider's clock and ours drift, and a
+  // fixture that kicked off seconds ago should still be listed, not dropped.
+  const from = nowMs - 2 * 60 * 1000;
+  const until = nowMs + UPCOMING_WINDOW_MS;
+  return startMs >= from && startMs <= until;
+}
+
+/** Kick-off instant in ms, for sorting. */
+function startMsOf(row: Rec): number {
+  const raw = Number(row.startTimestamp ?? row.start_time);
+  if (!Number.isFinite(raw) || raw <= 0) return Number.MAX_SAFE_INTEGER;
+  return raw > 1e12 ? raw : raw * 1000;
 }
 
 // ─── Cache ───────────────────────────────────────────────────────────────────
@@ -263,26 +311,39 @@ export async function handleRequest(req: Request, deps: StreamsLiveDeps): Promis
   }
 
   const rows = extractEvents(payload);
-  const projected = rows.map(projectEvent).filter((row): row is Rec => row !== null);
 
-  // The client only renders live fixtures when there are any; sending the rest
-  // across the wire would be pure waste. When nothing is live, send everything
-  // so an upcoming list still renders.
-  const live = rows.filter(isLiveEvent).map(projectEvent).filter((row): row is Rec => row !== null);
-  const matches = live.length > 0 ? live : projected;
+  // Live cards and coming-up fixtures travel separately. Keeping them in one
+  // array is what made the page drop upcoming fixtures entirely: anything that
+  // was not live had to be discarded to stop the grid filling with cards that
+  // cannot play.
+  const matches = rows
+    .filter(isLiveEvent)
+    .map(projectEvent)
+    .filter((row): row is Rec => row !== null);
+
+  const upcoming = rows
+    .filter((row) => isUpcomingEvent(row, now))
+    .map(projectEvent)
+    .filter((row): row is Rec => row !== null)
+    .sort((a, b) => startMsOf(a) - startMsOf(b))
+    .slice(0, MAX_UPCOMING);
 
   const body = JSON.stringify({
     success: true,
     matches,
     count: matches.length,
-    liveCount: live.length,
+    liveCount: matches.length,
+    upcoming,
+    upcomingCount: upcoming.length,
     streamLinksAvailable: true,
     note: "Use /stream/:id with the match's own `customId` (or `id`) to get the stream link.",
   });
 
   cached = { at: now, body };
 
-  console.log(`Streams listing: ${rows.length} rows → ${matches.length} cards (${body.length} bytes)`);
+  console.log(
+    `Streams listing: ${rows.length} rows → ${matches.length} live, ${upcoming.length} upcoming (${body.length} bytes)`,
+  );
 
   return new Response(body, {
     status: 200,

@@ -19,9 +19,17 @@
 // Contract
 // --------
 //   GET /functions/v1/stream-fallback?page=1
-//     200 { success: true, provider: "1xapi", matches: [...], pagination, cached }
+//   GET /functions/v1/stream-fallback?status=upcoming&page=1
+//     200 { success: true, provider: "1xapi", status, matches: [...], pagination, playable }
 //     502 { success: false, error }            upstream failed
 //     503 { success: false, error, missing }   no usable API key
+//
+// `status` is `live` (default) or `upcoming`. Upcoming fixtures are listed by
+// this provider before kick-off but carry **no servers** until the match is
+// near — verified 2026-10-24: `status=vs` returned 20 rows and none with a
+// link. They are still worth serving: the Watch page shows them under "Coming
+// up" with kick-off times, and a card starts playing once the provider
+// publishes a link.
 //
 // `matches` is the provider's own shape (home_team_name, league_name,
 // match_status, servers[{ name, type, url }]) with each server's `header`
@@ -30,11 +38,25 @@
 // this hop; the browser never sees it.
 //
 // Quota: the RapidAPI plan allows 50 requests/minute on this API, so pages are
-// cached for 45 seconds. A page load costs one upstream call at most.
+// cached for 45 seconds. A page load costs one upstream call per status at
+// most.
 
 const HOST = "football-live-streaming-api.p.rapidapi.com";
 const CACHE_TTL_MS = 45_000;
 const MAX_PAGE = 5;
+
+export type ListingStatus = "live" | "upcoming";
+
+/**
+ * How the provider spells each status.
+ *
+ * `live` is documented; `vs` is the feed's own word for a fixture that has not
+ * started (measured: 20 rows, totalPages 144 on 2026-10-24).
+ */
+const UPSTREAM_STATUS: Record<ListingStatus, string> = {
+  live: "live",
+  upcoming: "vs",
+};
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -51,22 +73,25 @@ const corsHeaders = {
  * function keeps working if the dedicated secret is ever subscribed, without
  * anyone having to redeploy.
  */
-function candidateKeys(): Array<{ name: string; value: string }> {
-  const names = [
-    "RAPIDAPI_ALT_STREAM_KEY",
-    "RAPIDAPI_KEY",
-    "RAPIDAPI_LIVE_FOOTBALL_STREAMING_KEY",
-  ];
-  const found: Array<{ name: string; value: string }> = [];
-  for (const name of names) {
-    const value = Deno.env.get(name);
-    if (value) found.push({ name, value });
-  }
-  return found;
+export const CANDIDATE_KEY_NAMES = [
+  "RAPIDAPI_ALT_STREAM_KEY",
+  "RAPIDAPI_KEY",
+  "RAPIDAPI_LIVE_FOOTBALL_STREAMING_KEY",
+] as const;
+
+export interface KeyCandidate {
+  name: string;
+  value: string;
 }
 
 type CachedPage = { at: number; body: string; keyName: string };
-const cache = new Map<number, CachedPage>();
+/** Keyed by `${status}:${page}` — an upcoming page must not serve a live one. */
+const cache = new Map<string, CachedPage>();
+
+/** Test hook — forget every cached page. */
+export function clearStreamFallbackCache(): void {
+  cache.clear();
+}
 
 function json(body: unknown, status = 200, extra: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
@@ -76,7 +101,7 @@ function json(body: unknown, status = 200, extra: Record<string, string> = {}): 
 }
 
 /** Strip fields the browser cannot use, and anything that is not a URL. */
-function slimMatches(matches: unknown[]): unknown[] {
+export function slimMatches(matches: unknown[]): unknown[] {
   return matches.map((match) => {
     if (!match || typeof match !== "object") return match;
     const record = match as Record<string, unknown>;
@@ -97,17 +122,39 @@ function slimMatches(matches: unknown[]): unknown[] {
   });
 }
 
-Deno.serve(async (req: Request): Promise<Response> => {
+/** `status` from the query string; anything unrecognised stays on `live`. */
+export function readStatus(url: URL): ListingStatus {
+  return url.searchParams.get("status") === "upcoming" ? "upcoming" : "live";
+}
+
+/** `page` from the query string, clamped to what the provider serves. */
+export function readPage(url: URL): number {
+  const requested = Number(url.searchParams.get("page") ?? "1");
+  if (!Number.isFinite(requested)) return 1;
+  return Math.min(Math.max(Math.trunc(requested), 1), MAX_PAGE);
+}
+
+export interface StreamFallbackDeps {
+  keys: KeyCandidate[];
+  fetchImpl: typeof fetch;
+  now?: () => number;
+}
+
+export async function handleRequest(
+  req: Request,
+  deps: StreamFallbackDeps,
+): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "GET") return json({ success: false, error: "Method not allowed" }, 405);
 
-  const requestedPage = Number(new URL(req.url).searchParams.get("page") ?? "1");
-  const page = Number.isFinite(requestedPage)
-    ? Math.min(Math.max(Math.trunc(requestedPage), 1), MAX_PAGE)
-    : 1;
+  const url = new URL(req.url);
+  const status = readStatus(url);
+  const page = readPage(url);
+  const cacheKey = `${status}:${page}`;
+  const now = deps.now ? deps.now() : Date.now();
 
-  const cached = cache.get(page);
-  if (cached && Date.now() - cached.at < CACHE_TTL_MS) {
+  const cached = cache.get(cacheKey);
+  if (cached && now - cached.at < CACHE_TTL_MS) {
     return new Response(cached.body, {
       status: 200,
       headers: {
@@ -119,8 +166,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     });
   }
 
-  const keys = candidateKeys();
-  if (keys.length === 0) {
+  if (deps.keys.length === 0) {
     console.error("stream-fallback: no RapidAPI key is configured");
     return json(
       {
@@ -132,13 +178,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
     );
   }
 
-  const target = `https://${HOST}/matches?status=live&page=${page}`;
+  const target = `https://${HOST}/matches?status=${UPSTREAM_STATUS[status]}&page=${page}`;
   const attempts: Array<{ key: string; status: number }> = [];
 
-  for (const key of keys) {
+  for (const key of deps.keys) {
     let upstream: Response;
     try {
-      upstream = await fetch(target, {
+      upstream = await deps.fetchImpl(target, {
         headers: {
           "x-rapidapi-key": key.value,
           "x-rapidapi-host": HOST,
@@ -180,7 +226,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
       payload = text ? JSON.parse(text) : null;
     } catch (err) {
       console.error(`stream-fallback: upstream returned non-JSON: ${err}`);
-      return json({ success: false, error: "The backup stream provider returned an invalid response." }, 502);
+      return json(
+        { success: false, error: "The backup stream provider returned an invalid response." },
+        502,
+      );
     }
 
     const record = (payload ?? {}) as Record<string, unknown>;
@@ -190,10 +239,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const body = JSON.stringify({
       success: true,
       provider: "1xapi",
+      status,
       page,
       count: matches.length,
       // Matches that carry at least one link are the only ones that can play;
-      // the rest are fixtures the provider lists without coverage.
+      // the rest are fixtures the provider lists without coverage yet.
       playable: matches.filter((match) => {
         const servers = (match as Record<string, unknown>).servers;
         return Array.isArray(servers) && servers.length > 0;
@@ -202,8 +252,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
       matches,
     });
 
-    cache.set(page, { at: Date.now(), body, keyName: key.name });
-    if (cache.size > MAX_PAGE) {
+    cache.set(cacheKey, { at: now, body, keyName: key.name });
+    if (cache.size > MAX_PAGE * 2) {
       const oldest = cache.keys().next().value;
       if (oldest !== undefined) cache.delete(oldest);
     }
@@ -220,7 +270,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
 
   // Every key was rejected.
-  console.error(`stream-fallback: no key is subscribed to ${HOST} (tried ${attempts.map((a) => a.key).join(", ")})`);
+  console.error(
+    `stream-fallback: no key is subscribed to ${HOST} (tried ${attempts.map((a) => a.key).join(", ")})`,
+  );
   return json(
     {
       success: false,
@@ -229,4 +281,22 @@ Deno.serve(async (req: Request): Promise<Response> => {
     },
     502,
   );
-});
+}
+
+/** Read the configured keys once, in the order they should be tried. */
+function configuredKeys(): KeyCandidate[] {
+  const found: KeyCandidate[] = [];
+  for (const name of CANDIDATE_KEY_NAMES) {
+    const value = Deno.env.get(name);
+    if (value) found.push({ name, value });
+  }
+  return found;
+}
+
+// Deno-only entry point. Guarded so the helpers above can be imported by the
+// unit tests under Node (vitest), where `Deno` does not exist.
+if (typeof Deno !== "undefined") {
+  Deno.serve((req: Request) =>
+    handleRequest(req, { keys: configuredKeys(), fetchImpl: fetch }),
+  );
+}

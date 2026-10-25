@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Match } from '@/app/data/mockData';
 import {
   clearStreamCoverageCache,
+  coverageTtlMs,
   getCachedStreamCoverage,
   pickProbeTargets,
   probeStreamCoverage,
@@ -165,5 +166,76 @@ describe('probeStreamCoverage', () => {
     expect(requested.length).toBeGreaterThan(0);
     expect(calls).toBeGreaterThan(0);
     expect(getCachedStreamCoverage()?.state).toBe('available');
+  });
+});
+
+describe('probe budget', () => {
+  const MINUTE = 60 * 1000;
+
+  it('trusts an outage verdict for fifteen minutes and a healthy one for five', async () => {
+    expect(coverageTtlMs('unavailable')).toBe(15 * MINUTE);
+    expect(coverageTtlMs('available')).toBe(5 * MINUTE);
+    // `unknown` is never cached, so its TTL only governs a hypothetical entry.
+    expect(coverageTtlMs('unknown')).toBe(5 * MINUTE);
+  });
+
+  it('does not spend provider quota re-confirming a known outage', async () => {
+    stubStreams(noCoverage);
+    const matches = [
+      streamMatch({ id: 'a', league: 'Premier League' }),
+      streamMatch({ id: 'b', league: 'LaLiga' }),
+    ];
+
+    await probeStreamCoverage(matches);
+    const afterFirst = requested.length;
+
+    // A tab mounted again ten minutes later: inside the negative window.
+    const second = await probeStreamCoverage(matches);
+
+    expect(requested).toHaveLength(afterFirst);
+    expect(second.state).toBe('unavailable');
+  });
+
+  it('re-checks as soon as the viewer presses Retry, even mid-outage', async () => {
+    stubStreams(noCoverage);
+    const matches = [
+      streamMatch({ id: 'a', league: 'Premier League' }),
+      streamMatch({ id: 'b', league: 'LaLiga' }),
+    ];
+
+    await probeStreamCoverage(matches);
+    stubStreams(playable);
+    const forced = await probeStreamCoverage(matches, { force: true });
+
+    expect(requested.length).toBeGreaterThan(0);
+    expect(forced.state).toBe('available');
+  });
+
+  it('lets a healthy verdict expire after five minutes so recovery is noticed', async () => {
+    stubStreams(playable);
+    const matches = [
+      streamMatch({ id: 'a', league: 'Premier League' }),
+      streamMatch({ id: 'b', league: 'LaLiga' }),
+    ];
+
+    await probeStreamCoverage(matches);
+    const checkedAt = getCachedStreamCoverage()!.checkedAt;
+
+    expect(getCachedStreamCoverage(checkedAt + 4 * MINUTE)).not.toBeNull();
+    expect(getCachedStreamCoverage(checkedAt + 6 * MINUTE)).toBeNull();
+  });
+
+  it('keeps an outage verdict cached well past the healthy window', async () => {
+    stubStreams(noCoverage);
+    const matches = [
+      streamMatch({ id: 'a', league: 'Premier League' }),
+      streamMatch({ id: 'b', league: 'LaLiga' }),
+    ];
+
+    await probeStreamCoverage(matches);
+    const checkedAt = getCachedStreamCoverage()!.checkedAt;
+
+    expect(getCachedStreamCoverage(checkedAt + 10 * MINUTE)?.state).toBe('unavailable');
+    expect(getCachedStreamCoverage(checkedAt + 16 * MINUTE)).toBeNull();
   });
 });

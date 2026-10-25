@@ -6,8 +6,8 @@ same feed returns **438 live events across 239 competitions, in a 1.4 MB uncache
 nothing on the page ever refreshes. Two fixes are correctness bugs, three are scale ceilings, the
 rest is polish.
 
-> **Sprint 1 is done** — see §7 for what shipped, what it measured, and what the next two sprints
-> still owe.
+> **Sprints 1 and 2 are done** — see §7 and §8 for what shipped and what is measured. Sprint 3
+> (operations & player) is still open.
 
 ---
 
@@ -184,3 +184,88 @@ the flat shape and would be ~280 KB (est.) for a 438-event Sofascore day.
 
 Still open from §3: per-match backup fallback (3.4), grid/chip pagination (3.6), probe budget (3.8),
 monitoring (3.9), last-good cache (3.10), player polish (3.13–3.15).
+
+---
+
+## 8. Sprint 2 — shipped
+
+| Item | Before | After |
+|---|---|---|
+| Grid | every match rendered, 40+ animated cards at peak | **16** cards + "Show all N live matches" |
+| Competition chips | every league (200+ on a big day) | **12** + "Show all N competitions" |
+| ESPN metadata | unbounded `Promise.all` over every league | **6 at a time** (`LEAGUE_META_CONCURRENCY`) |
+| Per-match fallback | backup consulted only on a *total* outage | dead cards are rescued individually, and only fixtures already on the page are eligible |
+| Probe budget | every verdict cached 5 min | outage verdicts cached **15 min**; a known outage costs zero calls until it expires or Retry is pressed |
+| Failed listing | dropped straight to demo cards | **last good listing** kept in `localStorage` (30 min window, 120-card cap), painted instantly on the next visit |
+
+Two bugs found while wiring this, both now covered by tests:
+
+1. **A background refresh would have undone the fallback.** The 60 s poll replaced the merged
+   backup cards with a fresh primary listing — which, during the outage, has no playable links. The
+   next poll a minute after load would have quietly stripped video off the page. The backup listing
+   is now remembered and re-merged on refresh.
+2. **`normalizeTeamName` did not strip accents,** so "Làzio" never paired with "Lazio" and those
+   fixtures could never be matched or rescued. It now normalises NFD and drops combining marks.
+
+Test status: **175 files / 1,581 tests** (was 174 / 1,543). New suites: `streamListingCache` (14),
+plus 9 for rescue/cached paint, 5 for probe budget, 4 for the grid cap, 4 for concurrency and 1
+page-level chip-strip test.
+
+Still open (§3): monitoring (3.9), abort-on-unmount (3.11), player polish (3.13–3.15), a second
+backup source (3.12).
+
+## 9. Upcoming fixtures — shipped
+
+**The problem.** The Watch page could only ever show matches that had already kicked off. Nothing
+server-side distinguished a fixture from a live one, so the client dropped every scheduled row on
+arrival (`liveOnly`) and the page showed an "Upcoming" *count chip* for fixtures it never listed.
+
+**Why it is not just "show the other rows".** A scheduled fixture has no stream link — the provider
+publishes the servers array 5–15 minutes before kick-off. Listing one in the live grid means a
+"Watch" button that either 404s or opens the demo player over a match nobody can watch yet. So the
+two kinds are separated all the way down:
+
+| Layer | Change |
+|---|---|
+| `streams-live` | `matches` is now **always** live-only; not-yet-kicked-off rows go to a new `upcoming` array (6 h window, 12 rows, sorted by kick-off). The old "send everything when nothing is live" escape hatch is gone. |
+| `stream-fallback` | takes `?status=upcoming` (provider word `vs`), with its own cache per status. |
+| `streamApi` | `extractUpcomingStreamMatches` reads only `upcoming` — never falls back to `matches`, so a mixed payload cannot leak into the live grid. |
+| `useLiveStreams` | keeps `upcoming` in its own state; uses the primary list when present, otherwise asks the backup provider (5-minute TTL — fixtures do not move every minute). Carried through the last-good cache. |
+| `LiveStreams` | new **Coming up** section: kick-off clock + "in 40 min", league, and **no Watch/Preview button at all**. Fixtures whose kick-off has passed while the page was open are filtered at render time. |
+
+The card type (`UpcomingMatch`) carries no `streamUrl`/`streamServers`/`streamId`, so it is not
+possible to hand one to the player by accident — the guarantee is in the type, not in a UI check.
+
+Test status: **176 files / 1,630 tests**. New: 8 for the upcoming mapping/loading, 3 for the hook's
+primary→backup fall-through, 8 for the section and `describeKickoff`, 4 for the cache round-trip,
+2 for the payload extractor, plus the `streams-live`/`stream-fallback` suites (23 / 16).
+
+**Provider note (2026-10-25):** the primary provider's `/all-match` is answering **429 — daily
+quota exhausted on the BASIC plan**, so `streams-live` returns 502 and the page is currently served
+entirely by `stream-fallback`. Everything above degrades correctly in that state, but the primary
+listing will not return until the plan resets or is upgraded.
+
+## 10. Broadcasts — a second provider on its own page
+
+The Watch page answers *"which live match can I watch right now?"*. The second provider
+(`api.sportsrc.org`) answers a different question — *"which matches have a broadcast, and on what
+feeds?"* — and its payload cannot answer the first one: no score, no minute, no live status, only
+teams, badges and a kick-off instant, plus a dozen-plus `embedUrl` feeds per fixture in different
+languages and qualities.
+
+Putting that on the Watch page would mean one of the two lying about what it knows, so it lives at
+**`/broadcasts`**:
+
+| Concern | Decision |
+|---|---|
+| Page | `src/app/pages/BroadcastsPage.tsx` — its own route and tab. The Watch page and its services are untouched. |
+| Data | `src/app/services/sportSrcStreams.ts` — V1 endpoint, keyless and CORS-open, so the browser calls it directly. V2 answers 401 without `X-API-KEY` and is unused. |
+| Quota | Results cached in memory for 5 min (mirrors the provider's own `max-age=300`); the fixture detail — and therefore the feeds — is fetched **only when a match is picked**, never for the whole grid. |
+| Player | The provider's embed page in a plain `<iframe>`, **without a `sandbox` attribute** — their integration note says sandboxing breaks their scripts and anti-bot checks. |
+| Safety | `embedUrl` and badge URLs are accepted only when they parse as `https:`; a `javascript:`/`data:` value from the provider is dropped rather than rendered. |
+| Honesty | A failed request shows the error, not the empty state — "we could not ask" and "nothing is on" must never look the same. |
+
+Test status: **178 files / 1,672 tests** (was 176 / 1,630). New: 28 for the service (normalizers,
+the https-only guard, the 5-minute cache, network-vs-provider classification) and 13 for the page
+(listing, feeds, iframe-without-sandbox, switching fixtures, provenance copy), plus a route smoke
+test asserting `/broadcasts` renders and reports itself as the active tab.

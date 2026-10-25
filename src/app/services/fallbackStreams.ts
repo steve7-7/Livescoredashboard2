@@ -188,6 +188,172 @@ export function toFallbackMatch(raw: unknown, index: number): FallbackMatch | nu
   };
 }
 
+/**
+ * A fixture that has not kicked off yet.
+ *
+ * Upcoming cards are listing-only on purpose: the provider attaches its stream
+ * servers 5–15 minutes before kick-off, so an upcoming row has nothing to play.
+ * The type therefore carries no `streamUrl`, `streamServers` or `streamId` —
+ * it is impossible to hand one of these to the player by accident, which is
+ * exactly the bug that would put a dead "Watch" button on a stale card.
+ */
+export type UpcomingMatch = Match & {
+  status: 'upcoming';
+  /** Kick-off instant in epoch ms — drives sorting and the relative label. */
+  startsAt?: number;
+};
+
+/**
+ * How long an upcoming listing is reused before the provider is asked again.
+ *
+ * Fixtures do not move every minute, while the live listing is polled every
+ * 60 s. Without this the page would spend a request a minute on a list that
+ * only changes when a match kicks off — the provider's plan is metered.
+ */
+export const UPCOMING_FALLBACK_TTL_MS = 5 * 60 * 1000;
+
+let upcomingCache: { at: number; matches: UpcomingMatch[] } | null = null;
+
+/** Forget the cached upcoming listing (tests, and a hard refresh). */
+export function clearUpcomingFallbackCache(): void {
+  upcomingCache = null;
+}
+
+/** Kick-off instant in epoch ms. The feed sends unix seconds. */
+function kickoffMs(raw: unknown): number | undefined {
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value <= 0) return undefined;
+  return value > 1e12 ? value : value * 1000;
+}
+
+function clockLabel(ms: number | undefined): string {
+  if (ms === undefined) return 'TBD';
+  try {
+    return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  } catch {
+    return 'TBD';
+  }
+}
+
+/**
+ * Convert one upcoming provider row into a listing card.
+ *
+ * Unlike `toFallbackMatch` this does **not** require servers: an upcoming row
+ * never has them. Everything that could imply a stream is stripped.
+ */
+export function toUpcomingFallbackMatch(raw: unknown, index: number): UpcomingMatch | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const record = raw as Record<string, unknown>;
+
+  const homeTeam = readText(record.home_team_name, record.homeTeamName);
+  const awayTeam = readText(record.away_team_name, record.awayTeamName);
+  if (!homeTeam || !awayTeam) return null;
+
+  const startsAt = kickoffMs(record.match_time);
+  const league = readText(record.league_name, record.leagueName) ?? 'Football';
+
+  return {
+    id: `up-${slugify(homeTeam)}-${slugify(awayTeam)}-${startsAt ?? `i${index}`}`,
+    sport: 'football',
+    homeTeam,
+    awayTeam,
+    homeScore: 0,
+    awayScore: 0,
+    status: 'upcoming',
+    time: clockLabel(startsAt),
+    league,
+    kickoffAt: startsAt === undefined ? undefined : new Date(startsAt).toISOString(),
+    startsAt,
+  };
+}
+
+/** Normalize a `stream-fallback?status=upcoming` response into listing cards. */
+export function normalizeUpcomingFallbackStreams(payload: unknown): UpcomingMatch[] {
+  const record = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : null;
+  const rows = Array.isArray(record?.matches) ? (record!.matches as unknown[]) : [];
+
+  const seen = new Set<string>();
+  const matches: UpcomingMatch[] = [];
+
+  rows.forEach((row, index) => {
+    const match = toUpcomingFallbackMatch(row, index);
+    if (!match || seen.has(match.id)) return;
+    seen.add(match.id);
+    matches.push(match);
+  });
+
+  return matches;
+}
+
+export interface LoadUpcomingOptions {
+  signal?: AbortSignal;
+  /** How long a cached listing may be reused. Defaults to 5 minutes. */
+  maxAgeMs?: number;
+  /** Injectable clock, so the TTL can be tested without waiting. */
+  now?: number;
+}
+
+/**
+ * Read the upcoming fixtures from the backup provider.
+ *
+ * Throws `FallbackStreamError` on a dead connection or a provider error —
+ * callers must never turn "we could not ask" into "there is nothing coming up".
+ */
+export async function loadUpcomingFallbackStreams(
+  options: LoadUpcomingOptions = {},
+): Promise<UpcomingMatch[]> {
+  const now = options.now ?? Date.now();
+  const maxAge = options.maxAgeMs ?? UPCOMING_FALLBACK_TTL_MS;
+  if (upcomingCache && now - upcomingCache.at < maxAge) return upcomingCache.matches;
+
+  const url = `${FALLBACK_STREAMS_URL}?status=upcoming&page=1`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${publicAnonKey}`,
+        Accept: 'application/json',
+      },
+      credentials: 'omit',
+      signal: options.signal,
+    });
+  } catch (err) {
+    if (isAbort(err)) throw err;
+    throw new FallbackStreamError(
+      'The upcoming fixtures could not be loaded.',
+      'network',
+    );
+  }
+
+  const text = await response.text();
+  let payload: unknown = null;
+  try {
+    payload = text ? JSON.parse(text) : null;
+  } catch {
+    throw new FallbackStreamError(
+      'The upcoming fixtures response was invalid.',
+      'provider',
+      response.status,
+    );
+  }
+
+  const record = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : {};
+
+  if (!response.ok || record.success === false) {
+    const message =
+      typeof record.error === 'string' && record.error.trim()
+        ? record.error.trim()
+        : `The upcoming fixtures request failed with status ${response.status}.`;
+    throw new FallbackStreamError(message, 'provider', response.status);
+  }
+
+  const matches = normalizeUpcomingFallbackStreams(payload);
+  upcomingCache = { at: now, matches };
+  return matches;
+}
+
 /** Normalize a `stream-fallback` response into playable cards. */
 export function normalizeFallbackStreams(payload: unknown): FallbackMatch[] {
   const record = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : null;

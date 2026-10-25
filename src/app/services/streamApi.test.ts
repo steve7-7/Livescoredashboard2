@@ -3,6 +3,7 @@ import {
   buildMatchSlug,
   extractEmbeddableUrl,
   extractLiveStreamMatches,
+  extractUpcomingStreamMatches,
   getLiveStreamMatches,
   getStreamForMatch,
 } from './streamApi';
@@ -151,5 +152,21 @@ describe('stream response parsing', () => {
     const event = { id: 10 };
     expect(extractLiveStreamMatches({ matches: { events: [event] } })).toEqual([event]);
     expect(extractLiveStreamMatches({ response: { live: [event] } })).toEqual([event]);
+  });
+});
+
+describe('extractUpcomingStreamMatches', () => {
+  const scheduled = { id: 7, startTimestamp: 1792960200 };
+
+  it('reads the dedicated upcoming array', () => {
+    expect(extractUpcomingStreamMatches({ matches: [{ id: 1 }], upcoming: [scheduled] })).toEqual([
+      scheduled,
+    ]);
+  });
+
+  it('does not fall back to matches — a mixed payload must not leak into the live grid', () => {
+    expect(extractUpcomingStreamMatches({ matches: [scheduled] })).toEqual([]);
+    expect(extractUpcomingStreamMatches(null)).toEqual([]);
+    expect(extractUpcomingStreamMatches({ upcoming: 'nope' })).toEqual([]);
   });
 });
