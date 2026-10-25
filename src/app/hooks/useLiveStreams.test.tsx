@@ -14,7 +14,10 @@ import {
   writeCachedStreamListing,
 } from '@/app/services/streamListingCache';
 import type { Match } from '@/app/data/mockData';
-import type { FallbackMatch } from '@/app/services/fallbackStreams';
+import {
+  clearUpcomingFallbackCache,
+  type FallbackMatch,
+} from '@/app/services/fallbackStreams';
 
 /** The listing moved to its own function (`/functions/v1/streams-live`). */
 const isListingUrl = (url: unknown) => String(url).includes('streams-live');
@@ -33,6 +36,7 @@ const liveFootballEvent = {
 function HookProbe() {
   const {
     matches,
+    upcoming,
     loading,
     error,
     usingDemoData,
@@ -47,6 +51,13 @@ function HookProbe() {
     <div>
       <span data-testid="loading">{String(loading)}</span>
       <span data-testid="count">{matches.length}</span>
+      <span data-testid="upcoming-count">{upcoming.length}</span>
+      <span data-testid="upcoming-teams">
+        {upcoming.map((match) => `${match.homeTeam}@${match.startsAt ?? 'na'}`).join(',')}
+      </span>
+      <span data-testid="upcoming-playable">
+        {upcoming.filter((match) => match.streamId || match.streamUrl).length}
+      </span>
       <span data-testid="teams">{matches.map((match) => match.homeTeam).join(',')}</span>
       <span data-testid="error">{error ?? ''}</span>
       <span data-testid="demo">{String(usingDemoData)}</span>
@@ -66,6 +77,9 @@ function HookProbe() {
 
 beforeEach(() => {
   clearStreamCoverageCache();
+  // The upcoming list is cached for five minutes inside the service; without
+  // this a test would inherit the previous test's fixtures.
+  clearUpcomingFallbackCache();
   // The hook now paints the last good listing from localStorage. Without this
   // a test would inherit the previous test's cache and never reach the
   // empty-state branches it is asserting on.
@@ -85,6 +99,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  clearUpcomingFallbackCache();
   clearCachedStreamListing();
   // The refresh tests flip this to simulate a background tab.
   setVisibility('visible');
@@ -850,5 +865,119 @@ describe('useLiveStreams — steady state during a long outage', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('useLiveStreams — upcoming fixtures', () => {
+  afterEach(() => {
+    clearUpcomingFallbackCache();
+    vi.unstubAllGlobals();
+  });
+
+  /** A provider row that has not kicked off yet (Sofascore-style shape). */
+  const upcomingEvent = {
+    id: 501,
+    customId: 'sched-501',
+    homeTeam: { name: 'Boca Juniors' },
+    awayTeam: { name: 'River Plate' },
+    status: { type: 'notstarted' },
+    startTimestamp: Math.floor(Date.now() / 1000) + 3600,
+    tournament: { name: 'Liga Profesional' },
+  };
+
+  it('carries the listing’s own upcoming fixtures into their own collection', async () => {
+    vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
+      const url = String(input);
+      const body = isListingUrl(url)
+        ? { success: true, streamLinksAvailable: true, matches: [liveFootballEvent], upcoming: [upcomingEvent] }
+        : { success: true, matches: [] };
+      return Promise.resolve(
+        new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+    });
+
+    render(<HookProbe />);
+
+    await waitFor(() => expect(screen.getByTestId('upcoming-count').textContent).toBe('1'));
+    // The scheduled fixture must not appear among the live cards.
+    expect(screen.getByTestId('count').textContent).toBe('1');
+    expect(screen.getByTestId('teams').textContent).toBe('Arsenal');
+    // …and it must not carry anything that could be played.
+    expect(screen.getByTestId('upcoming-playable').textContent).toBe('0');
+    expect(screen.getByTestId('upcoming-teams').textContent).toMatch(/^Boca Juniors@\d+$/);
+  });
+
+  it('asks the backup provider when the primary sends no upcoming fixtures', async () => {
+    const requested: string[] = [];
+    vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
+      const url = String(input);
+      requested.push(url);
+
+      if (url.includes('status=upcoming')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              success: true,
+              status: 'upcoming',
+              matches: [
+                {
+                  match_time: String(Math.floor(Date.now() / 1000) + 2700),
+                  match_status: 'vs',
+                  home_team_name: 'Sevilla',
+                  away_team_name: 'Betis',
+                  league_name: 'LaLiga',
+                  servers: [],
+                },
+              ],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+        );
+      }
+
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({ success: true, streamLinksAvailable: true, matches: [liveFootballEvent] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      );
+    });
+
+    render(<HookProbe />);
+
+    await waitFor(() => expect(screen.getByTestId('upcoming-count').textContent).toBe('1'));
+    expect(requested.some((url) => url.includes('status=upcoming'))).toBe(true);
+    expect(screen.getByTestId('upcoming-teams').textContent).toContain('Sevilla');
+    expect(screen.getByTestId('upcoming-playable').textContent).toBe('0');
+  });
+
+  it('keeps the upcoming section empty — not broken — when both sources fail', async () => {
+    vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('status=upcoming')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ success: false, error: 'quota exhausted' }), {
+            status: 502,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ success: true, streamLinksAvailable: true, matches: [liveFootballEvent] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+    });
+
+    render(<HookProbe />);
+
+    await waitFor(() => expect(screen.getByTestId('count').textContent).toBe('1'));
+    expect(screen.getByTestId('upcoming-count').textContent).toBe('0');
+    // A failed fixture lookup must never surface as a page-level error.
+    expect(screen.getByTestId('error').textContent).toBe('');
   });
 });

@@ -32,8 +32,20 @@ export const STREAM_CACHE_MAX_AGE_MS = 30 * 60 * 1000;
 /** Cap on stored cards, so one very long match day cannot fill the quota. */
 export const STREAM_CACHE_MAX_MATCHES = 120;
 
+/**
+ * Cap on stored upcoming fixtures. They are small rows, but they expire fast —
+ * a fixture that kicked off while the device was asleep is noise on the next
+ * visit, and the render layer drops those anyway.
+ */
+export const STREAM_CACHE_MAX_UPCOMING = 12;
+
 export interface CachedStreamListing {
   matches: Match[];
+  /**
+   * Fixtures that had not kicked off when the listing was fetched. Optional:
+   * caches written by earlier versions have no upcoming list.
+   */
+  upcoming: Match[];
   /** Epoch ms when the listing was fetched. */
   savedAt: number;
   /** Whether the provider advertised usable stream links at that time. */
@@ -102,8 +114,13 @@ export function readCachedStreamListing(now: number = Date.now()): CachedStreamL
   const matches = record.matches.filter(isMatchLike).slice(0, STREAM_CACHE_MAX_MATCHES) as Match[];
   if (matches.length === 0) return null;
 
+  const upcoming = Array.isArray(record.upcoming)
+    ? (record.upcoming.filter(isMatchLike).slice(0, STREAM_CACHE_MAX_UPCOMING) as Match[])
+    : [];
+
   return {
     matches,
+    upcoming,
     savedAt,
     streamLinksAvailable: record.streamLinksAvailable !== false,
   };
@@ -118,6 +135,8 @@ export function writeCachedStreamListing(
   matches: Match[],
   streamLinksAvailable: boolean,
   now: number = Date.now(),
+  /** Not-yet-kicked-off fixtures, shown in the "Coming up" section. */
+  upcoming: Match[] = [],
 ): void {
   const store = storage();
   if (!store) return;
@@ -130,11 +149,16 @@ export function writeCachedStreamListing(
   );
   if (cacheable.length === 0) return;
 
+  const upcomingCacheable = Array.isArray(upcoming)
+    ? upcoming.filter(isMatchLike).slice(0, STREAM_CACHE_MAX_UPCOMING)
+    : [];
+
   try {
     store.setItem(
       STREAM_CACHE_KEY,
       JSON.stringify({
         matches: cacheable.slice(0, STREAM_CACHE_MAX_MATCHES),
+        upcoming: upcomingCacheable,
         savedAt: now,
         streamLinksAvailable,
       }),

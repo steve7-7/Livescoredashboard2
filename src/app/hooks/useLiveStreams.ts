@@ -1,14 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { mockMatches, type Match } from '@/app/data/mockData';
 import { normalizeMatch, type ApiMatch } from '@/app/services/normalizers';
-import { extractLiveStreamMatches, getLiveStreamMatches } from '@/app/services/streamApi';
+import {
+  extractLiveStreamMatches,
+  extractUpcomingStreamMatches,
+  getLiveStreamMatches,
+} from '@/app/services/streamApi';
 import {
   probeStreamCoverage,
   type StreamCoverage,
 } from '@/app/services/streamCoverage';
 import {
   loadFallbackStreams,
+  loadUpcomingFallbackStreams,
   type FallbackMatch,
+  type UpcomingMatch,
 } from '@/app/services/fallbackStreams';
 import {
   readCachedStreamListing,
@@ -183,6 +189,68 @@ export function normalizeStreamMatches(payload: unknown): StreamMatch[] {
     .map((m) => ({ ...m, streamUnavailable: m.streamUnavailable || !linksAvailable }));
 }
 
+/** Cap on upcoming cards. The server caps at 12; this guards cached lists. */
+export const MAX_UPCOMING_CARDS = 12;
+
+function kickoffMsOf(...values: unknown[]): number | undefined {
+  for (const value of values) {
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed) || parsed <= 0) continue;
+    // The providers send unix seconds; guard against milliseconds.
+    return parsed > 1e12 ? parsed : parsed * 1000;
+  }
+  return undefined;
+}
+
+/**
+ * Turn one `upcoming` row into a listing card.
+ *
+ * Deliberately builds a fresh object instead of reusing `toStreamMatch`: a
+ * scheduled fixture has no stream yet, so `streamId`, `streamUrl`,
+ * `streamServers` and `streamUnavailable` are all dropped. Nothing downstream
+ * can then offer a Watch button for a match that has not kicked off.
+ */
+function toUpcomingMatch(raw: unknown, index: number): UpcomingMatch | null {
+  const base = toStreamMatch(raw, index);
+  if (!base) return null;
+
+  const rec = asRecord(raw);
+  const startsAt = kickoffMsOf(rec?.startTimestamp, rec?.start_time, rec?.kickoff);
+
+  return {
+    id: base.id,
+    sport: 'football',
+    homeTeam: base.homeTeam,
+    awayTeam: base.awayTeam,
+    homeScore: 0,
+    awayScore: 0,
+    status: 'upcoming',
+    time:
+      startsAt === undefined
+        ? base.time || 'TBD'
+        : new Date(startsAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    league: base.league,
+    kickoffAt: startsAt === undefined ? base.kickoffAt : new Date(startsAt).toISOString(),
+    startsAt,
+  };
+}
+
+/**
+ * Normalize the `upcoming` array of a listing payload, soonest kick-off first.
+ *
+ * Returns an empty list for payloads that predate the `upcoming` field; the
+ * caller then asks the backup provider instead of silently showing nothing.
+ */
+export function normalizeUpcomingMatches(payload: unknown): UpcomingMatch[] {
+  return extractUpcomingStreamMatches(payload)
+    .map((raw, index) => toUpcomingMatch(raw, index))
+    .filter((match): match is UpcomingMatch => match !== null)
+    .sort(
+      (a, b) => (a.startsAt ?? Number.MAX_SAFE_INTEGER) - (b.startsAt ?? Number.MAX_SAFE_INTEGER),
+    )
+    .slice(0, MAX_UPCOMING_CARDS);
+}
+
 export const COVERAGE_UNAVAILABLE_NOTE =
   'Live video is temporarily unavailable — our stream provider is not returning playable links right now. The scores below are live and still updating; the demo player previews the interface.';
 
@@ -276,6 +344,13 @@ export function useLiveStreams() {
   const [matches, setMatches] = useState<StreamMatch[]>(
     () => (cached?.matches ?? []) as StreamMatch[],
   );
+  /**
+   * Fixtures that have not kicked off yet. Kept apart from `matches` so the
+   * live grid can never render one as a playable card.
+   */
+  const [upcoming, setUpcoming] = useState<UpcomingMatch[]>(
+    () => (cached?.upcoming ?? []) as UpcomingMatch[],
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [usingDemoData, setUsingDemoData] = useState(false);
@@ -301,6 +376,12 @@ export function useLiveStreams() {
   const fallbackModeRef = useRef<FallbackMode>('none');
   /** Dead-fixture set already sent to the backup source, to protect quota. */
   const rescueKeyRef = useRef<string>('');
+  /** The upcoming cards on screen, readable from async callbacks. */
+  const upcomingRef = useRef<UpcomingMatch[]>(upcoming);
+  /** Latest-known link availability, so a cache write never resurrects a stale flag. */
+  const linksRef = useRef<boolean>(cached?.streamLinksAvailable ?? true);
+  /** Latest upcoming fetch wins, exactly like the coverage probe token. */
+  const upcomingToken = useRef(0);
   /**
    * The backup listing last applied during a full outage.
    *
@@ -319,6 +400,61 @@ export function useLiveStreams() {
     fallbackModeRef.current = mode;
     setFallbackMode(mode);
   }, []);
+
+  const updateLinks = useCallback((value: boolean) => {
+    linksRef.current = value;
+    setStreamLinksAvailable(value);
+  }, []);
+
+  /**
+   * Persist what is on screen, upcoming fixtures included.
+   *
+   * Reading the refs (never the state) means a caller can persist immediately
+   * after `showMatches` and get the new cards, not the previous render's.
+   */
+  const persistCache = useCallback(() => {
+    writeCachedStreamListing(
+      matchesRef.current,
+      linksRef.current,
+      Date.now(),
+      upcomingRef.current,
+    );
+  }, []);
+
+  /**
+   * Put the upcoming fixtures on screen.
+   *
+   * The primary listing supplies them when it can; otherwise (provider outage,
+   * or a deployment that predates the `upcoming` field) the backup provider is
+   * asked. A failure here is silent — the live page is unaffected and an empty
+   * section is honest, while an error banner over fixtures nobody asked for is
+   * not.
+   */
+  const refreshUpcoming = useCallback(
+    async (fromPrimary: UpcomingMatch[]) => {
+      const token = ++upcomingToken.current;
+
+      let list = fromPrimary;
+      if (list.length === 0) {
+        try {
+          list = await loadUpcomingFallbackStreams();
+        } catch {
+          list = [];
+        }
+      }
+
+      if (token !== upcomingToken.current) return;
+
+      // Nothing new and something already on screen: keep it. Cards that have
+      // since kicked off are filtered at render time.
+      if (list.length === 0 && upcomingRef.current.length > 0) return;
+
+      upcomingRef.current = list;
+      setUpcoming(list);
+      if (list.length > 0) persistCache();
+    },
+    [persistCache],
+  );
 
   /**
    * Try the backup provider and, if it has playable matches, put them on the
@@ -349,16 +485,13 @@ export function useLiveStreams() {
       showMatches(merged);
       setMode(mode);
       setCoverage('available');
-      setStreamLinksAvailable(true);
+      updateLinks(true);
       setError(null);
       setUpdatedAt(Date.now());
-      writeCachedStreamListing(
-        merged.filter((match) => match.streamUnavailable !== true),
-        true,
-      );
+      persistCache();
       return true;
     },
-    [setMode, showMatches],
+    [persistCache, setMode, showMatches, updateLinks],
   );
 
   /**
@@ -401,13 +534,10 @@ export function useLiveStreams() {
       const rescued = matchesRef.current.map((match) => paired.get(match.id) ?? match);
       showMatches(rescued as StreamMatch[]);
       setMode('partial');
-      setStreamLinksAvailable(true);
-      writeCachedStreamListing(
-        rescued.filter((match) => match.streamUnavailable !== true),
-        true,
-      );
+      updateLinks(true);
+      persistCache();
     },
-    [showMatches, setMode],
+    [persistCache, showMatches, setMode, updateLinks],
   );
 
   const fetchStreams = useCallback(
@@ -453,10 +583,15 @@ export function useLiveStreams() {
 
         showMatches(shownCards);
         setUsingDemoData(false);
-        setStreamLinksAvailable(linksAvailable);
+        updateLinks(linksAvailable);
         setCoverage('unknown');
         setUpdatedAt(Date.now());
-        if (linksAvailable) writeCachedStreamListing(shownCards, true);
+        if (linksAvailable) persistCache();
+
+        // Fixtures that have not kicked off live in their own array. When this
+        // deployment does not send them (or the provider is down) the backup
+        // source is asked; it never blocks the live grid.
+        void refreshUpcoming(normalizeUpcomingMatches(payload));
 
         // A healthy listing is not proof of playable video. Probe the provider
         // itself before promising "Watch" on every card.
@@ -469,7 +604,7 @@ export function useLiveStreams() {
               if (result.state === 'unavailable') {
                 // Provider-wide outage: no primary card can play, so withdraw
                 // the promise — then see if the backup source can honour it.
-                setStreamLinksAvailable(false);
+                updateLinks(false);
 
                 // Already serving the backup? Leave those cards alone; only
                 // re-mark the primary cards the outage applies to.
@@ -510,6 +645,11 @@ export function useLiveStreams() {
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Live stream listing is unavailable.';
 
+        // The live listing failed, but the backup provider may still know what
+        // is coming up — the Watch page should not go empty just because the
+        // provider's live endpoint is down.
+        void refreshUpcoming([]);
+
         // A background poll that fails must not replace a working page with
         // demo cards: keep the last good listing and only surface the error.
         if (silent) {
@@ -544,7 +684,7 @@ export function useLiveStreams() {
         }));
         showMatches(demoTagged);
         setUsingDemoData(true);
-        setStreamLinksAvailable(false);
+        updateLinks(false);
         setCoverage('unknown');
         setError(`${message} Showing demo cards.`);
       } finally {
@@ -552,7 +692,7 @@ export function useLiveStreams() {
         if (!silent) setLoading(false);
       }
     },
-    [applyFallback, rescueDeadMatches, setMode, showMatches],
+    [applyFallback, persistCache, refreshUpcoming, rescueDeadMatches, setMode, showMatches, updateLinks],
   );
 
   useEffect(() => {
@@ -626,6 +766,8 @@ export function useLiveStreams() {
 
   return {
     matches,
+    /** Fixtures that have not kicked off yet — listing only, never playable. */
+    upcoming,
     loading,
     error,
     usingDemoData,

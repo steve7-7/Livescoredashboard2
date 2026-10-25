@@ -213,3 +213,34 @@ page-level chip-strip test.
 
 Still open (§3): monitoring (3.9), abort-on-unmount (3.11), player polish (3.13–3.15), a second
 backup source (3.12).
+
+## 9. Upcoming fixtures — shipped
+
+**The problem.** The Watch page could only ever show matches that had already kicked off. Nothing
+server-side distinguished a fixture from a live one, so the client dropped every scheduled row on
+arrival (`liveOnly`) and the page showed an "Upcoming" *count chip* for fixtures it never listed.
+
+**Why it is not just "show the other rows".** A scheduled fixture has no stream link — the provider
+publishes the servers array 5–15 minutes before kick-off. Listing one in the live grid means a
+"Watch" button that either 404s or opens the demo player over a match nobody can watch yet. So the
+two kinds are separated all the way down:
+
+| Layer | Change |
+|---|---|
+| `streams-live` | `matches` is now **always** live-only; not-yet-kicked-off rows go to a new `upcoming` array (6 h window, 12 rows, sorted by kick-off). The old "send everything when nothing is live" escape hatch is gone. |
+| `stream-fallback` | takes `?status=upcoming` (provider word `vs`), with its own cache per status. |
+| `streamApi` | `extractUpcomingStreamMatches` reads only `upcoming` — never falls back to `matches`, so a mixed payload cannot leak into the live grid. |
+| `useLiveStreams` | keeps `upcoming` in its own state; uses the primary list when present, otherwise asks the backup provider (5-minute TTL — fixtures do not move every minute). Carried through the last-good cache. |
+| `LiveStreams` | new **Coming up** section: kick-off clock + "in 40 min", league, and **no Watch/Preview button at all**. Fixtures whose kick-off has passed while the page was open are filtered at render time. |
+
+The card type (`UpcomingMatch`) carries no `streamUrl`/`streamServers`/`streamId`, so it is not
+possible to hand one to the player by accident — the guarantee is in the type, not in a UI check.
+
+Test status: **176 files / 1,630 tests**. New: 8 for the upcoming mapping/loading, 3 for the hook's
+primary→backup fall-through, 8 for the section and `describeKickoff`, 4 for the cache round-trip,
+2 for the payload extractor, plus the `streams-live`/`stream-fallback` suites (23 / 16).
+
+**Provider note (2026-10-25):** the primary provider's `/all-match` is answering **429 — daily
+quota exhausted on the BASIC plan**, so `streams-live` returns 502 and the page is currently served
+entirely by `stream-fallback`. Everything above degrades correctly in that state, but the primary
+listing will not return until the plan resets or is upgraded.

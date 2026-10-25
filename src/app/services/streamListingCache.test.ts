@@ -7,6 +7,7 @@ import {
   STREAM_CACHE_KEY,
   STREAM_CACHE_MAX_AGE_MS,
   STREAM_CACHE_MAX_MATCHES,
+  STREAM_CACHE_MAX_UPCOMING,
   clearCachedStreamListing,
   readCachedStreamListing,
   writeCachedStreamListing,
@@ -183,5 +184,51 @@ describe('clearCachedStreamListing', () => {
     clearCachedStreamListing();
 
     expect(readCachedStreamListing(NOW)).toBeNull();
+  });
+});
+
+describe('upcoming fixtures in the cache', () => {
+  function upcoming(overrides: Partial<Match> = {}): Match {
+    return match({ id: 'up-1', status: 'upcoming', time: '21:00', homeScore: 0, awayScore: 0, ...overrides });
+  }
+
+  it('round-trips the upcoming list so the section paints before the fetch', () => {
+    writeCachedStreamListing([match()], true, NOW, [upcoming()]);
+
+    const cached = readCachedStreamListing(NOW)!;
+    expect(cached.matches).toHaveLength(1);
+    expect(cached.upcoming).toHaveLength(1);
+    expect(cached.upcoming[0].homeTeam).toBe('Arsenal');
+  });
+
+  it('reads a cache written before upcoming fixtures existed', () => {
+    // The shape on disk from any earlier version of the app.
+    localStorage.setItem(
+      STREAM_CACHE_KEY,
+      JSON.stringify({ matches: [match()], savedAt: NOW, streamLinksAvailable: true }),
+    );
+
+    const cached = readCachedStreamListing(NOW)!;
+    expect(cached.matches).toHaveLength(1);
+    expect(cached.upcoming).toEqual([]);
+  });
+
+  it('caps how many upcoming fixtures are stored', () => {
+    const many = Array.from({ length: STREAM_CACHE_MAX_UPCOMING + 10 }, (_unused, index) =>
+      upcoming({ id: `up-${index}` }),
+    );
+
+    writeCachedStreamListing([match()], true, NOW, many);
+
+    expect(readCachedStreamListing(NOW)!.upcoming).toHaveLength(STREAM_CACHE_MAX_UPCOMING);
+  });
+
+  it('drops malformed upcoming rows instead of the whole cache', () => {
+    writeCachedStreamListing([match()], true, NOW, [
+      upcoming(),
+      { id: 'broken' } as unknown as Match,
+    ]);
+
+    expect(readCachedStreamListing(NOW)!.upcoming.map((m) => m.id)).toEqual(['up-1']);
   });
 });

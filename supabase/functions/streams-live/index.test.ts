@@ -5,10 +5,12 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  MAX_UPCOMING,
   clearStreamsLiveCache,
   extractEvents,
   handleRequest,
   isLiveEvent,
+  isUpcomingEvent,
   projectEvent,
 } from './index';
 
@@ -78,6 +80,22 @@ function providerEvent(overrides: Record<string, unknown> = {}) {
     crowdsourcingDataDisplayEnabled: false,
     ...overrides,
   };
+}
+
+/** A fixture due to start within the coming-up window. */
+function upcomingEvent(overrides: Record<string, unknown> = {}) {
+  return providerEvent({
+    id: 16285099,
+    customId: 'soon',
+    slug: 'roma-lazio',
+    startTimestamp: Math.floor(Date.now() / 1000) + 60 * 60,
+    status: { code: 1, type: 'notstarted' },
+    homeTeam: { id: 1, name: 'Roma', shortName: 'Roma' },
+    awayTeam: { id: 2, name: 'Lazio', shortName: 'Lazio' },
+    homeScore: { current: 0 },
+    awayScore: { current: 0 },
+    ...overrides,
+  });
 }
 
 describe('projectEvent', () => {
@@ -228,18 +246,79 @@ describe('handleRequest', () => {
     expect(body.matches[0].customId).toBe('PdbsZdb');
   });
 
-  it('sends everything when nothing is live, so an upcoming list still renders', async () => {
-    const fetchImpl = vi.fn(async () =>
-      upstreamResponse([providerEvent({ status: { type: 'notstarted' } })]),
-    );
+  it('keeps coming-up fixtures out of the playable grid and in their own list', async () => {
+    const fetchImpl = vi.fn(async () => upstreamResponse([upcomingEvent()]));
 
     const body = (await (await handleRequest(request(), { apiKey: 'k', fetchImpl })).json()) as {
       matches: unknown[];
       liveCount: number;
+      upcoming: Array<{ customId: string }>;
+      upcomingCount: number;
     };
 
-    expect(body.matches).toHaveLength(1);
+    // Nothing can play, so the grid is empty…
+    expect(body.matches).toHaveLength(0);
     expect(body.liveCount).toBe(0);
+    // …and the fixture still reaches the page, under "Coming up".
+    expect(body.upcomingCount).toBe(1);
+    expect(body.upcoming[0].customId).toBe('soon');
+  });
+
+  it('sorts coming-up fixtures by kick-off and caps the list', async () => {
+    const soon = Array.from({ length: MAX_UPCOMING + 5 }, (_unused, index) =>
+      upcomingEvent({
+        id: 20_000 + index,
+        customId: `soon-${index}`,
+        // Each row kicks off a minute after the previous one.
+        startTimestamp: Math.floor(Date.now() / 1000) + 60 * 60 + index * 60,
+      }),
+    );
+    const fetchImpl = vi.fn(async () => upstreamResponse(soon));
+
+    const body = (await (await handleRequest(request(), { apiKey: 'k', fetchImpl })).json()) as {
+      upcoming: Array<{ customId: string }>;
+      upcomingCount: number;
+    };
+
+    expect(body.upcomingCount).toBe(MAX_UPCOMING);
+    // Nearest kick-off first, and the furthest five are dropped by the cap.
+    expect(body.upcoming[0].customId).toBe('soon-0');
+    expect(body.upcoming.map((row) => row.customId)).not.toContain(`soon-${MAX_UPCOMING}`);
+  });
+
+  it('ignores fixtures further out than the coming-up window', async () => {
+    const fetchImpl = vi.fn(async () =>
+      upstreamResponse([
+        upcomingEvent({ customId: 'tonight' }),
+        upcomingEvent({
+          id: 30_001,
+          customId: 'next-week',
+          startTimestamp: Math.floor(Date.now() / 1000) + 8 * 24 * 60 * 60,
+        }),
+      ]),
+    );
+
+    const body = (await (await handleRequest(request(), { apiKey: 'k', fetchImpl })).json()) as {
+      upcoming: Array<{ customId: string }>;
+    };
+
+    expect(body.upcoming.map((row) => row.customId)).toEqual(['tonight']);
+  });
+
+  it('never lists a finished fixture as coming up', async () => {
+    const fetchImpl = vi.fn(async () =>
+      upstreamResponse([
+        upcomingEvent({ status: { type: 'finished', finished: true } }),
+      ]),
+    );
+
+    const body = (await (await handleRequest(request(), { apiKey: 'k', fetchImpl })).json()) as {
+      upcoming: unknown[];
+      matches: unknown[];
+    };
+
+    expect(body.upcoming).toHaveLength(0);
+    expect(body.matches).toHaveLength(0);
   });
 
   it('serves a warm page from cache instead of calling the provider again', async () => {
@@ -307,5 +386,28 @@ describe('handleRequest', () => {
     expect(preflight.headers.get('Access-Control-Allow-Origin')).toBe('*');
     expect(post.status).toBe(405);
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
+
+describe('isUpcomingEvent', () => {
+  const now = Date.UTC(2026, 9, 25, 18, 0, 0);
+
+  it('accepts a fixture inside the window and rejects a finish time or no clock', () => {
+    const inAnHour = { status: { type: 'notstarted' }, startTimestamp: Math.floor(now / 1000) + 3600 };
+
+    expect(isUpcomingEvent(inAnHour, now)).toBe(true);
+    expect(isUpcomingEvent({ ...inAnHour, startTimestamp: Math.floor(now / 1000) - 3600 }, now)).toBe(false);
+    expect(isUpcomingEvent({ status: { type: 'notstarted' } }, now)).toBe(false);
+    expect(isUpcomingEvent({ status: { type: 'notstarted' }, startTimestamp: 0 }, now)).toBe(false);
+  });
+
+  it('reads a millisecond timestamp too', () => {
+    expect(isUpcomingEvent({ status: { type: 'notstarted' }, startTimestamp: now + 3600_000 }, now)).toBe(true);
+  });
+
+  it('tolerates a kick-off a minute ago (provider clock drift)', () => {
+    const justKickedOff = { status: { type: 'notstarted' }, startTimestamp: Math.floor(now / 1000) - 60 };
+
+    expect(isUpcomingEvent(justKickedOff, now)).toBe(true);
   });
 });

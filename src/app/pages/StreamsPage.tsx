@@ -199,6 +199,7 @@ function StatChip({ icon: Icon, label, value, accent = 'text-accent' }: {
 export function StreamsPage() {
   const {
     matches,
+    upcoming,
     loading,
     error,
     usingDemoData,
@@ -221,7 +222,9 @@ export function StreamsPage() {
   const liveFootballMatches = matches.filter(
     (m) => m.status === 'live' && m.sport === 'football',
   );
-  const upcomingCount = matches.filter((m) => m.status !== 'live').length;
+  // `matches` is live-only since the split; the fixtures that have not kicked
+  // off arrive separately and never reach the live grid.
+  const upcomingCount = upcoming.length;
 
   // Pin every distinct league label in the listing to an ESPN competition
   // (name/crest/flag) — the providers give us raw strings only.
@@ -474,6 +477,11 @@ export function StreamsPage() {
               Stream listings refresh automatically. Check back in a few minutes, or use the demo
               player to preview the experience.
             </p>
+            {upcoming.length > 0 && (
+              <p className="mt-3 text-sm font-semibold text-sky-200">
+                Next up: {upcoming[0].homeTeam} vs {upcoming[0].awayTeam} at {upcoming[0].time}
+              </p>
+            )}
           </Card>
         )}
 
@@ -481,6 +489,7 @@ export function StreamsPage() {
         <section id="stream-grid">
           <LiveStreams
             matches={matches}
+            upcoming={upcoming}
             error={error}
             usingDemoData={usingDemoData}
             streamLinksAvailable={streamLinksAvailable}

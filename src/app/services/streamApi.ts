@@ -253,6 +253,21 @@ export function extractEmbeddableUrl(raw: unknown): string | null {
   return find(raw, 0);
 }
 
+/**
+ * The `upcoming` array from a `streams-live` payload.
+ *
+ * The listing function keeps fixtures that have not kicked off in their own
+ * array since Oct 2026 — `matches` is live-only so an upcoming card can never
+ * be mistaken for a playable one. This reader deliberately does not fall back
+ * to `matches`: an older deployment that still mixes them in would otherwise
+ * drop scheduled fixtures into the live grid.
+ */
+export function extractUpcomingStreamMatches(payload: unknown): unknown[] {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return [];
+  const value = (payload as Record<string, unknown>).upcoming;
+  return Array.isArray(value) ? value : [];
+}
+
 /** Extract arrays from `{ matches: [...] }`, `{ matches: { events: [...] } }`,
  * and the common upstream `response`, `data`, `result`, and `live` envelopes. */
 export function extractLiveStreamMatches(payload: unknown): unknown[] {
