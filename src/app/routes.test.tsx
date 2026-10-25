@@ -49,7 +49,10 @@ describe('route smoke tests', () => {
     expect(screen.queryByRole('heading', { level: 2, name: 'Popular Leagues' })).toBeNull();
     expect(screen.getByRole('navigation', { name: 'Popular leagues' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'History Predictions' })).toBeNull();
-  }, 15000);
+    // This test waits up to 30 s for the headlines rail above, so its own
+    // budget has to be at least that — the old 15 s cap contradicted the wait
+    // inside it and failed on slower CI runners (~11 s locally, >15 s there).
+  }, 40000);
 
   it('renders Popular Leagues on the Match Center route', async () => {
     await renderAt('/matches');
