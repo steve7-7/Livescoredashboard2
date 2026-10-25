@@ -22,6 +22,15 @@ import { motion } from "motion/react";
 import { TeamCrest, teamColor } from "./livestreams/teamCrest";
 import "./livestreams/shimmer.css";
 
+/**
+ * How many cards render before the "show all" control.
+ *
+ * The feed regularly carries 40+ live matches. Rendering every one — each an
+ * animated `motion.div` — made the first paint slow on mid-range phones for
+ * cards nobody had scrolled to yet. Sixteen fills the widest grid.
+ */
+export const INITIAL_VISIBLE_MATCHES = 16;
+
 interface LiveStreamsProps {
   matches: Match[];
   error?: string | null;
@@ -59,10 +68,16 @@ export function LiveStreams({
   leagueLabels,
 }: LiveStreamsProps) {
   const [selectedMatch, setSelectedMatch] = useState<Match | null>(null);
+  const [showAll, setShowAll] = useState(false);
 
   const liveFootballMatches = matches.filter(
     (m) => m.status === "live" && m.sport === "football",
   );
+
+  const visibleMatches = showAll
+    ? liveFootballMatches
+    : liveFootballMatches.slice(0, INITIAL_VISIBLE_MATCHES);
+  const hiddenCount = liveFootballMatches.length - visibleMatches.length;
 
   useEffect(() => {
     function handleOpen(e: Event) {
@@ -204,18 +219,33 @@ export function LiveStreams({
           </div>
         </Card>
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4 xl:gap-6">
-          {liveFootballMatches.map((match, index) => (
-            <motion.div
-              key={match.id}
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.25, delay: Math.min(index * 0.04, 0.4) }}
-            >
-              <StreamCard match={match} leagueLabels={leagueLabels} onWatch={() => setSelectedMatch(match)} />
-            </motion.div>
-          ))}
-        </div>
+        <>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4 xl:gap-6">
+            {visibleMatches.map((match, index) => (
+              <motion.div
+                key={match.id}
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.25, delay: Math.min(index * 0.04, 0.4) }}
+              >
+                <StreamCard match={match} leagueLabels={leagueLabels} onWatch={() => setSelectedMatch(match)} />
+              </motion.div>
+            ))}
+          </div>
+          {hiddenCount > 0 && (
+            <div className="mt-5 flex justify-center">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setShowAll(true)}
+                className="gap-2 border-slate-600 text-slate-200 hover:bg-slate-800"
+              >
+                Show all {liveFootballMatches.length} live matches
+                <span className="text-white/60">(+{hiddenCount})</span>
+              </Button>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

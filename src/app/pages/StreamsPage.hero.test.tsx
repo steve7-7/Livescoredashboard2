@@ -7,7 +7,7 @@
 // case the fallback exists for — therefore showed "Open Demo Player" over a
 // stream that plays.
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { HeroFeaturedMatch } from './StreamsPage';
 import type { Match } from '../data/mockData';
@@ -75,5 +75,79 @@ describe('HeroFeaturedMatch', () => {
     fireEvent.click(screen.getByRole('button', { name: /watch live now/i }));
 
     expect(onWatch).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The competition-chip strip is a summary, not an index: a big live day
+// reports 200+ competitions, and rendering them all on first paint was part of
+// the "everything at once" problem. The page-level test below mounts the real
+// page with a stubbed feed.
+// ---------------------------------------------------------------------------
+
+import { waitFor, within } from '@testing-library/react';
+import { StreamsPage, VISIBLE_LEAGUE_CHIPS } from './StreamsPage';
+import { clearStreamCoverageCache } from '../services/streamCoverage';
+import { clearCachedStreamListing } from '../services/streamListingCache';
+
+/** A listing whose fixtures each belong to a different competition. */
+function listingWithLeagues(count: number) {
+  return {
+    success: true,
+    streamLinksAvailable: true,
+    matches: {
+      events: Array.from({ length: count }, (_unused, index) => ({
+        id: 1000 + index,
+        customId: `id-${index}`,
+        homeTeam: { name: `Home ${index}` },
+        awayTeam: { name: `Away ${index}` },
+        homeScore: { current: 0 },
+        awayScore: { current: 0 },
+        status: { type: 'inprogress', description: '1st half' },
+        // Zero-padded so alphabetical order (the page's tie-break) matches
+        // numeric order, making "the 13th chip is hidden" a stable assertion.
+        tournament: { name: `Competition ${String(index).padStart(2, '0')}` },
+        time: { currentPeriodStartTimestamp: Math.floor(Date.now() / 1000) - 600 },
+      })),
+    },
+  };
+}
+
+describe('StreamsPage competition chips', () => {
+  beforeEach(() => {
+    clearStreamCoverageCache();
+    clearCachedStreamListing();
+    sessionStorage.clear();
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve(
+        new Response(JSON.stringify(listingWithLeagues(VISIBLE_LEAGUE_CHIPS + 6)), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      ),
+    );
+  });
+
+  afterEach(() => {
+    clearCachedStreamListing();
+  });
+
+  it('shows a summary of competitions and offers the rest', async () => {
+    render(<StreamsPage />);
+
+    const expand = await screen.findByRole('button', {
+      name: new RegExp(`show all ${VISIBLE_LEAGUE_CHIPS + 6} competitions`, 'i'),
+    });
+    const strip = within(screen.getByLabelText(/leagues and tournaments live now/i));
+
+    // Chip #13 is past the cap, so it is not in the strip yet.
+    expect(strip.queryByText('Competition 12')).toBeNull();
+
+    fireEvent.click(expand);
+
+    await waitFor(() => expect(strip.getByText('Competition 12')).toBeTruthy());
+    expect(
+      strip.queryByRole('button', { name: /show all .* competitions/i }),
+    ).toBeNull();
   });
 });

@@ -10,6 +10,10 @@ import {
   loadFallbackStreams,
   type FallbackMatch,
 } from '@/app/services/fallbackStreams';
+import {
+  readCachedStreamListing,
+  writeCachedStreamListing,
+} from '@/app/services/streamListingCache';
 
 const demoStreamMatches = mockMatches.filter(
   (match) => match.status === 'live' && match.sport === 'football',
@@ -194,6 +198,17 @@ export const FALLBACK_ACTIVE_NOTE =
   'Our main stream provider is down, so these matches are playing from the backup source. Backup coverage is a smaller slice of the live fixtures — the rest keep live scores only.';
 
 /**
+ * Shown when the primary provider is up but could not open a link for some
+ * matches, and the backup source can. The rest of the page is unaffected, so
+ * this must not read like an outage.
+ */
+export const FALLBACK_PARTIAL_NOTE =
+  'A few matches have no link from our main provider, so they are playing from the backup source. Everything else on this page is the main feed.';
+
+/** How the backup provider came to be on screen. */
+export type FallbackMode = 'none' | 'partial' | 'primary-down';
+
+/**
  * Merge backup-provider cards into the primary listing.
  *
  * The two feeds describe the same fixtures with different ids, so the join is
@@ -222,17 +237,56 @@ export function mergeFallbackMatches<T extends Match>(
   return [...fallback, ...remaining];
 }
 
+/**
+ * Pair dead primary cards with backup cards for the *same* fixture.
+ *
+ * Used for per-match rescue: when the coverage probe proves the primary has no
+ * link for a specific match, the backup source may still have one. Only
+ * fixtures already on the page are considered — a rescue must never add a card
+ * the page was not already showing, or the listing would quietly grow every
+ * refresh.
+ */
+export function matchBackupToFixtures<T extends Match>(
+  dead: T[],
+  fallback: FallbackMatch[],
+): Map<string, FallbackMatch> {
+  const byFixture = new Map<string, FallbackMatch>();
+  for (const match of fallback) {
+    byFixture.set(
+      `${normalizeTeamName(match.homeTeam)}|${normalizeTeamName(match.awayTeam)}`,
+      match,
+    );
+  }
+
+  const paired = new Map<string, FallbackMatch>();
+  for (const match of dead) {
+    const hit = byFixture.get(
+      `${normalizeTeamName(match.homeTeam)}|${normalizeTeamName(match.awayTeam)}`,
+    );
+    if (hit) paired.set(match.id, hit);
+  }
+  return paired;
+}
+
 export function useLiveStreams() {
-  const [matches, setMatches] = useState<StreamMatch[]>([]);
+  // Paint the last good listing immediately, then revalidate. Reading this in
+  // the state initialiser keeps the first render free of an empty flash.
+  const [cached] = useState(() => readCachedStreamListing());
+
+  const [matches, setMatches] = useState<StreamMatch[]>(
+    () => (cached?.matches ?? []) as StreamMatch[],
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [usingDemoData, setUsingDemoData] = useState(false);
-  const [streamLinksAvailable, setStreamLinksAvailable] = useState(true);
+  const [streamLinksAvailable, setStreamLinksAvailable] = useState(
+    () => cached?.streamLinksAvailable ?? true,
+  );
   const [coverage, setCoverage] = useState<StreamCoverage>('unknown');
-  /** True while the page is being served by the backup provider. */
-  const [fallbackActive, setFallbackActive] = useState(false);
+  /** How the backup provider came to be on screen (see `FallbackMode`). */
+  const [fallbackMode, setFallbackMode] = useState<FallbackMode>('none');
   /** When the data on screen was fetched — drives the "Updated …" label. */
-  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
+  const [updatedAt, setUpdatedAt] = useState<number | null>(() => cached?.savedAt ?? null);
 
   // Latest fetch wins: a slow probe from an earlier load must not overwrite
   // the verdict of a newer one.
@@ -241,6 +295,30 @@ export function useLiveStreams() {
   const inFlight = useRef(false);
   /** When the last listing attempt started, so a tab return can decide. */
   const lastFetchAt = useRef(0);
+  /** The cards currently on screen, readable from async callbacks. */
+  const matchesRef = useRef<StreamMatch[]>(matches);
+  /** Fallback mode as of now — callbacks must not read stale state. */
+  const fallbackModeRef = useRef<FallbackMode>('none');
+  /** Dead-fixture set already sent to the backup source, to protect quota. */
+  const rescueKeyRef = useRef<string>('');
+  /**
+   * The backup listing last applied during a full outage.
+   *
+   * A background refresh replaces the primary cards with fresh ones, and while
+   * the provider is still down those carry no video. Keeping the backup cards
+   * means a poll does not silently strip playable links off the page.
+   */
+  const lastFallbackRef = useRef<FallbackMatch[]>([]);
+
+  const showMatches = useCallback((next: StreamMatch[]) => {
+    matchesRef.current = next;
+    setMatches(next);
+  }, []);
+
+  const setMode = useCallback((mode: FallbackMode) => {
+    fallbackModeRef.current = mode;
+    setFallbackMode(mode);
+  }, []);
 
   /**
    * Try the backup provider and, if it has playable matches, put them on the
@@ -250,7 +328,11 @@ export function useLiveStreams() {
    * backup source cannot play must not keep advertising Watch.
    */
   const applyFallback = useCallback(
-    async (token: number, primary: StreamMatch[]): Promise<boolean> => {
+    async (
+      token: number,
+      primary: StreamMatch[],
+      mode: FallbackMode = 'primary-down',
+    ): Promise<boolean> => {
       if (token !== probeToken.current) return false;
 
       let alt;
@@ -262,15 +344,70 @@ export function useLiveStreams() {
 
       if (token !== probeToken.current || alt.length === 0) return false;
 
-      setMatches(mergeFallbackMatches(primary, alt) as StreamMatch[]);
-      setFallbackActive(true);
+      const merged = mergeFallbackMatches(primary, alt) as StreamMatch[];
+      lastFallbackRef.current = alt;
+      showMatches(merged);
+      setMode(mode);
       setCoverage('available');
       setStreamLinksAvailable(true);
       setError(null);
       setUpdatedAt(Date.now());
+      writeCachedStreamListing(
+        merged.filter((match) => match.streamUnavailable !== true),
+        true,
+      );
       return true;
     },
-    [],
+    [setMode, showMatches],
+  );
+
+  /**
+   * Rescue individual cards the probe proved dead.
+   *
+   * The coverage probe can report "the provider is fine" while individual
+   * matches have no link — a fixture outside the provider's package looks
+   * exactly like that. Before this existed, only a *total* outage consulted the
+   * backup source, so those cards stayed unplayable while a working link sat
+   * behind the fallback endpoint.
+   *
+   * Only fixtures already on the page are rescued, and each distinct set is
+   * tried once per session so the 50 req/min plan is not spent re-asking.
+   */
+  const rescueDeadMatches = useCallback(
+    async (token: number, deadIds: string[]): Promise<void> => {
+      if (deadIds.length === 0) return;
+
+      const rescueKey = [...deadIds].sort().join(',');
+      if (rescueKeyRef.current === rescueKey) return;
+      rescueKeyRef.current = rescueKey;
+
+      const dead = matchesRef.current.filter((match) => deadIds.includes(match.id));
+      if (dead.length === 0) return;
+
+      let alt;
+      try {
+        alt = await loadFallbackStreams();
+      } catch {
+        // Backup unreachable — the cards stay honestly marked dead, and the
+        // attempt is forgotten so a later refresh can try again.
+        rescueKeyRef.current = '';
+        return;
+      }
+      if (token !== probeToken.current) return;
+
+      const paired = matchBackupToFixtures(dead, alt);
+      if (paired.size === 0) return;
+
+      const rescued = matchesRef.current.map((match) => paired.get(match.id) ?? match);
+      showMatches(rescued as StreamMatch[]);
+      setMode('partial');
+      setStreamLinksAvailable(true);
+      writeCachedStreamListing(
+        rescued.filter((match) => match.streamUnavailable !== true),
+        true,
+      );
+    },
+    [showMatches, setMode],
   );
 
   const fetchStreams = useCallback(
@@ -284,7 +421,9 @@ export function useLiveStreams() {
       if (!silent) {
         setLoading(true);
         setError(null);
-        setFallbackActive(false);
+        setMode('none');
+        rescueKeyRef.current = '';
+        lastFallbackRef.current = [];
       }
 
       try {
@@ -300,11 +439,24 @@ export function useLiveStreams() {
             ? (payload as StreamListingEnvelope).streamLinksAvailable !== false
             : true;
 
-        setMatches(shown);
+        // While the provider is down, keep the backup cards on the page and
+        // let them carry the video; the fresh listing supplies scores for the
+        // fixtures the backup source does not cover.
+        const keepBackup =
+          fallbackModeRef.current === 'primary-down' && lastFallbackRef.current.length > 0;
+        const shownCards = keepBackup
+          ? (mergeFallbackMatches(
+              shown.map((match) => ({ ...match, streamUnavailable: true })),
+              lastFallbackRef.current,
+            ) as StreamMatch[])
+          : shown;
+
+        showMatches(shownCards);
         setUsingDemoData(false);
         setStreamLinksAvailable(linksAvailable);
         setCoverage('unknown');
         setUpdatedAt(Date.now());
+        if (linksAvailable) writeCachedStreamListing(shownCards, true);
 
         // A healthy listing is not proof of playable video. Probe the provider
         // itself before promising "Watch" on every card.
@@ -318,25 +470,37 @@ export function useLiveStreams() {
                 // Provider-wide outage: no primary card can play, so withdraw
                 // the promise — then see if the backup source can honour it.
                 setStreamLinksAvailable(false);
-                const deadCards = shown.map((match) => ({
-                  ...match,
-                  streamUnavailable: true,
-                }));
-                setMatches(deadCards);
-                void applyFallback(token, deadCards);
+
+                // Already serving the backup? Leave those cards alone; only
+                // re-mark the primary cards the outage applies to.
+                if (fallbackModeRef.current !== 'primary-down') {
+                  const deadCards = shown.map((match) => ({
+                    ...match,
+                    streamUnavailable: true,
+                  }));
+                  showMatches(deadCards);
+                  void applyFallback(token, deadCards, 'primary-down');
+                }
               } else if (result.state === 'available') {
                 // The provider works again — stop advertising the backup even
                 // if a previous cycle put it on the page.
-                setFallbackActive(false);
+                if (fallbackModeRef.current !== 'partial') setMode('none');
+
                 // Individual probed matches that came back empty are genuinely
-                // uncovered.
-                setMatches((current) =>
-                  current.map((match) =>
-                    result.probed.get(match.id) === false
-                      ? { ...match, streamUnavailable: true }
-                      : match,
-                  ),
+                // uncovered…
+                const deadIds: string[] = [];
+                for (const [id, playable] of result.probed) {
+                  if (!playable) deadIds.push(id);
+                }
+                const marked = matchesRef.current.map((match) =>
+                  result.probed.get(match.id) === false
+                    ? { ...match, streamUnavailable: true }
+                    : match,
                 );
+                if (deadIds.length > 0) showMatches(marked);
+
+                // …so ask the backup source whether it can cover them.
+                void rescueDeadMatches(token, deadIds);
               }
             })
             .catch(() => {
@@ -356,10 +520,19 @@ export function useLiveStreams() {
         const token = ++probeToken.current;
 
         // The listing itself failed. The backup provider keeps its own list,
-        // so try it before falling back to demo cards.
-        const recovered = await applyFallback(token, []);
+        // so try it before giving up on real fixtures.
+        const recovered = await applyFallback(token, [], 'primary-down');
         if (recovered) {
           setUsingDemoData(false);
+          return;
+        }
+
+        // Still nothing live? Keep the last known listing rather than
+        // replacing real scores with fabricated ones. The error explains that
+        // the list is stale.
+        if (matchesRef.current.length > 0) {
+          setUsingDemoData(false);
+          setError(`${message} Showing the last known listing.`);
           return;
         }
 
@@ -369,7 +542,7 @@ export function useLiveStreams() {
           ...m,
           streamUnavailable: true,
         }));
-        setMatches(demoTagged);
+        showMatches(demoTagged);
         setUsingDemoData(true);
         setStreamLinksAvailable(false);
         setCoverage('unknown');
@@ -379,7 +552,7 @@ export function useLiveStreams() {
         if (!silent) setLoading(false);
       }
     },
-    [applyFallback],
+    [applyFallback, rescueDeadMatches, setMode, showMatches],
   );
 
   useEffect(() => {
@@ -443,11 +616,13 @@ export function useLiveStreams() {
 
   const coverageNote = usingDemoData
     ? null
-    : fallbackActive
+    : fallbackMode === 'primary-down'
       ? FALLBACK_ACTIVE_NOTE
-      : coverage === 'unavailable'
-        ? COVERAGE_UNAVAILABLE_NOTE
-        : null;
+      : fallbackMode === 'partial'
+        ? FALLBACK_PARTIAL_NOTE
+        : coverage === 'unavailable'
+          ? COVERAGE_UNAVAILABLE_NOTE
+          : null;
 
   return {
     matches,
@@ -456,8 +631,10 @@ export function useLiveStreams() {
     usingDemoData,
     streamLinksAvailable,
     coverage,
-    /** True when the backup provider is supplying the playable matches. */
-    fallbackActive,
+    /** True when the backup provider is supplying any playable matches. */
+    fallbackActive: fallbackMode !== 'none',
+    /** `primary-down` for a full outage, `partial` for rescued fixtures. */
+    fallbackMode,
     /** Honest explanation when video is degraded — never fabricated. */
     coverageNote,
     /** Epoch ms of the last successful listing, for the "Updated …" label. */
@@ -466,9 +643,17 @@ export function useLiveStreams() {
   };
 }
 
-/** Normalize strings for fuzzy fixture matching (case/punctuation-insensitive). */
+/**
+ * Normalize strings for fuzzy fixture matching.
+ *
+ * Lowercase, accent-free, punctuation-free: the two providers spell the same
+ * club differently ("Làzio" vs "Lazio", "Saint-Étienne" vs "Saint Etienne"), and
+ * a join that misses those pairs silently drops a playable card.
+ */
 export function normalizeTeamName(value: string): string {
   return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[·.'’\-]/g, '')
     .replace(/\s+/g, ' ')

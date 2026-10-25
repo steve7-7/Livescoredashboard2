@@ -24,6 +24,12 @@ import { TeamCrest, teamColor } from '../components/livestreams/teamCrest';
  * whose core-API entry carries one) and ESPN's official display name; leagues
  * the provider reports but ESPN doesn't carry stay text-only on purpose.
  */
+/**
+ * How many competition chips show before the "show all" control. The strip is
+ * a summary, not an index — a big live day reports 200+ competitions.
+ */
+export const VISIBLE_LEAGUE_CHIPS = 12;
+
 function LeagueChip({ identity }: { identity: StreamLeagueIdentity }) {
   const crest = leagueCrestUrl(identity);
   const flag = leagueFlagUrl(identity);
@@ -199,11 +205,12 @@ export function StreamsPage() {
     streamLinksAvailable,
     coverage,
     coverageNote,
-    fallbackActive,
+    fallbackMode,
     updatedAt,
     refetch,
   } = useLiveStreams();
   const [heroMatch, setHeroMatch] = useState<Match | null>(null);
+  const [showAllLeagues, setShowAllLeagues] = useState(false);
   // Drives the "Updated …" label; 15 s is fine for a minute-scale poll.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -231,6 +238,11 @@ export function StreamsPage() {
     [leagueLabelByRaw],
   );
   const readyCount = liveFootballMatches.filter(hasPlayableStream).length;
+
+  const visibleLeagues = showAllLeagues
+    ? leagueIdentity.leagues
+    : leagueIdentity.leagues.slice(0, VISIBLE_LEAGUE_CHIPS);
+  const hiddenLeagueCount = leagueIdentity.leagues.length - visibleLeagues.length;
 
   // Pick a featured match for the hero when the list loads. Prefer one that
   // has a real stream id so the primary CTA actually launches a stream.
@@ -280,7 +292,9 @@ export function StreamsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [matches.length, usingDemoData]);
 
-  if (loading) {
+  // With a cached listing the grid is already populated, so a refresh must not
+  // replace it with a full-page spinner.
+  if (loading && matches.length === 0) {
     return (
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
         <div className="flex min-h-[60vh] flex-col items-center justify-center">
@@ -333,7 +347,7 @@ export function StreamsPage() {
               >
                 {coverage === 'unavailable'
                   ? 'Live scores · video offline'
-                  : fallbackActive
+                  : fallbackMode === 'primary-down'
                     ? 'On air · backup source'
                     : 'On Air Now'}
               </span>
@@ -417,9 +431,18 @@ export function StreamsPage() {
               )}
             </div>
             <div className="flex flex-wrap gap-2">
-              {leagueIdentity.leagues.map((identity) => (
+              {visibleLeagues.map((identity) => (
                 <LeagueChip key={normalizeStreamLeagueLabel(identity.raw)} identity={identity} />
               ))}
+              {hiddenLeagueCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllLeagues(true)}
+                  className="inline-flex items-center gap-1 rounded-full border border-slate-600/60 bg-slate-800/60 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-700/60"
+                >
+                  Show all {leagueIdentity.leagues.length} competitions
+                </button>
+              )}
             </div>
           </div>
         )}

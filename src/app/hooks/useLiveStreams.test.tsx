@@ -1,12 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import {
+  matchBackupToFixtures,
   mergeFallbackMatches,
   normalizeStreamMatches,
   STREAMS_REFRESH_INTERVAL_MS,
   useLiveStreams,
 } from './useLiveStreams';
 import { clearStreamCoverageCache } from '@/app/services/streamCoverage';
+import {
+  clearCachedStreamListing,
+  readCachedStreamListing,
+  writeCachedStreamListing,
+} from '@/app/services/streamListingCache';
 import type { Match } from '@/app/data/mockData';
 import type { FallbackMatch } from '@/app/services/fallbackStreams';
 
@@ -34,6 +40,7 @@ function HookProbe() {
     coverageNote,
     streamLinksAvailable,
     fallbackActive,
+    fallbackMode,
     updatedAt,
   } = useLiveStreams();
   return (
@@ -47,6 +54,7 @@ function HookProbe() {
       <span data-testid="coverage-note">{coverageNote ?? ''}</span>
       <span data-testid="links">{String(streamLinksAvailable)}</span>
       <span data-testid="fallback">{String(fallbackActive)}</span>
+      <span data-testid="fallback-mode">{fallbackMode}</span>
       <span data-testid="first-url">{matches[0]?.streamUrl ?? ''}</span>
       <span data-testid="updated">{updatedAt ?? ''}</span>
       <span data-testid="unavailable">
@@ -58,6 +66,10 @@ function HookProbe() {
 
 beforeEach(() => {
   clearStreamCoverageCache();
+  // The hook now paints the last good listing from localStorage. Without this
+  // a test would inherit the previous test's cache and never reach the
+  // empty-state branches it is asserting on.
+  clearCachedStreamListing();
   vi.stubGlobal(
     'fetch',
     () =>
@@ -73,6 +85,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  clearCachedStreamListing();
   // The refresh tests flip this to simulate a background tab.
   setVisibility('visible');
 });
@@ -562,6 +575,278 @@ describe('useLiveStreams — automatic refresh', () => {
       expect(screen.getByTestId('count').textContent).toBe('1');
       expect(screen.getByTestId('demo').textContent).toBe('false');
       expect(screen.getByTestId('error').textContent).not.toBe('');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('useLiveStreams — per-match backup rescue', () => {
+  /** A listing with two fixtures; only one of them has a working link. */
+  function stubPartialOutage(backupMatches: unknown[] = []) {
+    vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/stream-fallback')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ success: true, matches: backupMatches }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        );
+      }
+      if (isListingUrl(url)) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              success: true,
+              streamLinksAvailable: true,
+              matches: {
+                events: [
+                  { ...realProviderEvent, customId: 'ok', homeTeam: { name: 'Arsenal' }, awayTeam: { name: 'Chelsea' } },
+                  { ...realProviderEvent, id: 2, customId: 'dead', homeTeam: { name: 'Roma' }, awayTeam: { name: 'Lazio' } },
+                ],
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+        );
+      }
+      // The provider is healthy (one link works) but Roma/Lazio has none.
+      const body = url.includes('/stream/ok')
+        ? { success: true, streamUrl: 'https://hls.example.test/arsenal.m3u8' }
+        : { error: 'Stream API request failed with status 500', details: '{"url":""}' };
+      return Promise.resolve(
+        new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+    });
+  }
+
+  const romaBackup = {
+    match_status: 'live',
+    home_team_name: 'Roma',
+    away_team_name: 'Lazio',
+    league_name: 'Serie A',
+    servers: [{ name: 'S1', type: 'direct', url: 'https://cdn.example.test/roma.m3u8' }],
+  };
+
+  it('rescues a fixture the provider cannot play even when coverage is healthy', async () => {
+    stubPartialOutage([romaBackup]);
+
+    render(<HookProbe />);
+
+    await waitFor(() => expect(screen.getByTestId('fallback-mode').textContent).toBe('partial'));
+    // The provider itself is fine — this is not a full outage.
+    expect(screen.getByTestId('coverage').textContent).toBe('available');
+    expect(screen.getByTestId('links').textContent).toBe('true');
+    // Both cards stay; the dead one is now backed by the backup source.
+    expect(screen.getByTestId('count').textContent).toBe('2');
+    expect(screen.getByTestId('unavailable').textContent).toBe('0');
+    // Rescue replaces cards in place: the provider's order is preserved.
+    expect(screen.getByTestId('teams').textContent).toBe('Arsenal,Roma');
+    expect(screen.getByTestId('coverage-note').textContent).toMatch(/backup source/i);
+    expect(screen.getByTestId('coverage-note').textContent).not.toMatch(/main stream provider is down/i);
+  });
+
+  it('never adds a card the page was not already showing', async () => {
+    stubPartialOutage([
+      romaBackup,
+      {
+        match_status: 'live',
+        home_team_name: 'Boca Juniors',
+        away_team_name: 'River Plate',
+        league_name: 'Liga Profesional',
+        servers: [{ name: 'S1', type: 'direct', url: 'https://cdn.example.test/boca.m3u8' }],
+      },
+    ]);
+
+    render(<HookProbe />);
+
+    await waitFor(() => expect(screen.getByTestId('fallback-mode').textContent).toBe('partial'));
+    expect(screen.getByTestId('count').textContent).toBe('2');
+    expect(screen.getByTestId('teams').textContent).not.toContain('Boca');
+  });
+
+  it('leaves the cards honestly dead when the backup cannot cover them', async () => {
+    stubPartialOutage([]);
+
+    render(<HookProbe />);
+
+    await waitFor(() => expect(screen.getByTestId('coverage').textContent).toBe('available'));
+    expect(screen.getByTestId('fallback-mode').textContent).toBe('none');
+    expect(screen.getByTestId('unavailable').textContent).toBe('1');
+    expect(screen.getByTestId('coverage-note').textContent).toBe('');
+  });
+});
+
+describe('matchBackupToFixtures', () => {
+  const dead = {
+    id: 'dead-1',
+    homeTeam: 'Roma',
+    awayTeam: 'Lazio',
+  } as Match;
+  const backup = (home: string, away: string): FallbackMatch =>
+    ({
+      id: `alt-${home}`,
+      homeTeam: home,
+      awayTeam: away,
+      streamUrl: 'https://cdn.example.test/x.m3u8',
+      streamServers: [{ name: 'S1', type: 'direct', url: 'https://cdn.example.test/x.m3u8' }],
+      streamSource: 'fallback',
+    }) as FallbackMatch;
+
+  it('pairs a dead card with the backup card for the same fixture', () => {
+    const paired = matchBackupToFixtures([dead], [backup('Roma', 'Lazio')]);
+
+    expect(paired.get('dead-1')?.homeTeam).toBe('Roma');
+  });
+
+  it('matches through case, punctuation and spacing differences', () => {
+    const paired = matchBackupToFixtures([dead], [backup('  ROMA ', 'Làzio')]);
+
+    expect(paired.size).toBe(1);
+  });
+
+  it('ignores backup cards for fixtures that are not dead', () => {
+    const paired = matchBackupToFixtures([dead], [backup('Boca Juniors', 'River Plate')]);
+
+    expect(paired.size).toBe(0);
+  });
+});
+
+describe('useLiveStreams — last good listing', () => {
+  function cachedMatch(overrides: Partial<Match> = {}): Match {
+    return {
+      id: 'cached-1',
+      streamId: 'cached-id',
+      sport: 'football',
+      homeTeam: 'Inter',
+      awayTeam: 'Milan',
+      homeScore: 1,
+      awayScore: 1,
+      status: 'live',
+      time: "40'",
+      league: 'Serie A',
+      ...overrides,
+    } as Match;
+  }
+
+  it('paints the previous listing before the first request resolves', () => {
+    writeCachedStreamListing([cachedMatch()], true, Date.now() - 60_000);
+    // A fetch that never settles: only the cache can put cards on screen.
+    vi.stubGlobal('fetch', () => new Promise<Response>(() => {}));
+
+    render(<HookProbe />);
+
+    expect(screen.getByTestId('count').textContent).toBe('1');
+    expect(screen.getByTestId('teams').textContent).toBe('Inter');
+    expect(screen.getByTestId('updated').textContent).not.toBe('');
+  });
+
+  it('keeps the cached listing when the refresh fails, instead of showing demo cards', async () => {
+    writeCachedStreamListing([cachedMatch()], true, Date.now() - 60_000);
+    vi.stubGlobal(
+      'fetch',
+      () => Promise.reject(new TypeError('Failed to fetch')),
+    );
+
+    render(<HookProbe />);
+
+    await waitFor(() => expect(screen.getByTestId('loading').textContent).toBe('false'));
+    expect(screen.getByTestId('demo').textContent).toBe('false');
+    expect(screen.getByTestId('count').textContent).toBe('1');
+    expect(screen.getByTestId('teams').textContent).toBe('Inter');
+    expect(screen.getByTestId('error').textContent).toMatch(/last known listing/i);
+  });
+
+  it('stores a good listing for the next visit', async () => {
+    vi.stubGlobal(
+      'fetch',
+      () =>
+        Promise.resolve(
+          new Response(JSON.stringify({ success: true, matches: [liveFootballEvent] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        ),
+    );
+
+    render(<HookProbe />);
+
+    await waitFor(() => expect(screen.getByTestId('loading').textContent).toBe('false'));
+    const cached = readCachedStreamListing();
+    expect(cached?.matches.map((m) => m.homeTeam)).toEqual(['Arsenal']);
+    expect(cached?.streamLinksAvailable).toBe(true);
+  });
+});
+
+describe('useLiveStreams — steady state during a long outage', () => {
+  /**
+   * The provider is down and the backup is carrying the video. A background
+   * refresh then succeeds against the primary listing — which still has no
+   * playable links. The backup cards must survive it, or the page would strip
+   * the only working streams off the screen a minute after loading.
+   */
+  it('keeps the backup cards through a background refresh while the provider is down', async () => {
+    vi.useFakeTimers();
+    try {
+      const backupRow = {
+        match_status: 'live',
+        home_team_name: 'Tottenham Hotspur',
+        away_team_name: 'Coventry City',
+        league_name: 'Premier League',
+        servers: [{ name: 'S1', type: 'direct', url: 'https://cdn.example.test/spurs.m3u8' }],
+      };
+
+      vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('/stream-fallback')) {
+          return Promise.resolve(
+            new Response(JSON.stringify({ success: true, matches: [backupRow] }), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            }),
+          );
+        }
+        if (isListingUrl(url)) {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                success: true,
+                streamLinksAvailable: true,
+                matches: { events: [realProviderEvent] },
+              }),
+              { status: 200, headers: { 'Content-Type': 'application/json' } },
+            ),
+          );
+        }
+        // Every per-match link is dead.
+        return Promise.resolve(
+          new Response(JSON.stringify({ error: 'Stream API request failed with status 500' }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        );
+      });
+
+      render(<HookProbe />);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+
+      expect(screen.getByTestId('fallback-mode').textContent).toBe('primary-down');
+      expect(screen.getByTestId('first-url').textContent).toContain('.m3u8');
+
+      // One background poll later.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(STREAMS_REFRESH_INTERVAL_MS);
+      });
+
+      expect(screen.getByTestId('first-url').textContent).toContain('.m3u8');
+      expect(screen.getByTestId('count').textContent).toBe('1');
+      expect(screen.getByTestId('fallback-mode').textContent).toBe('primary-down');
     } finally {
       vi.useRealTimers();
     }

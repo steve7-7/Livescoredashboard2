@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { LiveStreams } from './LiveStreams';
+import { INITIAL_VISIBLE_MATCHES, LiveStreams } from './LiveStreams';
 import type { Match } from '../data/mockData';
 
 const MATCH: Match = {
@@ -84,6 +84,60 @@ describe('LiveStreams cards', () => {
     // The player renders the video element rather than an embed iframe.
     await waitFor(() =>
       expect(screen.getByLabelText(/Arsenal vs Chelsea live stream/i)).toBeTruthy(),
+    );
+  });
+});
+
+describe('LiveStreams grid cap', () => {
+  /** `count` live football cards, each with its own teams. */
+  function cards(count: number): Match[] {
+    return Array.from({ length: count }, (_unused, index) => ({
+      ...MATCH,
+      id: `cap-${index}`,
+      homeTeam: `Home ${index}`,
+      awayTeam: `Away ${index}`,
+    }));
+  }
+
+  it('renders the first screenful and offers the rest', () => {
+    render(<LiveStreams matches={cards(INITIAL_VISIBLE_MATCHES + 9)} />);
+
+    expect(screen.getAllByRole('button', { name: /^\s*watch(\s+live)?\s*$/i })).toHaveLength(
+      INITIAL_VISIBLE_MATCHES,
+    );
+    expect(screen.queryByText('Home 16')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: /show all 25 live matches/i }),
+    ).toBeTruthy();
+  });
+
+  it('reveals every card when the control is used', () => {
+    render(<LiveStreams matches={cards(INITIAL_VISIBLE_MATCHES + 9)} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /show all 25 live matches/i }));
+
+    expect(screen.getAllByRole('button', { name: /^\s*watch(\s+live)?\s*$/i })).toHaveLength(25);
+    expect(screen.queryByRole('button', { name: /show all/i })).toBeNull();
+  });
+
+  it('shows no control when everything already fits', () => {
+    render(<LiveStreams matches={cards(INITIAL_VISIBLE_MATCHES)} />);
+
+    expect(screen.getAllByRole('button', { name: /^\s*watch(\s+live)?\s*$/i })).toHaveLength(
+      INITIAL_VISIBLE_MATCHES,
+    );
+    expect(screen.queryByRole('button', { name: /show all/i })).toBeNull();
+  });
+
+  it('still opens a card beyond the cap once revealed', async () => {
+    render(<LiveStreams matches={cards(INITIAL_VISIBLE_MATCHES + 1)} />);
+    fireEvent.click(screen.getByRole('button', { name: /show all 17 live matches/i }));
+
+    const buttons = screen.getAllByRole('button', { name: /^\s*watch(\s+live)?\s*$/i });
+    fireEvent.click(buttons[buttons.length - 1]);
+
+    await waitFor(() =>
+      expect(screen.getByTitle(/Home 16 vs Away 16 live stream/i)).toBeTruthy(),
     );
   });
 });

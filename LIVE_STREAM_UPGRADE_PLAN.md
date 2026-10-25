@@ -6,8 +6,8 @@ same feed returns **438 live events across 239 competitions, in a 1.4 MB uncache
 nothing on the page ever refreshes. Two fixes are correctness bugs, three are scale ceilings, the
 rest is polish.
 
-> **Sprint 1 is done** — see §7 for what shipped, what it measured, and what the next two sprints
-> still owe.
+> **Sprints 1 and 2 are done** — see §7 and §8 for what shipped and what is measured. Sprint 3
+> (operations & player) is still open.
 
 ---
 
@@ -184,3 +184,32 @@ the flat shape and would be ~280 KB (est.) for a 438-event Sofascore day.
 
 Still open from §3: per-match backup fallback (3.4), grid/chip pagination (3.6), probe budget (3.8),
 monitoring (3.9), last-good cache (3.10), player polish (3.13–3.15).
+
+---
+
+## 8. Sprint 2 — shipped
+
+| Item | Before | After |
+|---|---|---|
+| Grid | every match rendered, 40+ animated cards at peak | **16** cards + "Show all N live matches" |
+| Competition chips | every league (200+ on a big day) | **12** + "Show all N competitions" |
+| ESPN metadata | unbounded `Promise.all` over every league | **6 at a time** (`LEAGUE_META_CONCURRENCY`) |
+| Per-match fallback | backup consulted only on a *total* outage | dead cards are rescued individually, and only fixtures already on the page are eligible |
+| Probe budget | every verdict cached 5 min | outage verdicts cached **15 min**; a known outage costs zero calls until it expires or Retry is pressed |
+| Failed listing | dropped straight to demo cards | **last good listing** kept in `localStorage` (30 min window, 120-card cap), painted instantly on the next visit |
+
+Two bugs found while wiring this, both now covered by tests:
+
+1. **A background refresh would have undone the fallback.** The 60 s poll replaced the merged
+   backup cards with a fresh primary listing — which, during the outage, has no playable links. The
+   next poll a minute after load would have quietly stripped video off the page. The backup listing
+   is now remembered and re-merged on refresh.
+2. **`normalizeTeamName` did not strip accents,** so "Làzio" never paired with "Lazio" and those
+   fixtures could never be matched or rescued. It now normalises NFD and drops combining marks.
+
+Test status: **175 files / 1,581 tests** (was 174 / 1,543). New suites: `streamListingCache` (14),
+plus 9 for rescue/cached paint, 5 for probe budget, 4 for the grid cap, 4 for concurrency and 1
+page-level chip-strip test.
+
+Still open (§3): monitoring (3.9), abort-on-unmount (3.11), player polish (3.13–3.15), a second
+backup source (3.12).

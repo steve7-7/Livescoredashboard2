@@ -37,7 +37,16 @@ export interface StreamCoverageResult {
   checkedAt: number;
 }
 
+/**
+ * How long a verdict is trusted.
+ *
+ * A "the provider works" answer is cheap to re-check and can change at any
+ * kickoff, so it lives five minutes. An outage is expensive to keep asking
+ * about — every re-probe spends provider quota to confirm a known 500 — and it
+ * changes only when the provider fixes itself, so it is trusted for fifteen.
+ */
 const COVERAGE_TTL_MS = 5 * 60 * 1000;
+const COVERAGE_NEGATIVE_TTL_MS = 15 * 60 * 1000;
 const PROBE_LIMIT = 3;
 const PROBE_TIMEOUT_MS = 8_000;
 /**
@@ -56,10 +65,22 @@ export function clearStreamCoverageCache(): void {
   inFlight = null;
 }
 
-/** The cached verdict, or null when absent/expired. */
+/** How long a verdict of this state is trusted. Exported for the tests. */
+export function coverageTtlMs(state: StreamCoverage): number {
+  return state === 'unavailable' ? COVERAGE_NEGATIVE_TTL_MS : COVERAGE_TTL_MS;
+}
+
+/**
+ * The cached verdict, or null when absent/expired.
+ *
+ * While the cached verdict says `unavailable`, `probeStreamCoverage` returns it
+ * without touching the network, so a tab left open through an outage costs
+ * nothing until the fifteen minutes are up or the viewer presses Retry.
+ */
 export function getCachedStreamCoverage(now: number = Date.now()): StreamCoverageResult | null {
   if (!cached) return null;
-  return now - cached.checkedAt > COVERAGE_TTL_MS ? null : cached;
+  const ttl = coverageTtlMs(cached.state);
+  return now - cached.checkedAt > ttl ? null : cached;
 }
 
 /**
@@ -160,6 +181,9 @@ async function runProbes(targets: ProbeMatch[]): Promise<StreamCoverageResult> {
  * `force` bypasses the cache (the Retry button should re-check, not replay a
  * five-minute-old verdict). An `unknown` verdict is never cached: it means we
  * could not reach the service, so the next mount should try again.
+ *
+ * Negative verdicts are trusted for longer (see `COVERAGE_NEGATIVE_TTL_MS`);
+ * while one is live this returns immediately without any provider calls.
  */
 export function probeStreamCoverage(
   matches: Array<Match & { streamId?: string; streamUnavailable?: boolean }>,
