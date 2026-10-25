@@ -92,6 +92,15 @@ export const seoMetaData: Record<string, SEOMeta> = {
     canonicalUrl: `${DOMAIN}/streams`,
     twitterCard: 'summary_large_image',
   },
+  broadcasts: {
+    title: 'Match Broadcasts, Feeds & Languages | ScoreHub',
+    description:
+      'Browse the fixtures that have a live broadcast attached, with every feed available in each language and quality, alongside live scores elsewhere on ScoreHub.',
+    keywords: 'match broadcasts, live football broadcast, match feeds, live stream languages',
+    ogType: 'website',
+    canonicalUrl: `${DOMAIN}/broadcasts`,
+    twitterCard: 'summary_large_image',
+  },
   highlights: {
     title: 'Football Highlights, Goals & Match Recaps | ScoreHub',
     description:

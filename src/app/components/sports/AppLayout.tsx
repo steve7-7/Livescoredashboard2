@@ -21,6 +21,7 @@ const PATH_META = {
   '/premium': 'premium',
   '/matches': 'matches',
   '/streams': 'streams',
+  '/broadcasts': 'broadcasts',
   '/live-scores': 'liveScores',
   '/football-live-scores': 'footballScores',
   '/premier-league-live-scores': 'premierLeagueScores',

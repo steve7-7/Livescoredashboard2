@@ -102,6 +102,16 @@ describe('route smoke tests', () => {
     expect(await screen.findByText(/sample fixture/i)).toBeTruthy();
   });
 
+  it('renders the Broadcasts page on its own route', async () => {
+    // The page is a lazy chunk behind its own URL, and the tab bar must report
+    // it as the active one — a private route nobody can find is not shipped.
+    await renderAt('/broadcasts');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Broadcasts' }, { timeout: 5000 })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Broadcasts' }).getAttribute('aria-selected')).toBe('true');
+    // It must not be the Watch page under a different URL.
+    expect(screen.queryByRole('heading', { level: 2, name: 'Live Matches' })).toBeNull();
+  });
+
   it('renders the 404 page for unknown paths', async () => {
     await renderAt('/does-not-exist');
     await waitFor(() => expect(screen.getByText(/Page Not Found/i)).toBeTruthy());

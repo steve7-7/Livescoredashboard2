@@ -244,3 +244,28 @@ primary→backup fall-through, 8 for the section and `describeKickoff`, 4 for th
 quota exhausted on the BASIC plan**, so `streams-live` returns 502 and the page is currently served
 entirely by `stream-fallback`. Everything above degrades correctly in that state, but the primary
 listing will not return until the plan resets or is upgraded.
+
+## 10. Broadcasts — a second provider on its own page
+
+The Watch page answers *"which live match can I watch right now?"*. The second provider
+(`api.sportsrc.org`) answers a different question — *"which matches have a broadcast, and on what
+feeds?"* — and its payload cannot answer the first one: no score, no minute, no live status, only
+teams, badges and a kick-off instant, plus a dozen-plus `embedUrl` feeds per fixture in different
+languages and qualities.
+
+Putting that on the Watch page would mean one of the two lying about what it knows, so it lives at
+**`/broadcasts`**:
+
+| Concern | Decision |
+|---|---|
+| Page | `src/app/pages/BroadcastsPage.tsx` — its own route and tab. The Watch page and its services are untouched. |
+| Data | `src/app/services/sportSrcStreams.ts` — V1 endpoint, keyless and CORS-open, so the browser calls it directly. V2 answers 401 without `X-API-KEY` and is unused. |
+| Quota | Results cached in memory for 5 min (mirrors the provider's own `max-age=300`); the fixture detail — and therefore the feeds — is fetched **only when a match is picked**, never for the whole grid. |
+| Player | The provider's embed page in a plain `<iframe>`, **without a `sandbox` attribute** — their integration note says sandboxing breaks their scripts and anti-bot checks. |
+| Safety | `embedUrl` and badge URLs are accepted only when they parse as `https:`; a `javascript:`/`data:` value from the provider is dropped rather than rendered. |
+| Honesty | A failed request shows the error, not the empty state — "we could not ask" and "nothing is on" must never look the same. |
+
+Test status: **178 files / 1,672 tests** (was 176 / 1,630). New: 28 for the service (normalizers,
+the https-only guard, the 5-minute cache, network-vs-provider classification) and 13 for the page
+(listing, feeds, iframe-without-sandbox, switching fixtures, provenance copy), plus a route smoke
+test asserting `/broadcasts` renders and reports itself as the active tab.
