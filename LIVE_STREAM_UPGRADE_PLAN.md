@@ -263,10 +263,39 @@ The provider ships two APIs, and the page reads both:
 | Feeds | 2–4 per fixture, `language` usually `"Unknown"` | 10–17 per fixture, labelled (`English - ESPN+`) |
 | Quota | 1,000 requests/day free, every call counts | unmetered |
 
-**V2 is primary.** It is the only one that can group by competition or show a live score, and the
-competition is most of the page. **V1 is the outage path**: when the proxy fails — allowance spent,
-key rejected, function cold — the page falls back to the keyless list and says so in a notice,
-instead of showing "nothing is on".
+**V2 is primary — for football only.** It is the only one that can group by competition or show a
+live score, and the competition is most of the page. **V1 is the outage path**: when the proxy fails
+— allowance spent, key rejected, function cold — the page falls back to the keyless list and says so
+in a notice, instead of showing "nothing is on".
+
+### Other sports: V1 only, and why
+
+V2 advertises a `sport` parameter and **ignores it**. Probed 2026-10-26:
+
+| request | bytes | leagues | matches |
+|---|---|---|---|
+| `?sport=basketball&status=upcoming` | 46,526 | 34 | 54 |
+| `?sport=hockey&status=upcoming` | 46,522 | 34 | 54 |
+| `?sport=tennis&status=upcoming` | 46,522 | 34 | 54 |
+
+The four-byte spread is exactly the length difference of the echoed filter string between
+`basketball` (10) and `hockey`/`tennis` (6): the payloads are otherwise identical, and the first
+league is "Championnat National, Benin" — football. V2's own catalog agrees: `?type=sports`
+returns **one** sport. So a Basketball tab reading V2 would have listed football fixtures under a
+Basketball heading.
+
+Every other sport therefore reads V1 directly (no fallback banner — V1 is the intended source
+there, not a downgrade), and the proxy refuses `sport != football` with a 400 rather than
+forwarding a request whose answer would be mislabelled. That is the last line of defence: the
+client branch prevents it, the proxy guarantees it.
+
+V1 carries all fifteen categories. Football, basketball, hockey and baseball list real fixtures; the
+rest list **channels** — rows with `teams.home.name: null` and everything in `title` ("Fox Cricket",
+"Sky Sports Golf", "2026 European Championship | Day 4 S2"). Those are not a degraded case: they
+carry the same language-labelled feeds (`English - Kayo`) as a fixture, so the page renders them as
+channel cards. A row with `date: 0` is a 24/7 channel and is always live; one with a future `date`
+is a scheduled event. Dropping the team-less rows — the obvious reading of "a match needs two
+teams" — would have emptied tennis, cricket, golf, darts and rugby completely.
 
 | Concern | Decision |
 |---|---|
@@ -282,11 +311,12 @@ Quota discipline is the constraint that shapes the rest: 1,000 calls/day is roug
 seconds, so nothing is fetched until it is needed and nothing is fetched twice. The listing loads on
 paint; a fixture's feeds load only when it is picked.
 
-Test status: **179 files / 1,701 tests** (was 176 / 1,630). New: 31 for the service (both normalizers,
-the https-only guard, the V2→V1 fallback, per-source detail routing, the TTL caches,
-network-vs-provider classification) and 17 for the page (league grouping, live score, the backup-list
-notice, lazy feeds, iframe-without-sandbox, dropping the player on fixture switch, provenance copy),
-plus the route smoke test asserting `/broadcasts` renders and reports itself as the active tab.
-The proxy has its own 22 tests in `supabase/functions/sportsrc/index.test.ts`, run with
+Test status: **179 files / 1,712 tests** (was 176 / 1,630). New: 37 for the service (both
+normalizers, the https-only guard, the V2→V1 fallback, per-source detail routing, sport routing,
+channel rows, the TTL caches, network-vs-provider classification) and 20 for the page (league
+grouping, live score, the backup-list notice, lazy feeds, iframe-without-sandbox, channel cards,
+dropping the player on fixture switch, provenance copy), plus the route smoke test asserting
+`/broadcasts` renders and reports itself as the active tab. The proxy has its own 24 tests in
+`supabase/functions/sportsrc/index.test.ts`, run with
 `npx vitest run supabase/functions/sportsrc/index.test.ts`.
 

@@ -93,6 +93,90 @@ function LeagueFlag({ league }: { league: BroadcastLeague }) {
   );
 }
 
+function StatusPill({ match }: { match: SportSrcMatch }) {
+  if (match.status === 'live') {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-red-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-red-300 ring-1 ring-red-500/30">
+        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-400" aria-hidden="true" />
+        {match.statusDetail ?? 'Live'}
+      </span>
+    );
+  }
+
+  const when = formatKickoffLabel(
+    match.startsAt ? new Date(match.startsAt).toISOString() : undefined,
+  );
+
+  return (
+    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
+      <Clock className="h-3 w-3" aria-hidden="true" />
+      {match.status === 'finished' ? 'Ended' : (when ?? 'Kick-off TBC')}
+    </span>
+  );
+}
+
+/**
+ * A 24/7 channel or a named event — the provider sends these with no teams.
+ *
+ * They are not a lesser case: every row tennis, cricket, golf, darts and rugby
+ * carry is one of these, with the same language-labelled feeds as a fixture.
+ */
+function ChannelCard({
+  match,
+  selected,
+  onSelect,
+}: {
+  match: SportSrcMatch;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  const [posterBroken, setPosterBroken] = useState(false);
+  const showPoster = Boolean(match.poster) && !posterBroken;
+
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-pressed={selected}
+      className={
+        'w-full rounded-xl border p-3 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
+        (selected
+          ? 'border-accent bg-surface-raised'
+          : 'border-border bg-surface hover:border-accent/60 hover:bg-surface-raised')
+      }
+    >
+      <div className="flex items-center gap-3">
+        {showPoster ? (
+          <img
+            src={match.poster}
+            alt=""
+            aria-hidden="true"
+            loading="lazy"
+            decoding="async"
+            onError={() => setPosterBroken(true)}
+            className="h-10 w-16 shrink-0 rounded-md bg-surface-raised object-cover ring-1 ring-border"
+          />
+        ) : (
+          <span className="flex h-10 w-16 shrink-0 items-center justify-center rounded-md bg-surface-raised ring-1 ring-border">
+            <Tv className="h-4 w-4 text-text-tertiary" aria-hidden="true" />
+          </span>
+        )}
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold text-foreground">
+            {match.title}
+          </span>
+          <span className="mt-1 flex items-center gap-2">
+            <StatusPill match={match} />
+            <span className="rounded-full border border-border bg-surface-raised px-1.5 py-0 text-[9px] font-bold uppercase tracking-wider text-text-secondary">
+              {match.startsAt === undefined && match.status === 'live' ? '24/7' : 'Event'}
+            </span>
+          </span>
+        </span>
+      </div>
+    </button>
+  );
+}
+
 function MatchCard({
   match,
   selected,
@@ -102,9 +186,13 @@ function MatchCard({
   selected: boolean;
   onSelect: () => void;
 }) {
-  const kickoff = match.startsAt ? new Date(match.startsAt).toISOString() : undefined;
-  const when = formatKickoffLabel(kickoff);
+  if (match.kind === 'channel') {
+    return <ChannelCard match={match} selected={selected} onSelect={onSelect} />;
+  }
+
   const hasScore = match.homeScore !== undefined && match.awayScore !== undefined;
+  const homeTeam = match.homeTeam ?? 'Home';
+  const awayTeam = match.awayTeam ?? 'Away';
 
   return (
     <button
@@ -119,17 +207,7 @@ function MatchCard({
       }
     >
       <div className="flex items-center justify-between gap-2">
-        {match.status === 'live' ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-red-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-red-300 ring-1 ring-red-500/30">
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-400" aria-hidden="true" />
-            {match.statusDetail ?? 'Live'}
-          </span>
-        ) : (
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
-            <Clock className="h-3 w-3" aria-hidden="true" />
-            {when ?? 'Kick-off TBC'}
-          </span>
-        )}
+        <StatusPill match={match} />
         {match.league.round && (
           <span className="truncate text-[10px] font-medium text-text-tertiary">
             {match.league.round}
@@ -139,8 +217,8 @@ function MatchCard({
 
       <div className="mt-2.5 flex items-center gap-3">
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          <TeamBadge name={match.homeTeam} src={match.homeBadge} />
-          <span className="truncate text-sm font-semibold text-foreground">{match.homeTeam}</span>
+          <TeamBadge name={homeTeam} src={match.homeBadge} />
+          <span className="truncate text-sm font-semibold text-foreground">{homeTeam}</span>
         </div>
 
         {hasScore ? (
@@ -154,8 +232,8 @@ function MatchCard({
         )}
 
         <div className="flex min-w-0 flex-1 items-center justify-end gap-2 text-right">
-          <span className="truncate text-sm font-semibold text-foreground">{match.awayTeam}</span>
-          <TeamBadge name={match.awayTeam} src={match.awayBadge} />
+          <span className="truncate text-sm font-semibold text-foreground">{awayTeam}</span>
+          <TeamBadge name={awayTeam} src={match.awayBadge} />
         </div>
       </div>
     </button>

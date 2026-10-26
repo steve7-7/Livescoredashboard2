@@ -59,6 +59,25 @@ describe('readQuery — the whitelist', () => {
     expect(readQuery(url('?type=matches&sport=curling')).target).toBeNull();
   });
 
+  // V2 accepts `sport` and ignores it: basketball, hockey and tennis all come
+  // back with the same football payload. Forwarding one would label football
+  // fixtures as another sport, so the request is refused at the proxy.
+  it('refuses a real sport this API does not actually serve', () => {
+    const query = readQuery(url('?type=matches&sport=basketball'));
+    expect(query.target).toBeNull();
+    expect(query.error).toMatch(/football only/i);
+  });
+
+  it('never spends an upstream call on a sport it will refuse', async () => {
+    const fetchImpl = vi.fn(async () => ok({ success: true, data: [] }));
+    const deps = { apiKey: KEY, fetchImpl: fetchImpl as unknown as typeof fetch };
+
+    const response = await handleRequest(get('?type=matches&sport=basketball'), deps);
+
+    expect(response.status).toBe(400);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it('builds a detail query and encodes the id', () => {
     const query = readQuery(url('?type=detail&id=abc-DEF_123%3Axyz'));
     expect(query.target).toContain('type=detail');
@@ -122,12 +141,12 @@ describe('handleRequest — proxy behaviour', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
-  it('caches per query, so a different sport still hits the provider', async () => {
+  it('caches per query, so a different status still hits the provider', async () => {
     const fetchImpl = vi.fn(async () => ok({ success: true, data: [] }));
     const deps = { apiKey: KEY, fetchImpl: fetchImpl as unknown as typeof fetch };
 
-    await handleRequest(get('?type=matches&sport=football'), deps);
-    await handleRequest(get('?type=matches&sport=basketball'), deps);
+    await handleRequest(get('?type=matches&sport=football&status=inprogress'), deps);
+    await handleRequest(get('?type=matches&sport=football&status=upcoming'), deps);
 
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });

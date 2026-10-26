@@ -58,18 +58,18 @@ export type SportsrcType = "matches" | "detail" | "account";
  * plan, and still counts against the daily allowance.
  */
 const ALLOWED_STATUSES = new Set(["inprogress", "upcoming", "finished"]);
-const ALLOWED_SPORTS = new Set([
-  "football",
-  "basketball",
-  "hockey",
-  "baseball",
-  "tennis",
-  "fight",
-  "motor-sports",
-  "american-football",
-  "rugby",
-  "golf",
-]);
+/**
+ * Sports this API will answer for: football, and only football.
+ *
+ * Probed 2026-10-26. V2's own catalog (`?type=sports`) reports a single sport,
+ * and `?type=matches&sport=<anything>` ignores the parameter entirely —
+ * `basketball`, `hockey` and `tennis` each came back with the identical
+ * 34-league football payload (the few bytes of difference are the echoed filter
+ * string). Forwarding another sport would hand the client football fixtures
+ * labelled as basketball, so it is refused here instead. The client reads every
+ * other sport from the keyless V1 endpoint, which does distinguish them.
+ */
+const SERVED_SPORTS = new Set(["football"]);
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -145,8 +145,13 @@ export function readQuery(url: URL): SportsrcQuery {
 
   if (type === "matches") {
     const sport = (url.searchParams.get("sport") ?? "football").trim().toLowerCase();
-    if (!ALLOWED_SPORTS.has(sport)) {
-      return { type, target: null, cacheKey: "", error: "Unsupported sport." };
+    if (!SERVED_SPORTS.has(sport)) {
+      return {
+        type,
+        target: null,
+        cacheKey: "",
+        error: "This API serves football only; other sports come from the keyless endpoint.",
+      };
     }
 
     const status = (url.searchParams.get("status") ?? "inprogress").trim().toLowerCase();

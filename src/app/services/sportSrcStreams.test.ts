@@ -247,11 +247,52 @@ describe('normalizeV1Listing', () => {
     );
   });
 
-  it('deduplicates and skips rows without both teams', () => {
+  it('deduplicates, and drops rows with neither teams nor a title', () => {
     const payload = {
-      data: [v1Row, v1Row, { ...v1Row, id: 'x', teams: { home: { name: 'Solo' } } }],
+      data: [v1Row, v1Row, { ...v1Row, id: 'x', title: '', teams: { home: { name: 'Solo' } } }],
     };
     expect(normalizeV1Listing(payload, now)).toHaveLength(1);
+  });
+
+  // Tennis, cricket, golf, darts and rugby return *only* rows like this — a
+  // channel name and no teams. Dropping them emptied five of fifteen categories.
+  it('keeps a row with no teams as a channel', () => {
+    const [channel] = normalizeV1Listing(
+      { data: [{ id: 'ppv-fox-cricket', title: 'Fox Cricket', category: 'cricket', date: -3_600_000, teams: { home: { name: null }, away: { name: null } } }] },
+      now,
+    );
+
+    expect(channel.kind).toBe('channel');
+    expect(channel.title).toBe('Fox Cricket');
+    expect(channel.homeTeam).toBeUndefined();
+    expect(channel.status).toBe('live');
+  });
+
+  it('treats date 0 as a 24/7 channel that is always live', () => {
+    const [channel] = normalizeV1Listing(
+      { data: [{ id: 'ppv-sky-sports-golf', title: 'Sky Sports Golf', category: 'golf', date: 0 }] },
+      now,
+    );
+
+    expect(channel.kind).toBe('channel');
+    expect(channel.status).toBe('live');
+    // A channel that never starts never finishes either.
+    expect(normalizeV1Listing({ data: [{ id: 'g', title: 'Golf', date: 0 }] }, now)[0].status).toBe('live');
+  });
+
+  it('still schedules a channel that has a future start', () => {
+    const [event] = normalizeV1Listing(
+      { data: [{ id: 'darts-1', title: '2026 European Championship | Day 4 S2', category: 'darts', date: now + 3_600_000 }] },
+      now,
+    );
+
+    expect(event.kind).toBe('channel');
+    expect(event.status).toBe('upcoming');
+  });
+
+  it('marks a fixture with two teams as a fixture', () => {
+    const [match] = normalizeV1Listing({ data: [v1Row] }, now);
+    expect(match.kind).toBe('fixture');
   });
 });
 
@@ -422,6 +463,45 @@ describe('loadBroadcastListing', () => {
 
     await loadBroadcastListing('football', 'inprogress', { now: 1_000_000 + 6 * 60_000 });
     expect(calls.filter((call) => isProxy(call.url))).toHaveLength(2);
+  });
+
+  // V2 ignores `sport` and answers with football for everything, so no other
+  // sport may be routed through it — the page would show football under a
+  // Basketball heading.
+  it('reads a non-football sport straight from the keyless list, never the proxy', async () => {
+    const calls = stubSources({
+      v1: () =>
+        jsonResponse({
+          success: true,
+          data: [
+            {
+              id: 'philadelphia-76ers-vs-detroit-pistons-2601706',
+              title: 'Philadelphia 76ers vs Detroit Pistons',
+              category: 'basketball',
+              date: Date.now() - 600_000,
+              teams: { home: { name: 'Philadelphia 76ers' }, away: { name: 'Detroit Pistons' } },
+            },
+          ],
+        }),
+    });
+
+    const listing = await loadBroadcastListing('basketball', 'inprogress');
+
+    expect(calls.some((call) => isProxy(call.url))).toBe(false);
+    const v1Call = calls.find((call) => isV1(call.url))!;
+    expect(v1Call.url).toContain('category=basketball');
+    expect(listing.matches[0].homeTeam).toBe('Philadelphia 76ers');
+    // V1 is the intended source here, not a downgrade, so the page must not
+    // apologise for it.
+    expect(listing.degraded).toBe(false);
+  });
+
+  it('routes football through the proxy, which is the only sport V2 serves', async () => {
+    const calls = stubSources({ proxy: () => jsonResponse({ success: true, data: [v2LiveBlock] }) });
+
+    await loadBroadcastListing('football', 'inprogress');
+
+    expect(calls.some((call) => isProxy(call.url))).toBe(true);
   });
 
   it('caches live and upcoming separately', async () => {

@@ -44,25 +44,57 @@ export interface SportSrcCategory {
 }
 
 /**
- * What the provider lists today (probed 2026-10-26). Shipped so the first paint
- * has real chips and the first request is the one that matters — the fixtures —
- * not a discovery call.
+ * What the keyless endpoint reports (probed 2026-10-26), shipped so the first
+ * paint has real chips and the first request is the one that matters — the
+ * fixtures — not a discovery call.
+ *
+ * This is V1's list, not V2's: V2's own catalog answers with a single sport.
  */
 export const SPORTSRC_FALLBACK_CATEGORIES: readonly SportSrcCategory[] = [
   { id: 'football', name: 'Football' },
   { id: 'basketball', name: 'Basketball' },
+  { id: 'american-football', name: 'American Football' },
   { id: 'hockey', name: 'Hockey' },
   { id: 'baseball', name: 'Baseball' },
-  { id: 'tennis', name: 'Tennis' },
-  { id: 'fight', name: 'Fight (UFC, Boxing)' },
   { id: 'motor-sports', name: 'Motor Sports' },
-  { id: 'american-football', name: 'American Football' },
+  { id: 'fight', name: 'Fight (UFC, Boxing)' },
+  { id: 'tennis', name: 'Tennis' },
   { id: 'rugby', name: 'Rugby' },
   { id: 'golf', name: 'Golf' },
+  { id: 'cricket', name: 'Cricket' },
+  { id: 'afl', name: 'AFL' },
+  { id: 'darts', name: 'Darts' },
+  { id: 'billiards', name: 'Billiards' },
+  { id: 'other', name: 'Other' },
 ];
+
+/**
+ * Sports V2 actually serves: football, and only football.
+ *
+ * Probed 2026-10-26. V2's own catalog (`?type=sports`) reports one sport, and
+ * `?type=matches&sport=<anything>` *ignores* the parameter — `basketball`,
+ * `hockey` and `tennis` each returned the identical 34-league football payload
+ * (the 4-byte difference between them is just the echoed filter string).
+ *
+ * So V2 is never asked about another sport. Rendering its answer would put
+ * football fixtures under a Basketball heading, which is worse than not
+ * offering the sport: V1 covers all fifteen categories natively, so it is the
+ * source for everything else.
+ */
+export const SPORTSRC_V2_SPORTS: ReadonlySet<string> = new Set(['football']);
 
 /** Which API a card came from. Decides where its feeds are fetched. */
 export type BroadcastSource = 'v2' | 'v1';
+
+/**
+ * A fixture has two teams. A channel is a 24/7 feed or a named event ("Sky
+ * Sports Golf", "2026 European Championship | Day 4 S2") — the provider sends
+ * those with `teams.home.name: null` and everything in `title`.
+ *
+ * Losing them would leave tennis, cricket, golf, darts and rugby with an empty
+ * page: every row those categories carry is a channel.
+ */
+export type BroadcastKind = 'fixture' | 'channel';
 
 export type BroadcastStatus = 'live' | 'upcoming' | 'finished';
 
@@ -76,11 +108,13 @@ export interface BroadcastLeague {
 
 export interface SportSrcMatch {
   id: string;
+  kind: BroadcastKind;
   source: BroadcastSource;
   sport: string;
   title: string;
-  homeTeam: string;
-  awayTeam: string;
+  /** Absent on `kind: 'channel'`, which has no teams. */
+  homeTeam?: string;
+  awayTeam?: string;
   homeBadge?: string;
   awayBadge?: string;
   poster?: string;
@@ -272,6 +306,7 @@ export function normalizeV2Listing(payload: unknown, sport: string): SportSrcMat
 
       matches.push({
         id,
+        kind: 'fixture',
         source: 'v2',
         sport,
         title: readText(row.title) ?? `${homeTeam} vs ${awayTeam}`,
@@ -385,18 +420,30 @@ export function normalizeV1Match(raw: unknown, index: number, now: number): Spor
 
   const homeTeam = readText(home?.name);
   const awayTeam = readText(away?.name);
-  if (!homeTeam || !awayTeam) return null;
+  const title = readText(record.title);
+  const isFixture = Boolean(homeTeam && awayTeam);
+
+  // A row with no teams but a title is a channel or a named event. Those are
+  // the *only* rows tennis, cricket, golf, darts and rugby carry, so dropping
+  // them would empty five of the fifteen categories.
+  if (!isFixture && !title) return null;
 
   const id = readText(record.id) ?? `sportsrc-${index}`;
   const startsAt = readStartsAt(record.date);
 
+  // `date: 0` is how the provider marks a 24/7 channel (Sky Sports Golf), which
+  // is always on. Anything that never starts never finishes either.
+  const status =
+    !isFixture && startsAt === undefined ? 'live' : inferStatusFromKickoff(startsAt, now);
+
   return {
     id,
+    kind: isFixture ? 'fixture' : 'channel',
     source: 'v1',
     sport: readText(record.category) ?? 'football',
-    title: readText(record.title) ?? `${homeTeam} vs ${awayTeam}`,
-    homeTeam,
-    awayTeam,
+    title: title ?? `${homeTeam} vs ${awayTeam}`,
+    ...(homeTeam ? { homeTeam } : {}),
+    ...(awayTeam ? { awayTeam } : {}),
     ...(toHttpsUrl(home?.badge) ? { homeBadge: toHttpsUrl(home?.badge) } : {}),
     ...(toHttpsUrl(away?.badge) ? { awayBadge: toHttpsUrl(away?.badge) } : {}),
     ...(toHttpsUrl(record.poster) ? { poster: toHttpsUrl(record.poster) } : {}),
@@ -404,7 +451,7 @@ export function normalizeV1Match(raw: unknown, index: number, now: number): Spor
     popular: record.popular === true,
     // V1 sends no competition name with a listing row.
     league: { name: 'Broadcasts' },
-    status: inferStatusFromKickoff(startsAt, now),
+    status,
   };
 }
 
@@ -598,12 +645,40 @@ export interface BroadcastListing {
 }
 
 /**
+ * The keyless list for one sport, narrowed to the requested status.
+ *
+ * V1 cannot filter server-side, so the rows are narrowed here: its curated list
+ * mixes live fixtures, channels that are always on, and scheduled events.
+ */
+async function loadV1Listing(
+  sport: string,
+  status: 'inprogress' | 'upcoming',
+  now: number,
+  signal?: AbortSignal,
+): Promise<SportSrcMatch[]> {
+  const payload = await requestJson(
+    `${SPORTSRC_API_BASE}?data=matches&category=${encodeURIComponent(sport)}`,
+    signal,
+  );
+
+  return normalizeV1Listing(payload, now).filter((match) =>
+    status === 'inprogress' ? match.status === 'live' : match.status !== 'finished',
+  );
+}
+
+/**
  * Read the listing for one sport and status.
  *
- * V2 first (richer: league, country, live status, scores), then V1 if the
- * proxy fails for any reason — a spent daily allowance, a rejected key, or a
- * cold function. V1 is keyless, so it keeps the page useful exactly when V2
- * cannot be.
+ * Football reads V2 first (richer: league, country, live status, scores), then
+ * V1 if the proxy fails for any reason — a spent daily allowance, a rejected
+ * key, or a cold function. V1 is keyless, so it keeps the page useful exactly
+ * when V2 cannot be.
+ *
+ * Every other sport reads V1 only, because that is the only API that
+ * distinguishes sports at all: V2 accepts a `sport` parameter and ignores it,
+ * answering with football regardless. Going through V2 first would show
+ * football fixtures under a Basketball heading, and only after the fallback
+ * logic failed would the right sport appear — so the branch is made up front.
  */
 export async function loadBroadcastListing(
   sport: string,
@@ -617,42 +692,42 @@ export async function loadBroadcastListing(
   const hit = listingCache.get(key);
   if (hit && now - hit.at < maxAge) return hit.value;
 
-  let matches: SportSrcMatch[] = [];
-  let degraded = false;
-  let reason: string | undefined;
+  let value: BroadcastListing;
 
-  try {
-    const payload = await requestJson(
-      proxyUrl({ type: 'matches', sport, status }),
-      options.signal,
-      true,
-    );
-    matches = normalizeV2Listing(payload, sport);
-  } catch (err) {
-    if (isAbort(err)) throw err;
-    degraded = true;
-    reason = err instanceof Error ? err.message : undefined;
+  if (!SPORTSRC_V2_SPORTS.has(sport)) {
+    // Not a fallback: V1 is the intended source for this sport, so the page
+    // must not apologise for using it.
+    value = { matches: await loadV1Listing(sport, status, now, options.signal), degraded: false };
+  } else {
+    let matches: SportSrcMatch[] = [];
+    let degraded = false;
+    let reason: string | undefined;
 
     try {
       const payload = await requestJson(
-        `${SPORTSRC_API_BASE}?data=matches&category=${encodeURIComponent(sport)}`,
+        proxyUrl({ type: 'matches', sport, status }),
         options.signal,
+        true,
       );
-      // V1 cannot filter by status, so the rows are narrowed here. Its curated
-      // list mixes live and scheduled fixtures.
-      const all = normalizeV1Listing(payload, now);
-      matches = all.filter((match) =>
-        status === 'inprogress' ? match.status === 'live' : match.status !== 'finished',
-      );
-    } catch (fallbackErr) {
-      if (isAbort(fallbackErr)) throw fallbackErr;
-      throw err instanceof SportSrcError
-        ? err
-        : new SportSrcError('The broadcast listing could not be loaded.', 'provider');
+      matches = normalizeV2Listing(payload, sport);
+    } catch (err) {
+      if (isAbort(err)) throw err;
+      degraded = true;
+      reason = err instanceof Error ? err.message : undefined;
+
+      try {
+        matches = await loadV1Listing(sport, status, now, options.signal);
+      } catch (fallbackErr) {
+        if (isAbort(fallbackErr)) throw fallbackErr;
+        throw err instanceof SportSrcError
+          ? err
+          : new SportSrcError('The broadcast listing could not be loaded.', 'provider');
+      }
     }
+
+    value = { matches, degraded, ...(reason ? { reason } : {}) };
   }
 
-  const value = { matches, degraded, ...(reason ? { reason } : {}) };
   listingCache.set(key, { at: now, value });
   return value;
 }

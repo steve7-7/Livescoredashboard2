@@ -143,6 +143,39 @@ function stubProvider(
         data: [
           { id: 'football', name: 'Football' },
           { id: 'basketball', name: 'Basketball' },
+          { id: 'cricket', name: 'Cricket' },
+        ],
+      });
+    }
+
+    if (url.includes('data=matches') && url.includes('category=basketball')) {
+      return jsonResponse({
+        success: true,
+        data: [
+          {
+            id: 'philadelphia-76ers-vs-detroit-pistons-2601706',
+            title: 'Philadelphia 76ers vs Detroit Pistons',
+            category: 'basketball',
+            date: Date.now() - 600_000,
+            teams: { home: { name: 'Philadelphia 76ers' }, away: { name: 'Detroit Pistons' } },
+          },
+        ],
+      });
+    }
+
+    // Channels: no teams, a title and sometimes date 0 (24/7).
+    if (url.includes('data=matches') && url.includes('category=cricket')) {
+      return jsonResponse({
+        success: true,
+        data: [
+          {
+            id: 'ppv-fox-cricket',
+            title: 'Fox Cricket',
+            category: 'cricket',
+            date: -3_600_000,
+            poster: 'https://sportsrc.org/poster/fox.webp',
+            teams: { home: { name: null }, away: { name: null } },
+          },
         ],
       });
     }
@@ -162,6 +195,17 @@ function stubProvider(
               },
             ],
           });
+    }
+
+    if (url.includes('data=detail') && url.includes('category=cricket')) {
+      return jsonResponse({
+        success: true,
+        data: {
+          sources: [
+            { streamNo: 1, language: 'English - Kayo', hd: true, embedUrl: 'https://e.test/cricket' },
+          ],
+        },
+      });
     }
 
     if (url.includes('data=detail')) {
@@ -232,16 +276,31 @@ describe('BroadcastsPage — listing', () => {
     expect(await screen.findByText('Arsenal')).toBeTruthy();
   });
 
-  it('switches sport and asks for that sport', async () => {
+  it('switches sport and reads that sport from the keyless source', async () => {
     const calls = stubProvider();
     renderPage();
 
     await screen.findByText('River Plate');
     fireEvent.click(screen.getByRole('button', { name: 'Basketball' }));
 
-    await waitFor(() =>
-      expect(calls.some((url) => url.includes('sport=basketball'))).toBe(true),
-    );
+    await screen.findByText('Philadelphia 76ers');
+    // V2 ignores `sport` and answers football for everything, so basketball
+    // must never be sent there.
+    expect(calls.some((url) => url.includes('sport=basketball'))).toBe(false);
+    expect(calls.some((url) => url.includes('category=basketball'))).toBe(true);
+    expect(screen.queryByText('River Plate')).toBeNull();
+  });
+
+  it('does not announce a fallback for a sport the keyless source owns', async () => {
+    stubProvider();
+    renderPage();
+
+    await screen.findByText('River Plate');
+    fireEvent.click(screen.getByRole('button', { name: 'Basketball' }));
+    await screen.findByText('Philadelphia 76ers');
+
+    // No amber "backup list" banner: this is the intended source.
+    expect(screen.queryByText(/backup broadcast list/i)).toBeNull();
   });
 
   it('says the request failed rather than "nothing is on"', async () => {
@@ -253,6 +312,32 @@ describe('BroadcastsPage — listing', () => {
 
     expect(await screen.findByText(/allowance exhausted/i)).toBeTruthy();
     expect(screen.queryByText(/nothing in football is live right now/i)).toBeNull();
+  });
+});
+
+describe('BroadcastsPage — channels and other sports', () => {
+  it('lists a channel that has no teams', async () => {
+    stubProvider();
+    renderPage();
+
+    await screen.findByText('River Plate');
+    fireEvent.click(screen.getByRole('button', { name: 'Cricket' }));
+
+    expect(await screen.findByText('Fox Cricket')).toBeTruthy();
+  });
+
+  it('plays a channel’s feeds', async () => {
+    stubProvider();
+    renderPage();
+
+    await screen.findByText('River Plate');
+    fireEvent.click(screen.getByRole('button', { name: 'Cricket' }));
+    fireEvent.click(await screen.findByText('Fox Cricket'));
+
+    fireEvent.click(await screen.findByText('English - Kayo'));
+
+    const iframe = await screen.findByTitle(/Fox Cricket — English - Kayo/i);
+    expect(iframe.getAttribute('src')).toBe('https://e.test/cricket');
   });
 });
 
