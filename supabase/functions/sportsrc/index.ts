@@ -1,0 +1,372 @@
+// sportsrc — server-side proxy for the SportSRC V2 API.
+//
+// Why this exists
+// ---------------
+// V2 is the richer of the provider's two APIs: fixtures grouped by league with
+// country, flag and round, live status and scores, plus venue/referee/managers
+// on the detail call. Unlike V1 (`api.sportsrc.org/?data=…`, keyless and
+// CORS-open) V2 requires an `X-API-KEY` header.
+//
+// That key cannot ship in the browser bundle: everything in a Vite build is
+// public, and a key in `src/` is a key anyone can spend. So the browser talks
+// to this function and the function talks to the provider.
+//
+// The provider compares requests against a 1,000/day free-tier allowance, so
+// caching here is not an optimisation — it is what keeps the page inside the
+// plan. TTLs are set from the provider's own cache headers (`max-age=300`) and
+// from how often the data actually changes:
+//
+//   matches  5 min   — a listing that shuffles as matches kick off
+//   detail  10 min   — feeds and venue info for one fixture, near-static
+//   account  1 min   — quota readout, only asked for by diagnostics
+//
+// Worst case with a tab left open on the page all day is therefore 288 upstream
+// calls per listing key, not one per visitor.
+//
+// Contract
+// --------
+//   GET /functions/v1/sportsrc?type=matches&sport=football&status=inprogress
+//   GET /functions/v1/sportsrc?type=matches&sport=football&status=upcoming&date=2026-10-26
+//   GET /functions/v1/sportsrc?type=detail&id=<matchId>
+//   GET /functions/v1/sportsrc?type=account
+//
+//   200 { success: true, source: "sportsrc-v2", type, data, cached }
+//   400 { success: false, error }            bad/blocked request
+//   502 { success: false, error, upstream }  provider failed
+//   503 { success: false, error, missing }   no API key configured
+//
+// Only the four shapes above are forwarded. A pass-through proxy would let any
+// visitor spend the daily quota on arbitrary endpoints (`scores` is premium and
+// 403s, and every call counts), so the type and its parameters are whitelisted.
+
+const UPSTREAM = "https://api.sportsrc.org/v2/";
+const API_KEY_NAME = "SPORTSRC_V2_KEY";
+
+/** The provider's own cache is 5 minutes for listings; match it. */
+const CACHE_TTL_MS: Record<SportsrcType, number> = {
+  matches: 5 * 60 * 1000,
+  detail: 10 * 60 * 1000,
+  account: 60 * 1000,
+};
+
+export type SportsrcType = "matches" | "detail" | "account";
+
+/**
+ * Statuses the client may ask for.
+ *
+ * `scores` is deliberately absent: it is premium-only, answers 403 on this
+ * plan, and still counts against the daily allowance.
+ */
+const ALLOWED_STATUSES = new Set(["inprogress", "upcoming", "finished"]);
+/**
+ * Sports this API will answer for: football, and only football.
+ *
+ * Probed 2026-10-26. V2's own catalog (`?type=sports`) reports a single sport,
+ * and `?type=matches&sport=<anything>` ignores the parameter entirely —
+ * `basketball`, `hockey` and `tennis` each came back with the identical
+ * 34-league football payload (the few bytes of difference are the echoed filter
+ * string). Forwarding another sport would hand the client football fixtures
+ * labelled as basketball, so it is refused here instead. The client reads every
+ * other sport from the keyless V1 endpoint, which does distinguish them.
+ */
+const SERVED_SPORTS = new Set(["football"]);
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
+  "Access-Control-Allow-Methods": "GET, OPTIONS",
+};
+
+interface CacheEntry {
+  at: number;
+  body: string;
+  status: number;
+}
+
+const cache = new Map<string, CacheEntry>();
+/** One upstream call per key at a time, even under concurrent requests. */
+const inFlight = new Map<string, Promise<CacheEntry>>();
+
+/** Test hook — forget every cached response. */
+export function clearSportsrcCache(): void {
+  cache.clear();
+  inFlight.clear();
+}
+
+function json(body: unknown, status = 200, extra: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json", ...extra },
+  });
+}
+
+interface SportsrcQuery {
+  type: SportsrcType | null;
+  /** Upstream URL for an allowed query, or null when the request is rejected. */
+  target: string | null;
+  cacheKey: string;
+  error?: string;
+}
+
+function safeDate(value: string | null): string | undefined {
+  if (!value) return undefined;
+  // The provider expects YYYY-MM-DD; anything else is dropped rather than
+  // forwarded, so a stray value cannot smuggle a different query upstream.
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined;
+}
+
+/**
+ * Parse and validate the query.
+ *
+ * Exported so the tests can assert the whitelist directly: this is the only
+ * place that decides what may reach the provider.
+ */
+export function readQuery(url: URL): SportsrcQuery {
+  const type = url.searchParams.get("type");
+
+  if (type === "account") {
+    return { type, target: `${UPSTREAM}?type=account`, cacheKey: "account" };
+  }
+
+  if (type === "detail") {
+    const id = (url.searchParams.get("id") ?? "").trim();
+    // Match ids are opaque base64-ish slugs. Bound the length and refuse
+    // anything that is not a plain token, so nothing can be appended to the
+    // upstream query.
+    if (!id || id.length > 200 || !/^[A-Za-z0-9:=_-]+$/.test(id)) {
+      return { type, target: null, cacheKey: "", error: "A valid match id is required." };
+    }
+    return {
+      type,
+      target: `${UPSTREAM}?type=detail&id=${encodeURIComponent(id)}`,
+      cacheKey: `detail:${id}`,
+    };
+  }
+
+  if (type === "matches") {
+    const sport = (url.searchParams.get("sport") ?? "football").trim().toLowerCase();
+    if (!SERVED_SPORTS.has(sport)) {
+      return {
+        type,
+        target: null,
+        cacheKey: "",
+        error: "This API serves football only; other sports come from the keyless endpoint.",
+      };
+    }
+
+    const status = (url.searchParams.get("status") ?? "inprogress").trim().toLowerCase();
+    if (!ALLOWED_STATUSES.has(status)) {
+      return { type, target: null, cacheKey: "", error: "Unsupported status." };
+    }
+
+    const date = safeDate(url.searchParams.get("date"));
+    const target =
+      `${UPSTREAM}?type=matches&sport=${encodeURIComponent(sport)}&status=${encodeURIComponent(status)}` +
+      (date ? `&date=${date}` : "");
+
+    return {
+      type,
+      target,
+      cacheKey: `matches:${sport}:${status}:${date ?? "auto"}`,
+    };
+  }
+
+  return { type: null, target: null, cacheKey: "", error: "Unsupported request type." };
+}
+
+export interface SportsrcDeps {
+  apiKey?: string;
+  fetchImpl: typeof fetch;
+  now?: () => number;
+}
+
+/** Map a provider status to a message the page can show honestly. */
+function upstreamFailure(status: number, body: string): { response: Response } {
+  if (status === 429) {
+    return {
+      response: json(
+        {
+          success: false,
+          error: "The broadcast provider's daily request allowance is exhausted.",
+          upstream: 429,
+        },
+        429,
+      ),
+    };
+  }
+  if (status === 401 || status === 403) {
+    return {
+      response: json(
+        {
+          success: false,
+          error: "The broadcast provider rejected the API key for this request.",
+          upstream: status,
+        },
+        502,
+      ),
+    };
+  }
+  return {
+    response: json(
+      {
+        success: false,
+        error: "The broadcast provider returned an error.",
+        upstream: status,
+        details: body.slice(0, 300),
+      },
+      502,
+    ),
+  };
+}
+
+async function fetchUpstream(
+  target: string,
+  apiKey: string,
+  fetchImpl: typeof fetch,
+): Promise<CacheEntry> {
+  let upstream: Response;
+  try {
+    upstream = await fetchImpl(target, {
+      headers: {
+        "X-API-KEY": apiKey,
+        Accept: "application/json",
+      },
+    });
+  } catch (err) {
+    console.error(`sportsrc: request failed: ${err}`);
+    return {
+      at: 0,
+      status: 502,
+      body: JSON.stringify({
+        success: false,
+        error: "The broadcast provider could not be reached.",
+      }),
+    };
+  }
+
+  const text = await upstream.text();
+
+  if (!upstream.ok) {
+    return { at: 0, status: 0, body: "" + upstream.status + "\u0000" + text };
+  }
+
+  let payload: unknown;
+  try {
+    payload = text ? JSON.parse(text) : null;
+  } catch {
+    return {
+      at: 0,
+      status: 502,
+      body: JSON.stringify({
+        success: false,
+        error: "The broadcast provider returned an invalid response.",
+      }),
+    };
+  }
+
+  const record = payload && typeof payload === "object" ? (payload as Record<string, unknown>) : {};
+
+  // V2 answers 200 with `success: false` for a request it will not serve.
+  if (record.success === false) {
+    return {
+      at: 0,
+      status: 502,
+      body: JSON.stringify({
+        success: false,
+        error:
+          typeof record.message === "string" && record.message.trim()
+            ? record.message.trim()
+            : "The broadcast provider refused the request.",
+      }),
+    };
+  }
+
+  return {
+    at: 0,
+    status: 200,
+    body: JSON.stringify({ ...record, success: true, source: "sportsrc-v2" }),
+  };
+}
+
+export async function handleRequest(req: Request, deps: SportsrcDeps): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "GET") return json({ success: false, error: "Method not allowed" }, 405);
+
+  const url = new URL(req.url);
+  const query = readQuery(url);
+
+  if (!query.target || !query.type) {
+    return json({ success: false, error: query.error ?? "Unsupported request type." }, 400);
+  }
+
+  if (!deps.apiKey) {
+    console.error(`sportsrc: ${API_KEY_NAME} is not set`);
+    return json(
+      {
+        success: false,
+        error: "Broadcasts are not configured.",
+        missing: API_KEY_NAME,
+      },
+      503,
+    );
+  }
+
+  const now = deps.now ? deps.now() : Date.now();
+  const ttl = CACHE_TTL_MS[query.type];
+
+  const cached = cache.get(query.cacheKey);
+  if (cached && cached.status === 200 && now - cached.at < ttl) {
+    return new Response(cached.body, {
+      status: 200,
+      headers: {
+        ...corsHeaders,
+        "Content-Type": "application/json",
+        "X-Cache": "HIT",
+        // Let the CDN hold it briefly too; the client already waits minutes.
+        "Cache-Control": `public, max-age=${Math.floor(ttl / 1000)}`,
+      },
+    });
+  }
+
+  // Coalesce: two cards opening at once must cost one upstream request.
+  let pending = inFlight.get(query.cacheKey);
+  if (!pending) {
+    pending = fetchUpstream(query.target, deps.apiKey, deps.fetchImpl).then((entry) => {
+      inFlight.delete(query.cacheKey);
+      // Failures are never cached: a 429 lifts at midnight UTC, and a blip
+      // must not pin an error on the page for five minutes.
+      if (entry.status === 200) {
+        // Stamp with the request's clock, not a second read of the wall clock:
+        // the TTL must be reproducible when a test injects `now`.
+        cache.set(query.cacheKey, { ...entry, at: now });
+      }
+      return entry;
+    });
+    inFlight.set(query.cacheKey, pending);
+  }
+
+  const entry = await pending;
+
+  // `status === 0` is the internal marker for an upstream error response: the
+  // body is "<code>\u0000<text>" so the real provider status reaches the client
+  // message without another request.
+  if (entry.status === 0) {
+    const [code, text = ""] = entry.body.split("\u0000");
+    return upstreamFailure(Number(code), text).response;
+  }
+
+  return new Response(entry.body, {
+    status: entry.status,
+    headers: {
+      ...corsHeaders,
+      "Content-Type": "application/json",
+      "X-Cache": "MISS",
+      "Cache-Control": entry.status === 200 ? `public, max-age=${Math.floor(ttl / 1000)}` : "no-store",
+    },
+  });
+}
+
+if (typeof Deno !== "undefined") {
+  const apiKey = Deno.env.get(API_KEY_NAME) ?? undefined;
+  Deno.serve((req) => handleRequest(req, { apiKey, fetchImpl: fetch }));
+}

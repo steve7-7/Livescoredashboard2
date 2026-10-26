@@ -1,217 +1,323 @@
-// SportSRC service: the normalizers that turn the provider's payload into
-// something the page can render safely, and the cache that keeps the free
-// tier's daily quota intact.
+// SportSRC service: two APIs, one card shape.
 //
-// Shapes below were captured from the live endpoint on 2026-10-26:
-//   ?data=matches&category=football → { success, data: [ { id, date, teams } ] }
-//   ?data=detail&category=…&id=…    → { success, data: { …, sources: [ … ] } }
+// Shapes below were captured from the live endpoints on 2026-10-26:
+//   V2 ?type=matches&sport=football&status=inprogress → { data: [ { league, matches } ] }
+//   V2 ?type=detail&id=…                              → { data: { info, sources, match_info } }
+//   V1 ?data=matches&category=football                → { data: [ { id, date, teams } ] }
+//
+// The behaviour that matters most is the boundary between them: V2 is metered
+// and keyed, so a failure there must fall through to the keyless list rather
+// than emptying the page — and each card's feeds must then be fetched from the
+// API that issued its id.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   clearSportSrcCache,
+  feedLabel,
   formatViewers,
+  loadBroadcastDetail,
+  loadBroadcastListing,
   loadSportSrcCategories,
-  loadSportSrcMatches,
-  loadSportSrcSources,
   normalizeSportSrcCategories,
-  normalizeSportSrcMatch,
-  normalizeSportSrcMatches,
-  normalizeSportSrcSources,
+  normalizeV1Detail,
+  normalizeV1Listing,
+  normalizeV2Detail,
+  normalizeV2Listing,
+  readBroadcastStatus,
   SPORTSRC_FALLBACK_CATEGORIES,
   SportSrcError,
   toHttpsUrl,
 } from './sportSrcStreams';
 
-/** One live provider row. */
-const providerRow = {
-  id: 'barcelona-vs-real-madrid-2506259',
-  title: 'Barcelona vs Real Madrid',
-  category: 'football',
-  date: 1792958400000,
-  popular: true,
-  poster: 'https://sportsrc.org/img/sport/proxy/poster.webp',
-  teams: {
-    home: { name: 'Barcelona', badge: 'https://sportsrc.org/img/sport/badge/barca.webp' },
-    away: { name: 'Real Madrid', badge: 'https://sportsrc.org/img/sport/badge/madrid.webp' },
+/** A V2 listing block, as the provider sends it (live fixture). */
+const v2LiveBlock = {
+  league: {
+    name: 'Liga Profesional Argentina',
+    country: 'Argentina',
+    flag: 'https://img.sportsrc.org/v3/assets/ar.svg',
+    logo: 'https://img.sportsrc.org/v3/assets/lpf.png',
+  },
+  matches: [
+    {
+      id: 'river-plate-racing-club-ZjoxNDkzMjA2',
+      title: 'River Plate vs Racing Club',
+      round: 'Clausura - 14',
+      status: 'inprogress',
+      status_detail: '1st half',
+      timestamp: 1792966500000,
+      score: { current: { home: 1, away: 0 }, display: '1 - 0' },
+      teams: {
+        home: { name: 'River Plate', badge: 'https://img.sportsrc.org/v3/assets/riv.png' },
+        away: { name: 'Racing Club', badge: 'https://img.sportsrc.org/v3/assets/rac.png' },
+      },
+    },
+  ],
+};
+
+const v2UpcomingBlock = {
+  league: { name: 'Premier League', country: 'England', flag: 'https://img.sportsrc.org/v3/assets/gb.svg' },
+  matches: [
+    {
+      id: 'arsenal-chelsea-Zjox',
+      title: 'Arsenal vs Chelsea',
+      status: 'notstarted',
+      status_detail: 'Not started',
+      timestamp: Date.now() + 3_600_000,
+      score: { current: { home: null, away: null }, display: '- - -' },
+      teams: { home: { name: 'Arsenal' }, away: { name: 'Chelsea' } },
+    },
+  ],
+};
+
+const v2DetailPayload = {
+  success: true,
+  data: {
+    info: {
+      venue: { stadium: 'El Monumental', city: 'Buenos Aires' },
+      referee: { name: 'Leandro Rey Hilfer' },
+    },
+    sources: [
+      { id: 'stream-1', streamNo: 1, language: 'Unknown', hd: true, source: 'lola', embedUrl: 'https://football77.org/embed/?id=a&source=lola' },
+      { id: 'stream-2', streamNo: 2, language: 'Unknown', hd: true, source: 'hdtv', embedUrl: 'https://football77.org/embed/?id=a&source=hdtv' },
+    ],
   },
 };
 
-const providerSource = {
-  id: 'ppv-barcelona-vs-real-madrid',
-  streamNo: 1,
-  language: 'English - ESPN+',
-  hd: true,
-  embedUrl: 'https://embed.streamapi.cc/sport/aCOwYkVUxCI6D0p8CoEH/',
-  source: 'admin',
-  viewers: 138489,
+const v1Row = {
+  id: 'barcelona-vs-real-madrid-2506259',
+  title: 'Barcelona vs Real Madrid',
+  category: 'football',
+  date: Date.now() - 600_000,
+  popular: true,
+  teams: { home: { name: 'Barcelona' }, away: { name: 'Real Madrid' } },
 };
 
 afterEach(() => {
   clearSportSrcCache();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe('toHttpsUrl', () => {
-  it('keeps real https URLs', () => {
+  it('keeps real https URLs and rejects anything executable', () => {
     expect(toHttpsUrl('https://embed.streamapi.cc/sport/abc/')).toBe(
       'https://embed.streamapi.cc/sport/abc/',
     );
-  });
-
-  it('rejects anything that could execute in an iframe src', () => {
-    // These strings go straight into <iframe src>. A javascript: or data: URL
-    // here would run in our own origin.
+    // These strings reach <iframe src> and <img src>.
     expect(toHttpsUrl('javascript:alert(1)')).toBeUndefined();
     expect(toHttpsUrl('data:text/html,<script>alert(1)</script>')).toBeUndefined();
     expect(toHttpsUrl('http://insecure.example.test/player')).toBeUndefined();
     expect(toHttpsUrl('  ')).toBeUndefined();
     expect(toHttpsUrl(null)).toBeUndefined();
-    expect(toHttpsUrl('not a url')).toBeUndefined();
   });
 });
 
-describe('normalizeSportSrcMatch', () => {
-  it('maps a listing row to the card shape', () => {
-    const match = normalizeSportSrcMatch(providerRow, 0)!;
-
-    expect(match.id).toBe('barcelona-vs-real-madrid-2506259');
-    expect(match.title).toBe('Barcelona vs Real Madrid');
-    expect(match.category).toBe('football');
-    expect(match.homeTeam).toBe('Barcelona');
-    expect(match.awayTeam).toBe('Real Madrid');
-    expect(match.homeBadge).toContain('barca.webp');
-    expect(match.startsAt).toBe(1792958400000);
-    expect(match.popular).toBe(true);
-  });
-
-  it('rejects a row without both teams rather than rendering a half-empty card', () => {
-    expect(normalizeSportSrcMatch({ ...providerRow, teams: {} }, 0)).toBeNull();
-    expect(normalizeSportSrcMatch(null, 0)).toBeNull();
-  });
-
-  it('falls back to the team names when the provider omits a title', () => {
-    const match = normalizeSportSrcMatch({ ...providerRow, title: '' }, 0)!;
-    expect(match.title).toBe('Barcelona vs Real Madrid');
-  });
-
-  it('drops a badge that is not https instead of putting it in an img src', () => {
-    const match = normalizeSportSrcMatch(
-      {
-        ...providerRow,
-        teams: {
-          home: { name: 'Barcelona', badge: 'javascript:alert(1)' },
-          away: { name: 'Real Madrid', badge: 'https://ok.example.test/badge.webp' },
-        },
-      },
-      0,
-    )!;
-
-    expect(match.homeBadge).toBeUndefined();
-    expect(match.awayBadge).toBe('https://ok.example.test/badge.webp');
+describe('readBroadcastStatus', () => {
+  it('maps the provider vocabulary onto the three states the page renders', () => {
+    expect(readBroadcastStatus('inprogress')).toBe('live');
+    expect(readBroadcastStatus('notstarted')).toBe('upcoming');
+    expect(readBroadcastStatus('finished')).toBe('finished');
+    expect(readBroadcastStatus('FT')).toBe('finished');
+    expect(readBroadcastStatus(undefined)).toBe('upcoming');
   });
 });
 
-describe('normalizeSportSrcMatches', () => {
-  it('reads the data array and sorts by kick-off', () => {
-    const earlier = { ...providerRow, id: 'earlier', date: 1792957500000 };
-    const payload = { success: true, data: [providerRow, earlier] };
+describe('normalizeV2Listing', () => {
+  it('flattens league groups into cards that carry their competition', () => {
+    const matches = normalizeV2Listing({ data: [v2LiveBlock, v2UpcomingBlock] }, 'football');
 
-    expect(normalizeSportSrcMatches(payload).map((m) => m.id)).toEqual(['earlier', providerRow.id]);
+    expect(matches).toHaveLength(2);
+    const river = matches.find((m) => m.homeTeam === 'River Plate')!;
+    expect(river.source).toBe('v2');
+    expect(river.league.name).toBe('Liga Profesional Argentina');
+    expect(river.league.country).toBe('Argentina');
+    expect(river.league.flag).toContain('ar.svg');
+    expect(river.league.round).toBe('Clausura - 14');
+    expect(river.status).toBe('live');
+    expect(river.statusDetail).toBe('1st half');
+    expect(river.homeScore).toBe(1);
+    expect(river.awayScore).toBe(0);
+    expect(river.homeBadge).toContain('riv.png');
   });
 
-  it('keeps fixtures without a date, at the end', () => {
-    const undated = { ...providerRow, id: 'undated', date: undefined };
-    const payload = { success: true, data: [undated, providerRow] };
-
-    expect(normalizeSportSrcMatches(payload).map((m) => m.id)).toEqual([providerRow.id, 'undated']);
+  it('sorts by kick-off so the soonest fixture leads', () => {
+    const matches = normalizeV2Listing({ data: [v2UpcomingBlock, v2LiveBlock] }, 'football');
+    expect(matches[0].startsAt).toBeLessThan(matches[1].startsAt!);
   });
 
-  it('deduplicates by id and tolerates an empty or odd payload', () => {
-    expect(normalizeSportSrcMatches({ success: true, data: [providerRow, providerRow] })).toHaveLength(
-      1,
-    );
-    expect(normalizeSportSrcMatches({ success: true, data: [] })).toEqual([]);
-    expect(normalizeSportSrcMatches(null)).toEqual([]);
-    expect(normalizeSportSrcMatches({ success: true })).toEqual([]);
+  it('keeps a fixture with no score as "vs" rather than inventing 0-0', () => {
+    const [, upcoming] = normalizeV2Listing({ data: [v2LiveBlock, v2UpcomingBlock] }, 'football');
+    expect(upcoming.homeScore).toBeUndefined();
+    expect(upcoming.awayScore).toBeUndefined();
   });
 
-  it('accepts a bare array as well as the data envelope', () => {
-    expect(normalizeSportSrcMatches([providerRow])).toHaveLength(1);
-  });
-});
-
-describe('normalizeSportSrcSources', () => {
-  it('reads the detail envelope and orders feeds by stream number', () => {
-    const second = { ...providerSource, streamNo: 2, language: 'Spanish - DAZN', embedUrl: 'https://embed.streamapi.cc/sport/two/' };
-    const payload = { success: true, data: { id: 'x', sources: [second, providerSource] } };
-
-    const sources = normalizeSportSrcSources(payload);
-    expect(sources.map((s) => s.streamNo)).toEqual([1, 2]);
-    expect(sources[0].language).toBe('English - ESPN+');
-    expect(sources[0].hd).toBe(true);
-    expect(sources[0].viewers).toBe(138489);
-  });
-
-  it('collapses the same feed listed twice at different quality', () => {
-    const duplicate = { ...providerSource, streamNo: 2, hd: false };
-    const payload = { success: true, data: { sources: [providerSource, duplicate] } };
-
-    expect(normalizeSportSrcSources(payload)).toHaveLength(1);
-  });
-
-  it('drops feeds without a usable https embed URL', () => {
+  it('drops rows without both teams and de-duplicates ids', () => {
     const payload = {
-      success: true,
-      data: {
-        sources: [
-          providerSource,
-          { ...providerSource, embedUrl: '' },
-          { ...providerSource, embedUrl: 'javascript:alert(1)' },
-          { ...providerSource, embedUrl: undefined },
-        ],
-      },
-    };
-
-    const sources = normalizeSportSrcSources(payload);
-    expect(sources).toHaveLength(1);
-    expect(sources[0].embedUrl).toContain('embed.streamapi.cc');
-  });
-
-  it('returns an empty list for a match with no sources', () => {
-    expect(normalizeSportSrcSources({ success: true, data: { sources: [] } })).toEqual([]);
-    expect(normalizeSportSrcSources({ success: true, data: {} })).toEqual([]);
-    expect(normalizeSportSrcSources(null)).toEqual([]);
-  });
-
-  it('labels a feed the provider left unnamed', () => {
-    const payload = { success: true, data: { sources: [{ ...providerSource, language: '' }] } };
-    expect(normalizeSportSrcSources(payload)[0].language).toBe('Feed');
-  });
-});
-
-describe('normalizeSportSrcCategories', () => {
-  it('maps the sports list', () => {
-    const payload = {
-      success: true,
       data: [
-        { id: 'football', name: 'Football' },
-        { id: 'basketball', name: 'Basketball' },
+        {
+          league: { name: 'Liga' },
+          matches: [
+            { id: 'a', teams: { home: { name: 'Only Home' } } },
+            { id: 'b', teams: { home: { name: 'A' }, away: { name: 'B' } } },
+            { id: 'b', teams: { home: { name: 'A' }, away: { name: 'B' } } },
+          ],
+        },
       ],
     };
 
-    expect(normalizeSportSrcCategories(payload)).toEqual([
-      { id: 'football', name: 'Football' },
-      { id: 'basketball', name: 'Basketball' },
-    ]);
+    expect(normalizeV2Listing(payload, 'football').map((m) => m.id)).toEqual(['b']);
   });
 
-  it('deduplicates and ignores rows without an id', () => {
-    const payload = {
-      success: true,
-      data: [{ id: 'football', name: 'Football' }, { id: 'football', name: 'Football' }, { name: 'No id' }],
-    };
+  it('tolerates an empty or malformed payload', () => {
+    expect(normalizeV2Listing({ data: [] }, 'football')).toEqual([]);
+    expect(normalizeV2Listing(null, 'football')).toEqual([]);
+  });
+});
 
-    expect(normalizeSportSrcCategories(payload)).toHaveLength(1);
+describe('normalizeV2Detail', () => {
+  it('reads the feeds, venue and referee', () => {
+    const detail = normalizeV2Detail(v2DetailPayload);
+
+    expect(detail.feeds).toHaveLength(2);
+    expect(detail.feeds[0].embedUrl).toContain('source=lola');
+    expect(detail.feeds[0].hd).toBe(true);
+    expect(detail.venue).toEqual({ stadium: 'El Monumental', city: 'Buenos Aires' });
+    expect(detail.referee).toBe('Leandro Rey Hilfer');
+  });
+
+  it('uses the feed name when the provider sends no language', () => {
+    // V2 sends the literal string "Unknown" for every feed on this plan.
+    const detail = normalizeV2Detail(v2DetailPayload);
+    expect(detail.feeds.map((feed) => feed.language)).toEqual(['Lola', 'Hdtv']);
+  });
+
+  it('drops feeds without a usable https embed URL and collapses duplicates', () => {
+    const detail = normalizeV2Detail({
+      data: {
+        sources: [
+          { streamNo: 1, language: 'English', embedUrl: 'https://a.test/1' },
+          { streamNo: 2, language: 'English', embedUrl: 'https://a.test/1' },
+          { streamNo: 3, language: 'English', embedUrl: 'javascript:alert(1)' },
+          { streamNo: 4, language: 'English' },
+        ],
+      },
+    });
+
+    expect(detail.feeds).toHaveLength(1);
+  });
+
+  it('orders feeds by stream number', () => {
+    const detail = normalizeV2Detail({
+      data: {
+        sources: [
+          { streamNo: 3, embedUrl: 'https://a.test/3' },
+          { streamNo: 1, embedUrl: 'https://a.test/1' },
+        ],
+      },
+    });
+
+    expect(detail.feeds.map((f) => f.streamNo)).toEqual([1, 3]);
+  });
+
+  it('returns an empty detail for a payload with no sources', () => {
+    expect(normalizeV2Detail({ data: {} }).feeds).toEqual([]);
+    expect(normalizeV2Detail(null).feeds).toEqual([]);
+  });
+});
+
+describe('normalizeV1Listing', () => {
+  const now = 1_800_000_000_000;
+
+  it('maps a row to the shared card shape', () => {
+    const [match] = normalizeV1Listing({ data: [{ ...v1Row, date: now - 600_000 }] }, now);
+
+    expect(match.source).toBe('v1');
+    expect(match.homeTeam).toBe('Barcelona');
+    expect(match.popular).toBe(true);
+    // V1 sends no competition with a listing row.
+    expect(match.league.name).toBe('Broadcasts');
+  });
+
+  it('infers status from the kick-off, because V1 has none', () => {
+    expect(normalizeV1Listing({ data: [{ ...v1Row, date: now - 600_000 }] }, now)[0].status).toBe('live');
+    expect(normalizeV1Listing({ data: [{ ...v1Row, date: now + 600_000 }] }, now)[0].status).toBe('upcoming');
+    // Started five hours ago: it is over, and saying "live" would be a lie.
+    expect(normalizeV1Listing({ data: [{ ...v1Row, date: now - 5 * 3600_000 }] }, now)[0].status).toBe(
+      'finished',
+    );
+  });
+
+  it('deduplicates, and drops rows with neither teams nor a title', () => {
+    const payload = {
+      data: [v1Row, v1Row, { ...v1Row, id: 'x', title: '', teams: { home: { name: 'Solo' } } }],
+    };
+    expect(normalizeV1Listing(payload, now)).toHaveLength(1);
+  });
+
+  // Tennis, cricket, golf, darts and rugby return *only* rows like this — a
+  // channel name and no teams. Dropping them emptied five of fifteen categories.
+  it('keeps a row with no teams as a channel', () => {
+    const [channel] = normalizeV1Listing(
+      { data: [{ id: 'ppv-fox-cricket', title: 'Fox Cricket', category: 'cricket', date: -3_600_000, teams: { home: { name: null }, away: { name: null } } }] },
+      now,
+    );
+
+    expect(channel.kind).toBe('channel');
+    expect(channel.title).toBe('Fox Cricket');
+    expect(channel.homeTeam).toBeUndefined();
+    expect(channel.status).toBe('live');
+  });
+
+  it('treats date 0 as a 24/7 channel that is always live', () => {
+    const [channel] = normalizeV1Listing(
+      { data: [{ id: 'ppv-sky-sports-golf', title: 'Sky Sports Golf', category: 'golf', date: 0 }] },
+      now,
+    );
+
+    expect(channel.kind).toBe('channel');
+    expect(channel.status).toBe('live');
+    // A channel that never starts never finishes either.
+    expect(normalizeV1Listing({ data: [{ id: 'g', title: 'Golf', date: 0 }] }, now)[0].status).toBe('live');
+  });
+
+  it('still schedules a channel that has a future start', () => {
+    const [event] = normalizeV1Listing(
+      { data: [{ id: 'darts-1', title: '2026 European Championship | Day 4 S2', category: 'darts', date: now + 3_600_000 }] },
+      now,
+    );
+
+    expect(event.kind).toBe('channel');
+    expect(event.status).toBe('upcoming');
+  });
+
+  it('marks a fixture with two teams as a fixture', () => {
+    const [match] = normalizeV1Listing({ data: [v1Row] }, now);
+    expect(match.kind).toBe('fixture');
+  });
+});
+
+describe('normalizeV1Detail', () => {
+  it('reads sources from the V1 envelope', () => {
+    const detail = normalizeV1Detail({
+      success: true,
+      data: {
+        sources: [
+          { streamNo: 1, language: 'English - ESPN+', hd: true, source: 'admin', embedUrl: 'https://e.test/1' },
+        ],
+      },
+    });
+
+    expect(detail.feeds).toHaveLength(1);
+    expect(detail.feeds[0].language).toBe('English - ESPN+');
+  });
+});
+
+describe('feedLabel', () => {
+  it('prefers a real language, falls back to the feed name', () => {
+    expect(feedLabel('English - ESPN+', 'lola')).toBe('English - ESPN+');
+    expect(feedLabel('Unknown', 'lola')).toBe('Lola');
+    expect(feedLabel(undefined, 'hdtv')).toBe('Hdtv');
+    expect(feedLabel('', '')).toBe('Feed');
   });
 });
 
@@ -222,137 +328,264 @@ describe('formatViewers', () => {
     expect(formatViewers(9952)).toBe('9.9k');
     expect(formatViewers(138489)).toBe('138k');
     expect(formatViewers(2_400_000)).toBe('2.4M');
-  });
-
-  it('never prints NaN', () => {
     expect(formatViewers(Number.NaN)).toBe('0');
   });
 });
 
-describe('loadSportSrcMatches', () => {
-  function stubFetch(payload: unknown, status = 200) {
-    const mock = vi.fn((_input: RequestInfo | URL) =>
-      Promise.resolve(
-        new Response(JSON.stringify(payload), {
-          status,
-          headers: { 'Content-Type': 'application/json' },
-        }),
-      ),
-    );
-    vi.stubGlobal('fetch', mock);
-    return mock;
-  }
+describe('normalizeSportSrcCategories', () => {
+  it('maps and de-duplicates the sports list', () => {
+    const payload = {
+      success: true,
+      data: [
+        { id: 'football', name: 'Football' },
+        { id: 'football', name: 'Football' },
+        { name: 'No id' },
+      ],
+    };
 
-  it('requests the category explicitly and returns the cards', async () => {
-    const mock = stubFetch({ success: true, data: [providerRow] });
-
-    const matches = await loadSportSrcMatches('basketball');
-    expect(matches).toHaveLength(1);
-
-    const url = String(mock.mock.calls[0][0]);
-    expect(url).toContain('data=matches');
-    expect(url).toContain('category=basketball');
-  });
-
-  it('reuses a response for five minutes instead of spending quota', async () => {
-    const mock = stubFetch({ success: true, data: [providerRow] });
-
-    await loadSportSrcMatches('football', { now: 1_000_000 });
-    await loadSportSrcMatches('football', { now: 1_000_000 + 60_000 });
-    expect(mock).toHaveBeenCalledTimes(1);
-
-    await loadSportSrcMatches('football', { now: 1_000_000 + 6 * 60_000 });
-    expect(mock).toHaveBeenCalledTimes(2);
-  });
-
-  it('caches per category rather than globally', async () => {
-    const mock = stubFetch({ success: true, data: [providerRow] });
-
-    await loadSportSrcMatches('football', { now: 1_000_000 });
-    await loadSportSrcMatches('tennis', { now: 1_000_000 });
-
-    expect(mock).toHaveBeenCalledTimes(2);
-  });
-
-  it('classifies a dead connection as network, not "no broadcasts"', async () => {
-    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
-
-    const error = await loadSportSrcMatches('football').catch((err) => err);
-    expect(error).toBeInstanceOf(SportSrcError);
-    expect(error.kind).toBe('network');
-  });
-
-  it('treats a 200 with success:false as a provider error', async () => {
-    // The V1 API does exactly this for a bad category.
-    stubFetch({ success: false, message: 'Invalid category' });
-
-    await expect(loadSportSrcMatches('nope')).rejects.toMatchObject({
-      kind: 'provider',
-      message: 'Invalid category',
-    });
-  });
-
-  it('rejects an HTML error page instead of silently returning nothing', async () => {
-    vi.stubGlobal('fetch', () =>
-      Promise.resolve(
-        new Response('<html>gateway</html>', {
-          status: 200,
-          headers: { 'Content-Type': 'text/html' },
-        }),
-      ),
-    );
-
-    await expect(loadSportSrcMatches('football')).rejects.toMatchObject({ kind: 'provider' });
+    expect(normalizeSportSrcCategories(payload)).toEqual([{ id: 'football', name: 'Football' }]);
   });
 });
 
-describe('loadSportSrcSources', () => {
-  it('requests the match detail and caches per match', async () => {
-    const mock = vi.fn((_input: RequestInfo | URL) =>
-      Promise.resolve(
-        new Response(JSON.stringify({ success: true, data: { sources: [providerSource] } }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
+// ---------------------------------------------------------------------------
+// Fetching
+// ---------------------------------------------------------------------------
+
+const isProxy = (url: string) => url.includes('/functions/v1/sportsrc');
+const isV1 = (url: string) => url.startsWith('https://api.sportsrc.org/') && url.includes('data=');
+
+function jsonResponse(body: unknown, status = 200) {
+  return Promise.resolve(
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { 'Content-Type': 'application/json' },
+    }),
+  );
+}
+
+/** Route the proxy and the keyless endpoint; records every URL and header. */
+function stubSources(options: {
+  proxy?: () => Promise<Response>;
+  v1?: () => Promise<Response>;
+}) {
+  const calls: Array<{ url: string; headers: Record<string, string> }> = [];
+
+  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    calls.push({ url, headers: (init?.headers ?? {}) as Record<string, string> });
+
+    if (isProxy(url)) {
+      return options.proxy ? options.proxy() : jsonResponse({ success: true, data: [] });
+    }
+    if (isV1(url)) {
+      return options.v1 ? options.v1() : jsonResponse({ success: true, data: [] });
+    }
+    return jsonResponse({ success: false, error: 'unexpected url' }, 404);
+  });
+
+  return calls;
+}
+
+describe('loadBroadcastListing', () => {
+  it('reads V2 through the proxy with the anon key attached', async () => {
+    const calls = stubSources({
+      proxy: () => jsonResponse({ success: true, data: [v2LiveBlock] }),
+    });
+
+    const listing = await loadBroadcastListing('football', 'inprogress');
+
+    expect(listing.degraded).toBe(false);
+    expect(listing.matches).toHaveLength(1);
+    expect(listing.matches[0].source).toBe('v2');
+
+    const proxyCall = calls.find((call) => isProxy(call.url))!;
+    expect(proxyCall.url).toContain('type=matches');
+    expect(proxyCall.url).toContain('sport=football');
+    expect(proxyCall.url).toContain('status=inprogress');
+    // The edge function is deployed with verify_jwt, so it needs the anon key.
+    expect(proxyCall.headers.Authorization).toMatch(/^Bearer /);
+    // …and the provider key must never appear on the client side.
+    expect(proxyCall.url).not.toContain('X-API-KEY');
+  });
+
+  it('falls back to the keyless list when the proxy is out of allowance', async () => {
+    const calls = stubSources({
+      proxy: () => jsonResponse({ success: false, error: "allowance exhausted" }, 429),
+      v1: () => jsonResponse({ success: true, data: [v1Row] }),
+    });
+
+    const listing = await loadBroadcastListing('football', 'inprogress');
+
+    expect(listing.degraded).toBe(true);
+    expect(listing.reason).toMatch(/allowance/i);
+    // The fallback list really is the card on the page, and it says so.
+    expect(listing.matches).toHaveLength(1);
+    expect(listing.matches[0].source).toBe('v1');
+    expect(calls.filter((call) => isV1(call.url))).toHaveLength(1);
+  });
+
+  it('narrows the fallback list to the requested status', async () => {
+    const now = Date.now();
+    stubSources({
+      proxy: () => jsonResponse({ success: false, error: 'down' }, 502),
+      v1: () =>
+        jsonResponse({
+          success: true,
+          data: [
+            { ...v1Row, id: 'live-one', date: now - 600_000 },
+            { ...v1Row, id: 'later-one', date: now + 600_000 },
+          ],
         }),
-      ),
+    });
+
+    const live = await loadBroadcastListing('football', 'inprogress');
+    expect(live.matches.map((m) => m.id)).toEqual(['live-one']);
+  });
+
+  it('reports the V2 error when both sources are down', async () => {
+    stubSources({
+      proxy: () => jsonResponse({ success: false, error: 'allowance exhausted' }, 429),
+      v1: () => Promise.reject(new TypeError('Failed to fetch')),
+    });
+
+    const error = await loadBroadcastListing('football', 'inprogress').catch((err) => err);
+    expect(error).toBeInstanceOf(SportSrcError);
+    // The first failure is the one the user is told about.
+    expect(error.message).toMatch(/allowance/i);
+  });
+
+  it('caches a listing for five minutes instead of re-spending quota', async () => {
+    const calls = stubSources({ proxy: () => jsonResponse({ success: true, data: [v2LiveBlock] }) });
+
+    await loadBroadcastListing('football', 'inprogress', { now: 1_000_000 });
+    await loadBroadcastListing('football', 'inprogress', { now: 1_000_000 + 60_000 });
+    expect(calls.filter((call) => isProxy(call.url))).toHaveLength(1);
+
+    await loadBroadcastListing('football', 'inprogress', { now: 1_000_000 + 6 * 60_000 });
+    expect(calls.filter((call) => isProxy(call.url))).toHaveLength(2);
+  });
+
+  // V2 ignores `sport` and answers with football for everything, so no other
+  // sport may be routed through it — the page would show football under a
+  // Basketball heading.
+  it('reads a non-football sport straight from the keyless list, never the proxy', async () => {
+    const calls = stubSources({
+      v1: () =>
+        jsonResponse({
+          success: true,
+          data: [
+            {
+              id: 'philadelphia-76ers-vs-detroit-pistons-2601706',
+              title: 'Philadelphia 76ers vs Detroit Pistons',
+              category: 'basketball',
+              date: Date.now() - 600_000,
+              teams: { home: { name: 'Philadelphia 76ers' }, away: { name: 'Detroit Pistons' } },
+            },
+          ],
+        }),
+    });
+
+    const listing = await loadBroadcastListing('basketball', 'inprogress');
+
+    expect(calls.some((call) => isProxy(call.url))).toBe(false);
+    const v1Call = calls.find((call) => isV1(call.url))!;
+    expect(v1Call.url).toContain('category=basketball');
+    expect(listing.matches[0].homeTeam).toBe('Philadelphia 76ers');
+    // V1 is the intended source here, not a downgrade, so the page must not
+    // apologise for it.
+    expect(listing.degraded).toBe(false);
+  });
+
+  it('routes football through the proxy, which is the only sport V2 serves', async () => {
+    const calls = stubSources({ proxy: () => jsonResponse({ success: true, data: [v2LiveBlock] }) });
+
+    await loadBroadcastListing('football', 'inprogress');
+
+    expect(calls.some((call) => isProxy(call.url))).toBe(true);
+  });
+
+  it('caches live and upcoming separately', async () => {
+    const calls = stubSources({ proxy: () => jsonResponse({ success: true, data: [v2LiveBlock] }) });
+
+    await loadBroadcastListing('football', 'inprogress', { now: 1_000_000 });
+    await loadBroadcastListing('football', 'upcoming', { now: 1_000_000 });
+
+    expect(calls.filter((call) => isProxy(call.url))).toHaveLength(2);
+  });
+});
+
+describe('loadBroadcastDetail', () => {
+  it('fetches a V2 fixture through the proxy', async () => {
+    const calls = stubSources({ proxy: () => jsonResponse(v2DetailPayload) });
+
+    const detail = await loadBroadcastDetail({
+      id: 'river-plate-racing-club-ZjoxNDkzMjA2',
+      source: 'v2',
+      sport: 'football',
+    });
+
+    expect(detail.feeds).toHaveLength(2);
+    expect(detail.venue?.stadium).toBe('El Monumental');
+
+    const proxyCall = calls.find((call) => isProxy(call.url))!;
+    expect(proxyCall.url).toContain('type=detail');
+    expect(proxyCall.url).toContain('id=river-plate-racing-club-ZjoxNDkzMjA2');
+  });
+
+  it('fetches a V1 fixture from the keyless endpoint — ids are not interchangeable', async () => {
+    const calls = stubSources({
+      v1: () => jsonResponse({ success: true, data: { sources: [{ streamNo: 1, embedUrl: 'https://e.test/1' }] } }),
+    });
+
+    const detail = await loadBroadcastDetail({
+      id: 'barcelona-vs-real-madrid-2506259',
+      source: 'v1',
+      sport: 'football',
+    });
+
+    expect(detail.feeds).toHaveLength(1);
+    expect(calls.some((call) => isProxy(call.url))).toBe(false);
+    expect(calls[0].url).toContain('data=detail');
+    expect(calls[0].url).toContain('id=barcelona-vs-real-madrid-2506259');
+  });
+
+  it('caches a detail for ten minutes', async () => {
+    const calls = stubSources({ proxy: () => jsonResponse(v2DetailPayload) });
+    const match = { id: 'm-1', source: 'v2' as const, sport: 'football' };
+
+    await loadBroadcastDetail(match, { now: 1_000_000 });
+    await loadBroadcastDetail(match, { now: 1_000_000 + 9 * 60_000 });
+    expect(calls).toHaveLength(1);
+
+    await loadBroadcastDetail(match, { now: 1_000_000 + 11 * 60_000 });
+    expect(calls).toHaveLength(2);
+  });
+
+  it('classifies a dead connection as network', async () => {
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+
+    const error = await loadBroadcastDetail({ id: 'm-1', source: 'v2', sport: 'football' }).catch(
+      (err) => err,
     );
-    vi.stubGlobal('fetch', mock);
-
-    const first = await loadSportSrcSources('football', 'match-1', { now: 1_000_000 });
-    const second = await loadSportSrcSources('football', 'match-1', { now: 1_000_000 + 1000 });
-    await loadSportSrcSources('football', 'match-2', { now: 1_000_000 + 1000 });
-
-    expect(first).toHaveLength(1);
-    expect(second).toHaveLength(1);
-    expect(mock).toHaveBeenCalledTimes(2);
-
-    const url = String(mock.mock.calls[0][0]);
-    expect(url).toContain('data=detail');
-    expect(url).toContain('id=match-1');
+    expect(error).toBeInstanceOf(SportSrcError);
+    expect(error.kind).toBe('network');
   });
 });
 
 describe('loadSportSrcCategories', () => {
-  afterEach(clearSportSrcCache);
-
-  it('returns the provider list when it answers', async () => {
-    vi.stubGlobal('fetch', () =>
-      Promise.resolve(
-        new Response(
-          JSON.stringify({ success: true, data: [{ id: 'football', name: 'Football' }] }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } },
-        ),
-      ),
-    );
-
-    expect(await loadSportSrcCategories()).toEqual([{ id: 'football', name: 'Football' }]);
-  });
-
   it('falls back to the shipped list so navigation never disappears', async () => {
     vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
 
     const categories = await loadSportSrcCategories();
     expect(categories).toHaveLength(SPORTSRC_FALLBACK_CATEGORIES.length);
     expect(categories[0].id).toBe('football');
+  });
+
+  it('uses the provider list when it answers', async () => {
+    vi.stubGlobal('fetch', () =>
+      jsonResponse({ success: true, data: [{ id: 'hockey', name: 'Hockey' }] }),
+    );
+
+    expect(await loadSportSrcCategories()).toEqual([{ id: 'hockey', name: 'Hockey' }]);
   });
 });

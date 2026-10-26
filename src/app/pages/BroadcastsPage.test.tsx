@@ -1,9 +1,11 @@
-// The Broadcasts page: a second, independent stream provider on its own route.
+// The Broadcasts page: a second, independent stream provider on its own route,
+// reading V2 through the key-holding proxy and falling back to the keyless list.
 //
 // The behaviours worth pinning down are the ones that would quietly mislead:
-// a failed request must not read as "nothing is being broadcast", the player
-// must not carry the `sandbox` attribute the provider says breaks it, and a
-// feed from one match must never survive a switch to another.
+// a failed request must not read as "nothing is being broadcast", a scheduled
+// fixture must not show a 0-0 score, the player must not carry the `sandbox`
+// attribute the provider says breaks it, and a feed from one match must never
+// survive a switch to another.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -11,72 +13,83 @@ import { MemoryRouter } from 'react-router';
 import { BroadcastsPage } from './BroadcastsPage';
 import { clearSportSrcCache } from '../services/sportSrcStreams';
 
-const MATCH_A = {
-  id: 'barcelona-vs-real-madrid-2506259',
-  title: 'Barcelona vs Real Madrid',
-  category: 'football',
-  date: Date.now() + 60 * 60 * 1000,
-  popular: true,
+const LIVE_MATCH = {
+  id: 'river-plate-racing-club-ZjoxNDkzMjA2',
+  title: 'River Plate vs Racing Club',
+  round: 'Clausura - 14',
+  status: 'inprogress',
+  status_detail: '1st half',
+  timestamp: Date.now() - 600_000,
+  score: { current: { home: 1, away: 0 }, display: '1 - 0' },
   teams: {
-    home: { name: 'Barcelona', badge: 'https://sportsrc.org/badge/barca.webp' },
-    away: { name: 'Real Madrid', badge: 'https://sportsrc.org/badge/madrid.webp' },
+    home: { name: 'River Plate', badge: 'https://img.sportsrc.org/riv.png' },
+    away: { name: 'Racing Club', badge: 'https://img.sportsrc.org/rac.png' },
   },
 };
 
-const MATCH_B = {
-  id: 'udinese-vs-ac-milan-2482211',
-  title: 'Udinese vs AC Milan',
-  category: 'football',
-  date: Date.now() + 30 * 60 * 1000,
-  popular: false,
-  teams: {
-    home: { name: 'Udinese' },
-    away: { name: 'AC Milan' },
-  },
+const UPCOMING_MATCH = {
+  id: 'arsenal-chelsea-Zjox',
+  title: 'Arsenal vs Chelsea',
+  status: 'notstarted',
+  status_detail: 'Not started',
+  timestamp: Date.now() + 3_600_000,
+  score: { current: { home: null, away: null }, display: '- - -' },
+  teams: { home: { name: 'Arsenal' }, away: { name: 'Chelsea' } },
 };
 
-/** Two feeds for match A (one per match B), as the detail endpoint sends them. */
-const SOURCES_A = [
-  {
-    id: 'ppv-a',
-    streamNo: 1,
-    language: 'English - ESPN+',
-    hd: true,
-    embedUrl: 'https://embed.streamapi.cc/sport/english-a/',
-    source: 'admin',
-    viewers: 138489,
-  },
-  {
-    id: 'ppv-a',
-    streamNo: 2,
-    language: 'Spanish - DAZN',
-    hd: false,
-    embedUrl: 'https://embed.streamapi.cc/sport/spanish-a/',
-    source: 'admin',
-    viewers: 751,
-  },
-];
+const LIVE_PAYLOAD = {
+  success: true,
+  total_matches: 1,
+  data: [
+    {
+      league: {
+        name: 'Liga Profesional Argentina',
+        country: 'Argentina',
+        flag: 'https://img.sportsrc.org/ar.svg',
+      },
+      matches: [LIVE_MATCH],
+    },
+  ],
+};
 
-const SOURCES_B = [
-  {
-    id: 'ppv-b',
-    streamNo: 1,
-    language: 'Main',
-    hd: true,
-    embedUrl: 'https://embed.streamapi.cc/sport/main-b/',
-    source: 'hotel',
-    viewers: 12,
-  },
-];
+const UPCOMING_PAYLOAD = {
+  success: true,
+  total_matches: 1,
+  data: [
+    {
+      league: { name: 'Premier League', country: 'England', flag: 'https://img.sportsrc.org/gb.svg' },
+      matches: [UPCOMING_MATCH],
+    },
+  ],
+};
 
-/** The page links to /streams through the router, so every render needs one. */
-function renderPage() {
-  return render(
-    <MemoryRouter initialEntries={['/broadcasts']}>
-      <BroadcastsPage />
-    </MemoryRouter>,
-  );
-}
+const DETAIL_PAYLOAD = {
+  success: true,
+  data: {
+    info: {
+      venue: { stadium: 'El Monumental', city: 'Buenos Aires' },
+      referee: { name: 'Leandro Rey Hilfer' },
+    },
+    sources: [
+      {
+        id: 'stream-1',
+        streamNo: 1,
+        language: 'Unknown',
+        hd: true,
+        source: 'lola',
+        embedUrl: 'https://football77.org/embed/?id=a&source=lola',
+      },
+      {
+        id: 'stream-2',
+        streamNo: 2,
+        language: 'Unknown',
+        hd: false,
+        source: 'hdtv',
+        embedUrl: 'https://football77.org/embed/?id=a&source=hdtv',
+      },
+    ],
+  },
+};
 
 function jsonResponse(body: unknown, status = 200) {
   return Promise.resolve(
@@ -87,13 +100,42 @@ function jsonResponse(body: unknown, status = 200) {
   );
 }
 
-/** Route requests by endpoint, and record every URL that was asked for. */
-function stubProvider(overrides: { matchesStatus?: number; detailFor?: Record<string, unknown> } = {}) {
+/** The page links to /streams through the router, so every render needs one. */
+function renderPage() {
+  return render(
+    <MemoryRouter initialEntries={['/broadcasts']}>
+      <BroadcastsPage />
+    </MemoryRouter>,
+  );
+}
+
+/**
+ * Route the proxy, the keyless endpoint, and the sports list.
+ * Records every URL so the tests can prove which source was used.
+ */
+function stubProvider(
+  options: {
+    live?: () => Promise<Response>;
+    upcoming?: () => Promise<Response>;
+    detail?: () => Promise<Response>;
+    v1Listing?: () => Promise<Response>;
+  } = {},
+) {
   const calls: string[] = [];
 
   vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
     const url = String(input);
     calls.push(url);
+
+    if (url.includes('/functions/v1/sportsrc')) {
+      if (url.includes('type=detail')) {
+        return options.detail ? options.detail() : jsonResponse(DETAIL_PAYLOAD);
+      }
+      if (url.includes('status=upcoming')) {
+        return options.upcoming ? options.upcoming() : jsonResponse(UPCOMING_PAYLOAD);
+      }
+      return options.live ? options.live() : jsonResponse(LIVE_PAYLOAD);
+    }
 
     if (url.includes('data=sports')) {
       return jsonResponse({
@@ -101,24 +143,79 @@ function stubProvider(overrides: { matchesStatus?: number; detailFor?: Record<st
         data: [
           { id: 'football', name: 'Football' },
           { id: 'basketball', name: 'Basketball' },
+          { id: 'cricket', name: 'Cricket' },
         ],
       });
     }
 
-    if (url.includes('data=detail')) {
-      const id = new URL(url).searchParams.get('id') ?? '';
-      const sources = overrides.detailFor?.[id] ?? (id === MATCH_A.id ? SOURCES_A : SOURCES_B);
-      return jsonResponse({ success: true, data: { id, sources } });
+    if (url.includes('data=matches') && url.includes('category=basketball')) {
+      return jsonResponse({
+        success: true,
+        data: [
+          {
+            id: 'philadelphia-76ers-vs-detroit-pistons-2601706',
+            title: 'Philadelphia 76ers vs Detroit Pistons',
+            category: 'basketball',
+            date: Date.now() - 600_000,
+            teams: { home: { name: 'Philadelphia 76ers' }, away: { name: 'Detroit Pistons' } },
+          },
+        ],
+      });
+    }
+
+    // Channels: no teams, a title and sometimes date 0 (24/7).
+    if (url.includes('data=matches') && url.includes('category=cricket')) {
+      return jsonResponse({
+        success: true,
+        data: [
+          {
+            id: 'ppv-fox-cricket',
+            title: 'Fox Cricket',
+            category: 'cricket',
+            date: -3_600_000,
+            poster: 'https://sportsrc.org/poster/fox.webp',
+            teams: { home: { name: null }, away: { name: null } },
+          },
+        ],
+      });
     }
 
     if (url.includes('data=matches')) {
-      if (overrides.matchesStatus && overrides.matchesStatus !== 200) {
-        return jsonResponse({ success: false, message: 'Invalid category' }, overrides.matchesStatus);
-      }
-      return jsonResponse({ success: true, data: [MATCH_A, MATCH_B] });
+      return options.v1Listing
+        ? options.v1Listing()
+        : jsonResponse({
+            success: true,
+            data: [
+              {
+                id: 'barcelona-vs-real-madrid-2506259',
+                title: 'Barcelona vs Real Madrid',
+                category: 'football',
+                date: Date.now() - 600_000,
+                teams: { home: { name: 'Barcelona' }, away: { name: 'Real Madrid' } },
+              },
+            ],
+          });
     }
 
-    return jsonResponse({ success: false, message: 'unexpected url' }, 404);
+    if (url.includes('data=detail') && url.includes('category=cricket')) {
+      return jsonResponse({
+        success: true,
+        data: {
+          sources: [
+            { streamNo: 1, language: 'English - Kayo', hd: true, embedUrl: 'https://e.test/cricket' },
+          ],
+        },
+      });
+    }
+
+    if (url.includes('data=detail')) {
+      return jsonResponse({
+        success: true,
+        data: { sources: [{ streamNo: 1, language: 'English - ESPN+', hd: true, embedUrl: 'https://e.test/1' }] },
+      });
+    }
+
+    return jsonResponse({ success: false, error: 'unexpected url' }, 404);
   });
 
   return calls;
@@ -135,61 +232,140 @@ afterEach(() => {
 });
 
 describe('BroadcastsPage — listing', () => {
-  it('renders both fixtures from the provider, soonest first', async () => {
+  it('renders the live fixtures grouped under their competition', async () => {
     stubProvider();
     renderPage();
 
-    expect(await screen.findByText('Barcelona')).toBeTruthy();
-    expect(screen.getByText('Real Madrid')).toBeTruthy();
-    expect(screen.getByText('Udinese')).toBeTruthy();
-
-    // MATCH_B kicks off 30 min out, MATCH_A 60 — the nearer one leads.
-    const list = screen.getByRole('region', { name: /football broadcasts/i });
-    const text = list.textContent ?? '';
-    expect(text.indexOf('Udinese')).toBeLessThan(text.indexOf('Barcelona'));
+    expect(await screen.findByText('River Plate')).toBeTruthy();
+    expect(screen.getByText('Racing Club')).toBeTruthy();
+    // The league header carries country context, which V1 cannot supply.
+    expect(screen.getByText('Liga Profesional Argentina')).toBeTruthy();
+    expect(screen.getByText('Argentina')).toBeTruthy();
+    expect(screen.getByText('Clausura - 14')).toBeTruthy();
   });
 
-  it('marks the popular fixture', async () => {
+  it('shows the live score and the provider’s own status detail', async () => {
     stubProvider();
     renderPage();
 
-    await screen.findByText('Barcelona');
-    expect(screen.getByText('Popular')).toBeTruthy();
+    await screen.findByText('River Plate');
+    expect(screen.getByText('1 - 0')).toBeTruthy();
+    expect(screen.getByText('1st half')).toBeTruthy();
   });
 
-  it('switches category and asks the provider for that sport', async () => {
+  it('switches to upcoming fixtures on demand', async () => {
     const calls = stubProvider();
     renderPage();
 
-    await screen.findByText('Barcelona');
+    await screen.findByText('River Plate');
+    fireEvent.click(screen.getByRole('button', { name: /upcoming/i }));
+
+    expect(await screen.findByText('Arsenal')).toBeTruthy();
+    expect(calls.some((url) => url.includes('status=upcoming'))).toBe(true);
+    // A scheduled fixture must not claim a score.
+    expect(screen.queryByText('0 - 0')).toBeNull();
+  });
+
+  it('offers the upcoming view when nothing is live', async () => {
+    stubProvider({ live: () => jsonResponse({ success: true, total_matches: 0, data: [] }) });
+    renderPage();
+
+    expect(await screen.findByText(/nothing in football is live right now/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /see upcoming fixtures/i }));
+
+    expect(await screen.findByText('Arsenal')).toBeTruthy();
+  });
+
+  it('switches sport and reads that sport from the keyless source', async () => {
+    const calls = stubProvider();
+    renderPage();
+
+    await screen.findByText('River Plate');
     fireEvent.click(screen.getByRole('button', { name: 'Basketball' }));
 
-    await waitFor(() =>
-      expect(calls.some((url) => url.includes('data=matches') && url.includes('category=basketball'))).toBe(
-        true,
-      ),
-    );
+    await screen.findByText('Philadelphia 76ers');
+    // V2 ignores `sport` and answers football for everything, so basketball
+    // must never be sent there.
+    expect(calls.some((url) => url.includes('sport=basketball'))).toBe(false);
+    expect(calls.some((url) => url.includes('category=basketball'))).toBe(true);
+    expect(screen.queryByText('River Plate')).toBeNull();
+  });
+
+  it('does not announce a fallback for a sport the keyless source owns', async () => {
+    stubProvider();
+    renderPage();
+
+    await screen.findByText('River Plate');
+    fireEvent.click(screen.getByRole('button', { name: 'Basketball' }));
+    await screen.findByText('Philadelphia 76ers');
+
+    // No amber "backup list" banner: this is the intended source.
+    expect(screen.queryByText(/backup broadcast list/i)).toBeNull();
   });
 
   it('says the request failed rather than "nothing is on"', async () => {
-    stubProvider({ matchesStatus: 500 });
+    stubProvider({
+      live: () => jsonResponse({ success: false, error: 'allowance exhausted' }, 429),
+      v1Listing: () => jsonResponse({ success: false, error: 'also down' }, 502),
+    });
     renderPage();
 
-    expect(await screen.findByText(/Invalid category/i)).toBeTruthy();
-    // The empty-state copy must not be shown at the same time — they contradict.
-    expect(screen.queryByText(/No broadcasts listed/i)).toBeNull();
+    expect(await screen.findByText(/allowance exhausted/i)).toBeTruthy();
+    expect(screen.queryByText(/nothing in football is live right now/i)).toBeNull();
+  });
+});
+
+describe('BroadcastsPage — channels and other sports', () => {
+  it('lists a channel that has no teams', async () => {
+    stubProvider();
+    renderPage();
+
+    await screen.findByText('River Plate');
+    fireEvent.click(screen.getByRole('button', { name: 'Cricket' }));
+
+    expect(await screen.findByText('Fox Cricket')).toBeTruthy();
   });
 
-  it('shows an honest empty state for a sport with no fixtures', async () => {
-    vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.includes('data=sports')) return jsonResponse({ success: true, data: [] });
-      return jsonResponse({ success: true, data: [] });
-    });
-
+  it('plays a channel’s feeds', async () => {
+    stubProvider();
     renderPage();
 
-    expect(await screen.findByText(/No broadcasts listed/i)).toBeTruthy();
+    await screen.findByText('River Plate');
+    fireEvent.click(screen.getByRole('button', { name: 'Cricket' }));
+    fireEvent.click(await screen.findByText('Fox Cricket'));
+
+    fireEvent.click(await screen.findByText('English - Kayo'));
+
+    const iframe = await screen.findByTitle(/Fox Cricket — English - Kayo/i);
+    expect(iframe.getAttribute('src')).toBe('https://e.test/cricket');
+  });
+});
+
+describe('BroadcastsPage — fallback source', () => {
+  it('keeps listing broadcasts from the keyless source and says so', async () => {
+    stubProvider({
+      live: () => jsonResponse({ success: false, error: 'daily allowance is exhausted' }, 429),
+    });
+    renderPage();
+
+    expect(await screen.findByText('Barcelona')).toBeTruthy();
+    const notice = screen.getByRole('status');
+    expect(notice.textContent).toMatch(/backup broadcast list/i);
+    expect(notice.textContent).toMatch(/allowance/i);
+  });
+
+  it('fetches feeds from the keyless source for a fixture that came from it', async () => {
+    const calls = stubProvider({
+      live: () => jsonResponse({ success: false, error: 'allowance exhausted' }, 429),
+    });
+    renderPage();
+
+    fireEvent.click(await screen.findByText('Barcelona'));
+
+    const feeds = await screen.findByRole('list', { name: /available feeds/i });
+    expect(within(feeds).getByText('English - ESPN+')).toBeTruthy();
+    // The id came from V1, so the detail call must go to V1 too.
+    expect(calls.some((url) => url.includes('data=detail') && url.includes('barcelona-vs'))).toBe(true);
   });
 });
 
@@ -198,37 +374,47 @@ describe('BroadcastsPage — feeds and player', () => {
     const calls = stubProvider();
     renderPage();
 
-    await screen.findByText('Barcelona');
-    // Nothing selected yet: no detail call, so the page cannot burn quota
-    // asking about a dozen cards nobody opened.
-    expect(calls.some((url) => url.includes('data=detail'))).toBe(false);
-    expect(screen.getByText(/Select a fixture/i)).toBeTruthy();
+    await screen.findByText('River Plate');
+    // Nothing selected: no detail call, so the page cannot burn allowance
+    // asking about fixtures nobody opened.
+    expect(calls.some((url) => url.includes('type=detail'))).toBe(false);
+    expect(screen.getByText(/select a fixture/i)).toBeTruthy();
   });
 
-  it('lists every feed with its language and quality', async () => {
+  it('lists every feed, naming it when the provider has no language', async () => {
     stubProvider();
     renderPage();
 
-    fireEvent.click(await screen.findByText('Barcelona'));
+    fireEvent.click(await screen.findByText('River Plate'));
 
     const feeds = await screen.findByRole('list', { name: /available feeds/i });
-    expect(within(feeds).getByText('English - ESPN+')).toBeTruthy();
-    expect(within(feeds).getByText('Spanish - DAZN')).toBeTruthy();
+    // V2 sends "Unknown" for every feed on this plan; the feed name is used.
+    expect(within(feeds).getByText('Lola')).toBeTruthy();
+    expect(within(feeds).getByText('Hdtv')).toBeTruthy();
+    expect(within(feeds).queryByText('Unknown')).toBeNull();
     expect(within(feeds).getByText('HD')).toBeTruthy();
     expect(within(feeds).getByText('SD')).toBeTruthy();
-    // Viewer counts are formatted, not printed raw.
-    expect(within(feeds).getByText(/138k watching/)).toBeTruthy();
+  });
+
+  it('shows the venue and referee from the detail payload', async () => {
+    stubProvider();
+    renderPage();
+
+    fireEvent.click(await screen.findByText('River Plate'));
+
+    expect(await screen.findByText(/El Monumental, Buenos Aires/)).toBeTruthy();
+    expect(screen.getByText('Leandro Rey Hilfer')).toBeTruthy();
   });
 
   it('opens the chosen feed in an iframe without a sandbox attribute', async () => {
     stubProvider();
     const { container } = renderPage();
 
-    fireEvent.click(await screen.findByText('Barcelona'));
-    fireEvent.click(await screen.findByText('English - ESPN+'));
+    fireEvent.click(await screen.findByText('River Plate'));
+    fireEvent.click(await screen.findByText('Lola'));
 
-    const iframe = await screen.findByTitle(/Barcelona vs Real Madrid — English - ESPN\+/i);
-    expect(iframe.getAttribute('src')).toBe(SOURCES_A[0].embedUrl);
+    const iframe = await screen.findByTitle(/River Plate vs Racing Club — Lola/i);
+    expect(iframe.getAttribute('src')).toBe('https://football77.org/embed/?id=a&source=lola');
     // The provider's integration note is explicit: a sandbox attribute breaks
     // their player's scripts and anti-bot checks.
     expect(iframe.hasAttribute('sandbox')).toBe(false);
@@ -240,23 +426,22 @@ describe('BroadcastsPage — feeds and player', () => {
     stubProvider();
     renderPage();
 
-    fireEvent.click(await screen.findByText('Barcelona'));
-    fireEvent.click(await screen.findByText('English - ESPN+'));
-    await screen.findByTitle(/English - ESPN\+/i);
+    fireEvent.click(await screen.findByText('River Plate'));
+    fireEvent.click(await screen.findByText('Lola'));
+    await screen.findByTitle(/Lola/i);
 
     // Switching fixture must not leave the previous match's broadcast running.
-    fireEvent.click(screen.getByText('Udinese'));
+    fireEvent.click(screen.getByRole('button', { name: /upcoming/i }));
+    fireEvent.click(await screen.findByText('Arsenal'));
 
-    await waitFor(() => expect(screen.queryByTitle(/English - ESPN\+/i)).toBeNull());
-    const feeds = await screen.findByRole('list', { name: /available feeds/i });
-    expect(within(feeds).getByText('Main')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByTitle(/Lola/i)).toBeNull());
   });
 
   it('reports a fixture with no feeds instead of showing an empty player', async () => {
-    stubProvider({ detailFor: { [MATCH_A.id]: [] } });
+    stubProvider({ detail: () => jsonResponse({ success: true, data: { sources: [] } }) });
     renderPage();
 
-    fireEvent.click(await screen.findByText('Barcelona'));
+    fireEvent.click(await screen.findByText('River Plate'));
 
     expect(await screen.findByText(/listed without any feeds/i)).toBeTruthy();
     expect(screen.queryByRole('list', { name: /available feeds/i })).toBeNull();
@@ -266,12 +451,12 @@ describe('BroadcastsPage — feeds and player', () => {
     stubProvider();
     renderPage();
 
-    fireEvent.click(await screen.findByText('Barcelona'));
+    fireEvent.click(await screen.findByText('River Plate'));
     await screen.findByRole('list', { name: /available feeds/i });
 
     fireEvent.click(screen.getByRole('button', { name: /close the selected match/i }));
 
-    expect(await screen.findByText(/Select a fixture/i)).toBeTruthy();
+    expect(await screen.findByText(/select a fixture/i)).toBeTruthy();
     expect(screen.queryByRole('list', { name: /available feeds/i })).toBeNull();
   });
 });
@@ -281,7 +466,6 @@ describe('BroadcastsPage — provenance', () => {
     stubProvider();
     renderPage();
 
-    // Visitors must be told the player is not ours before they open it.
     const note = screen.getByRole('note');
     expect(note.textContent).toMatch(/hosted by an external provider/i);
     expect(note.textContent).toMatch(/advertising/i);
@@ -291,9 +475,7 @@ describe('BroadcastsPage — provenance', () => {
     stubProvider();
     renderPage();
 
-    await screen.findByText('Barcelona');
+    await screen.findByText('River Plate');
     expect(screen.getByRole('link', { name: /live streams/i }).getAttribute('href')).toBe('/streams');
-    // No scores are invented for a payload that has none.
-    expect(screen.queryByText(/^\d+\s*-\s*\d+$/)).toBeNull();
   });
 });
