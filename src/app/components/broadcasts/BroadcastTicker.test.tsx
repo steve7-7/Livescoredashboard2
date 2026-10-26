@@ -82,10 +82,10 @@ function stubCatalogue(rows: unknown[]) {
   return calls;
 }
 
-function renderTicker() {
+function renderTicker(sport = 'basketball') {
   return render(
     <MemoryRouter>
-      <BroadcastTicker sport="basketball" />
+      <BroadcastTicker sport={sport} />
     </MemoryRouter>,
   );
 }
@@ -145,6 +145,32 @@ describe('BroadcastTicker', () => {
     // Wrong sport would be worse than an empty strip: the page is basketball.
     expect(calls.length).toBeGreaterThan(0);
     expect(calls.every((url) => url.includes('category=basketball'))).toBe(true);
+  });
+
+  it('reads the American football catalogue for the NFL page', async () => {
+    // An NFL page is not a football page: the strip has to ask V1 for
+    // `american-football`, and each tile has to land on a broadcast page for
+    // that same category — otherwise the click would 404 or show football.
+    const calls = stubCatalogue([
+      v1Row({
+        id: 'eagles-cowboys-nfl',
+        title: 'Philadelphia Eagles vs Dallas Cowboys',
+        category: 'american-football',
+        teams: {
+          home: { name: 'Philadelphia Eagles' },
+          away: { name: 'Dallas Cowboys' },
+        },
+      }),
+    ]);
+    renderTicker('american-football');
+
+    const card = await screen.findByRole('link', { name: /eagles vs dallas cowboys/i });
+
+    expect(card.getAttribute('href')).toBe(
+      '/broadcasts/v1/american-football/eagles-cowboys-nfl',
+    );
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.every((url) => url.includes('category=american-football'))).toBe(true);
   });
 
   it('marks a live broadcast as live', async () => {

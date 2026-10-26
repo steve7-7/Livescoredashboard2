@@ -441,15 +441,21 @@ Deliberately not done: the page is client-rendered. `seo-prerenderer` emits a bo
 `/nba-scores`, so a broadcast page sets its title and description at runtime and gets no crawler
 HTML — the same as `/previews/:league/:eventId`.
 
-### The basketball ticker
+### The broadcast ticker
 
 The global strip was fed by the football predictions and history endpoints on every route that had
-one — including `/nba-scores`. Wrong sport, and nothing on it was watchable.
+one — including `/nba-scores` and `/nfl-scores`. Wrong sport, and nothing on it was watchable.
 
-Basketball routes now get their own strip. It reads the same keyless catalogue as `/broadcasts` (V1 is
-the intended source for basketball; V2 serves football only), so every tile is a match that actually
-has a feed, and each one links to its own broadcast page. Live matches lead and upcoming ones follow,
-so the band is still useful when nothing is on.
+Basketball and NFL routes now get their own strip. It reads the same keyless catalogue as
+`/broadcasts` (V1 is the intended source for every non-football sport; V2 serves football only), so
+every tile is a match that actually has a feed, and each one links to its own broadcast page. Live
+matches lead and upcoming ones follow, so the band is still useful when nothing is on.
+
+Which sport a route reads is a path → provider category map (`BROADCAST_TICKER_SPORTS` in
+`AppLayout.tsx`), not a ticker "mode": the categories are V1's names, so the NFL page asks for
+`american-football` rather than the football feeds. That category carries the full NFL and college
+slate — 41 rows when the feature was built, including every Week 9 fixture — so the strip is dense
+on game days and thins out on a Tuesday, which is honest rather than padded.
 
 The tiles are `PlayCard` itself rather than a lookalike — same composed artwork, same per-team tints,
 same rule that a scheduled fixture shows `vs`. That is deliberate: the ticker cannot drift away from

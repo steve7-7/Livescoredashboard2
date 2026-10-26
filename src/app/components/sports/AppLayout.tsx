@@ -9,7 +9,7 @@ import BackToTop from './BackToTop';
 import { LiveTickerStrip, type LiveTickerMode } from '@/app/components/LiveTickerStrip';
 // Lazily loaded on purpose: the ticker pulls in the artwork, the tint service
 // and the provider normalizers, which together are large enough to push the
-// entry chunk past its budget. Only basketball routes ever need it.
+// entry chunk past its budget. Only broadcast-ticker routes ever need it.
 const BroadcastTicker = lazy(() =>
   import('@/app/components/broadcasts/BroadcastTicker').then((m) => ({
     default: m.BroadcastTicker,
@@ -79,31 +79,40 @@ const PAGE_TICKER_MODES: Record<string, LiveTickerMode> = {
   '/premier-league-table': 'all',
   '/mlb-scores': 'all',
   '/tennis-scores': 'all',
-  '/nfl-scores': 'all',
 };
 
 /**
- * Basketball routes get a different strip, not a different mode.
+ * Routes that get a broadcast strip instead of a mode on the football feeds.
  *
- * The football feeds behind `LiveTickerStrip` are predictions and settled tips —
- * neither belongs on a basketball page, and neither is watchable. These routes
- * show live broadcasts instead, so basketball is detected by path rather than by
- * a mode that would have to pretend the same feeds apply.
+ * The feeds behind `LiveTickerStrip` are predictions and settled tips — the
+ * wrong sport on a basketball or an NFL page, and nothing on them is watchable.
+ * These routes show live broadcasts instead, keyed by the provider category the
+ * ticker should read. Routing by path rather than by a mode avoids inventing a
+ * mode that would have to pretend the same feeds apply to another sport.
+ *
+ * The category names are V1's (`american-football`, not `nfl`), because V1 is
+ * the only API that distinguishes sports at all: V2 serves football and ignores
+ * its `sport` parameter.
  */
-const BASKETBALL_TICKER_PATHS: ReadonlySet<string> = new Set([
-  '/nba-scores',
-  '/wnba-scores',
-  '/college-basketball-scores',
-  '/sport/basketball',
-]);
+const BROADCAST_TICKER_SPORTS: Record<string, string> = {
+  '/nba-scores': 'basketball',
+  '/wnba-scores': 'basketball',
+  '/college-basketball-scores': 'basketball',
+  '/sport/basketball': 'basketball',
+  // American football is its own category, carrying a full NFL and college
+  // slate. The NFL score page used to sit under the football predictions strip,
+  // which is both the wrong sport and nothing anyone can watch.
+  '/nfl-scores': 'american-football',
+};
 
 /** `/nba-scores/` and `/nba-scores` are the same page. */
 function normalisePath(pathname: string) {
   return pathname.replace(/\/+$/, '');
 }
 
-export function isBasketballTickerPath(pathname: string) {
-  return BASKETBALL_TICKER_PATHS.has(normalisePath(pathname));
+/** The provider category this route shows broadcasts for, or null. */
+export function getBroadcastTickerSport(pathname: string): string | null {
+  return BROADCAST_TICKER_SPORTS[normalisePath(pathname)] ?? null;
 }
 
 export function getPageTickerMode(pathname: string) {
@@ -111,7 +120,7 @@ export function getPageTickerMode(pathname: string) {
 }
 
 export function shouldShowPageTicker(pathname: string) {
-  return isBasketballTickerPath(pathname) || getPageTickerMode(pathname) !== null;
+  return getBroadcastTickerSport(pathname) !== null || getPageTickerMode(pathname) !== null;
 }
 
 export interface MatchModalContextValue {
@@ -177,7 +186,7 @@ const AppLayout: React.FC = () => {
     }),
   };
   const pageTickerMode = getPageTickerMode(location.pathname);
-  const basketballTicker = isBasketballTickerPath(location.pathname);
+  const broadcastSport = getBroadcastTickerSport(location.pathname);
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -193,11 +202,11 @@ const AppLayout: React.FC = () => {
       <Breadcrumb />
       <TabNavigation />
 
-      {(pageTickerMode || basketballTicker) && (
+      {(pageTickerMode || broadcastSport) && (
         <div role="region" aria-label="Latest score and fixture ticker">
-          {basketballTicker ? (
+          {broadcastSport ? (
             <Suspense fallback={null}>
-              <BroadcastTicker sport="basketball" />
+              <BroadcastTicker sport={broadcastSport} />
             </Suspense>
           ) : (
             <LiveTickerStrip mode={pageTickerMode!} />
