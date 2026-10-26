@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { Outlet, useLocation, useOutletContext, useNavigate } from 'react-router';
 import { LiveMatch } from '@/app/data/sportsData';
 import Header from './Header';
@@ -7,6 +7,14 @@ import TabNavigation from './TabNavigation';
 import Footer from './Footer';
 import BackToTop from './BackToTop';
 import { LiveTickerStrip, type LiveTickerMode } from '@/app/components/LiveTickerStrip';
+// Lazily loaded on purpose: the ticker pulls in the artwork, the tint service
+// and the provider normalizers, which together are large enough to push the
+// entry chunk past its budget. Only basketball routes ever need it.
+const BroadcastTicker = lazy(() =>
+  import('@/app/components/broadcasts/BroadcastTicker').then((m) => ({
+    default: m.BroadcastTicker,
+  })),
+);
 import { RouteErrorBoundary } from '@/app/components/ErrorBoundary';
 import { setPageMeta } from '@/utils/seoMeta';
 
@@ -69,18 +77,41 @@ const PAGE_TICKER_MODES: Record<string, LiveTickerMode> = {
   '/football-live-scores': 'all',
   '/premier-league-live-scores': 'all',
   '/premier-league-table': 'all',
-  '/nba-scores': 'all',
   '/mlb-scores': 'all',
   '/tennis-scores': 'all',
   '/nfl-scores': 'all',
 };
 
+/**
+ * Basketball routes get a different strip, not a different mode.
+ *
+ * The football feeds behind `LiveTickerStrip` are predictions and settled tips —
+ * neither belongs on a basketball page, and neither is watchable. These routes
+ * show live broadcasts instead, so basketball is detected by path rather than by
+ * a mode that would have to pretend the same feeds apply.
+ */
+const BASKETBALL_TICKER_PATHS: ReadonlySet<string> = new Set([
+  '/nba-scores',
+  '/wnba-scores',
+  '/college-basketball-scores',
+  '/sport/basketball',
+]);
+
+/** `/nba-scores/` and `/nba-scores` are the same page. */
+function normalisePath(pathname: string) {
+  return pathname.replace(/\/+$/, '');
+}
+
+export function isBasketballTickerPath(pathname: string) {
+  return BASKETBALL_TICKER_PATHS.has(normalisePath(pathname));
+}
+
 export function getPageTickerMode(pathname: string) {
-  return PAGE_TICKER_MODES[pathname] ?? null;
+  return PAGE_TICKER_MODES[normalisePath(pathname)] ?? null;
 }
 
 export function shouldShowPageTicker(pathname: string) {
-  return getPageTickerMode(pathname) !== null;
+  return isBasketballTickerPath(pathname) || getPageTickerMode(pathname) !== null;
 }
 
 export interface MatchModalContextValue {
@@ -146,6 +177,7 @@ const AppLayout: React.FC = () => {
     }),
   };
   const pageTickerMode = getPageTickerMode(location.pathname);
+  const basketballTicker = isBasketballTickerPath(location.pathname);
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -161,9 +193,15 @@ const AppLayout: React.FC = () => {
       <Breadcrumb />
       <TabNavigation />
 
-      {pageTickerMode && (
+      {(pageTickerMode || basketballTicker) && (
         <div role="region" aria-label="Latest score and fixture ticker">
-          <LiveTickerStrip mode={pageTickerMode} />
+          {basketballTicker ? (
+            <Suspense fallback={null}>
+              <BroadcastTicker sport="basketball" />
+            </Suspense>
+          ) : (
+            <LiveTickerStrip mode={pageTickerMode!} />
+          )}
         </div>
       )}
 
