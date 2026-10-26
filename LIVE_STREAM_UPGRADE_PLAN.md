@@ -369,14 +369,39 @@ list and keeps the score only on the plate — where it is also written into the
 name, since the plate itself is decorative. The round stays on the card because, unlike the league,
 it varies within a group.
 
-Test status: **180 files / 1,752 tests** (was 176 / 1,630). New: 53 for the service (both
+#### The tint
+
+A flat plate made every football card look the same, so each side gets a hue: home on the left, away
+on the right, blended through a seam. Three possible sources, in the order they are tried:
+
+1. **The provider's colour.** V2 has `teams.home.color` — but it is `""` for every team probed on
+   2026-10-26, and V1 has no colour field. It is read anyway, via a hex-only validator, so the day
+   the field is populated the plate follows with no code change.
+2. **Sampling the badge.** Rejected. The crests are cross-origin PNGs on `img.sportsrc.org`, so a
+   canvas read taints unless that host sends CORS headers we do not control; and crest art is
+   commonly white or transparent around a small mark, so "dominant colour" is often white — the
+   grey plate this was meant to fix.
+3. **A hue derived from the name.** FNV-1a over the normalised name modulo 360. Stable per team
+   across renders, sessions and visitors; no network, no canvas, no layout shift; works for names
+   with no badge at all.
+
+The derived hue is decoration, not a claim: it says which half of the plate belongs to which side,
+and the crest remains the real identity. Saturation carries the identity at 62%, lightness is held at
+38% so legibility never depends on the hue — the worst case over all 360 hues, white text over the
+tint plus its scrim, measures **9.94:1**, against the 4.5:1 AA needs. A grey provider colour is
+refused rather than mapped to hue 0, which would paint every grey-clad team red.
+
+Channels keep the neutral accent plate: a 24/7 feed has no two sides to tint.
+
+Test status: **181 files / 1,784 tests** (was 176 / 1,630). New: 56 for the service (both
 normalizers, the https-only guard, the V2→V1 fallback, per-source detail routing, sport routing,
 channel rows, the matchday helpers, per-day caching, the TTLs, network-vs-provider classification)
 31 for the page (league grouping, live score, the backup-list notice, lazy feeds,
 iframe-without-sandbox, channel cards, the matchday chips, play cards, the hero's "Watch now",
-dropping the player on fixture switch, provenance copy) and 13 for the artwork (composed plate,
-poster takeover, broken-poster fallback, channel thumb, decorative-only images), plus the route
-smoke test asserting
+dropping the player on fixture switch, provenance copy), 21 for the artwork (composed plate, poster
+takeover, broken-poster fallback, channel thumb, decorative-only images, tint stability) and 21 for
+the tints (hashing, hue range and spread, hex parsing, grey rejection, gradient shape), plus the
+route smoke test asserting
 `/broadcasts` renders and reports itself as the active tab. The proxy has its own 24 tests in
 `supabase/functions/sportsrc/index.test.ts`, run with
 `npx vitest run supabase/functions/sportsrc/index.test.ts`.

@@ -126,6 +126,16 @@ export interface SportSrcMatch {
   awayTeam?: string;
   homeBadge?: string;
   awayBadge?: string;
+  /**
+   * The provider's own team colour, when it sends one (`teams.home.color`).
+   *
+   * V2 has the field but returns `""` for every team probed on 2026-10-26, and
+   * V1 has no colour field at all — so the artwork must not depend on it. It is
+   * read anyway so that the day the provider populates it, the plate becomes
+   * the club's colour with no code change.
+   */
+  homeColor?: string;
+  awayColor?: string;
   poster?: string;
   /** Kick-off instant in epoch ms. */
   startsAt?: number;
@@ -228,6 +238,25 @@ export function toHttpsUrl(value: unknown): string | undefined {
   }
 }
 
+/**
+ * A provider-supplied colour, normalised to `#rrggbb`, or undefined.
+ *
+ * Only hex is accepted. The value ends up in a CSS declaration, so anything
+ * that is not a literal colour — `red; background: url(...)`, an empty string —
+ * is rejected here rather than interpolated.
+ */
+export function readTeamColor(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  const short = /^#([0-9a-f]{3})$/i.exec(trimmed);
+  if (short) {
+    const [r, g, b] = short[1].split('');
+    return `#${r}${r}${g}${g}${b}${b}`.toLowerCase();
+  }
+  if (/^#[0-9a-f]{6}$/i.test(trimmed)) return trimmed.toLowerCase();
+  return undefined;
+}
+
 /** Epoch ms from a provider timestamp that is already milliseconds. */
 function readStartsAt(value: unknown): number | undefined {
   const parsed = readNumber(value);
@@ -323,6 +352,8 @@ export function normalizeV2Listing(payload: unknown, sport: string): SportSrcMat
         awayTeam,
         ...(toHttpsUrl(home?.badge) ? { homeBadge: toHttpsUrl(home?.badge) } : {}),
         ...(toHttpsUrl(away?.badge) ? { awayBadge: toHttpsUrl(away?.badge) } : {}),
+        ...(readTeamColor(home?.color) ? { homeColor: readTeamColor(home?.color) } : {}),
+        ...(readTeamColor(away?.color) ? { awayColor: readTeamColor(away?.color) } : {}),
         ...(readStartsAt(row.timestamp) !== undefined ? { startsAt: readStartsAt(row.timestamp) } : {}),
         popular: false,
         league: { ...league, ...(leagueRound ? { round: leagueRound } : {}) },

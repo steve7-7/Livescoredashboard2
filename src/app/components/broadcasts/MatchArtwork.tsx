@@ -14,9 +14,10 @@
 // That way a card is never a grey rectangle with a broken-image icon, which is
 // what a naive `poster` binding would produce on most rows.
 
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Tv } from 'lucide-react';
 import type { SportSrcMatch } from '@/app/services/sportSrcStreams';
+import { plateGradient, resolveTeamTint } from '@/app/services/teamTint';
 
 /** Initials for a crest we cannot load: "River Plate" → "RP". */
 function initials(name: string | undefined): string {
@@ -121,6 +122,21 @@ export function MatchArtwork({
   const poster = match.poster && !posterBroken ? match.poster : undefined;
   const isChannel = match.kind === 'channel';
 
+  // Two sides, two hues. Derived from the names because the provider sends no
+  // colour (see teamTint.ts), and stable per team, so a plate looks the same
+  // every time it is drawn.
+  const tints = useMemo(
+    () => ({
+      home: resolveTeamTint(match.homeTeam ?? match.title, match.homeColor),
+      away: resolveTeamTint(match.awayTeam ?? match.title, match.awayColor),
+    }),
+    [match.homeTeam, match.awayTeam, match.title, match.homeColor, match.awayColor],
+  );
+  const gradient = useMemo(
+    () => (isChannel ? undefined : plateGradient(tints.home, tints.away)),
+    [isChannel, tints],
+  );
+
   if (variant === 'thumb') {
     return (
       <span
@@ -172,7 +188,17 @@ export function MatchArtwork({
         </>
       ) : (
         <>
-          <div className="absolute inset-0 bg-gradient-to-br from-accent/25 via-background-deep to-accent-deep/30" />
+          {gradient ? (
+            <div
+              className="absolute inset-0"
+              style={{ backgroundImage: gradient }}
+              data-tint-home={tints.home.hue}
+              data-tint-away={tints.away.hue}
+              aria-hidden="true"
+            />
+          ) : (
+            <div className="absolute inset-0 bg-gradient-to-br from-accent/25 via-background-deep to-accent-deep/30" />
+          )}
           {/* The competition's mark, used as a watermark rather than a logo. */}
           {match.league.logo && (
             <img
@@ -184,6 +210,8 @@ export function MatchArtwork({
               className="absolute left-1/2 top-1/2 h-32 w-32 -translate-x-1/2 -translate-y-1/2 object-contain opacity-10"
             />
           )}
+          {/* Deepens the foot of the plate, so the names and the league label
+              read against any hue the tint produces. */}
           <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/25" />
         </>
       )}

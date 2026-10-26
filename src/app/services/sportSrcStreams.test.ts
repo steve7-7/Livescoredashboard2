@@ -26,6 +26,7 @@ import {
   normalizeV2Listing,
   readBroadcastStatus,
   readMatchday,
+  readTeamColor,
   SPORTSRC_FALLBACK_CATEGORIES,
   SPORTSRC_UPCOMING_WINDOW_DAYS,
   SportSrcError,
@@ -127,6 +128,24 @@ describe('readBroadcastStatus', () => {
   });
 });
 
+describe('readTeamColor', () => {
+  it('normalises hex to lowercase #rrggbb', () => {
+    expect(readTeamColor('#AABBCC')).toBe('#aabbcc');
+    expect(readTeamColor('#f00')).toBe('#ff0000');
+    expect(readTeamColor('  #123456 ')).toBe('#123456');
+  });
+
+  it('rejects everything else, including the empty string the provider sends', () => {
+    // `teams.home.color` was `""` for every team probed on 2026-10-26.
+    expect(readTeamColor('')).toBeUndefined();
+    expect(readTeamColor('red')).toBeUndefined();
+    expect(readTeamColor('#12345')).toBeUndefined();
+    expect(readTeamColor(null)).toBeUndefined();
+    // The value can end up in a CSS declaration, so it must not be a payload.
+    expect(readTeamColor('#fff; background: url(x)')).toBeUndefined();
+  });
+});
+
 describe('normalizeV2Listing', () => {
   it('flattens league groups into cards that carry their competition', () => {
     const matches = normalizeV2Listing({ data: [v2LiveBlock, v2UpcomingBlock] }, 'football');
@@ -154,6 +173,30 @@ describe('normalizeV2Listing', () => {
     const [, upcoming] = normalizeV2Listing({ data: [v2LiveBlock, v2UpcomingBlock] }, 'football');
     expect(upcoming.homeScore).toBeUndefined();
     expect(upcoming.awayScore).toBeUndefined();
+  });
+
+  it('reads the provider colour when it is real, and omits it when it is empty', () => {
+    const payload = {
+      data: [
+        {
+          league: { name: 'Liga' },
+          matches: [
+            {
+              id: 'with-color',
+              teams: {
+                home: { name: 'A', color: '#1E40AF' },
+                away: { name: 'B', color: '' },
+              },
+            },
+          ],
+        },
+      ],
+    };
+
+    const [row] = normalizeV2Listing(payload, 'football');
+    expect(row.homeColor).toBe('#1e40af');
+    // Not `color: ''` — an empty string would reach the plate as a broken tint.
+    expect(row.awayColor).toBeUndefined();
   });
 
   it('drops rows without both teams and de-duplicates ids', () => {
