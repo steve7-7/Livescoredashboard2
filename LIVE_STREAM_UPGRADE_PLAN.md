@@ -441,7 +441,36 @@ Deliberately not done: the page is client-rendered. `seo-prerenderer` emits a bo
 `/nba-scores`, so a broadcast page sets its title and description at runtime and gets no crawler
 HTML — the same as `/previews/:league/:eventId`.
 
-Test status: **183 files / 1,804 tests** (was 181 / 1,784). New: 60 for the service (both
+### The basketball ticker
+
+The global strip was fed by the football predictions and history endpoints on every route that had
+one — including `/nba-scores`. Wrong sport, and nothing on it was watchable.
+
+Basketball routes now get their own strip. It reads the same keyless catalogue as `/broadcasts` (V1 is
+the intended source for basketball; V2 serves football only), so every tile is a match that actually
+has a feed, and each one links to its own broadcast page. Live matches lead and upcoming ones follow,
+so the band is still useful when nothing is on.
+
+The tiles are `PlayCard` itself rather than a lookalike — same composed artwork, same per-team tints,
+same rule that a scheduled fixture shows `vs`. That is deliberate: the ticker cannot drift away from
+the broadcasts page, because it uses the broadcasts page's component.
+
+Two constraints the design has to live with:
+
+- **V1 sends no score for any sport.** Its listing rows are exactly `id, title, category, date,
+  teams, poster` — there is no score field to read. A live tile is therefore `vs` plus a live pill,
+  never a guessed scoreline.
+- **`upcoming` on V1 means `status !== finished`**, so it also returns what is live right now. Those
+  rows are removed from the upcoming slots, or six live games would fill the whole strip.
+
+Details that matter: the marquee's second pass uses `PlayCard decorative` — the same card with no
+link, hidden from assistive tech — because a seamless loop must not add a second tab stop, or a
+second name, for every match. Refresh is 60 s against the keyless endpoint, so it spends none of the
+metered V2 allowance, and the two halves are fetched with `allSettled`, so one failing lookup still
+shows the other. `prefers-reduced-motion` drops the animation and the duplicate pass, leaving a
+swipeable rail.
+
+Test status: **184 files / 1,817 tests** (was 183 / 1,804). New: 60 for the service (both
 normalizers, the https-only guard, the V2→V1 fallback, per-source detail routing, the matchday
 helpers, the TTLs, network-vs-provider classification, and the fixture row both detail payloads
 carry), 11 for the URL contract (path building, the source whitelist, segment validation), 14 for the
@@ -450,7 +479,9 @@ request, invalid links, the player, feed switching), 20 for the artwork and play
 link to the match page now), 21 for the tints (hashing, hue range and spread, hex parsing, grey
 rejection, gradient shape) and 22 for the listing (league grouping, live score, the backup-list
 notice, matchday chips, and links where the inline panel used to be), plus route smoke tests for
-`/broadcasts` and `/broadcasts/:source/:sport/:id`. The proxy has its own 24 tests in
+`/broadcasts` and `/broadcasts/:source/:sport/:id`, 10 for the basketball ticker (live first, tints on
+the plate, no invented score, one link per match, per-half failure resilience) and 3 covering the
+ticker's route routing and the decorative card pass. The proxy has its own 24 tests in
 `supabase/functions/sportsrc/index.test.ts`, run with
 `npx vitest run supabase/functions/sportsrc/index.test.ts`.
 

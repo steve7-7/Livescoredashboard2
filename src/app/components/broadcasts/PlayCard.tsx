@@ -26,9 +26,17 @@ export interface PlayCardProps {
    * header, and repeating the competition on every tile under it is noise.
    */
   showLeague?: boolean;
+  /**
+   * Render the same card without the link.
+   *
+   * A seamless marquee draws its list twice. The second pass is decoration, so
+   * it must not become a second tab stop or a second link with the same name —
+   * this renders it as an inert, hidden-from-a11y copy instead.
+   */
+  decorative?: boolean;
 }
 
-export function PlayCard({ match, showLeague = true }: PlayCardProps) {
+export function PlayCard({ match, showLeague = true, decorative = false }: PlayCardProps) {
   const isLive = match.status === 'live';
   const hasScore = match.homeScore !== undefined && match.awayScore !== undefined;
   const kickoff = formatKickoffLabel(
@@ -39,12 +47,12 @@ export function PlayCard({ match, showLeague = true }: PlayCardProps) {
   // the label too, or a screen reader would never hear it.
   const scoreLabel = hasScore ? `, ${match.homeScore} to ${match.awayScore}` : '';
 
-  return (
-    <Link
-      to={broadcastPath(match)}
-      aria-label={`${match.title} — ${isLive ? 'live now' : (match.statusDetail ?? kickoff ?? 'upcoming')}${scoreLabel}`}
-      className="group relative block w-full overflow-hidden rounded-xl border border-border text-left transition-all hover:border-accent/60 hover:shadow-lg hover:shadow-black/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-    >
+  const cardLabel = `${match.title} — ${isLive ? 'live now' : (match.statusDetail ?? kickoff ?? 'upcoming')}${scoreLabel}`;
+  const cardClass =
+    'group relative block w-full overflow-hidden rounded-xl border border-border text-left transition-all hover:border-accent/60 hover:shadow-lg hover:shadow-black/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+
+  const card = (
+    <>
       <MatchArtwork match={match} variant="card">
         {/* Status, over the artwork, where it reads first. */}
         <span className="absolute left-2 top-2 z-10">
@@ -117,6 +125,20 @@ export function PlayCard({ match, showLeague = true }: PlayCardProps) {
           />
         )}
       </div>
+    </>
+  );
+
+  if (decorative) {
+    return (
+      <div aria-hidden="true" className={cardClass}>
+        {card}
+      </div>
+    );
+  }
+
+  return (
+    <Link to={broadcastPath(match)} aria-label={cardLabel} className={cardClass}>
+      {card}
     </Link>
   );
 }

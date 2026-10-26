@@ -10,7 +10,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
     "build:check": "vite build --manifest && node scripts/check-build-budget.mjs",
-    "check:nba-seo": "node scripts/check-nba-seo.mjs"
+    "check:nba-seo": "node scripts/check-nba-seo.mjs",
+    "check:env": "node scripts/check-env-contract.mjs"
   },
   "dependencies": {
     "@emotion/react": "11.14.0",

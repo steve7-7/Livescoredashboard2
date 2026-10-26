@@ -254,4 +254,22 @@ describe('PlayCard', () => {
     expect(screen.getByText('River Plate')).toBeTruthy();
     expect(screen.getByText('Racing Club')).toBeTruthy();
   });
+
+  it('can draw the same card decoratively, without a second link or name', () => {
+    // The marquee repeats its list to make the loop seamless. That repeat is
+    // decoration: a screen reader must not hear every broadcast twice, and the
+    // keyboard must not tab through it.
+    const { container } = render(
+      <MemoryRouter>
+        <PlayCard match={match()} decorative />
+      </MemoryRouter>,
+    );
+
+    expect(screen.queryByRole('link')).toBeNull();
+    const copy = container.firstElementChild as HTMLElement;
+    expect(copy.getAttribute('aria-hidden')).toBe('true');
+    // Still the same visible card.
+    expect(copy.textContent).toContain('River Plate');
+    expect(copy.querySelector('[data-tint-home]')).not.toBeNull();
+  });
 });

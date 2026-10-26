@@ -33,9 +33,12 @@ describe('route smoke tests', () => {
     expect(screen.getByRole('heading', { level: 1, name: /Live sports/i })).toBeTruthy();
     expect(await screen.findByRole('heading', { name: 'Live matches' }, { timeout: 5000 })).toBeTruthy();
     // The headlines rail mounts after the lazy dashboard chunk and the news
-    // feed settle. Under parallel test load that can exceed 10 s, so allow
-    // more time here; this is a wait, not a change to what renders.
-    expect(await screen.findByRole('heading', { name: 'Top headlines' }, { timeout: 30000 })).toBeTruthy();
+    // feed settle. That is ~12 s on an idle machine, and the whole suite runs
+    // two-wide on a 2-core CI runner, so this wait has now been widened twice
+    // (15 s, then 30 s). It timed out at 30 s on a run whose only change was
+    // thirteen extra test files elsewhere in the suite; the wait is contention,
+    // not a behaviour change, so it gets enough room to survive the load.
+    expect(await screen.findByRole('heading', { name: 'Top headlines' }, { timeout: 75000 })).toBeTruthy();
     expect(screen.getByRole('heading', { name: "Today's sports" })).toBeTruthy();
     const tickerHeading = document.getElementById('trending-ticker-heading');
     expect(tickerHeading).toBeTruthy();
@@ -49,10 +52,10 @@ describe('route smoke tests', () => {
     expect(screen.queryByRole('heading', { level: 2, name: 'Popular Leagues' })).toBeNull();
     expect(screen.getByRole('navigation', { name: 'Popular leagues' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'History Predictions' })).toBeNull();
-    // This test waits up to 30 s for the headlines rail above, so its own
-    // budget has to be at least that — the old 15 s cap contradicted the wait
-    // inside it and failed on slower CI runners (~11 s locally, >15 s there).
-  }, 40000);
+    // This test waits up to 75 s for the headlines rail above, so its own
+    // budget has to stay above that — a cap smaller than the wait inside it
+    // reports a timeout that misattributes the cause.
+  }, 90000);
 
   it('renders Popular Leagues on the Match Center route', async () => {
     await renderAt('/matches');
