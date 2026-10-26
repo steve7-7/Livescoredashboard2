@@ -1,20 +1,24 @@
 // The play card: a broadcast you can actually start from the grid.
 //
+// It is a link to `/broadcasts/<source>/<sport>/<id>`, not a button: a broadcast
+// has its own page now, so the card navigates the way a card should — a real
+// href, middle-click, open in new tab, a URL that can be shared.
+//
 // Modelled on what the high-traffic stream sites converged on — artwork, the
 // two sides, the score, one obvious play affordance — but with the honesty
 // those sites skip: the card only claims what the listing knows. It does not
 // promise a feed count before the detail call has answered, and it says
 // "kicked off" rather than inventing a live clock.
 
+import { Link } from 'react-router';
 import { Play, Radio, CalendarClock } from 'lucide-react';
 import { MatchArtwork } from './MatchArtwork';
+import { broadcastPath } from '@/app/services/broadcastLinks';
 import { formatKickoffLabel } from '@/app/services/matchTime';
 import type { SportSrcMatch } from '@/app/services/sportSrcStreams';
 
 export interface PlayCardProps {
   match: SportSrcMatch;
-  selected: boolean;
-  onSelect: () => void;
   /**
    * Whether to print the competition on the artwork.
    *
@@ -24,7 +28,7 @@ export interface PlayCardProps {
   showLeague?: boolean;
 }
 
-export function PlayCard({ match, selected, onSelect, showLeague = true }: PlayCardProps) {
+export function PlayCard({ match, showLeague = true }: PlayCardProps) {
   const isLive = match.status === 'live';
   const hasScore = match.homeScore !== undefined && match.awayScore !== undefined;
   const kickoff = formatKickoffLabel(
@@ -36,17 +40,10 @@ export function PlayCard({ match, selected, onSelect, showLeague = true }: PlayC
   const scoreLabel = hasScore ? `, ${match.homeScore} to ${match.awayScore}` : '';
 
   return (
-    <button
-      type="button"
-      onClick={onSelect}
-      aria-pressed={selected}
+    <Link
+      to={broadcastPath(match)}
       aria-label={`${match.title} — ${isLive ? 'live now' : (match.statusDetail ?? kickoff ?? 'upcoming')}${scoreLabel}`}
-      className={
-        'group relative w-full overflow-hidden rounded-xl border text-left transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
-        (selected
-          ? 'border-accent ring-1 ring-accent'
-          : 'border-border hover:border-accent/60 hover:shadow-lg hover:shadow-black/20')
-      }
+      className="group relative block w-full overflow-hidden rounded-xl border border-border text-left transition-all hover:border-accent/60 hover:shadow-lg hover:shadow-black/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
       <MatchArtwork match={match} variant="card">
         {/* Status, over the artwork, where it reads first. */}
@@ -120,7 +117,7 @@ export function PlayCard({ match, selected, onSelect, showLeague = true }: PlayC
           />
         )}
       </div>
-    </button>
+    </Link>
   );
 }
 

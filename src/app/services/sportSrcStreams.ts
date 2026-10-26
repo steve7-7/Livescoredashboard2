@@ -171,6 +171,18 @@ export interface BroadcastDetail {
   feeds: SportSrcFeed[];
   venue?: BroadcastVenue;
   referee?: string;
+  /**
+   * The fixture's own row, rebuilt from the detail payload.
+   *
+   * Both APIs return the whole match alongside its feeds (V1 under `data`, V2
+   * under `data.match_info`), and the per-match page is reachable by URL — a
+   * cold deep link has no listing row in memory. Carrying the row here is what
+   * lets `/broadcasts/:source/:sport/:id` render a real header from one call
+   * instead of fetching a listing to find itself in.
+   *
+   * Absent only if the provider sends feeds without a row.
+   */
+  match?: SportSrcMatch;
 }
 
 export class SportSrcError extends Error {
@@ -300,6 +312,76 @@ function inferStatusFromKickoff(startsAt: number | undefined, now: number): Broa
  * competition instead of a flat run of fixtures. Rows without both teams are
  * dropped; a card with one team is worse than no card.
  */
+/** The competition block V2 wraps each group of fixtures in. */
+function readV2League(raw: unknown): BroadcastLeague {
+  // A bare string is tolerated so a provider change cannot blank the header.
+  const leagueRecord = asRecord(raw);
+  if (!leagueRecord) return { name: readText(raw) ?? 'Football' };
+
+  return {
+    name: readText(leagueRecord.name) ?? 'Football',
+    ...(readText(leagueRecord.country) ? { country: readText(leagueRecord.country) } : {}),
+    ...(toHttpsUrl(leagueRecord.flag) ? { flag: toHttpsUrl(leagueRecord.flag) } : {}),
+    ...(toHttpsUrl(leagueRecord.logo) ? { logo: toHttpsUrl(leagueRecord.logo) } : {}),
+    ...(readText(leagueRecord.round) ? { round: readText(leagueRecord.round) } : {}),
+  };
+}
+
+/**
+ * One V2 fixture row → one card.
+ *
+ * Shared by the listing (`data[].matches[]`) and the detail call
+ * (`data.match_info`), which send the same row shape — that is what makes a
+ * cold deep link possible. Returns null for anything without an id and both
+ * teams, because a fixture card with one side is not a fixture.
+ */
+function normalizeV2Row(
+  row: Record<string, unknown>,
+  league: BroadcastLeague,
+  sport: string,
+): SportSrcMatch | null {
+  const id = readText(row.id);
+  if (!id) return null;
+
+  const teams = asRecord(row.teams);
+  const home = asRecord(teams?.home);
+  const away = asRecord(teams?.away);
+  const homeTeam = readText(home?.name);
+  const awayTeam = readText(away?.name);
+  if (!homeTeam || !awayTeam) return null;
+
+  const scoreRecord = asRecord(asRecord(row.score)?.current);
+  const homeScore = readScore(scoreRecord?.home);
+  const awayScore = readScore(scoreRecord?.away);
+  const leagueRound = readText(row.round);
+  const startsAt = readStartsAt(row.timestamp);
+  const homeColor = readTeamColor(home?.color);
+  const awayColor = readTeamColor(away?.color);
+  const statusDetail = readText(row.status_detail);
+
+  return {
+    id,
+    kind: 'fixture',
+    source: 'v2',
+    sport,
+    title: readText(row.title) ?? `${homeTeam} vs ${awayTeam}`,
+    homeTeam,
+    awayTeam,
+    ...(toHttpsUrl(home?.badge) ? { homeBadge: toHttpsUrl(home?.badge) } : {}),
+    ...(toHttpsUrl(away?.badge) ? { awayBadge: toHttpsUrl(away?.badge) } : {}),
+    ...(homeColor ? { homeColor } : {}),
+    ...(awayColor ? { awayColor } : {}),
+    ...(startsAt !== undefined ? { startsAt } : {}),
+    popular: false,
+    league: { ...league, ...(leagueRound ? { round: leagueRound } : {}) },
+    status: readBroadcastStatus(row.status),
+    ...(statusDetail ? { statusDetail } : {}),
+    ...(homeScore !== undefined ? { homeScore } : {}),
+    ...(awayScore !== undefined ? { awayScore } : {}),
+  };
+}
+
+/** Normalize a V2 listing: league groups flattened, soonest kick-off first. */
 export function normalizeV2Listing(payload: unknown, sport: string): SportSrcMatch[] {
   const record = asRecord(payload);
   const groups = Array.isArray(record?.data) ? (record!.data as unknown[]) : [];
@@ -309,59 +391,18 @@ export function normalizeV2Listing(payload: unknown, sport: string): SportSrcMat
 
   for (const group of groups) {
     const block = asRecord(group);
-    const leagueRecord = asRecord(block?.league);
+    const league = readV2League(block?.league);
     const rows = Array.isArray(block?.matches) ? (block!.matches as unknown[]) : [];
-
-    const league: BroadcastLeague = {
-      name: readText(leagueRecord?.name) ?? 'Football',
-      ...(readText(leagueRecord?.country) ? { country: readText(leagueRecord?.country) } : {}),
-      ...(toHttpsUrl(leagueRecord?.flag) ? { flag: toHttpsUrl(leagueRecord?.flag) } : {}),
-      ...(toHttpsUrl(leagueRecord?.logo) ? { logo: toHttpsUrl(leagueRecord?.logo) } : {}),
-      ...(readText(leagueRecord?.round) ? { round: readText(leagueRecord?.round) } : {}),
-    };
 
     for (const raw of rows) {
       const row = asRecord(raw);
       if (!row) continue;
 
-      const id = readText(row.id);
-      if (!id || seen.has(id)) continue;
+      const match = normalizeV2Row(row, league, sport);
+      if (!match || seen.has(match.id)) continue;
 
-      const teams = asRecord(row.teams);
-      const home = asRecord(teams?.home);
-      const away = asRecord(teams?.away);
-      const homeTeam = readText(home?.name);
-      const awayTeam = readText(away?.name);
-      if (!homeTeam || !awayTeam) continue;
-
-      seen.add(id);
-
-      const score = asRecord(row.score)?.current;
-      const scoreRecord = asRecord(score);
-      const homeScore = readScore(scoreRecord?.home);
-      const awayScore = readScore(scoreRecord?.away);
-      const leagueRound = readText(row.round);
-
-      matches.push({
-        id,
-        kind: 'fixture',
-        source: 'v2',
-        sport,
-        title: readText(row.title) ?? `${homeTeam} vs ${awayTeam}`,
-        homeTeam,
-        awayTeam,
-        ...(toHttpsUrl(home?.badge) ? { homeBadge: toHttpsUrl(home?.badge) } : {}),
-        ...(toHttpsUrl(away?.badge) ? { awayBadge: toHttpsUrl(away?.badge) } : {}),
-        ...(readTeamColor(home?.color) ? { homeColor: readTeamColor(home?.color) } : {}),
-        ...(readTeamColor(away?.color) ? { awayColor: readTeamColor(away?.color) } : {}),
-        ...(readStartsAt(row.timestamp) !== undefined ? { startsAt: readStartsAt(row.timestamp) } : {}),
-        popular: false,
-        league: { ...league, ...(leagueRound ? { round: leagueRound } : {}) },
-        status: readBroadcastStatus(row.status),
-        ...(readText(row.status_detail) ? { statusDetail: readText(row.status_detail) } : {}),
-        ...(homeScore !== undefined ? { homeScore } : {}),
-        ...(awayScore !== undefined ? { awayScore } : {}),
-      });
+      seen.add(match.id);
+      matches.push(match);
     }
   }
 
@@ -377,7 +418,7 @@ export function normalizeV2Listing(payload: unknown, sport: string): SportSrcMat
  * the provider's own feed name (`lola`, `hdtv`) is the only label available —
  * that is more useful to a viewer than "Feed 3".
  */
-export function normalizeV2Detail(payload: unknown): BroadcastDetail {
+export function normalizeV2Detail(payload: unknown, sport = 'football'): BroadcastDetail {
   const record = asRecord(payload);
   const data = asRecord(record?.data) ?? record;
 
@@ -414,10 +455,18 @@ export function normalizeV2Detail(payload: unknown): BroadcastDetail {
   const city = readText(venueRecord?.city);
   const referee = readText(asRecord(info?.referee)?.name);
 
+  // The detail payload repeats the fixture row, so a cold deep link can render
+  // its header without a listing call.
+  const matchInfo = asRecord(data?.match_info);
+  const match = matchInfo
+    ? normalizeV2Row(matchInfo, readV2League(matchInfo.league), sport)
+    : null;
+
   return {
     feeds,
     ...(stadium || city ? { venue: { ...(stadium ? { stadium } : {}), ...(city ? { city } : {}) } } : {}),
     ...(referee ? { referee } : {}),
+    ...(match ? { match } : {}),
   };
 }
 
@@ -515,7 +564,7 @@ export function normalizeV1Listing(payload: unknown, now = Date.now()): SportSrc
 }
 
 /** Normalize a V1 detail payload (`{ data: { sources: [...] } }`). */
-export function normalizeV1Detail(payload: unknown): BroadcastDetail {
+export function normalizeV1Detail(payload: unknown, now = Date.now()): BroadcastDetail {
   const record = asRecord(payload);
   const data = asRecord(record?.data) ?? record;
   const rows = Array.isArray(data?.sources) ? (data!.sources as unknown[]) : [];
@@ -545,7 +594,13 @@ export function normalizeV1Detail(payload: unknown): BroadcastDetail {
   });
 
   feeds.sort((a, b) => a.streamNo - b.streamNo);
-  return { feeds };
+
+  // V1 answers a detail call with the whole row (`title`, `date`, `teams`,
+  // `poster`) and hangs `sources` off it — the same shape as its listing rows,
+  // so the listing normalizer reads it unchanged.
+  const match = data ? normalizeV1Match(data, 0, now) : null;
+
+  return { feeds, ...(match ? { match } : {}) };
 }
 
 // ---------------------------------------------------------------------------
@@ -940,7 +995,10 @@ export async function loadBroadcastDetail(
           options.signal,
         );
 
-  const detail = match.source === 'v2' ? normalizeV2Detail(payload) : normalizeV1Detail(payload);
+  const detail =
+    match.source === 'v2'
+      ? normalizeV2Detail(payload, match.sport)
+      : normalizeV1Detail(payload, now);
   detailCache.set(key, { at: now, value: detail });
   return detail;
 }

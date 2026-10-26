@@ -805,3 +805,85 @@ describe('loadSportSrcCategories', () => {
     expect(await loadSportSrcCategories()).toEqual([{ id: 'hockey', name: 'Hockey' }]);
   });
 });
+
+describe('the detail payload carries the fixture row', () => {
+  it('rebuilds the V1 row so a cold link can render a header', () => {
+    const detail = normalizeV1Detail({
+      success: true,
+      data: {
+        id: 'river-plate-racing-club-2506259',
+        title: 'River Plate vs Racing Club',
+        category: 'basketball',
+        date: Date.now() - 600_000,
+        poster: 'https://sportsrc.org/p/riv.webp',
+        teams: {
+          home: { name: 'River Plate', badge: 'https://img.sportsrc.org/riv.png' },
+          away: { name: 'Racing Club', badge: 'https://img.sportsrc.org/rac.png' },
+        },
+        sources: [{ streamNo: 1, language: 'English', hd: true, embedUrl: 'https://e.test/1' }],
+      },
+    });
+
+    expect(detail.feeds).toHaveLength(1);
+    expect(detail.match?.title).toBe('River Plate vs Racing Club');
+    expect(detail.match?.source).toBe('v1');
+    // V1 states the sport as `category`; it is also what must be sent back to
+    // fetch this fixture, which is why it travels in the URL.
+    expect(detail.match?.sport).toBe('basketball');
+    expect(detail.match?.homeBadge).toBe('https://img.sportsrc.org/riv.png');
+    expect(detail.match?.poster).toBe('https://sportsrc.org/p/riv.webp');
+    expect(detail.match?.startsAt).toBeGreaterThan(0);
+  });
+
+  it('rebuilds the V2 row from match_info, league and score included', () => {
+    const detail = normalizeV2Detail({
+      data: {
+        sources: [
+          { streamNo: 1, language: 'English - Lola', hd: true, embedUrl: 'https://e.test/1' },
+        ],
+        match_info: {
+          id: 'river-plate-racing-club-Zjox',
+          title: 'River Plate vs Racing Club',
+          status: 'inprogress',
+          status_detail: '1st half',
+          timestamp: Date.now() - 600_000,
+          score: { current: { home: 2, away: 1 } },
+          teams: {
+            home: { name: 'River Plate', badge: 'https://img/riv.png', color: '' },
+            away: { name: 'Racing Club', badge: 'https://img/rac.png', color: '' },
+          },
+          league: { name: 'Liga Profesional Argentina', round: 'Clausura - 14' },
+        },
+      },
+    });
+
+    expect(detail.match?.league.name).toBe('Liga Profesional Argentina');
+    expect(detail.match?.league.round).toBe('Clausura - 14');
+    expect(detail.match?.status).toBe('live');
+    expect(detail.match?.homeScore).toBe(2);
+    expect(detail.match?.awayScore).toBe(1);
+    // V2 serves football only, so that is the default the page can rely on.
+    expect(detail.match?.sport).toBe('football');
+  });
+
+  it('keeps the header when the competition arrives as a bare string', () => {
+    const detail = normalizeV2Detail({
+      data: {
+        sources: [],
+        match_info: {
+          id: 'x',
+          title: 'A vs B',
+          teams: { home: { name: 'A' }, away: { name: 'B' } },
+          league: 'Serie A',
+        },
+      },
+    });
+
+    expect(detail.match?.league.name).toBe('Serie A');
+  });
+
+  it('omits the row when the payload has none instead of inventing one', () => {
+    expect(normalizeV1Detail({ data: { sources: [] } }).match).toBeUndefined();
+    expect(normalizeV2Detail({ data: { sources: [] } }).match).toBeUndefined();
+  });
+});

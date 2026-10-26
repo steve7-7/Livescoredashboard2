@@ -56,6 +56,9 @@ const StreamsPage = lazy(() => import("./pages/StreamsPage").then((m) => ({ defa
 // A second, independent broadcast provider. Deliberately a separate route: its
 // payload has no scores or live status, so it cannot share the Watch page.
 const BroadcastsPage = lazy(() => import("./pages/BroadcastsPage").then((m) => ({ default: m.BroadcastsPage })));
+const BroadcastMatchPage = lazy(() =>
+  import("./pages/BroadcastMatchPage").then((m) => ({ default: m.BroadcastMatchPage })),
+);
 const HighlightsPage = lazy(() => import("./pages/HighlightsPage"));
 const PreviewsPage = lazy(() => import("./pages/PreviewsPage").then((m) => ({ default: m.PreviewsPage })));
 const MatchPreviewPage = lazy(() => import("./pages/MatchPreviewPage").then((m) => ({ default: m.MatchPreviewPage })));
@@ -191,6 +194,17 @@ export const router = createBrowserRouter([
         element: (
           <LazyPage>
             <BroadcastsPage />
+          </LazyPage>
+        ),
+      },
+      // One broadcast on its own page. The URL carries the API, the sport and
+      // the match id because V1's detail call needs the category and V1/V2 ids
+      // are not interchangeable — so a cold link can fetch without a listing.
+      {
+        path: "broadcasts/:source/:sport/:id",
+        element: (
+          <LazyPage>
+            <BroadcastMatchPage />
           </LazyPage>
         ),
       },

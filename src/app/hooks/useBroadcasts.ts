@@ -4,6 +4,7 @@ import {
   loadBroadcastListing,
   loadSportSrcCategories,
   SPORTSRC_FALLBACK_CATEGORIES,
+  SportSrcError,
   type BroadcastDetail,
   type SportSrcCategory,
   type SportSrcMatch,
@@ -175,6 +176,17 @@ export interface BroadcastDetailState {
   detail: BroadcastDetail | null;
   loading: boolean;
   error: string | null;
+  /**
+   * HTTP status when the provider answered at all.
+   *
+   * The match page needs it to tell "this broadcast has ended and the provider
+   * has dropped it" (404, a real page state) apart from "the request failed"
+   * (a retryable error). Without it every dead link would read as a bad
+   * connection.
+   */
+  status?: number;
+  /** `'network'` — no answer at all; `'provider'` — an answer we could not use. */
+  kind?: 'network' | 'provider';
   refetch: () => void;
 }
 
@@ -185,16 +197,22 @@ export interface BroadcastDetailState {
  * requests, and a dozen detail calls to decorate cards nobody opened is exactly
  * how a free allowance disappears.
  */
-export function useBroadcastDetail(match: SportSrcMatch | null): BroadcastDetailState {
+export function useBroadcastDetail(
+  match: Pick<SportSrcMatch, 'id' | 'source' | 'sport'> | null,
+): BroadcastDetailState {
   const [detail, setDetail] = useState<BroadcastDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<number | undefined>(undefined);
+  const [kind, setKind] = useState<'network' | 'provider' | undefined>(undefined);
   const token = useRef(0);
 
-  const load = useCallback(async (target: SportSrcMatch) => {
+  const load = useCallback(async (target: Pick<SportSrcMatch, 'id' | 'source' | 'sport'>) => {
     const current = ++token.current;
     setLoading(true);
     setError(null);
+    setStatus(undefined);
+    setKind(undefined);
     try {
       const next = await loadBroadcastDetail(target);
       if (current !== token.current) return;
@@ -206,6 +224,12 @@ export function useBroadcastDetail(match: SportSrcMatch | null): BroadcastDetail
       setError(
         err instanceof Error ? err.message : 'The feeds for this match could not be loaded.',
       );
+      if (err instanceof SportSrcError) {
+        setStatus(err.status);
+        setKind(err.kind);
+      } else {
+        setKind('provider');
+      }
     } finally {
       if (current === token.current) setLoading(false);
     }
@@ -217,6 +241,8 @@ export function useBroadcastDetail(match: SportSrcMatch | null): BroadcastDetail
     if (!match) {
       setDetail(null);
       setError(null);
+      setStatus(undefined);
+      setKind(undefined);
       setLoading(false);
       return;
     }
@@ -227,5 +253,5 @@ export function useBroadcastDetail(match: SportSrcMatch | null): BroadcastDetail
     if (match) void load(match);
   }, [load, match]);
 
-  return { detail, loading, error, refetch };
+  return { detail, loading, error, status, kind, refetch };
 }

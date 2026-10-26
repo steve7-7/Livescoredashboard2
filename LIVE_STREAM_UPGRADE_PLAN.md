@@ -393,16 +393,64 @@ refused rather than mapped to hue 0, which would paint every grey-clad team red.
 
 Channels keep the neutral accent plate: a 24/7 feed has no two sides to tint.
 
-Test status: **181 files / 1,784 tests** (was 176 / 1,630). New: 56 for the service (both
-normalizers, the https-only guard, the V2→V1 fallback, per-source detail routing, sport routing,
-channel rows, the matchday helpers, per-day caching, the TTLs, network-vs-provider classification)
-31 for the page (league grouping, live score, the backup-list notice, lazy feeds,
-iframe-without-sandbox, channel cards, the matchday chips, play cards, the hero's "Watch now",
-dropping the player on fixture switch, provenance copy), 21 for the artwork (composed plate, poster
-takeover, broken-poster fallback, channel thumb, decorative-only images, tint stability) and 21 for
-the tints (hashing, hue range and spread, hex parsing, grey rejection, gradient shape), plus the
-route smoke test asserting
-`/broadcasts` renders and reports itself as the active tab. The proxy has its own 24 tests in
+### A page per broadcast
+
+The listing used to hold the player: pick a card and its feeds appeared in the right-hand column.
+That made a broadcast impossible to link to — the selection lived in React, so every URL opened the
+same list. Cards are links now, and `/broadcasts/:source/:sport/:id` owns the player.
+
+The URL shape is not cosmetic; it carries exactly the three things the detail call needs:
+
+| segment | why it has to be in the URL |
+|---|---|
+| `source` | V1 and V2 ids are not interchangeable. A fixture listed while the proxy was down has a V1 id, and `loadBroadcastDetail` follows `source` to pick the endpoint. |
+| `sport` | V1 needs `category` **and** `id`. `SportSrcMatch` has no separate category field — `sport` *is* the category — so a cold V1 link cannot fetch without it. |
+| `id` | the provider's own id. |
+
+Two findings made this cheap rather than fragile:
+
+- `loadBroadcastDetail` only ever needed `{ id, source, sport }` — three scalars, all present in the
+  path. The earlier worry that it needed a whole `SportSrcMatch` was wrong.
+- **Both** detail endpoints return the entire fixture row next to the feeds — V1 under `data`, V2
+  under `data.match_info` — so the page renders a real header from a single request. No listing
+  fetch, no synthesised card. `BroadcastDetail.match` carries it, and `normalizeV2Row` is now shared
+  by the listing and the detail, so the two shapes cannot drift apart.
+
+What the page is careful about:
+
+- **A 404 is not an outage.** The provider prunes a fixture from its catalogue once it ends, so an
+  old link genuinely stops existing. That state explains itself and offers the listing; only a
+  network or provider failure gets a retry.
+- **Nothing is claimed before it is known.** Until the detail answers the button reads "Preparing…"
+  and is disabled, and no feed count is shown.
+- **No duplicated facts.** Competition, round and kick-off appear once, in the header. The right-hand
+  "about this broadcast" card, which repeated them, was deleted before it shipped.
+- **Browsing spends no detail calls.** The listing used to fetch feeds for whatever was selected; now
+  it costs exactly one request.
+
+Consequences elsewhere: cards are `<a>` elements (middle-click and "open in new tab" work),
+`PlayCard` lost its `selected`/`onSelect` props, `FeedList` moved to `components/broadcasts/`, and
+`useBroadcastDetail` takes a `{ id, source, sport }` pick and now reports the HTTP status so the page
+can tell a pruned fixture from a dead connection.
+
+Infrastructure needed no change: Vercel's catch-all rewrite serves `index.html` for any path, CI's
+SPA-fallback step only asserts `index.html`, `robots.txt` and `sitemap.xml` ship, and the tab bar
+matches by prefix so `/broadcasts/<…>` keeps the Broadcasts tab lit.
+
+Deliberately not done: the page is client-rendered. `seo-prerenderer` emits a body only for
+`/nba-scores`, so a broadcast page sets its title and description at runtime and gets no crawler
+HTML — the same as `/previews/:league/:eventId`.
+
+Test status: **183 files / 1,804 tests** (was 181 / 1,784). New: 60 for the service (both
+normalizers, the https-only guard, the V2→V1 fallback, per-source detail routing, the matchday
+helpers, the TTLs, network-vs-provider classification, and the fixture row both detail payloads
+carry), 11 for the URL contract (path building, the source whitelist, segment validation), 14 for the
+match page (a cold link rendered from one request, V1's `category`, a pruned fixture versus a failed
+request, invalid links, the player, feed switching), 20 for the artwork and play card (the card is a
+link to the match page now), 21 for the tints (hashing, hue range and spread, hex parsing, grey
+rejection, gradient shape) and 22 for the listing (league grouping, live score, the backup-list
+notice, matchday chips, and links where the inline panel used to be), plus route smoke tests for
+`/broadcasts` and `/broadcasts/:source/:sport/:id`. The proxy has its own 24 tests in
 `supabase/functions/sportsrc/index.test.ts`, run with
 `npx vitest run supabase/functions/sportsrc/index.test.ts`.
 

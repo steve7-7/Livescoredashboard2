@@ -112,6 +112,15 @@ describe('route smoke tests', () => {
     expect(screen.queryByRole('heading', { level: 2, name: 'Live Matches' })).toBeNull();
   });
 
+  it('renders a per-match broadcast page on /broadcasts/:source/:sport/:id', async () => {
+    // An unresolvable link is answered by the page itself, which needs no
+    // network — and proves the child route is registered and that the
+    // Broadcasts tab stays lit underneath it (the tab matches by prefix).
+    await renderAt('/broadcasts/v9/football/nope');
+    expect(await screen.findByText(/not valid/i, {}, { timeout: 5000 })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Broadcasts' }).getAttribute('aria-selected')).toBe('true');
+  });
+
   it('renders the 404 page for unknown paths', async () => {
     await renderAt('/does-not-exist');
     await waitFor(() => expect(screen.getByText(/Page Not Found/i)).toBeTruthy());
