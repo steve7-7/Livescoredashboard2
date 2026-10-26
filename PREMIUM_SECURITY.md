@@ -88,12 +88,17 @@ supabase db push      # or paste supabase/migrations/20260918120000_harden_premi
 
 ### 3.1 Deployed state (project `vgofxfjbcaplgrhodxmn`, 2026-10-26)
 
-| Function (slug) | Version | `verify_jwt` | Role |
-|---|---|---|---|
-| `verify-payment` | 5 | **true** | client-facing activation; called by `AuthContext.requestPlanActivation` |
-| `paystack-webhook` | 4 | **false** | **the implementation.** Paystack server → us; HMAC-SHA512 only, no JWT (Paystack sends none) |
-| `paystack-webhook-` | 44 | **false** | legacy compatibility shim → forwards body + signature to `paystack-webhook` |
-| `paystack-verify-` | 30 | true | **retired** — returns `410`; it used to grant premium from dev-looking references |
+| Function (slug) | `verify_jwt` | Role |
+|---|---|---|
+| `verify-payment` | **true** | client-facing activation; called by `AuthContext.requestPlanActivation` |
+| `paystack-webhook` | **false** | **the implementation.** Paystack server → us; HMAC-SHA512 only, no JWT (Paystack sends none) |
+| `paystack-webhook-` | **false** | legacy compatibility shim → forwards body + signature to `paystack-webhook` |
+| `paystack-verify-` | true | **retired** — returns `410`; it used to grant premium from dev-looking references |
+
+> Version numbers are deliberately not recorded here. The platform increments that counter on
+> internal redeploys with no change to the function (observed: two functions went up a version
+> while `updated_at` stayed identical), so a pinned number says nothing about what is deployed.
+> The role and `verify_jwt` are the facts worth checking.
 
 - **Direction of the alias (corrected 2026-10-26).** The dashboard created the webhook as
   `paystack-webhook`, but the platform stored the slug with a **trailing dash**, so for a while
