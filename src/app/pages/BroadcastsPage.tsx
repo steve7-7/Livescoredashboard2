@@ -1,36 +1,15 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import {
-  AlertTriangle,
-  CalendarClock,
-  Clock,
-  ExternalLink,
-  Languages,
-  Loader2,
-  MapPin,
-  Play,
-  Radio,
-  RefreshCw,
-  Signal,
-  Sparkles,
-  Users,
-  Tv,
-  X,
-} from 'lucide-react';
+import { AlertTriangle, CalendarClock, Clock, Loader2, Radio, RefreshCw, Sparkles, Tv } from 'lucide-react';
 import { PageContainer } from '../components/ui/PageContainer';
 import { Card } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { relativeUpdated } from '../services/freshness';
 import { formatKickoffLabel, formatMatchDay } from '../services/matchTime';
-import {
-  formatViewers,
-  utcDayKey,
-  type BroadcastLeague,
-  type SportSrcFeed,
-  type SportSrcMatch,
-} from '../services/sportSrcStreams';
-import { useBroadcastDetail, useBroadcastListing } from '../hooks/useBroadcasts';
+import { utcDayKey, type BroadcastLeague, type SportSrcMatch } from '../services/sportSrcStreams';
+import { broadcastPath } from '../services/broadcastLinks';
+import { useBroadcastListing } from '../hooks/useBroadcasts';
 import { MatchArtwork } from '../components/broadcasts/MatchArtwork';
 import { PlayCard } from '../components/broadcasts/PlayCard';
 
@@ -124,26 +103,11 @@ function StatusPill({ match }: { match: SportSrcMatch }) {
  * They are not a lesser case: every row tennis, cricket, golf, darts and rugby
  * carry is one of these, with the same language-labelled feeds as a fixture.
  */
-function ChannelCard({
-  match,
-  selected,
-  onSelect,
-}: {
-  match: SportSrcMatch;
-  selected: boolean;
-  onSelect: () => void;
-}) {
+function ChannelCard({ match }: { match: SportSrcMatch }) {
   return (
-    <button
-      type="button"
-      onClick={onSelect}
-      aria-pressed={selected}
-      className={
-        'w-full rounded-xl border p-3 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
-        (selected
-          ? 'border-accent bg-surface-raised'
-          : 'border-border bg-surface hover:border-accent/60 hover:bg-surface-raised')
-      }
+    <Link
+      to={broadcastPath(match)}
+      className="block w-full rounded-xl border border-border bg-surface p-3 text-left transition-colors hover:border-accent/60 hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
       <div className="flex items-center gap-3">
         <MatchArtwork match={match} variant="thumb" />
@@ -159,21 +123,13 @@ function ChannelCard({
           </span>
         </span>
       </div>
-    </button>
+    </Link>
   );
 }
 
-function MatchCard({
-  match,
-  selected,
-  onSelect,
-}: {
-  match: SportSrcMatch;
-  selected: boolean;
-  onSelect: () => void;
-}) {
+function MatchCard({ match }: { match: SportSrcMatch }) {
   if (match.kind === 'channel') {
-    return <ChannelCard match={match} selected={selected} onSelect={onSelect} />;
+    return <ChannelCard match={match} />;
   }
 
   const hasScore = match.homeScore !== undefined && match.awayScore !== undefined;
@@ -181,16 +137,9 @@ function MatchCard({
   const awayTeam = match.awayTeam ?? 'Away';
 
   return (
-    <button
-      type="button"
-      onClick={onSelect}
-      aria-pressed={selected}
-      className={
-        'w-full rounded-xl border p-3 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
-        (selected
-          ? 'border-accent bg-surface-raised'
-          : 'border-border bg-surface hover:border-accent/60 hover:bg-surface-raised')
-      }
+    <Link
+      to={broadcastPath(match)}
+      className="block w-full rounded-xl border border-border bg-surface p-3 text-left transition-colors hover:border-accent/60 hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
       <div className="flex items-center justify-between gap-2">
         <StatusPill match={match} />
@@ -222,60 +171,7 @@ function MatchCard({
           <TeamBadge name={awayTeam} src={match.awayBadge} />
         </div>
       </div>
-    </button>
-  );
-}
-
-function FeedList({
-  feeds,
-  active,
-  onPick,
-}: {
-  feeds: SportSrcFeed[];
-  active: SportSrcFeed | null;
-  onPick: (feed: SportSrcFeed) => void;
-}) {
-  return (
-    <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label="Available feeds">
-      {feeds.map((feed) => {
-        const isActive = active?.embedUrl === feed.embedUrl;
-        return (
-          <li key={feed.embedUrl}>
-            <button
-              type="button"
-              onClick={() => onPick(feed)}
-              aria-pressed={isActive}
-              className={
-                'flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
-                (isActive
-                  ? 'border-accent bg-surface-raised'
-                  : 'border-border bg-surface hover:border-accent/60 hover:bg-surface-raised')
-              }
-            >
-              <Languages className="h-3.5 w-3.5 shrink-0 text-text-tertiary" aria-hidden="true" />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-xs font-semibold text-foreground">
-                  {feed.language}
-                </span>
-                <span className="block text-[10px] text-text-secondary">
-                  Feed {feed.streamNo} · {formatViewers(feed.viewers)} watching
-                </span>
-              </span>
-              <Badge
-                className={
-                  'shrink-0 px-1.5 py-0 text-[9px] font-bold ' +
-                  (feed.hd
-                    ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-200'
-                    : 'border border-border bg-surface-raised text-text-secondary')
-                }
-              >
-                {feed.hd ? 'HD' : 'SD'}
-              </Badge>
-            </button>
-          </li>
-        );
-      })}
-    </ul>
+    </Link>
   );
 }
 
@@ -399,46 +295,22 @@ export function BroadcastsPage() {
     updatedAt,
     refetch,
   } = useBroadcastListing();
-  const [selected, setSelected] = useState<SportSrcMatch | null>(null);
-  const [activeFeed, setActiveFeed] = useState<SportSrcFeed | null>(null);
-  const { detail, loading: feedsLoading, error: feedsError, refetch: retryFeeds } =
-    useBroadcastDetail(selected);
-
   const groups = useGroupedMatches(matches);
   const activeSport = useMemo(
     () => categories.find((entry) => entry.id === sport)?.name ?? sport,
     [categories, sport],
   );
-  const feeds = detail?.feeds ?? [];
-
-  function chooseMatch(match: SportSrcMatch) {
-    setSelected((prev) => (prev?.id === match.id ? prev : match));
-    // A different fixture must never inherit the previous one's player.
-    setActiveFeed(null);
-  }
 
   function chooseSport(next: string) {
     setSport(next);
-    setSelected(null);
-    setActiveFeed(null);
   }
 
   function chooseStatus(next: 'inprogress' | 'upcoming') {
     setStatus(next);
-    setSelected(null);
-    setActiveFeed(null);
-  }
-
-  /** Start the first announced feed — the card's play affordance. */
-  function playFirstFeed() {
-    const first = feeds[0];
-    if (first) setActiveFeed(first);
   }
 
   function chooseDate(next: string | null) {
     setDate(next);
-    setSelected(null);
-    setActiveFeed(null);
   }
 
   return (
@@ -453,8 +325,8 @@ export function BroadcastsPage() {
           </Badge>
         </div>
         <p className="max-w-3xl text-sm text-text-secondary sm:text-base">
-          Every fixture that has a live broadcast attached, grouped by competition, with all of its
-          feeds — language variants, HD and SD. Pick a match, then pick a feed.
+          Every fixture that has a live broadcast attached, grouped by competition. Open a match to
+          get its player and every feed it has — language variants, HD and SD.
         </p>
       </header>
 
@@ -537,9 +409,8 @@ export function BroadcastsPage() {
         <MatchdayFilter matchdays={matchdays} value={date} onChange={chooseDate} />
       )}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
-        {/* Listing */}
-        <section aria-label={`${activeSport} broadcasts`}>
+      {/* Listing */}
+      <section aria-label={`${activeSport} broadcasts`}>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold uppercase tracking-wider text-text-secondary">
               {activeSport}
@@ -678,20 +549,9 @@ export function BroadcastsPage() {
                   >
                     {group.matches.map((match) =>
                       status === 'inprogress' && match.kind === 'fixture' ? (
-                        <PlayCard
-                          key={match.id}
-                          match={match}
-                          selected={selected?.id === match.id}
-                          onSelect={() => chooseMatch(match)}
-                          showLeague={false}
-                        />
+                        <PlayCard key={match.id} match={match} showLeague={false} />
                       ) : (
-                        <MatchCard
-                          key={match.id}
-                          match={match}
-                          selected={selected?.id === match.id}
-                          onSelect={() => chooseMatch(match)}
-                        />
+                        <MatchCard key={match.id} match={match} />
                       ),
                     )}
                   </div>
@@ -699,181 +559,7 @@ export function BroadcastsPage() {
               ))}
             </div>
           )}
-        </section>
-
-        {/* Player / feeds */}
-        <section aria-label="Feeds for the selected match" className="lg:sticky lg:top-4 lg:self-start">
-          {!selected ? (
-            <Card className="border-border bg-surface p-8 text-center">
-              <Play className="mx-auto mb-3 h-8 w-8 text-text-tertiary" aria-hidden="true" />
-              <p className="font-semibold text-foreground">Select a fixture</p>
-              <p className="mt-1 text-sm text-text-secondary">
-                Its feeds and player appear here without leaving the page.
-              </p>
-            </Card>
-          ) : (
-            <Card className="overflow-hidden border-border bg-surface">
-              <div className="flex items-start justify-between gap-3 border-b border-border p-3">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-foreground">{selected.title}</p>
-                  <p className="flex flex-wrap items-center gap-x-2 text-[11px] text-text-secondary">
-                    <span>{selected.league.name}</span>
-                    {selected.startsAt && (
-                      <span>· {formatKickoffLabel(new Date(selected.startsAt).toISOString())}</span>
-                    )}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelected(null);
-                    setActiveFeed(null);
-                  }}
-                  aria-label="Close the selected match"
-                  className="rounded-md p-1 text-text-secondary hover:bg-surface-raised hover:text-foreground"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-
-              <div className="border-b border-border bg-background">
-                {activeFeed ? (
-                  <div className="relative aspect-video w-full bg-black">
-                    {/*
-                      The provider's own integration note: render their player in
-                      an iframe with standard permissions and DO NOT add the
-                      `sandbox` attribute — it breaks the player's scripts and
-                      anti-bot checks. The referrer policy is left at the browser
-                      default because their edge inspects it.
-                    */}
-                    <iframe
-                      key={activeFeed.embedUrl}
-                      src={activeFeed.embedUrl}
-                      title={`${selected.title} — ${activeFeed.language}`}
-                      className="absolute inset-0 h-full w-full"
-                      allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-                      allowFullScreen
-                    />
-                  </div>
-                ) : (
-                  /*
-                    The slot before playback: the same artwork as the listing,
-                    sized up, with one obvious way in. Pressing play starts the
-                    first feed rather than making the viewer scroll the list to
-                    work out which one to choose.
-                  */
-                  <MatchArtwork match={selected} variant="hero">
-                    <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-gradient-to-t from-black/70 via-black/20 to-transparent px-4 text-center">
-                      <button
-                        type="button"
-                        onClick={playFirstFeed}
-                        disabled={feeds.length === 0}
-                        className={
-                          'inline-flex min-h-11 items-center gap-2 rounded-full px-5 py-2 text-sm font-bold transition-transform focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
-                          (feeds.length > 0
-                            ? 'bg-accent text-background hover:scale-105'
-                            : 'cursor-not-allowed bg-white/15 text-white/60')
-                        }
-                      >
-                        <Play className="h-4 w-4" aria-hidden="true" />
-                        {feeds.length > 0 ? 'Watch now' : 'Preparing…'}
-                      </button>
-                      {/* The detailed reason and the retry live in the feed
-                          panel below; repeating them here would say the same
-                          thing twice on one screen. */}
-                      <p className="text-xs font-medium text-white/85">
-                        {feedsLoading
-                          ? 'Loading feeds…'
-                          : feeds.length > 0
-                            ? `${feeds.length} ${feeds.length === 1 ? 'feed' : 'feeds'} ready · ${feeds[0].language}${feeds[0].hd ? ' HD' : ''}`
-                            : 'No feeds to show yet'}
-                      </p>
-                    </div>
-                  </MatchArtwork>
-                )}
-              </div>
-
-              <div className="p-3">
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
-                    <Signal className="h-3 w-3" aria-hidden="true" />
-                    {feeds.length > 0
-                      ? `${feeds.length} ${feeds.length === 1 ? 'feed' : 'feeds'}`
-                      : 'Feeds'}
-                    {activeFeed ? ` · watching ${activeFeed.language}` : ''}
-                  </p>
-                  {activeFeed ? (
-                    <a
-                      href={activeFeed.embedUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent hover:underline"
-                    >
-                      Open in new tab
-                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                    </a>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-text-tertiary">
-                      Open in new tab
-                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                    </span>
-                  )}
-                </div>
-
-                {(detail?.venue || detail?.referee) && (
-                  <p className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-text-tertiary">
-                    {detail.venue?.stadium && (
-                      <span className="inline-flex items-center gap-1">
-                        <MapPin className="h-3 w-3" aria-hidden="true" />
-                        {detail.venue.stadium}
-                        {detail.venue.city ? `, ${detail.venue.city}` : ''}
-                      </span>
-                    )}
-                    {detail.referee && (
-                      <span className="inline-flex items-center gap-1">
-                        <Users className="h-3 w-3" aria-hidden="true" />
-                        {detail.referee}
-                      </span>
-                    )}
-                  </p>
-                )}
-
-                {feedsLoading && feeds.length === 0 && (
-                  <p className="flex items-center gap-2 py-3 text-sm text-text-secondary">
-                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                    <span role="status">Loading feeds…</span>
-                  </p>
-                )}
-
-                {feedsError && !feedsLoading && (
-                  <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-100">
-                    <p role="status">{feedsError}</p>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={retryFeeds}
-                      className="mt-2 border-amber-400/40 text-amber-100 hover:bg-amber-500/20"
-                    >
-                      <RefreshCw className="mr-1.5 h-3 w-3" aria-hidden="true" />
-                      Retry feeds
-                    </Button>
-                  </div>
-                )}
-
-                {feeds.length > 0 && (
-                  <FeedList feeds={feeds} active={activeFeed} onPick={setActiveFeed} />
-                )}
-
-                <p className="mt-3 text-[11px] leading-relaxed text-text-tertiary">
-                  Streams are supplied and hosted by a third party. ScoreHub does not host, control
-                  or verify their availability, and their player may show advertising.
-                </p>
-              </div>
-            </Card>
-          )}
-        </section>
-      </div>
+      </section>
     </PageContainer>
   );
 }

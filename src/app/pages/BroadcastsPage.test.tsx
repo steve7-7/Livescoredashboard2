@@ -276,7 +276,7 @@ describe('BroadcastsPage — listing', () => {
 
     // The score is drawn on the decorative plate, so the card carries it in its
     // accessible name rather than leaving it unread by a screen reader.
-    const card = screen.getByRole('button', { name: /river plate vs racing club/i });
+    const card = screen.getByRole('link', { name: /river plate vs racing club/i });
     expect(card.getAttribute('aria-label')).toMatch(/1 to 0/i);
     expect(screen.getByText('1st half')).toBeTruthy();
   });
@@ -349,7 +349,7 @@ describe('BroadcastsPage — play cards', () => {
     renderPage();
 
     await screen.findByText('River Plate');
-    const card = screen.getByRole('button', { name: /river plate vs racing club/i });
+    const card = screen.getByRole('link', { name: /river plate vs racing club/i });
     // The crests are real images inside the card, not a text-only row.
     expect(card.querySelectorAll('img').length).toBeGreaterThan(0);
   });
@@ -367,40 +367,28 @@ describe('BroadcastsPage — play cards', () => {
     expect(screen.getByText('Arsenal')).toBeTruthy();
   });
 
-  it('starts the first feed from the hero play card', async () => {
+  it('gives every card a link to that broadcast’s own page', async () => {
     stubProvider();
     renderPage();
 
-    fireEvent.click(await screen.findByText('River Plate'));
+    await screen.findByText('River Plate');
 
-    // Out of the box nothing is playing: the slot shows the artwork instead.
-    const watch = await screen.findByRole('button', { name: /watch now/i });
-    expect(screen.queryByTitle(/— Lola/i)).toBeNull();
-
-    fireEvent.click(watch);
-
-    const iframe = await screen.findByTitle(/River Plate vs Racing Club — Lola/i);
-    expect(iframe.getAttribute('src')).toBe('https://football77.org/embed/?id=a&source=lola');
+    // A card is a link, not a button: the page it opens is the player, and the
+    // URL carries the source and sport so a cold load can fetch without us.
+    expect(
+      screen.getByRole('link', { name: /river plate vs racing club/i }).getAttribute('href'),
+    ).toBe('/broadcasts/v2/football/river-plate-racing-club-ZjoxNDkzMjA2');
   });
 
-  it('says how many feeds are ready before playback starts', async () => {
-    stubProvider();
+  it('spends no detail call until a match is actually opened', async () => {
+    const calls = stubProvider();
     renderPage();
 
-    fireEvent.click(await screen.findByText('River Plate'));
+    await screen.findByText('River Plate');
 
-    expect(await screen.findByText(/2 feeds ready · Lola HD/i)).toBeTruthy();
-  });
-
-  it('keeps the play button disabled until feeds arrive', async () => {
-    // A detail call that never resolves leaves nothing to start.
-    stubProvider({ detail: () => new Promise<Response>(() => {}) });
-    renderPage();
-
-    fireEvent.click(await screen.findByText('River Plate'));
-
-    const preparing = await screen.findByRole('button', { name: /preparing/i });
-    expect((preparing as HTMLButtonElement).disabled).toBe(true);
+    // The listing used to fetch feeds for whatever was selected. Now the page
+    // owns that, so browsing costs exactly one request — the listing itself.
+    expect(calls.some((url) => url.includes('type=detail'))).toBe(false);
   });
 });
 
@@ -459,23 +447,6 @@ describe('BroadcastsPage — matchday filter', () => {
     expect(calls).toHaveLength(before);
   });
 
-  it('drops the selected match when the day changes', async () => {
-    stubProvider();
-    renderPage();
-
-    fireEvent.click(screen.getByRole('button', { name: /upcoming/i }));
-    fireEvent.click(await screen.findByText('Arsenal'));
-    await screen.findByRole('list', { name: /available feeds/i });
-
-    const group = screen.getByRole('group', { name: /choose a matchday/i });
-    fireEvent.click(within(group).getAllByRole('button')[1]);
-
-    // The feeds belonged to the previous day's fixture.
-    await waitFor(() =>
-      expect(screen.queryByRole('list', { name: /available feeds/i })).toBeNull(),
-    );
-  });
-
   it('names the day in the empty state and offers a way back', async () => {
     // A day with nothing on is a real answer from this API — `data: null` is
     // what the provider sends for a matchday with no fixtures.
@@ -518,18 +489,20 @@ describe('BroadcastsPage — channels and other sports', () => {
     expect(await screen.findByText('Fox Cricket')).toBeTruthy();
   });
 
-  it('plays a channel’s feeds', async () => {
+  it('links a channel to its own page, since it has feeds too', async () => {
     stubProvider();
     renderPage();
 
     await screen.findByText('River Plate');
     fireEvent.click(screen.getByRole('button', { name: 'Cricket' }));
+
     fireEvent.click(await screen.findByText('Fox Cricket'));
 
-    fireEvent.click(await screen.findByText('English - Kayo'));
-
-    const iframe = await screen.findByTitle(/Fox Cricket — English - Kayo/i);
-    expect(iframe.getAttribute('src')).toBe('https://e.test/cricket');
+    // Channels are not a lesser case: tennis, cricket and golf are all channels,
+    // and each one needs a page with its own feed list.
+    expect(screen.getByRole('link', { name: /fox cricket/i }).getAttribute('href')).toBe(
+      '/broadcasts/v1/cricket/ppv-fox-cricket',
+    );
   });
 });
 
@@ -546,110 +519,19 @@ describe('BroadcastsPage — fallback source', () => {
     expect(notice.textContent).toMatch(/allowance/i);
   });
 
-  it('fetches feeds from the keyless source for a fixture that came from it', async () => {
-    const calls = stubProvider({
+  it('keeps a keyless fixture on the keyless source in its link', async () => {
+    stubProvider({
       live: () => jsonResponse({ success: false, error: 'allowance exhausted' }, 429),
     });
     renderPage();
 
-    fireEvent.click(await screen.findByText('Barcelona'));
+    await screen.findByText('Barcelona');
 
-    const feeds = await screen.findByRole('list', { name: /available feeds/i });
-    expect(within(feeds).getByText('English - ESPN+')).toBeTruthy();
-    // The id came from V1, so the detail call must go to V1 too.
-    expect(calls.some((url) => url.includes('data=detail') && url.includes('barcelona-vs'))).toBe(true);
-  });
-});
-
-describe('BroadcastsPage — feeds and player', () => {
-  it('loads the feeds only after a fixture is picked', async () => {
-    const calls = stubProvider();
-    renderPage();
-
-    await screen.findByText('River Plate');
-    // Nothing selected: no detail call, so the page cannot burn allowance
-    // asking about fixtures nobody opened.
-    expect(calls.some((url) => url.includes('type=detail'))).toBe(false);
-    expect(screen.getByText(/select a fixture/i)).toBeTruthy();
-  });
-
-  it('lists every feed, naming it when the provider has no language', async () => {
-    stubProvider();
-    renderPage();
-
-    fireEvent.click(await screen.findByText('River Plate'));
-
-    const feeds = await screen.findByRole('list', { name: /available feeds/i });
-    // V2 sends "Unknown" for every feed on this plan; the feed name is used.
-    expect(within(feeds).getByText('Lola')).toBeTruthy();
-    expect(within(feeds).getByText('Hdtv')).toBeTruthy();
-    expect(within(feeds).queryByText('Unknown')).toBeNull();
-    expect(within(feeds).getByText('HD')).toBeTruthy();
-    expect(within(feeds).getByText('SD')).toBeTruthy();
-  });
-
-  it('shows the venue and referee from the detail payload', async () => {
-    stubProvider();
-    renderPage();
-
-    fireEvent.click(await screen.findByText('River Plate'));
-
-    expect(await screen.findByText(/El Monumental, Buenos Aires/)).toBeTruthy();
-    expect(screen.getByText('Leandro Rey Hilfer')).toBeTruthy();
-  });
-
-  it('opens the chosen feed in an iframe without a sandbox attribute', async () => {
-    stubProvider();
-    const { container } = renderPage();
-
-    fireEvent.click(await screen.findByText('River Plate'));
-    fireEvent.click(await screen.findByText('Lola'));
-
-    const iframe = await screen.findByTitle(/River Plate vs Racing Club — Lola/i);
-    expect(iframe.getAttribute('src')).toBe('https://football77.org/embed/?id=a&source=lola');
-    // The provider's integration note is explicit: a sandbox attribute breaks
-    // their player's scripts and anti-bot checks.
-    expect(iframe.hasAttribute('sandbox')).toBe(false);
-    expect(iframe.getAttribute('allow')).toContain('autoplay');
-    expect(container.querySelectorAll('iframe')).toHaveLength(1);
-  });
-
-  it('drops the player when another fixture is selected', async () => {
-    stubProvider();
-    renderPage();
-
-    fireEvent.click(await screen.findByText('River Plate'));
-    fireEvent.click(await screen.findByText('Lola'));
-    await screen.findByTitle(/Lola/i);
-
-    // Switching fixture must not leave the previous match's broadcast running.
-    fireEvent.click(screen.getByRole('button', { name: /upcoming/i }));
-    fireEvent.click(await screen.findByText('Arsenal'));
-
-    await waitFor(() => expect(screen.queryByTitle(/Lola/i)).toBeNull());
-  });
-
-  it('reports a fixture with no feeds instead of showing an empty player', async () => {
-    stubProvider({ detail: () => jsonResponse({ success: true, data: { sources: [] } }) });
-    renderPage();
-
-    fireEvent.click(await screen.findByText('River Plate'));
-
-    expect(await screen.findByText(/listed without any feeds/i)).toBeTruthy();
-    expect(screen.queryByRole('list', { name: /available feeds/i })).toBeNull();
-  });
-
-  it('closes the selection and returns to the prompt', async () => {
-    stubProvider();
-    renderPage();
-
-    fireEvent.click(await screen.findByText('River Plate'));
-    await screen.findByRole('list', { name: /available feeds/i });
-
-    fireEvent.click(screen.getByRole('button', { name: /close the selected match/i }));
-
-    expect(await screen.findByText(/select a fixture/i)).toBeTruthy();
-    expect(screen.queryByRole('list', { name: /available feeds/i })).toBeNull();
+    // Ids are not interchangeable between the two APIs, so the source that
+    // listed the fixture travels into the URL and decides where feeds come from.
+    expect(screen.getByRole('link', { name: /barcelona vs real madrid/i }).getAttribute('href')).toBe(
+      '/broadcasts/v1/football/barcelona-vs-real-madrid-2506259',
+    );
   });
 });
 

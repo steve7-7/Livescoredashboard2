@@ -7,6 +7,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { MatchArtwork } from './MatchArtwork';
 import { PlayCard } from './PlayCard';
 import type { SportSrcMatch } from '@/app/services/sportSrcStreams';
@@ -194,51 +195,61 @@ describe('MatchArtwork — team tints', () => {
 });
 
 describe('PlayCard', () => {
-  it('is one button with a play affordance and the fixture in its name', () => {
-    render(<PlayCard match={match()} selected={false} onSelect={() => {}} />);
+  // A card is a link now: a broadcast has its own page, so the card carries a
+  // real href — middle-click, open in new tab and sharing all work.
+  function renderCard(overrides: Partial<SportSrcMatch> = {}) {
+    return render(
+      <MemoryRouter>
+        <PlayCard match={match(overrides)} />
+      </MemoryRouter>,
+    );
+  }
 
-    const card = screen.getByRole('button');
+  it('is one link to the match page with the fixture in its name', () => {
+    renderCard();
+
+    const card = screen.getByRole('link');
     expect(card.getAttribute('aria-label')).toContain('River Plate vs Racing Club');
     expect(card.getAttribute('aria-label')).toContain('live now');
-    expect(card.getAttribute('aria-pressed')).toBe('false');
+    expect(card.getAttribute('href')).toBe(
+      '/broadcasts/v2/football/river-plate-racing-club-1',
+    );
   });
 
-  it('reports selection to assistive tech', () => {
-    render(<PlayCard match={match()} selected onSelect={() => {}} />);
+  it('encodes the source and sport so a cold link can fetch without a listing', () => {
+    render(
+      <MemoryRouter>
+        <PlayCard
+          match={match({ source: 'v1', sport: 'american-football', id: 'a b/c' })}
+        />
+      </MemoryRouter>,
+    );
 
-    expect(screen.getByRole('button').getAttribute('aria-pressed')).toBe('true');
-  });
-
-  it('calls back when clicked', () => {
-    const onSelect = vi.fn();
-    render(<PlayCard match={match()} selected={false} onSelect={onSelect} />);
-
-    fireEvent.click(screen.getByRole('button'));
-
-    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('link').getAttribute('href')).toBe(
+      '/broadcasts/v1/american-football/a%20b%2Fc',
+    );
   });
 
   it('shows the provider’s own live status rather than a guessed minute', () => {
-    render(<PlayCard match={match({ statusDetail: '2nd half' })} selected={false} onSelect={() => {}} />);
+    renderCard({ statusDetail: '2nd half' });
 
     expect(screen.getByText('2nd half')).toBeTruthy();
   });
 
   it('labels an upcoming fixture with its kick-off', () => {
-    render(
-      <PlayCard
-        match={match({ status: 'upcoming', homeScore: undefined, awayScore: undefined, statusDetail: 'Not started' })}
-        selected={false}
-        onSelect={() => {}}
-      />,
-    );
+    renderCard({
+      status: 'upcoming',
+      homeScore: undefined,
+      awayScore: undefined,
+      statusDetail: 'Not started',
+    });
 
-    expect(screen.getByRole('button').getAttribute('aria-label')).toMatch(/upcoming|not started/i);
+    expect(screen.getByRole('link').getAttribute('aria-label')).toMatch(/upcoming|not started/i);
     expect(screen.queryByText(/2nd half/i)).toBeNull();
   });
 
   it('shows both sides as text under the artwork', () => {
-    render(<PlayCard match={match()} selected={false} onSelect={() => {}} />);
+    renderCard();
 
     expect(screen.getByText('River Plate')).toBeTruthy();
     expect(screen.getByText('Racing Club')).toBeTruthy();
