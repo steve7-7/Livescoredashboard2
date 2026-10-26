@@ -340,12 +340,43 @@ every day rather than being hidden from all of them.
 When football falls back to V1, the chosen day is applied client-side there too — the whole list
 under a single day's chip would quietly show the wrong day's fixtures.
 
-Test status: **179 files / 1,734 tests** (was 176 / 1,630). New: 53 for the service (both
+### Artwork and play cards
+
+Neither API reliably supplies a match photo, so the visual cannot be `<img src={poster}>`:
+
+| | match image | detail |
+|---|---|---|
+| V2 (football) | **none** — team badges and a league crest only | `venue.image` and `referee.photo` are `""` |
+| V1 | a `poster` field, often `""` | Toulouse vs Troyes empty; Galatasaray vs Fenerbahçe populated, same response |
+
+So `MatchArtwork` **composes** a plate from what every row does carry — both crests plus the
+competition's mark as a watermark — and lets a real poster replace the backdrop when one exists
+(falling back to the plate again if it fails to load). A naive `poster` binding would leave most
+cards as broken-image rectangles.
+
+Three placements, chosen by how many of each there are:
+
+| Where | Component | Why |
+|---|---|---|
+| Live fixtures in the listing | `PlayCard` — artwork, status pill, play affordance, names beneath | a handful, high intent; this is the grid the stream sites lead with |
+| Upcoming fixtures | compact row (unchanged) | dozens at a time; 42 image cards would halve what fits on screen |
+| Selected broadcast, before playback | `MatchArtwork` hero with a **Watch now** button | the player slot, filled properly instead of grey text |
+| Channels | `MatchArtwork` thumbnail | a poster or a television, never an invented crest pair |
+
+Two details that came out of writing the tests: the league name and the score were each rendered
+twice (group header + card, plate + footer), so the card takes `showLeague={false}` inside a grouped
+list and keeps the score only on the plate — where it is also written into the card's accessible
+name, since the plate itself is decorative. The round stays on the card because, unlike the league,
+it varies within a group.
+
+Test status: **180 files / 1,752 tests** (was 176 / 1,630). New: 53 for the service (both
 normalizers, the https-only guard, the V2→V1 fallback, per-source detail routing, sport routing,
 channel rows, the matchday helpers, per-day caching, the TTLs, network-vs-provider classification)
-and 26 for the page (league grouping, live score, the backup-list notice, lazy feeds,
-iframe-without-sandbox, channel cards, the matchday chips, dropping the player on fixture switch,
-provenance copy), plus the route smoke test asserting
+31 for the page (league grouping, live score, the backup-list notice, lazy feeds,
+iframe-without-sandbox, channel cards, the matchday chips, play cards, the hero's "Watch now",
+dropping the player on fixture switch, provenance copy) and 13 for the artwork (composed plate,
+poster takeover, broken-poster fallback, channel thumb, decorative-only images), plus the route
+smoke test asserting
 `/broadcasts` renders and reports itself as the active tab. The proxy has its own 24 tests in
 `supabase/functions/sportsrc/index.test.ts`, run with
 `npx vitest run supabase/functions/sportsrc/index.test.ts`.

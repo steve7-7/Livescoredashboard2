@@ -31,6 +31,8 @@ import {
   type SportSrcMatch,
 } from '../services/sportSrcStreams';
 import { useBroadcastDetail, useBroadcastListing } from '../hooks/useBroadcasts';
+import { MatchArtwork } from '../components/broadcasts/MatchArtwork';
+import { PlayCard } from '../components/broadcasts/PlayCard';
 
 /**
  * Broadcasts — the independent stream provider's own page.
@@ -131,9 +133,6 @@ function ChannelCard({
   selected: boolean;
   onSelect: () => void;
 }) {
-  const [posterBroken, setPosterBroken] = useState(false);
-  const showPoster = Boolean(match.poster) && !posterBroken;
-
   return (
     <button
       type="button"
@@ -147,21 +146,7 @@ function ChannelCard({
       }
     >
       <div className="flex items-center gap-3">
-        {showPoster ? (
-          <img
-            src={match.poster}
-            alt=""
-            aria-hidden="true"
-            loading="lazy"
-            decoding="async"
-            onError={() => setPosterBroken(true)}
-            className="h-10 w-16 shrink-0 rounded-md bg-surface-raised object-cover ring-1 ring-border"
-          />
-        ) : (
-          <span className="flex h-10 w-16 shrink-0 items-center justify-center rounded-md bg-surface-raised ring-1 ring-border">
-            <Tv className="h-4 w-4 text-text-tertiary" aria-hidden="true" />
-          </span>
-        )}
+        <MatchArtwork match={match} variant="thumb" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold text-foreground">
             {match.title}
@@ -444,6 +429,12 @@ export function BroadcastsPage() {
     setActiveFeed(null);
   }
 
+  /** Start the first announced feed — the card's play affordance. */
+  function playFirstFeed() {
+    const first = feeds[0];
+    if (first) setActiveFeed(first);
+  }
+
   function chooseDate(next: string | null) {
     setDate(next);
     setSelected(null);
@@ -671,15 +662,38 @@ export function BroadcastsPage() {
                       {group.matches.length}
                     </span>
                   </div>
-                  <div className="space-y-2">
-                    {group.matches.map((match) => (
-                      <MatchCard
-                        key={match.id}
-                        match={match}
-                        selected={selected?.id === match.id}
-                        onSelect={() => chooseMatch(match)}
-                      />
-                    ))}
+                  {/*
+                    Live fixtures are few and high-intent, so they earn artwork
+                    and a play affordance — the grid the stream sites lead with.
+                    Upcoming fixtures are many and for planning, so they stay
+                    compact rows: forty image cards would halve what fits on a
+                    screen and push the rest behind a scroll nobody finishes.
+                  */}
+                  <div
+                    className={
+                      status === 'inprogress'
+                        ? 'grid grid-cols-1 gap-3 sm:grid-cols-2'
+                        : 'space-y-2'
+                    }
+                  >
+                    {group.matches.map((match) =>
+                      status === 'inprogress' && match.kind === 'fixture' ? (
+                        <PlayCard
+                          key={match.id}
+                          match={match}
+                          selected={selected?.id === match.id}
+                          onSelect={() => chooseMatch(match)}
+                          showLeague={false}
+                        />
+                      ) : (
+                        <MatchCard
+                          key={match.id}
+                          match={match}
+                          selected={selected?.id === match.id}
+                          onSelect={() => chooseMatch(match)}
+                        />
+                      ),
+                    )}
                   </div>
                 </div>
               ))}
@@ -742,16 +756,40 @@ export function BroadcastsPage() {
                     />
                   </div>
                 ) : (
-                  <div className="flex aspect-video w-full flex-col items-center justify-center gap-2 bg-background-deep text-center">
-                    <Tv className="h-8 w-8 text-text-tertiary" aria-hidden="true" />
-                    <p className="text-xs text-text-secondary">
-                      {feedsLoading
-                        ? 'Loading feeds…'
-                        : feeds.length > 0
-                          ? 'Choose a feed below to start watching'
-                          : 'No feeds to show yet'}
-                    </p>
-                  </div>
+                  /*
+                    The slot before playback: the same artwork as the listing,
+                    sized up, with one obvious way in. Pressing play starts the
+                    first feed rather than making the viewer scroll the list to
+                    work out which one to choose.
+                  */
+                  <MatchArtwork match={selected} variant="hero">
+                    <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-gradient-to-t from-black/70 via-black/20 to-transparent px-4 text-center">
+                      <button
+                        type="button"
+                        onClick={playFirstFeed}
+                        disabled={feeds.length === 0}
+                        className={
+                          'inline-flex min-h-11 items-center gap-2 rounded-full px-5 py-2 text-sm font-bold transition-transform focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
+                          (feeds.length > 0
+                            ? 'bg-accent text-background hover:scale-105'
+                            : 'cursor-not-allowed bg-white/15 text-white/60')
+                        }
+                      >
+                        <Play className="h-4 w-4" aria-hidden="true" />
+                        {feeds.length > 0 ? 'Watch now' : 'Preparing…'}
+                      </button>
+                      {/* The detailed reason and the retry live in the feed
+                          panel below; repeating them here would say the same
+                          thing twice on one screen. */}
+                      <p className="text-xs font-medium text-white/85">
+                        {feedsLoading
+                          ? 'Loading feeds…'
+                          : feeds.length > 0
+                            ? `${feeds.length} ${feeds.length === 1 ? 'feed' : 'feeds'} ready · ${feeds[0].language}${feeds[0].hd ? ' HD' : ''}`
+                            : 'No feeds to show yet'}
+                      </p>
+                    </div>
+                  </MatchArtwork>
                 )}
               </div>
 

@@ -273,7 +273,11 @@ describe('BroadcastsPage — listing', () => {
     renderPage();
 
     await screen.findByText('River Plate');
-    expect(screen.getByText('1 - 0')).toBeTruthy();
+
+    // The score is drawn on the decorative plate, so the card carries it in its
+    // accessible name rather than leaving it unread by a screen reader.
+    const card = screen.getByRole('button', { name: /river plate vs racing club/i });
+    expect(card.getAttribute('aria-label')).toMatch(/1 to 0/i);
     expect(screen.getByText('1st half')).toBeTruthy();
   });
 
@@ -336,6 +340,67 @@ describe('BroadcastsPage — listing', () => {
 
     expect(await screen.findByText(/allowance exhausted/i)).toBeTruthy();
     expect(screen.queryByText(/nothing in football is live right now/i)).toBeNull();
+  });
+});
+
+describe('BroadcastsPage — play cards', () => {
+  it('renders live fixtures as play cards with artwork', async () => {
+    stubProvider();
+    renderPage();
+
+    await screen.findByText('River Plate');
+    const card = screen.getByRole('button', { name: /river plate vs racing club/i });
+    // The crests are real images inside the card, not a text-only row.
+    expect(card.querySelectorAll('img').length).toBeGreaterThan(0);
+  });
+
+  it('keeps upcoming fixtures as compact rows, not a wall of images', async () => {
+    stubProvider();
+    renderPage();
+
+    await screen.findByText('River Plate');
+    fireEvent.click(screen.getByRole('button', { name: /upcoming/i }));
+    await screen.findByText('Arsenal');
+
+    // Forty image cards would halve what fits on screen; planning stays dense.
+    expect(screen.queryByRole('button', { name: /arsenal vs chelsea — live now/i })).toBeNull();
+    expect(screen.getByText('Arsenal')).toBeTruthy();
+  });
+
+  it('starts the first feed from the hero play card', async () => {
+    stubProvider();
+    renderPage();
+
+    fireEvent.click(await screen.findByText('River Plate'));
+
+    // Out of the box nothing is playing: the slot shows the artwork instead.
+    const watch = await screen.findByRole('button', { name: /watch now/i });
+    expect(screen.queryByTitle(/— Lola/i)).toBeNull();
+
+    fireEvent.click(watch);
+
+    const iframe = await screen.findByTitle(/River Plate vs Racing Club — Lola/i);
+    expect(iframe.getAttribute('src')).toBe('https://football77.org/embed/?id=a&source=lola');
+  });
+
+  it('says how many feeds are ready before playback starts', async () => {
+    stubProvider();
+    renderPage();
+
+    fireEvent.click(await screen.findByText('River Plate'));
+
+    expect(await screen.findByText(/2 feeds ready · Lola HD/i)).toBeTruthy();
+  });
+
+  it('keeps the play button disabled until feeds arrive', async () => {
+    // A detail call that never resolves leaves nothing to start.
+    stubProvider({ detail: () => new Promise<Response>(() => {}) });
+    renderPage();
+
+    fireEvent.click(await screen.findByText('River Plate'));
+
+    const preparing = await screen.findByRole('button', { name: /preparing/i });
+    expect((preparing as HTMLButtonElement).disabled).toBe(true);
   });
 });
 
