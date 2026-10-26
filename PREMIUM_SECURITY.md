@@ -92,7 +92,6 @@ supabase db push      # or paste supabase/migrations/20260918120000_harden_premi
 |---|---|---|
 | `verify-payment` | **true** | client-facing activation; called by `AuthContext.requestPlanActivation` |
 | `paystack-webhook` | **false** | **the implementation.** Paystack server → us; HMAC-SHA512 only, no JWT (Paystack sends none) |
-| `paystack-webhook-` | **false** | legacy compatibility shim → forwards body + signature to `paystack-webhook` |
 | `paystack-verify-` | true | **retired** — returns `410`; it used to grant premium from dev-looking references |
 
 > Version numbers are deliberately not recorded here. The platform increments that counter on
@@ -100,19 +99,21 @@ supabase db push      # or paste supabase/migrations/20260918120000_harden_premi
 > while `updated_at` stayed identical), so a pinned number says nothing about what is deployed.
 > The role and `verify_jwt` are the facts worth checking.
 
-- **Direction of the alias (corrected 2026-10-26).** The dashboard created the webhook as
+- **The legacy dashed slug is gone (2026-10-26).** The dashboard created the webhook as
   `paystack-webhook`, but the platform stored the slug with a **trailing dash**, so for a while
-  `/functions/v1/paystack-webhook-` was the real implementation and an alias sat at the
-  documented undashed path. That made the legacy name load-bearing and put an extra hop in
-  front of every real delivery. It is inverted now: the hardened handler owns the canonical
-  slug, and `supabase/functions/paystack-webhook-alias/` (the legacy dashed slug) is the shim.
-  Verified after the switch — unsigned → `401` and forged signature → `401` on **both** paths,
-  `GET` → `405` through the shim, so forwarding reaches the real handler.
-- **Retiring the dashed slug.** Nothing in this repo needs it: the docs, `WebhookSimulator`,
-  and the app all use `/functions/v1/paystack-webhook`. Delete `paystack-webhook-` once the
-  Paystack dashboard is confirmed to post to the undashed URL — deleting it while Paystack
-  still posts to the dashed one would 404 every delivery. That dashboard setting is the only
-  thing standing between here and a single-slug setup; it is not visible from this repo.
+  `/functions/v1/paystack-webhook-` was the real implementation and an alias sat at the documented
+  undashed path. That made the legacy name load-bearing and put an extra hop in front of every
+  real delivery.
+  The handler was moved to the canonical slug first, the project owner confirmed the Paystack
+  dashboard posts to `https://vgofxfjbcaplgrhodxmn.supabase.co/functions/v1/paystack-webhook`,
+  and `paystack-webhook-` was then **deleted**. Verified after deletion: the canonical endpoint
+  still answers `401` to an unsigned payload and `405` to `GET`, and the dashed path returns
+  `404 NOT_FOUND`. There is now exactly one webhook function.
+  `supabase/functions/paystack-webhook-alias/` was removed with it; the source stays in git
+  history if the shim ever needs to come back.
+  **If deliveries ever stop arriving**, the first thing to check is that Paystack's dashboard
+  still points at the undashed URL — that setting lives outside this repo and outside the
+  Supabase API, so it is the one part of this chain no test here can assert.
 - **Use `npm:` import specifiers.** `import { createClient } from "npm:@supabase/supabase-js@2"`
   plus `Deno.serve(...)`. Functions deployed through the API/dashboard with the older
   `https://deno.land/std@…` / `https://esm.sh/…` imports fail to boot (`BOOT_ERROR`) on this
@@ -158,9 +159,8 @@ await sb.from('payment_logs').insert({ user_id: user.id, reference: 'forged-1', 
 
 ### 4.3 The webhook rejects unsigned payloads
 
-> Use the canonical **undashed** slug. During the transition the dashed one is a shim to
-> the same handler, so either rejects identically — but the undashed path is the one being
-> kept, and the dashed one is scheduled for deletion.
+> Use the canonical **undashed** slug. It is the only webhook function that exists — the
+> legacy `paystack-webhook-` was deleted on 2026-10-26 and now answers `404`.
 
 ```bash
 curl -i -X POST "$SUPABASE_URL/functions/v1/paystack-webhook" \
@@ -170,11 +170,11 @@ curl -i -X POST "$SUPABASE_URL/functions/v1/paystack-webhook" \
 
 **Expected:** `401 Unauthorized`.
 
-Also check the old literal no longer works — this **must** be rejected now (run it against
-both slugs: the legacy shim must not be a way around the HMAC check):
+Also check the old literal no longer works — this **must** be rejected now (on the same
+canonical slug; the hardcoded `test-signature` bypass is removed, not merely disabled):
 
 ```bash
-curl -i -X POST "$SUPABASE_URL/functions/v1/paystack-webhook-" \
+curl -i -X POST "$SUPABASE_URL/functions/v1/paystack-webhook" \
   -H 'Content-Type: application/json' \
   -H 'x-paystack-signature: test-signature' \
   -d '{"event":"charge.success","data":{"reference":"forged-ref-456","amount":10000,"currency":"KES","metadata":{"user_id":"<SOME_USER_UUID>"}}}'
@@ -239,14 +239,27 @@ curl -i -X POST "$SUPABASE_URL/functions/v1/verify-payment" \
 | §4.3 unsigned webhook | `401 {"error":"Unauthorized"}` |
 | §4.3 `x-paystack-signature: test-signature` | `401` (bypass removed) |
 | §4.3 bogus 128-hex signature | `401` |
-| webhook at undashed path (alias) | `401` — mirrors the dashed function |
+| webhook at undashed path (then an alias) | `401` — at the time it mirrored the dashed function; superseded 2026-10-26 (see below) |
 | §4.4 / §4.8 `verify-payment` with a fake reference + valid token | `402 "Payment could not be verified"` (Paystack consulted) |
 | §4.8 `verify-payment` without a token | `401 UNAUTHORIZED_NO_AUTH_HEADER` |
 | `grant_premium_for_reference` (as service role, rolled back) | first call `granted:true`, +24h; replay `granted:false`, expiry unchanged |
 | `grant_premium_for_reference` privileges | `anon`/`authenticated` **cannot** execute; `service_role` can |
 
+**Re-measured on 2026-10-26, after the slug consolidation** (the legacy `paystack-webhook-`
+was deleted the same day, so this is the state with one webhook function):
+
+| Check | Result |
+|---|---|
+| `paystack-webhook` unsigned POST | `401 {"error":"Unauthorized"}` |
+| `paystack-webhook` forged signature | `401 {"error":"Unauthorized"}` |
+| `paystack-webhook` `GET` | `405 {"error":"Method not allowed"}` |
+| `paystack-webhook-` (deleted slug) | `404 {"code":"NOT_FOUND","message":"Requested function was not found"}` |
+| `payment_logs` after all probes | 66 rows, 0 `success`, 0 rows matching the probe references |
+
 Still unmeasured: §4.4–§4.7 with a **real** test-mode transaction (needs Paystack test keys
-and a card), and the Paystack dashboard webhook URL.
+and a card). The Paystack dashboard webhook URL was confirmed by the project owner on
+2026-10-26 to be `https://vgofxfjbcaplgrhodxmn.supabase.co/functions/v1/paystack-webhook` —
+confirmed, not measured: nothing in this repo or the Supabase API can read that setting.
 
 ---
 
@@ -277,7 +290,9 @@ and a card), and the Paystack dashboard webhook URL.
 - [x] Apply the RLS migration (applied 2026-10-24).
 - [ ] Run §4 end to end with test keys before enabling live keys (§4.1–§4.3 and §4.8 pass;
       §4.4–§4.7 still need a real test-mode charge).
-- [x] Make the undashed webhook URL work — `paystack-webhook` alias deployed 2026-10-24.
+- [x] Make the undashed webhook URL the real one — `paystack-webhook` is the **only** webhook
+      function since 2026-10-26; the legacy trailing-dash slug was deleted, and Paystack's
+      dashboard URL was confirmed to point here.
 - [ ] Decide the price source of truth: `EXPECTED_AMOUNT_KOBO` (edge) and `PLAN.amountInKobo`
       (`PremiumUpgrade.tsx`) are duplicated constants that must stay in sync. Moving the
       price server-side and reading it from one place is the next step.
