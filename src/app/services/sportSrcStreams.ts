@@ -38,6 +38,15 @@ export const SPORTSRC_CACHE_TTL_MS = 5 * 60 * 1000;
 /** Feeds and venue data for one fixture change far less often than the list. */
 export const SPORTSRC_DETAIL_TTL_MS = 10 * 60 * 1000;
 
+/**
+ * How far ahead the provider publishes fixtures, in days including today.
+ *
+ * Probed 2026-10-26: `date=` for today through +3 returned 42 / 42 / 24 / 15
+ * matches; +4 and beyond returned none at all (`total_matches: 0`). Offering
+ * more days than this would mean offering days that are always empty.
+ */
+export const SPORTSRC_UPCOMING_WINDOW_DAYS = 4;
+
 export interface SportSrcCategory {
   id: string;
   name: string;
@@ -529,6 +538,69 @@ export function normalizeSportSrcCategories(payload: unknown): SportSrcCategory[
   return categories;
 }
 
+/**
+ * The provider's calendar day for an instant, `YYYY-MM-DD`.
+ *
+ * Deliberately UTC, not local. The provider filters `date=` by **its** day —
+ * `date=2026-10-27` returns exactly the fixtures between 00:00Z and 23:59Z on
+ * the 27th — so bucketing client-side by the local day would put a fixture
+ * under a different date than the one the filter selected. Both sides agreeing
+ * on UTC is what makes the chips and the server agree.
+ */
+export function utcDayKey(ms: number): string {
+  if (!Number.isFinite(ms)) return '';
+  const date = new Date(ms);
+  if (Number.isNaN(date.getTime())) return '';
+
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(date.getUTCDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+/** `YYYY-MM-DD`, or undefined for anything else. Guards the `date=` parameter. */
+export function readMatchday(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return undefined;
+
+  // A regex match is not a date: 2026-02-31 and 2026-13-01 both match it.
+  const [year, month, day] = trimmed.split('-').map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  const roundTrips =
+    parsed.getUTCFullYear() === year &&
+    parsed.getUTCMonth() === month - 1 &&
+    parsed.getUTCDate() === day;
+
+  return roundTrips ? trimmed : undefined;
+}
+
+/** The selectable matchdays, soonest first: today and the following three. */
+export function upcomingMatchdays(
+  now: number,
+  days: number = SPORTSRC_UPCOMING_WINDOW_DAYS,
+): string[] {
+  const today = utcDayKey(now);
+  if (!today) return [];
+
+  const midnight = Date.parse(`${today}T00:00:00Z`);
+  return Array.from({ length: Math.max(0, days) }, (_, index) =>
+    utcDayKey(midnight + index * 24 * 60 * 60 * 1000),
+  );
+}
+
+/**
+ * Whether a row belongs to a matchday.
+ *
+ * A 24/7 channel has no kick-off at all — it is on today and it will be on
+ * tomorrow — so it belongs to every day rather than being hidden from all of
+ * them. Everything with a real kick-off is compared on the provider's day.
+ */
+export function isOnMatchday(match: SportSrcMatch, day: string): boolean {
+  if (match.startsAt === undefined) return true;
+  return utcDayKey(match.startsAt) === day;
+}
+
 /** 138489 → "138k", 9952 → "9.9k". */
 export function formatViewers(count: number): string {
   if (!Number.isFinite(count) || count <= 0) return '0';
@@ -554,7 +626,25 @@ interface CacheEntry<T> {
   value: T;
 }
 
-const listingCache = new Map<string, CacheEntry<{ matches: SportSrcMatch[]; degraded: boolean }>>();
+interface ListingValue {
+  matches: SportSrcMatch[];
+  degraded: boolean;
+  reason?: string;
+  days: string[];
+}
+
+/** The distinct matchdays present in a set of rows, soonest first. */
+function daysOf(matches: SportSrcMatch[]): string[] {
+  const days = new Set<string>();
+  for (const match of matches) {
+    if (match.startsAt === undefined) continue;
+    const day = utcDayKey(match.startsAt);
+    if (day) days.add(day);
+  }
+  return [...days].sort();
+}
+
+const listingCache = new Map<string, CacheEntry<ListingValue>>();
 const detailCache = new Map<string, CacheEntry<BroadcastDetail>>();
 let categoryCache: CacheEntry<SportSrcCategory[]> | null = null;
 
@@ -642,6 +732,15 @@ export interface BroadcastListing {
   degraded: boolean;
   /** Why V2 was skipped, when it was. */
   reason?: string;
+  /**
+   * The matchdays worth offering for this listing, soonest first.
+   *
+   * V2 can be asked about any day in its publication window, so this is that
+   * window. V1 cannot be asked about a day at all, so this is the days its
+   * rows actually fall on — offering more would be offering pages that are
+   * empty because the question was never answerable, not because nothing is on.
+   */
+  days: string[];
 }
 
 /**
@@ -666,8 +765,13 @@ async function loadV1Listing(
   );
 }
 
+export interface ListingOptions extends RequestOptions {
+  /** Matchday, `YYYY-MM-DD`, on the provider's UTC calendar. */
+  date?: string;
+}
+
 /**
- * Read the listing for one sport and status.
+ * Read the listing for one sport, status and matchday.
  *
  * Football reads V2 first (richer: league, country, live status, scores), then
  * V1 if the proxy fails for any reason — a spent daily allowance, a rejected
@@ -679,57 +783,103 @@ async function loadV1Listing(
  * answering with football regardless. Going through V2 first would show
  * football fixtures under a Basketball heading, and only after the fallback
  * logic failed would the right sport appear — so the branch is made up front.
+ *
+ * The two APIs also differ on dates, and in opposite directions:
+ *
+ *   V2 filters `date=` itself — and is the *only* way to see day three, since
+ *   an undated call returns just today and tomorrow.
+ *   V1 ignores `date=` completely (probed: two distant dates returned
+ *   byte-identical payloads), so its rows are filtered here instead.
  */
 export async function loadBroadcastListing(
   sport: string,
   status: 'inprogress' | 'upcoming',
-  options: RequestOptions = {},
+  options: ListingOptions = {},
 ): Promise<BroadcastListing> {
   const now = options.now ?? Date.now();
   const maxAge = options.maxAgeMs ?? SPORTSRC_CACHE_TTL_MS;
-  const key = `${sport}:${status}`;
+
+  // "Live now" is live now, not on a matchday: a date there would only ever
+  // empty the page for no gain.
+  const date = status === 'upcoming' ? readMatchday(options.date) : undefined;
+  const usesServerDates = SPORTSRC_V2_SPORTS.has(sport);
+
+  // V2 bakes the day into the response, so it belongs in the key. V1 returns
+  // the same list whatever day is asked for, so one fetch serves every day —
+  // and the filter runs on each read.
+  const key = `${sport}:${status}:${usesServerDates ? (date ?? 'all') : 'all'}`;
 
   const hit = listingCache.get(key);
-  if (hit && now - hit.at < maxAge) return hit.value;
+  const entry =
+    hit && now - hit.at < maxAge
+      ? hit
+      : { at: now, value: await fetchListing(sport, status, date, now, options.signal) };
 
-  let value: BroadcastListing;
+  if (entry !== hit) listingCache.set(key, entry);
 
+  const matches =
+    date && !usesServerDates
+      ? entry.value.matches.filter((match) => isOnMatchday(match, date))
+      : entry.value.matches;
+
+  return {
+    matches,
+    degraded: entry.value.degraded,
+    days: entry.value.days,
+    ...(entry.value.reason ? { reason: entry.value.reason } : {}),
+  };
+}
+
+/** One upstream read, before any client-side matchday filtering. */
+async function fetchListing(
+  sport: string,
+  status: 'inprogress' | 'upcoming',
+  date: string | undefined,
+  now: number,
+  signal?: AbortSignal,
+): Promise<ListingValue> {
   if (!SPORTSRC_V2_SPORTS.has(sport)) {
     // Not a fallback: V1 is the intended source for this sport, so the page
     // must not apologise for using it.
-    value = { matches: await loadV1Listing(sport, status, now, options.signal), degraded: false };
-  } else {
-    let matches: SportSrcMatch[] = [];
-    let degraded = false;
-    let reason: string | undefined;
-
-    try {
-      const payload = await requestJson(
-        proxyUrl({ type: 'matches', sport, status }),
-        options.signal,
-        true,
-      );
-      matches = normalizeV2Listing(payload, sport);
-    } catch (err) {
-      if (isAbort(err)) throw err;
-      degraded = true;
-      reason = err instanceof Error ? err.message : undefined;
-
-      try {
-        matches = await loadV1Listing(sport, status, now, options.signal);
-      } catch (fallbackErr) {
-        if (isAbort(fallbackErr)) throw fallbackErr;
-        throw err instanceof SportSrcError
-          ? err
-          : new SportSrcError('The broadcast listing could not be loaded.', 'provider');
-      }
-    }
-
-    value = { matches, degraded, ...(reason ? { reason } : {}) };
+    const matches = await loadV1Listing(sport, status, now, signal);
+    return { matches, degraded: false, days: daysOf(matches) };
   }
 
-  listingCache.set(key, { at: now, value });
-  return value;
+  try {
+    const payload = await requestJson(
+      proxyUrl({ type: 'matches', sport, status, ...(date ? { date } : {}) }),
+      signal,
+      true,
+    );
+    return {
+      matches: normalizeV2Listing(payload, sport),
+      degraded: false,
+      days: upcomingMatchdays(now),
+    };
+  } catch (err) {
+    if (isAbort(err)) throw err;
+
+    const reason = err instanceof Error ? err.message : undefined;
+
+    try {
+      const rows = await loadV1Listing(sport, status, now, signal);
+      // The fallback cannot honour the requested day — V1 ignores `date` — so
+      // it is applied here. Returning the whole list under a single day's chip
+      // would quietly show the wrong day's fixtures.
+      const matches = date ? rows.filter((match) => isOnMatchday(match, date)) : rows;
+      return {
+        matches,
+        degraded: true,
+        days: daysOf(rows),
+        ...(reason ? { reason } : {}),
+      };
+    } catch (fallbackErr) {
+      if (isAbort(fallbackErr)) throw fallbackErr;
+      throw err instanceof SportSrcError
+        ? err
+        : new SportSrcError('The broadcast listing could not be loaded.', 'provider');
+    }
+  }
 }
 
 /**

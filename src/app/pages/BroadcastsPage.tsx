@@ -22,9 +22,10 @@ import { Card } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { relativeUpdated } from '../services/freshness';
-import { formatKickoffLabel } from '../services/matchTime';
+import { formatKickoffLabel, formatMatchDay } from '../services/matchTime';
 import {
   formatViewers,
+  utcDayKey,
   type BroadcastLeague,
   type SportSrcFeed,
   type SportSrcMatch,
@@ -293,6 +294,91 @@ function FeedList({
   );
 }
 
+/**
+ * Label for a matchday chip.
+ *
+ * "Today" and "Tomorrow" are relative to the **provider's** day, not the
+ * viewer's, because that is what the chip filters on. Calling the provider's
+ * day "Today" while it is already tomorrow locally would be a label that
+ * contradicts its own contents; a weekday and date has no such problem, so
+ * every other day is named outright.
+ */
+function matchdayLabel(day: string, now: Date): string {
+  const instant = now.getTime();
+  if (day === utcDayKey(instant)) return 'Today';
+  if (day === utcDayKey(instant + 24 * 60 * 60 * 1000)) return 'Tomorrow';
+
+  // Noon UTC, so the weekday reads correctly from any timezone within ±11h.
+  const midday = Date.parse(`${day}T12:00:00Z`);
+  const iso = Number.isNaN(midday) ? undefined : new Date(midday).toISOString();
+  return formatMatchDay(iso, now) ?? day;
+}
+
+/**
+ * The matchday filter.
+ *
+ * Only the days the provider actually publishes are offered: probing showed
+ * fixtures for today and the next three days, and nothing beyond, so a full
+ * calendar would be a list of guaranteed-empty pages.
+ */
+function MatchdayFilter({
+  matchdays,
+  value,
+  onChange,
+}: {
+  matchdays: string[];
+  value: string | null;
+  onChange: (next: string | null) => void;
+}) {
+  const now = new Date();
+
+  return (
+    <div className="mb-6">
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Choose a matchday">
+        <button
+          type="button"
+          onClick={() => onChange(null)}
+          aria-pressed={value === null}
+          className={
+            'min-h-8 rounded-full border px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
+            (value === null
+              ? 'border-accent bg-accent text-background'
+              : 'border-border bg-surface text-text-secondary hover:bg-surface-raised hover:text-foreground')
+          }
+        >
+          All days
+        </button>
+
+        {matchdays.map((day) => {
+          const isActive = value === day;
+          return (
+            <button
+              key={day}
+              type="button"
+              onClick={() => onChange(day)}
+              aria-pressed={isActive}
+              data-day={day}
+              className={
+                'min-h-8 rounded-full border px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
+                (isActive
+                  ? 'border-accent bg-accent text-background'
+                  : 'border-border bg-surface text-text-secondary hover:bg-surface-raised hover:text-foreground')
+              }
+            >
+              {matchdayLabel(day, now)}
+            </button>
+          );
+        })}
+      </div>
+
+      <p className="mt-2 text-[11px] text-text-tertiary">
+        Matchdays follow the provider&apos;s UTC schedule; kick-off times are shown in your
+        timezone.
+      </p>
+    </div>
+  );
+}
+
 /** Fixtures grouped under their competition, in the order the provider sent. */
 function useGroupedMatches(matches: SportSrcMatch[]) {
   return useMemo(() => {
@@ -317,6 +403,9 @@ export function BroadcastsPage() {
     setSport,
     status,
     setStatus,
+    date,
+    setDate,
+    matchdays,
     matches,
     loading,
     error,
@@ -351,6 +440,12 @@ export function BroadcastsPage() {
 
   function chooseStatus(next: 'inprogress' | 'upcoming') {
     setStatus(next);
+    setSelected(null);
+    setActiveFeed(null);
+  }
+
+  function chooseDate(next: string | null) {
+    setDate(next);
     setSelected(null);
     setActiveFeed(null);
   }
@@ -445,12 +540,20 @@ export function BroadcastsPage() {
         </div>
       </div>
 
+      {/* Offered only when the source can actually answer for more than one
+          day; a single-day filter is a button that does nothing. */}
+      {status === 'upcoming' && matchdays.length > 1 && (
+        <MatchdayFilter matchdays={matchdays} value={date} onChange={chooseDate} />
+      )}
+
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
         {/* Listing */}
         <section aria-label={`${activeSport} broadcasts`}>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold uppercase tracking-wider text-text-secondary">
-              {activeSport} · {matches.length} {matches.length === 1 ? 'match' : 'matches'}
+              {activeSport}
+              {date ? ` · ${matchdayLabel(date, new Date())}` : ''} · {matches.length}{' '}
+              {matches.length === 1 ? 'match' : 'matches'}
             </h2>
             <div className="flex items-center gap-2">
               {updatedAt && (
@@ -516,8 +619,22 @@ export function BroadcastsPage() {
               <p className="font-semibold text-foreground">
                 {status === 'inprogress'
                   ? `Nothing in ${activeSport.toLowerCase()} is live right now`
-                  : `No upcoming ${activeSport.toLowerCase()} broadcasts listed`}
+                  : date
+                    ? `No ${activeSport.toLowerCase()} broadcasts listed for ${matchdayLabel(date, new Date())}`
+                    : `No upcoming ${activeSport.toLowerCase()} broadcasts listed`}
               </p>
+              {status === 'upcoming' && date && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => chooseDate(null)}
+                  className="mt-4 border-border text-text-secondary hover:bg-surface-raised"
+                >
+                  <CalendarClock className="mr-1.5 h-3 w-3" aria-hidden="true" />
+                  Show all days
+                </Button>
+              )}
               {status === 'inprogress' && (
                 <>
                   <p className="mt-1 text-sm text-text-secondary">

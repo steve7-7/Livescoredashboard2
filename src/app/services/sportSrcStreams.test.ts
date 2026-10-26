@@ -18,15 +18,20 @@ import {
   loadBroadcastDetail,
   loadBroadcastListing,
   loadSportSrcCategories,
+  isOnMatchday,
   normalizeSportSrcCategories,
   normalizeV1Detail,
   normalizeV1Listing,
   normalizeV2Detail,
   normalizeV2Listing,
   readBroadcastStatus,
+  readMatchday,
   SPORTSRC_FALLBACK_CATEGORIES,
+  SPORTSRC_UPCOMING_WINDOW_DAYS,
   SportSrcError,
   toHttpsUrl,
+  upcomingMatchdays,
+  utcDayKey,
 } from './sportSrcStreams';
 
 /** A V2 listing block, as the provider sends it (live fixture). */
@@ -347,6 +352,75 @@ describe('normalizeSportSrcCategories', () => {
   });
 });
 
+describe('utcDayKey', () => {
+  it('buckets by the provider’s UTC day, not the local one', () => {
+    // 23:00Z is the 26th for the provider even where it is already the 27th
+    // locally, and the filter is applied on the provider's day.
+    expect(utcDayKey(Date.UTC(2026, 9, 26, 23, 0))).toBe('2026-10-26');
+    expect(utcDayKey(Date.UTC(2026, 9, 27, 0, 0))).toBe('2026-10-27');
+    expect(utcDayKey(Date.UTC(2026, 0, 1, 0, 0))).toBe('2026-01-01');
+  });
+
+  it('returns an empty string rather than inventing a date', () => {
+    expect(utcDayKey(Number.NaN)).toBe('');
+  });
+});
+
+describe('readMatchday', () => {
+  it('accepts a real calendar day', () => {
+    expect(readMatchday('2026-10-27')).toBe('2026-10-27');
+    expect(readMatchday(' 2026-02-28 ')).toBe('2026-02-28');
+  });
+
+  it('rejects anything that is not a date', () => {
+    // A regex match is not a date: both of these pass the shape test.
+    expect(readMatchday('2026-02-31')).toBeUndefined();
+    expect(readMatchday('2026-13-01')).toBeUndefined();
+    expect(readMatchday('27-10-2026')).toBeUndefined();
+    expect(readMatchday('2026-10-27T00:00:00Z')).toBeUndefined();
+    expect(readMatchday('')).toBeUndefined();
+    expect(readMatchday(undefined)).toBeUndefined();
+  });
+
+  it('accepts a leap day only in a leap year', () => {
+    expect(readMatchday('2028-02-29')).toBe('2028-02-29');
+    expect(readMatchday('2028-02-30')).toBeUndefined();
+  });
+});
+
+describe('upcomingMatchdays', () => {
+  it('offers today and the following days of the publication window', () => {
+    const days = upcomingMatchdays(Date.UTC(2026, 9, 26, 15, 0));
+
+    expect(days).toEqual(['2026-10-26', '2026-10-27', '2026-10-28', '2026-10-29']);
+    expect(days).toHaveLength(SPORTSRC_UPCOMING_WINDOW_DAYS);
+  });
+
+  it('rolls over a month and a year boundary', () => {
+    expect(upcomingMatchdays(Date.UTC(2026, 11, 30, 12, 0))).toEqual([
+      '2026-12-30',
+      '2026-12-31',
+      '2027-01-01',
+      '2027-01-02',
+    ]);
+  });
+});
+
+describe('isOnMatchday', () => {
+  const base = { id: 'm', kind: 'fixture' as const, source: 'v1' as const, sport: 'football', title: 't', league: { name: 'L' }, status: 'upcoming' as const, popular: false };
+
+  it('compares the row’s UTC day with the requested one', () => {
+    const match = { ...base, startsAt: Date.UTC(2026, 9, 27, 18, 0) };
+
+    expect(isOnMatchday(match, '2026-10-27')).toBe(true);
+    expect(isOnMatchday(match, '2026-10-28')).toBe(false);
+  });
+
+  it('counts a 24/7 channel on every day, because it is on every day', () => {
+    expect(isOnMatchday(base, '2026-10-29')).toBe(true);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Fetching
 // ---------------------------------------------------------------------------
@@ -502,6 +576,105 @@ describe('loadBroadcastListing', () => {
     await loadBroadcastListing('football', 'inprogress');
 
     expect(calls.some((call) => isProxy(call.url))).toBe(true);
+  });
+
+  it('asks V2 for a specific matchday', async () => {
+    const calls = stubSources({ proxy: () => jsonResponse({ success: true, data: [v2LiveBlock] }) });
+
+    await loadBroadcastListing('football', 'upcoming', { date: '2026-10-28' });
+
+    const proxyCall = calls.find((call) => isProxy(call.url))!;
+    expect(proxyCall.url).toContain('type=matches');
+    expect(proxyCall.url).toContain('date=2026-10-28');
+  });
+
+  it('never sends a live request with a date — live is live now', async () => {
+    const calls = stubSources({ proxy: () => jsonResponse({ success: true, data: [v2LiveBlock] }) });
+
+    await loadBroadcastListing('football', 'inprogress', { date: '2026-10-28' });
+
+    expect(calls.find((call) => isProxy(call.url))!.url).not.toContain('date=');
+  });
+
+  it('caches each matchday separately, so day two still reaches the provider', async () => {
+    const calls = stubSources({ proxy: () => jsonResponse({ success: true, data: [v2LiveBlock] }) });
+
+    await loadBroadcastListing('football', 'upcoming', { date: '2026-10-27', now: 1_000_000 });
+    await loadBroadcastListing('football', 'upcoming', { date: '2026-10-27', now: 1_000_100 });
+    expect(calls.filter((call) => isProxy(call.url))).toHaveLength(1);
+
+    await loadBroadcastListing('football', 'upcoming', { date: '2026-10-28', now: 1_000_200 });
+    expect(calls.filter((call) => isProxy(call.url))).toHaveLength(2);
+  });
+
+  it('offers the four-day window for V2, which can answer for all of them', async () => {
+    stubSources({ proxy: () => jsonResponse({ success: true, data: [v2LiveBlock] }) });
+
+    const listing = await loadBroadcastListing('football', 'upcoming', {
+      now: Date.UTC(2026, 9, 26, 15, 0),
+    });
+
+    expect(listing.days).toEqual(['2026-10-26', '2026-10-27', '2026-10-28', '2026-10-29']);
+  });
+
+  it('filters V1 rows by matchday instead of asking for one', async () => {
+    const now = Date.UTC(2026, 9, 26, 12, 0);
+    const calls = stubSources({
+      v1: () =>
+        jsonResponse({
+          success: true,
+          data: [
+            { ...v1Row, id: 'day-one', date: Date.UTC(2026, 9, 26, 18, 0), teams: { home: { name: 'A' }, away: { name: 'B' } } },
+            { ...v1Row, id: 'day-two', date: Date.UTC(2026, 9, 27, 18, 0), teams: { home: { name: 'C' }, away: { name: 'D' } } },
+          ],
+        }),
+    });
+
+    const listing = await loadBroadcastListing('basketball', 'upcoming', {
+      date: '2026-10-27',
+      now,
+    });
+
+    expect(listing.matches.map((m) => m.id)).toEqual(['day-two']);
+    // V1 ignores `date=` entirely, so asking would only look like a filter.
+    expect(calls[0].url).not.toContain('date=');
+    expect(listing.days).toEqual(['2026-10-26', '2026-10-27']);
+  });
+
+  it('reuses one V1 fetch for every matchday, because the list is identical', async () => {
+    const now = Date.UTC(2026, 9, 26, 12, 0);
+    const calls = stubSources({
+      v1: () =>
+        jsonResponse({
+          success: true,
+          data: [{ ...v1Row, date: Date.UTC(2026, 9, 26, 18, 0) }],
+        }),
+    });
+
+    await loadBroadcastListing('basketball', 'upcoming', { date: '2026-10-26', now });
+    await loadBroadcastListing('basketball', 'upcoming', { date: '2026-10-27', now: now + 1000 });
+
+    expect(calls).toHaveLength(1);
+  });
+
+  it('filters the V1 fallback by the requested day, so a chip never shows another day', async () => {
+    const now = Date.UTC(2026, 9, 26, 12, 0);
+    stubSources({
+      proxy: () => jsonResponse({ success: false, error: 'allowance exhausted' }, 429),
+      v1: () =>
+        jsonResponse({
+          success: true,
+          data: [
+            { ...v1Row, id: 'day-one', date: Date.UTC(2026, 9, 26, 18, 0), teams: { home: { name: 'A' }, away: { name: 'B' } } },
+            { ...v1Row, id: 'day-two', date: Date.UTC(2026, 9, 27, 18, 0), teams: { home: { name: 'C' }, away: { name: 'D' } } },
+          ],
+        }),
+    });
+
+    const listing = await loadBroadcastListing('football', 'upcoming', { date: '2026-10-27', now });
+
+    expect(listing.degraded).toBe(true);
+    expect(listing.matches.map((m) => m.id)).toEqual(['day-two']);
   });
 
   it('caches live and upcoming separately', async () => {

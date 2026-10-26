@@ -63,6 +63,28 @@ const UPCOMING_PAYLOAD = {
   ],
 };
 
+/** Same shape, for whichever day the request asked about. */
+function upcomingForDay(day: string) {
+  return {
+    success: true,
+    total_matches: 1,
+    data: [
+      {
+        league: { name: 'Premier League', country: 'England' },
+        matches: [
+          {
+            ...UPCOMING_MATCH,
+            id: `fixture-${day}`,
+            title: `Fixture on ${day}`,
+            timestamp: Date.parse(`${day}T18:00:00Z`),
+            teams: { home: { name: `Home ${day}` }, away: { name: `Away ${day}` } },
+          },
+        ],
+      },
+    ],
+  };
+}
+
 const DETAIL_PAYLOAD = {
   success: true,
   data: {
@@ -132,7 +154,9 @@ function stubProvider(
         return options.detail ? options.detail() : jsonResponse(DETAIL_PAYLOAD);
       }
       if (url.includes('status=upcoming')) {
-        return options.upcoming ? options.upcoming() : jsonResponse(UPCOMING_PAYLOAD);
+        if (options.upcoming) return options.upcoming();
+        const date = new URL(url).searchParams.get('date');
+        return jsonResponse(date ? upcomingForDay(date) : UPCOMING_PAYLOAD);
       }
       return options.live ? options.live() : jsonResponse(LIVE_PAYLOAD);
     }
@@ -312,6 +336,109 @@ describe('BroadcastsPage — listing', () => {
 
     expect(await screen.findByText(/allowance exhausted/i)).toBeTruthy();
     expect(screen.queryByText(/nothing in football is live right now/i)).toBeNull();
+  });
+});
+
+describe('BroadcastsPage — matchday filter', () => {
+  it('offers the days the provider publishes, on the upcoming tab only', async () => {
+    stubProvider();
+    renderPage();
+
+    // Live now has no matchdays to choose from.
+    expect(screen.queryByRole('group', { name: /choose a matchday/i })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /upcoming/i }));
+
+    const group = await screen.findByRole('group', { name: /choose a matchday/i });
+    const chips = within(group).getAllByRole('button');
+    // "All days" plus the four-day window probed from the provider.
+    expect(chips).toHaveLength(5);
+    expect(within(group).getByRole('button', { name: /all days/i })).toBeTruthy();
+  });
+
+  it('asks for the chosen day and shows only that day', async () => {
+    const calls = stubProvider();
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: /upcoming/i }));
+    const group = await screen.findByRole('group', { name: /choose a matchday/i });
+
+    const secondDay = within(group)
+      .getAllByRole('button')
+      .find((button) => button.getAttribute('data-day'));
+    const day = secondDay!.getAttribute('data-day')!;
+
+    fireEvent.click(secondDay!);
+
+    expect(await screen.findByText(`Home ${day}`)).toBeTruthy();
+    expect(calls.some((url) => url.includes(`date=${day}`))).toBe(true);
+  });
+
+  it('returns to every day when All days is chosen, without re-asking', async () => {
+    const calls = stubProvider();
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: /upcoming/i }));
+    const group = await screen.findByRole('group', { name: /choose a matchday/i });
+    const day = within(group).getAllByRole('button')[1].getAttribute('data-day')!;
+
+    fireEvent.click(within(group).getAllByRole('button')[1]);
+    await screen.findByText(`Home ${day}`);
+
+    const before = calls.length;
+    fireEvent.click(within(group).getByRole('button', { name: /all days/i }));
+
+    expect(await screen.findByText('Arsenal')).toBeTruthy();
+    // The undated listing is still inside its five-minute cache, so going back
+    // costs nothing against the provider's daily allowance.
+    expect(calls).toHaveLength(before);
+  });
+
+  it('drops the selected match when the day changes', async () => {
+    stubProvider();
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: /upcoming/i }));
+    fireEvent.click(await screen.findByText('Arsenal'));
+    await screen.findByRole('list', { name: /available feeds/i });
+
+    const group = screen.getByRole('group', { name: /choose a matchday/i });
+    fireEvent.click(within(group).getAllByRole('button')[1]);
+
+    // The feeds belonged to the previous day's fixture.
+    await waitFor(() =>
+      expect(screen.queryByRole('list', { name: /available feeds/i })).toBeNull(),
+    );
+  });
+
+  it('names the day in the empty state and offers a way back', async () => {
+    // A day with nothing on is a real answer from this API — `data: null` is
+    // what the provider sends for a matchday with no fixtures.
+    stubProvider({ upcoming: () => jsonResponse({ success: true, total_matches: 0, data: null }) });
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: /upcoming/i }));
+    const group = await screen.findByRole('group', { name: /choose a matchday/i });
+    fireEvent.click(within(group).getAllByRole('button')[1]);
+
+    expect(await screen.findByText(/no football broadcasts listed for/i)).toBeTruthy();
+    // Two ways back: the chip row and the button in the empty state.
+    expect(within(group).getByRole('button', { name: /all days/i })).toBeTruthy();
+  });
+
+  it('hides the filter when the source only knows about one day', async () => {
+    // V1 rows all on one day: a chip row would be a single, do-nothing button.
+    stubProvider({
+      live: () => jsonResponse({ success: false, error: 'allowance exhausted' }, 429),
+    });
+    renderPage();
+
+    await screen.findByText('Barcelona');
+    fireEvent.click(screen.getByRole('button', { name: /upcoming/i }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('group', { name: /choose a matchday/i })).toBeNull(),
+    );
   });
 });
 

@@ -311,11 +311,41 @@ Quota discipline is the constraint that shapes the rest: 1,000 calls/day is roug
 seconds, so nothing is fetched until it is needed and nothing is fetched twice. The listing loads on
 paint; a fixture's feeds load only when it is picked.
 
-Test status: **179 files / 1,712 tests** (was 176 / 1,630). New: 37 for the service (both
+### The matchday filter
+
+The Upcoming tab carries a day filter. What it can do is dictated entirely by the two APIs:
+
+| | V2 (football) | V1 (everything else) |
+|---|---|---|
+| `date=` honoured | yes — the response is that day's fixtures | **no** — two distant dates returned byte-identical payloads |
+| Reach | today plus three days; +4 and beyond return `total_matches: 0` | only what the curated list holds, usually a day or two |
+| So the filter is | a request parameter | a client-side filter over the rows |
+
+Two consequences shaped the UI:
+
+- **The undated call is not enough for football.** It returns two days (84 matches); day three is
+  only reachable with `date=`. So the day is part of the proxy call, and part of the cache key —
+  one cached listing per (sport, status, day).
+- **The chips come from the source, not from a guess.** V2 publishes four days, so it offers four.
+  V1 cannot be asked about a day at all, so offering four would mean offering pages that are empty
+  because the question was unanswerable, not because nothing is on. V1 offers the days its rows
+  actually fall on, and the filter row hides entirely when that is a single day.
+
+Days are the provider's **UTC** days, because that is what `date=` filters on — `date=2026-10-27`
+returns exactly the fixtures between 00:00Z and 23:59Z. Bucketing client-side by the local day would
+file a fixture under a different date than the filter that fetched it. Kick-off times are still shown
+in the viewer's timezone, and the strip says so. A 24/7 channel has no kick-off, so it belongs to
+every day rather than being hidden from all of them.
+
+When football falls back to V1, the chosen day is applied client-side there too — the whole list
+under a single day's chip would quietly show the wrong day's fixtures.
+
+Test status: **179 files / 1,734 tests** (was 176 / 1,630). New: 53 for the service (both
 normalizers, the https-only guard, the V2→V1 fallback, per-source detail routing, sport routing,
-channel rows, the TTL caches, network-vs-provider classification) and 20 for the page (league
-grouping, live score, the backup-list notice, lazy feeds, iframe-without-sandbox, channel cards,
-dropping the player on fixture switch, provenance copy), plus the route smoke test asserting
+channel rows, the matchday helpers, per-day caching, the TTLs, network-vs-provider classification)
+and 26 for the page (league grouping, live score, the backup-list notice, lazy feeds,
+iframe-without-sandbox, channel cards, the matchday chips, dropping the player on fixture switch,
+provenance copy), plus the route smoke test asserting
 `/broadcasts` renders and reports itself as the active tab. The proxy has its own 24 tests in
 `supabase/functions/sportsrc/index.test.ts`, run with
 `npx vitest run supabase/functions/sportsrc/index.test.ts`.
