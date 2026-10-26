@@ -311,11 +311,97 @@ Quota discipline is the constraint that shapes the rest: 1,000 calls/day is roug
 seconds, so nothing is fetched until it is needed and nothing is fetched twice. The listing loads on
 paint; a fixture's feeds load only when it is picked.
 
-Test status: **179 files / 1,712 tests** (was 176 / 1,630). New: 37 for the service (both
+### The matchday filter
+
+The Upcoming tab carries a day filter. What it can do is dictated entirely by the two APIs:
+
+| | V2 (football) | V1 (everything else) |
+|---|---|---|
+| `date=` honoured | yes — the response is that day's fixtures | **no** — two distant dates returned byte-identical payloads |
+| Reach | today plus three days; +4 and beyond return `total_matches: 0` | only what the curated list holds, usually a day or two |
+| So the filter is | a request parameter | a client-side filter over the rows |
+
+Two consequences shaped the UI:
+
+- **The undated call is not enough for football.** It returns two days (84 matches); day three is
+  only reachable with `date=`. So the day is part of the proxy call, and part of the cache key —
+  one cached listing per (sport, status, day).
+- **The chips come from the source, not from a guess.** V2 publishes four days, so it offers four.
+  V1 cannot be asked about a day at all, so offering four would mean offering pages that are empty
+  because the question was unanswerable, not because nothing is on. V1 offers the days its rows
+  actually fall on, and the filter row hides entirely when that is a single day.
+
+Days are the provider's **UTC** days, because that is what `date=` filters on — `date=2026-10-27`
+returns exactly the fixtures between 00:00Z and 23:59Z. Bucketing client-side by the local day would
+file a fixture under a different date than the filter that fetched it. Kick-off times are still shown
+in the viewer's timezone, and the strip says so. A 24/7 channel has no kick-off, so it belongs to
+every day rather than being hidden from all of them.
+
+When football falls back to V1, the chosen day is applied client-side there too — the whole list
+under a single day's chip would quietly show the wrong day's fixtures.
+
+### Artwork and play cards
+
+Neither API reliably supplies a match photo, so the visual cannot be `<img src={poster}>`:
+
+| | match image | detail |
+|---|---|---|
+| V2 (football) | **none** — team badges and a league crest only | `venue.image` and `referee.photo` are `""` |
+| V1 | a `poster` field, often `""` | Toulouse vs Troyes empty; Galatasaray vs Fenerbahçe populated, same response |
+
+So `MatchArtwork` **composes** a plate from what every row does carry — both crests plus the
+competition's mark as a watermark — and lets a real poster replace the backdrop when one exists
+(falling back to the plate again if it fails to load). A naive `poster` binding would leave most
+cards as broken-image rectangles.
+
+Three placements, chosen by how many of each there are:
+
+| Where | Component | Why |
+|---|---|---|
+| Live fixtures in the listing | `PlayCard` — artwork, status pill, play affordance, names beneath | a handful, high intent; this is the grid the stream sites lead with |
+| Upcoming fixtures | compact row (unchanged) | dozens at a time; 42 image cards would halve what fits on screen |
+| Selected broadcast, before playback | `MatchArtwork` hero with a **Watch now** button | the player slot, filled properly instead of grey text |
+| Channels | `MatchArtwork` thumbnail | a poster or a television, never an invented crest pair |
+
+Two details that came out of writing the tests: the league name and the score were each rendered
+twice (group header + card, plate + footer), so the card takes `showLeague={false}` inside a grouped
+list and keeps the score only on the plate — where it is also written into the card's accessible
+name, since the plate itself is decorative. The round stays on the card because, unlike the league,
+it varies within a group.
+
+#### The tint
+
+A flat plate made every football card look the same, so each side gets a hue: home on the left, away
+on the right, blended through a seam. Three possible sources, in the order they are tried:
+
+1. **The provider's colour.** V2 has `teams.home.color` — but it is `""` for every team probed on
+   2026-10-26, and V1 has no colour field. It is read anyway, via a hex-only validator, so the day
+   the field is populated the plate follows with no code change.
+2. **Sampling the badge.** Rejected. The crests are cross-origin PNGs on `img.sportsrc.org`, so a
+   canvas read taints unless that host sends CORS headers we do not control; and crest art is
+   commonly white or transparent around a small mark, so "dominant colour" is often white — the
+   grey plate this was meant to fix.
+3. **A hue derived from the name.** FNV-1a over the normalised name modulo 360. Stable per team
+   across renders, sessions and visitors; no network, no canvas, no layout shift; works for names
+   with no badge at all.
+
+The derived hue is decoration, not a claim: it says which half of the plate belongs to which side,
+and the crest remains the real identity. Saturation carries the identity at 62%, lightness is held at
+38% so legibility never depends on the hue — the worst case over all 360 hues, white text over the
+tint plus its scrim, measures **9.94:1**, against the 4.5:1 AA needs. A grey provider colour is
+refused rather than mapped to hue 0, which would paint every grey-clad team red.
+
+Channels keep the neutral accent plate: a 24/7 feed has no two sides to tint.
+
+Test status: **181 files / 1,784 tests** (was 176 / 1,630). New: 56 for the service (both
 normalizers, the https-only guard, the V2→V1 fallback, per-source detail routing, sport routing,
-channel rows, the TTL caches, network-vs-provider classification) and 20 for the page (league
-grouping, live score, the backup-list notice, lazy feeds, iframe-without-sandbox, channel cards,
-dropping the player on fixture switch, provenance copy), plus the route smoke test asserting
+channel rows, the matchday helpers, per-day caching, the TTLs, network-vs-provider classification)
+31 for the page (league grouping, live score, the backup-list notice, lazy feeds,
+iframe-without-sandbox, channel cards, the matchday chips, play cards, the hero's "Watch now",
+dropping the player on fixture switch, provenance copy), 21 for the artwork (composed plate, poster
+takeover, broken-poster fallback, channel thumb, decorative-only images, tint stability) and 21 for
+the tints (hashing, hue range and spread, hex parsing, grey rejection, gradient shape), plus the
+route smoke test asserting
 `/broadcasts` renders and reports itself as the active tab. The proxy has its own 24 tests in
 `supabase/functions/sportsrc/index.test.ts`, run with
 `npx vitest run supabase/functions/sportsrc/index.test.ts`.

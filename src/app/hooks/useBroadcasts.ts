@@ -27,6 +27,11 @@ export interface BroadcastListingState {
   setSport: (next: string) => void;
   status: BroadcastListingStatus;
   setStatus: (next: BroadcastListingStatus) => void;
+  /** Selected matchday (`YYYY-MM-DD`), or null for the provider's whole window. */
+  date: string | null;
+  setDate: (next: string | null) => void;
+  /** The days worth offering — the provider publishes four, today included. */
+  matchdays: string[];
   matches: SportSrcMatch[];
   loading: boolean;
   error: string | null;
@@ -42,6 +47,7 @@ export interface BroadcastListingState {
 export function useBroadcastListing(initialSport = 'football'): BroadcastListingState {
   const [sport, setSportState] = useState(initialSport);
   const [status, setStatusState] = useState<BroadcastListingStatus>('inprogress');
+  const [date, setDateState] = useState<string | null>(null);
   const [categories, setCategories] = useState<SportSrcCategory[]>([
     ...SPORTSRC_FALLBACK_CATEGORIES,
   ]);
@@ -51,13 +57,19 @@ export function useBroadcastListing(initialSport = 'football'): BroadcastListing
   const [degraded, setDegraded] = useState(false);
   const [degradedReason, setDegradedReason] = useState<string | null>(null);
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
+  const [matchdays, setMatchdays] = useState<string[]>([]);
 
   /** Latest request wins: switching sport quickly must not show the old one. */
   const token = useRef(0);
   const inFlight = useRef(false);
 
   const fetchListing = useCallback(
-    async (targetSport: string, targetStatus: BroadcastListingStatus, silent = false) => {
+    async (
+      targetSport: string,
+      targetStatus: BroadcastListingStatus,
+      targetDate: string | null,
+      silent = false,
+    ) => {
       if (silent && inFlight.current) return;
       inFlight.current = true;
       const current = ++token.current;
@@ -68,9 +80,14 @@ export function useBroadcastListing(initialSport = 'football'): BroadcastListing
       }
 
       try {
-        const listing = await loadBroadcastListing(targetSport, targetStatus);
+        const listing = await loadBroadcastListing(targetSport, targetStatus, {
+          ...(targetDate ? { date: targetDate } : {}),
+        });
         if (current !== token.current) return;
         setMatches(listing.matches);
+        // Which days are worth offering is a property of the source, not a
+        // guess made here: V2 publishes a window, V1 only has what it has.
+        setMatchdays(listing.days);
         setDegraded(listing.degraded);
         setDegradedReason(listing.reason ?? null);
         setError(null);
@@ -94,8 +111,8 @@ export function useBroadcastListing(initialSport = 'football'): BroadcastListing
   );
 
   useEffect(() => {
-    void fetchListing(sport, status);
-  }, [sport, status, fetchListing]);
+    void fetchListing(sport, status, date);
+  }, [sport, status, date, fetchListing]);
 
   // The sport list is navigation only; it degrades to the shipped list.
   useEffect(() => {
@@ -113,11 +130,11 @@ export function useBroadcastListing(initialSport = 'football'): BroadcastListing
     if (typeof document === 'undefined') return;
 
     const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') void fetchListing(sport, status, true);
+      if (document.visibilityState === 'visible') void fetchListing(sport, status, date, true);
     }, BROADCASTS_REFRESH_INTERVAL_MS);
 
     return () => clearInterval(timer);
-  }, [sport, status, fetchListing]);
+  }, [sport, status, date, fetchListing]);
 
   const setSport = useCallback((next: string) => {
     setSportState((prev) => (prev === next ? prev : next));
@@ -127,9 +144,13 @@ export function useBroadcastListing(initialSport = 'football'): BroadcastListing
     setStatusState((prev) => (prev === next ? prev : next));
   }, []);
 
+  const setDate = useCallback((next: string | null) => {
+    setDateState((prev) => (prev === next ? prev : next));
+  }, []);
+
   const refetch = useCallback(() => {
-    void fetchListing(sport, status);
-  }, [sport, status, fetchListing]);
+    void fetchListing(sport, status, date);
+  }, [sport, status, date, fetchListing]);
 
   return {
     categories,
@@ -137,6 +158,9 @@ export function useBroadcastListing(initialSport = 'football'): BroadcastListing
     setSport,
     status,
     setStatus,
+    date,
+    setDate,
+    matchdays,
     matches,
     loading,
     error,

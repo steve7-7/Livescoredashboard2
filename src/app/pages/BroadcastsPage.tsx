@@ -22,14 +22,17 @@ import { Card } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { relativeUpdated } from '../services/freshness';
-import { formatKickoffLabel } from '../services/matchTime';
+import { formatKickoffLabel, formatMatchDay } from '../services/matchTime';
 import {
   formatViewers,
+  utcDayKey,
   type BroadcastLeague,
   type SportSrcFeed,
   type SportSrcMatch,
 } from '../services/sportSrcStreams';
 import { useBroadcastDetail, useBroadcastListing } from '../hooks/useBroadcasts';
+import { MatchArtwork } from '../components/broadcasts/MatchArtwork';
+import { PlayCard } from '../components/broadcasts/PlayCard';
 
 /**
  * Broadcasts — the independent stream provider's own page.
@@ -130,9 +133,6 @@ function ChannelCard({
   selected: boolean;
   onSelect: () => void;
 }) {
-  const [posterBroken, setPosterBroken] = useState(false);
-  const showPoster = Boolean(match.poster) && !posterBroken;
-
   return (
     <button
       type="button"
@@ -146,21 +146,7 @@ function ChannelCard({
       }
     >
       <div className="flex items-center gap-3">
-        {showPoster ? (
-          <img
-            src={match.poster}
-            alt=""
-            aria-hidden="true"
-            loading="lazy"
-            decoding="async"
-            onError={() => setPosterBroken(true)}
-            className="h-10 w-16 shrink-0 rounded-md bg-surface-raised object-cover ring-1 ring-border"
-          />
-        ) : (
-          <span className="flex h-10 w-16 shrink-0 items-center justify-center rounded-md bg-surface-raised ring-1 ring-border">
-            <Tv className="h-4 w-4 text-text-tertiary" aria-hidden="true" />
-          </span>
-        )}
+        <MatchArtwork match={match} variant="thumb" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold text-foreground">
             {match.title}
@@ -293,6 +279,91 @@ function FeedList({
   );
 }
 
+/**
+ * Label for a matchday chip.
+ *
+ * "Today" and "Tomorrow" are relative to the **provider's** day, not the
+ * viewer's, because that is what the chip filters on. Calling the provider's
+ * day "Today" while it is already tomorrow locally would be a label that
+ * contradicts its own contents; a weekday and date has no such problem, so
+ * every other day is named outright.
+ */
+function matchdayLabel(day: string, now: Date): string {
+  const instant = now.getTime();
+  if (day === utcDayKey(instant)) return 'Today';
+  if (day === utcDayKey(instant + 24 * 60 * 60 * 1000)) return 'Tomorrow';
+
+  // Noon UTC, so the weekday reads correctly from any timezone within ±11h.
+  const midday = Date.parse(`${day}T12:00:00Z`);
+  const iso = Number.isNaN(midday) ? undefined : new Date(midday).toISOString();
+  return formatMatchDay(iso, now) ?? day;
+}
+
+/**
+ * The matchday filter.
+ *
+ * Only the days the provider actually publishes are offered: probing showed
+ * fixtures for today and the next three days, and nothing beyond, so a full
+ * calendar would be a list of guaranteed-empty pages.
+ */
+function MatchdayFilter({
+  matchdays,
+  value,
+  onChange,
+}: {
+  matchdays: string[];
+  value: string | null;
+  onChange: (next: string | null) => void;
+}) {
+  const now = new Date();
+
+  return (
+    <div className="mb-6">
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Choose a matchday">
+        <button
+          type="button"
+          onClick={() => onChange(null)}
+          aria-pressed={value === null}
+          className={
+            'min-h-8 rounded-full border px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
+            (value === null
+              ? 'border-accent bg-accent text-background'
+              : 'border-border bg-surface text-text-secondary hover:bg-surface-raised hover:text-foreground')
+          }
+        >
+          All days
+        </button>
+
+        {matchdays.map((day) => {
+          const isActive = value === day;
+          return (
+            <button
+              key={day}
+              type="button"
+              onClick={() => onChange(day)}
+              aria-pressed={isActive}
+              data-day={day}
+              className={
+                'min-h-8 rounded-full border px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
+                (isActive
+                  ? 'border-accent bg-accent text-background'
+                  : 'border-border bg-surface text-text-secondary hover:bg-surface-raised hover:text-foreground')
+              }
+            >
+              {matchdayLabel(day, now)}
+            </button>
+          );
+        })}
+      </div>
+
+      <p className="mt-2 text-[11px] text-text-tertiary">
+        Matchdays follow the provider&apos;s UTC schedule; kick-off times are shown in your
+        timezone.
+      </p>
+    </div>
+  );
+}
+
 /** Fixtures grouped under their competition, in the order the provider sent. */
 function useGroupedMatches(matches: SportSrcMatch[]) {
   return useMemo(() => {
@@ -317,6 +388,9 @@ export function BroadcastsPage() {
     setSport,
     status,
     setStatus,
+    date,
+    setDate,
+    matchdays,
     matches,
     loading,
     error,
@@ -351,6 +425,18 @@ export function BroadcastsPage() {
 
   function chooseStatus(next: 'inprogress' | 'upcoming') {
     setStatus(next);
+    setSelected(null);
+    setActiveFeed(null);
+  }
+
+  /** Start the first announced feed — the card's play affordance. */
+  function playFirstFeed() {
+    const first = feeds[0];
+    if (first) setActiveFeed(first);
+  }
+
+  function chooseDate(next: string | null) {
+    setDate(next);
     setSelected(null);
     setActiveFeed(null);
   }
@@ -445,12 +531,20 @@ export function BroadcastsPage() {
         </div>
       </div>
 
+      {/* Offered only when the source can actually answer for more than one
+          day; a single-day filter is a button that does nothing. */}
+      {status === 'upcoming' && matchdays.length > 1 && (
+        <MatchdayFilter matchdays={matchdays} value={date} onChange={chooseDate} />
+      )}
+
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
         {/* Listing */}
         <section aria-label={`${activeSport} broadcasts`}>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold uppercase tracking-wider text-text-secondary">
-              {activeSport} · {matches.length} {matches.length === 1 ? 'match' : 'matches'}
+              {activeSport}
+              {date ? ` · ${matchdayLabel(date, new Date())}` : ''} · {matches.length}{' '}
+              {matches.length === 1 ? 'match' : 'matches'}
             </h2>
             <div className="flex items-center gap-2">
               {updatedAt && (
@@ -516,8 +610,22 @@ export function BroadcastsPage() {
               <p className="font-semibold text-foreground">
                 {status === 'inprogress'
                   ? `Nothing in ${activeSport.toLowerCase()} is live right now`
-                  : `No upcoming ${activeSport.toLowerCase()} broadcasts listed`}
+                  : date
+                    ? `No ${activeSport.toLowerCase()} broadcasts listed for ${matchdayLabel(date, new Date())}`
+                    : `No upcoming ${activeSport.toLowerCase()} broadcasts listed`}
               </p>
+              {status === 'upcoming' && date && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => chooseDate(null)}
+                  className="mt-4 border-border text-text-secondary hover:bg-surface-raised"
+                >
+                  <CalendarClock className="mr-1.5 h-3 w-3" aria-hidden="true" />
+                  Show all days
+                </Button>
+              )}
               {status === 'inprogress' && (
                 <>
                   <p className="mt-1 text-sm text-text-secondary">
@@ -554,15 +662,38 @@ export function BroadcastsPage() {
                       {group.matches.length}
                     </span>
                   </div>
-                  <div className="space-y-2">
-                    {group.matches.map((match) => (
-                      <MatchCard
-                        key={match.id}
-                        match={match}
-                        selected={selected?.id === match.id}
-                        onSelect={() => chooseMatch(match)}
-                      />
-                    ))}
+                  {/*
+                    Live fixtures are few and high-intent, so they earn artwork
+                    and a play affordance — the grid the stream sites lead with.
+                    Upcoming fixtures are many and for planning, so they stay
+                    compact rows: forty image cards would halve what fits on a
+                    screen and push the rest behind a scroll nobody finishes.
+                  */}
+                  <div
+                    className={
+                      status === 'inprogress'
+                        ? 'grid grid-cols-1 gap-3 sm:grid-cols-2'
+                        : 'space-y-2'
+                    }
+                  >
+                    {group.matches.map((match) =>
+                      status === 'inprogress' && match.kind === 'fixture' ? (
+                        <PlayCard
+                          key={match.id}
+                          match={match}
+                          selected={selected?.id === match.id}
+                          onSelect={() => chooseMatch(match)}
+                          showLeague={false}
+                        />
+                      ) : (
+                        <MatchCard
+                          key={match.id}
+                          match={match}
+                          selected={selected?.id === match.id}
+                          onSelect={() => chooseMatch(match)}
+                        />
+                      ),
+                    )}
                   </div>
                 </div>
               ))}
@@ -625,16 +756,40 @@ export function BroadcastsPage() {
                     />
                   </div>
                 ) : (
-                  <div className="flex aspect-video w-full flex-col items-center justify-center gap-2 bg-background-deep text-center">
-                    <Tv className="h-8 w-8 text-text-tertiary" aria-hidden="true" />
-                    <p className="text-xs text-text-secondary">
-                      {feedsLoading
-                        ? 'Loading feeds…'
-                        : feeds.length > 0
-                          ? 'Choose a feed below to start watching'
-                          : 'No feeds to show yet'}
-                    </p>
-                  </div>
+                  /*
+                    The slot before playback: the same artwork as the listing,
+                    sized up, with one obvious way in. Pressing play starts the
+                    first feed rather than making the viewer scroll the list to
+                    work out which one to choose.
+                  */
+                  <MatchArtwork match={selected} variant="hero">
+                    <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-gradient-to-t from-black/70 via-black/20 to-transparent px-4 text-center">
+                      <button
+                        type="button"
+                        onClick={playFirstFeed}
+                        disabled={feeds.length === 0}
+                        className={
+                          'inline-flex min-h-11 items-center gap-2 rounded-full px-5 py-2 text-sm font-bold transition-transform focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
+                          (feeds.length > 0
+                            ? 'bg-accent text-background hover:scale-105'
+                            : 'cursor-not-allowed bg-white/15 text-white/60')
+                        }
+                      >
+                        <Play className="h-4 w-4" aria-hidden="true" />
+                        {feeds.length > 0 ? 'Watch now' : 'Preparing…'}
+                      </button>
+                      {/* The detailed reason and the retry live in the feed
+                          panel below; repeating them here would say the same
+                          thing twice on one screen. */}
+                      <p className="text-xs font-medium text-white/85">
+                        {feedsLoading
+                          ? 'Loading feeds…'
+                          : feeds.length > 0
+                            ? `${feeds.length} ${feeds.length === 1 ? 'feed' : 'feeds'} ready · ${feeds[0].language}${feeds[0].hd ? ' HD' : ''}`
+                            : 'No feeds to show yet'}
+                      </p>
+                    </div>
+                  </MatchArtwork>
                 )}
               </div>
 
