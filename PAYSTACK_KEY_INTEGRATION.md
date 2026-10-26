@@ -140,5 +140,41 @@ For issues:
 
 ---
 
+## Where each key belongs
+
+Two keys, two very different homes. The split is not stylistic: anything named
+`VITE_*` is **inlined into the browser bundle**, so a secret key placed there is
+published to every visitor.
+
+| Key | Shape | Belongs in | Must never appear in |
+|---|---|---|---|
+| Public key | `pk_live_…` / `pk_test_…` | `VITE_PAYSTACK_PUBLIC_KEY` — `.env`, Vercel project env | — (it is meant to be public) |
+| Secret key | `sk_live_…` / `sk_test_…` | Supabase function secret `PAYSTACK_SECRET_KEY` | `.env`, any `VITE_*` variable, the bundle, a commit |
+
+Both values are checked in production today: the bundle carries
+`pk_live_d4e1…`, and `verify-payment` reads `PAYSTACK_SECRET_KEY` from the
+Supabase secret store (see the check results in the PR that added this note).
+
+### Exact names, because a near-miss fails silently
+
+A missing `import.meta.env.X` is `undefined` at runtime — nothing in the build
+complains. That is how these two went wrong and went unnoticed:
+
+- The Vercel project carried `VITE_PAYSTACK_PUPLIC_KEY` (transposed letters) for
+  months. Production only worked because a committed `.env` supplied the real
+  name. Corrected to `VITE_PAYSTACK_PUBLIC_KEY` (all environments).
+- The Supabase secret `VITE_PAYSTACK_PUBLIC_KEY` was holding the **secret** key.
+  Harmless while nothing read it — Vite only reads build-time env — but one
+  `vercel env pull`/Supabase-to-Vercel sync away from publishing `sk_live_…`.
+  Replaced with the actual public key.
+
+`npm run check:env` (`scripts/check-env-contract.mjs`, run in CI) now fails if a
+`VITE_*` variable the code reads is missing from `.env.example`, or if a
+`VITE_*` slot holds something shaped like a secret key. It cannot see a hosting
+dashboard, so the names above still have to be typed correctly where the
+variables are set.
+
+---
+
 **Integration Date**: 2024
 **Status**: Ready for Production ✅

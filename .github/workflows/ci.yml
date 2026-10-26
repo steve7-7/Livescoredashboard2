@@ -61,6 +61,13 @@ jobs:
       - name: Basketball page SEO contract (prerendered output)
         run: npm run check:nba-seo
 
+      # A VITE_ variable the code reads but .env.example never mentions is a
+      # silent failure: the host gets configured with a guessed name and the
+      # feature quietly reads `undefined`. Also refuses a secret key placed in
+      # a VITE_ slot, since those are inlined into the browser bundle.
+      - name: Environment contract
+        run: npm run check:env
+
       - name: Bundle budget + secret scan
         run: node scripts/check-bundle-budget.mjs
 
