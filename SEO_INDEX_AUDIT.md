@@ -5,6 +5,32 @@
 
 ---
 
+## Status (updated after the fix)
+
+**Causes #1 and #2 are fixed and shipped to the build.** Cause #3 (soft 404s),
+#4 (`lastmod`) and #5 (GA4 gating) are untouched and still open.
+
+| # | Cause | Status |
+|---|---|---|
+| 1 | 30 club pages are ~95% the same page, ~170 words each | **Fixed** — build-time club snapshot + sibling links; 330–360 words, real per-club results, fixtures and headlines |
+| 2 | 30 club pages had **zero** inbound internal links | **Fixed** — `/teams` hub links all 30; each club links 5 peers. Measured: **0 → 3–10 inbound per club**, median 6 |
+| 3 | Unknown URLs return 200 with the homepage canonical (soft 404s) | **Open** |
+| 4 | `lastmod` is the build date on every URL | **Open** |
+| 5 | GA4 collects nothing in production (`.vercel.app` treated as a preview) | **Open** |
+
+Verified against the built output with a fixture feed standing in for ESPN:
+`npm run check:team-seo` reports 30 indexable clubs, 30 with build-time
+snapshots, thinnest page 330 words (182 without the feed).
+
+The honest caveat: roughly half of each club page is still shared chrome — the
+navigation cards, the FAQ and the "this is a snapshot, not a live score" stamps.
+That is normal for a sports site, and the club-specific half is now real data
+rather than a swapped club name. Whether that clears Google's threshold is not
+something a local audit can promise; the next signals to watch are the GSC
+"Crawled – currently not indexed" count and impressions for club queries.
+
+---
+
 ## 1. First, the honest part: I can't read your Search Console
 
 The URL you sent (`search.google.com/search-console/index/drilldown?resource_id=…&item_key=…`)
@@ -187,43 +213,46 @@ anything else — you are flying blind.
 
 ## 8. Fixes, in order of impact per hour of work
 
-**Do these three first — they address §3, §4 and §5b, which is most of the problem.**
+### Shipped — items 1 and 2
 
-1. **Put the real content in the prerendered HTML for `/team/*`.**
-   At build time, fetch the ESPN headlines for each of the 30 hubs and render the top
-   ~5 headlines (title + source + relative time + link) into the prerender block. This
-   single change turns 30 near-duplicate stubs into 30 genuinely distinct pages, and
-   takes the word overlap from 95% to near zero. The build already does exactly this
-   for `/nba-scores` via the snapshot mechanism (`renderSeoExtras` in `vite.config.ts`)
-   — reuse that pattern.
-   *Expected effect: the largest single win. This is what converts "Crawled – currently
-   not indexed" into indexed.*
+**1. Real content in the prerendered HTML for `/team/*`. DONE.**
+   `src/utils/teamSnapshot.ts` fetches each club's ESPN schedule and its league
+   news feed at build time and renders the club's last five results, next three
+   fixtures and five current headlines into the prerender — following the same
+   never-invent / never-present-as-live / never-fail-the-build rules as the
+   existing NBA snapshot. Verified end to end with
+   `scripts/team-snapshot-fixture.mjs`, which serves ESPN-shaped payloads
+   locally so the render path can be checked without network access.
 
-2. **Add an "All clubs" index page and link it from the prerendered nav and footer.**
-   A single `/teams` page listing all 30 hubs, linked from every page's prerender block,
-   gives every club page at least one inbound link inside the crawlable HTML. Also add
-   the club chips to the `/sports-news` prerender (they already exist in the hydrated app).
-   *Expected effect: closes §4 for 30 URLs at once.*
+**2. A linked club index. DONE.**
+   New `/teams` page lists all 30 clubs grouped by league, and every page that
+   uses the shared link block now links to it. Each club page also links to five
+   peers, rotating so coverage is even rather than piling onto the first few
+   names. Measured inbound links per club page: **0 before, 3–10 after**.
 
-3. **Return a real 404 for unmatched routes.**
+**3. Return a real 404 for unmatched routes. STILL OPEN** — see §5b.
+
+---
+
+### Remaining, in order of impact per hour of work
+
+1. **Return a real 404 for unmatched routes.**
    Add a catch-all that sets HTTP 404 and `noindex` instead of serving the homepage with
    a 200 and a homepage canonical. On Vercel this needs a genuine not-found route in the
    SPA plus a rewrite rule; a static `404.html` will not suffice for the SPA paths.
    *Expected effect: stops crawl-budget waste and clears the "Alternate page" bucket.*
 
-**Then:**
-
-4. **Make `lastmod` truthful.** Replace the build-date constant with a real per-page value:
+2. **Make `lastmod` truthful.** Replace the build-date constant with a real per-page value:
    use the newest headline timestamp for news pages, the fixture date for match pages, and
    omit `lastmod` entirely for `/privacy`, `/terms`, `/cookies`, `/about` etc. Drop
    `changefreq` (Google ignores it). *Effect: restores a working recrawl signal.*
 
-5. **Fix the GA4 preview-host check.** Narrow the `.vercel.app` match to the project's
+3. **Fix the GA4 preview-host check.** Narrow the `.vercel.app` match to the project's
    own preview URLs (e.g. `*.vercel.app` subdomains that aren't the canonical host), or
    key off an env var (`VITE_VERCEL_ENV === 'production'`). *Effect: you can actually
-   measure the results of 1–4.*
+   measure the results.*
 
-6. **Move to a real domain.** A `.vercel.app` host is shared infrastructure with no
+4. **Move to a real domain.** A `.vercel.app` host is shared infrastructure with no
    branding, no authority, and a ceiling on rankings. Everything above is worth doing
    regardless, but a custom domain is what makes the index status stick.
 
@@ -238,9 +267,11 @@ quality verdict).
 Nothing is technically broken. All 63 URLs are 200, indexable, correctly canonicalised
 and unique at the metadata level. They are being rejected because:
 
-- 30 of them are **95% the same page** with a different club name (§3),
-- those 30 have **zero internal links** pointing at them (§4),
-- and 61 of 63 carry **under 200 words** of real text (§5a).
+- 30 of them were **95% the same page** with a different club name (§3),
+- those 30 had **zero internal links** pointing at them (§4),
+- and 61 of 63 carried **under 200 words** of real text (§5a).
 
-Fixing #1 (real headlines in the team-page prerender) plus #2 (a linked clubs index) is
-what will move pages out of "not indexed". Everything else is cleanup.
+The first two are now fixed (§8): club pages carry their own results, fixtures and
+headlines, and every one of them has between three and ten inbound internal links.
+That is the change that should move them out of "not indexed". The remaining items —
+soft 404s, `lastmod`, analytics — are cleanup, not the cause.

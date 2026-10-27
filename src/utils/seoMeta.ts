@@ -297,6 +297,16 @@ export const seoMetaData: Record<string, SEOMeta> = {
     canonicalUrl: `${DOMAIN}/sports-news`,
     twitterCard: 'summary_large_image',
   },
+  teams: {
+    title: 'All Club News, Results & Fixtures | ScoreHub',
+    description:
+      'Browse every club hub ScoreHub covers — Premier League, La Liga, Bundesliga, Serie A, Ligue 1 and the NBA — with each club’s latest headlines, recent results and next fixtures.',
+    keywords:
+      'club news, football club news, Premier League clubs, La Liga clubs, Serie A clubs, Bundesliga clubs, NBA club news, team news hub',
+    ogType: 'website',
+    canonicalUrl: `${DOMAIN}/teams`,
+    twitterCard: 'summary_large_image',
+  },
   transfers: {
     title: 'Football Transfer News & Rumours from ESPN | ScoreHub',
     description:

@@ -6,6 +6,10 @@
       "destination": "/matches/index.html"
     },
     {
+      "source": "/teams",
+      "destination": "/teams/index.html"
+    },
+    {
       "source": "/streams",
       "destination": "/streams/index.html"
     },

@@ -61,6 +61,15 @@ jobs:
       - name: Basketball page SEO contract (prerendered output)
         run: npm run check:nba-seo
 
+      # The thirty /team/* pages shipped with zero inbound internal links and
+      # ~170 words each, which is why Search Console kept them in "Crawled –
+      # currently not indexed". This asserts the club index exists, links to
+      # every club, and that no club page is an orphan in the built output.
+      # The snapshot blocks are best-effort (CI has no ESPN access) and are
+      # only asserted when the build actually rendered them.
+      - name: Club page SEO contract (prerendered output)
+        run: npm run check:team-seo
+
       # A VITE_ variable the code reads but .env.example never mentions is a
       # silent failure: the host gets configured with a guessed name and the
       # feature quietly reads `undefined`. Also refuses a secret key placed in

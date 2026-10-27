@@ -45,6 +45,7 @@ const PATH_META = {
   '/f1-scores': 'f1Scores',
   '/nfl-scores': 'nflScores',
   '/sports-news': 'news',
+  '/teams': 'teams',
   '/transfers': 'transfers',
   '/settings': 'settings',
   '/subscription': 'subscription',
