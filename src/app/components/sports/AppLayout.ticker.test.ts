@@ -40,6 +40,18 @@ describe('page ticker placement', () => {
     expect(getPageTickerMode('/nfl-scores')).toBeNull();
   });
 
+  it('gives the MLB and tennis pages their own catalogues', () => {
+    // Both sat under the football feeds too. The categories are V1's own:
+    // `baseball` and `tennis`. Their catalogues are thin — one scheduled game
+    // and one 24/7 channel — but a thin real strip beats a wrong-sport one.
+    expect(getBroadcastTickerSport('/mlb-scores')).toBe('baseball');
+    expect(getBroadcastTickerSport('/tennis-scores')).toBe('tennis');
+    for (const path of ['/mlb-scores', '/tennis-scores']) {
+      expect(shouldShowPageTicker(path)).toBe(true);
+      expect(getPageTickerMode(path)).toBeNull();
+    }
+  });
+
   it('treats a trailing slash as the same route', () => {
     expect(getBroadcastTickerSport('/nfl-scores/')).toBe('american-football');
     expect(getBroadcastTickerSport('/nba-scores//')).toBe('basketball');

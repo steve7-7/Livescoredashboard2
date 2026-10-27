@@ -32,6 +32,17 @@ export const TICKER_LIVE_LIMIT = 6;
 export const TICKER_UPCOMING_LIMIT = 6;
 
 /**
+ * Fewer cards than this and a marquee is the wrong shape.
+ *
+ * The track is drawn twice to loop seamlessly, so four cards put eight tiles on
+ * it — roughly 1,750 px, enough to fill a desktop band. Under that the strip is
+ * a slow drift across mostly empty gradient, which reads as a broken marquee
+ * rather than as thin coverage. Thin coverage is real: the baseball catalogue
+ * carried one scheduled game and tennis one 24/7 channel when this was wired.
+ */
+export const TICKER_SPARSE_LIMIT = 4;
+
+/**
  * Fixtures first, then anything else (a 24/7 channel has no teams but is still
  * broadcast), deduplicated across the two lists and capped.
  */
@@ -85,6 +96,24 @@ const TICKER_CSS = `
 .broadcast-ticker:hover .broadcast-ticker-track,
 .broadcast-ticker:focus-within .broadcast-ticker-track {
   animation-play-state: paused;
+}
+
+/*
+ * Too few cards to fill the band: centre them and hold still. The duplicate
+ * pass is what the -50% loop needs, so it goes with the animation.
+ */
+.broadcast-ticker[data-sparse] {
+  overflow-x: auto;
+}
+
+.broadcast-ticker[data-sparse] .broadcast-ticker-track {
+  width: 100%;
+  justify-content: center;
+  animation: none;
+}
+
+.broadcast-ticker[data-sparse] .broadcast-ticker-row:last-child {
+  display: none;
 }
 
 @keyframes broadcast-ticker-scroll {
@@ -147,9 +176,14 @@ export function BroadcastTicker({ sport = 'basketball' }: BroadcastTickerProps) 
   if (rows.length === 0) return null;
 
   const label = sport.replace(/-/g, ' ');
+  const sparse = rows.length < TICKER_SPARSE_LIMIT;
 
   return (
-    <section aria-label={`Live and upcoming ${label} broadcasts`} className="broadcast-ticker">
+    <section
+      aria-label={`Live and upcoming ${label} broadcasts`}
+      className="broadcast-ticker"
+      data-sparse={sparse ? '' : undefined}
+    >
       <div className="broadcast-ticker-track">
         <div className="broadcast-ticker-row">
           {rows.map((match) => (

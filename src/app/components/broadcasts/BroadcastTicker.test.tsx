@@ -16,6 +16,7 @@ import { MemoryRouter } from 'react-router';
 import {
   BroadcastTicker,
   TICKER_LIVE_LIMIT,
+  TICKER_SPARSE_LIMIT,
   TICKER_UPCOMING_LIMIT,
   pickTickerMatches,
 } from './BroadcastTicker';
@@ -171,6 +172,73 @@ describe('BroadcastTicker', () => {
     );
     expect(calls.length).toBeGreaterThan(0);
     expect(calls.every((url) => url.includes('category=american-football'))).toBe(true);
+  });
+
+  it('reads the baseball and tennis catalogues on their score pages', async () => {
+    const calls = stubCatalogue([
+      v1Row({
+        id: 'rays-brewers-mlb',
+        title: 'Tampa Bay Rays vs Milwaukee Brewers',
+        category: 'baseball',
+        teams: { home: { name: 'Tampa Bay Rays' }, away: { name: 'Milwaukee Brewers' } },
+      }),
+    ]);
+    renderTicker('baseball');
+
+    const card = await screen.findByRole('link', { name: /rays vs milwaukee brewers/i });
+    expect(card.getAttribute('href')).toBe('/broadcasts/v1/baseball/rays-brewers-mlb');
+    expect(calls.every((url) => url.includes('category=baseball'))).toBe(true);
+  });
+
+  it('shows a teamless 24/7 channel against its own title', async () => {
+    // Tennis carries channels, not fixtures: no home or away team exists, so the
+    // card must print the channel's name rather than "undefined vs undefined".
+    stubCatalogue([
+      v1Row({
+        id: 'admin-tennis-channel',
+        title: 'Tennis Channel',
+        category: 'tennis',
+        date: 0,
+        teams: { home: { name: null, badge: '' }, away: { name: null, badge: '' } },
+      }),
+    ]);
+    renderTicker('tennis');
+
+    const card = await screen.findByRole('link', { name: /tennis channel/i });
+    expect(card.getAttribute('href')).toBe('/broadcasts/v1/tennis/admin-tennis-channel');
+    expect(card.textContent).toContain('Tennis Channel');
+    expect(card.textContent).not.toMatch(/undefined/);
+  });
+
+  it('holds a thin catalogue still instead of drifting across an empty band', async () => {
+    // A one-card catalogue is real (tennis has exactly that), but a marquee
+    // built for twelve cards would be a lone tile sliding through empty
+    // gradient for 80 seconds — indistinguishable from a broken strip.
+    stubCatalogue([v1Row()]);
+    const { container } = renderTicker('basketball');
+
+    await screen.findByRole('link', { name: /cavaliers vs timberwolves/i });
+
+    const band = container.querySelector('.broadcast-ticker') as HTMLElement;
+    expect(band.hasAttribute('data-sparse')).toBe(true);
+    // Still one card and one link: sparse mode must not duplicate the list.
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+  });
+
+  it('keeps the marquee when there are enough cards to fill it', async () => {
+    stubCatalogue(
+      Array.from({ length: TICKER_SPARSE_LIMIT }, (_, index) =>
+        v1Row({ id: `game-${index}`, title: `Team ${index} vs Rival ${index}` }),
+      ),
+    );
+    const { container } = renderTicker('basketball');
+
+    await screen.findByRole('link', { name: /team 0 vs rival 0/i });
+
+    const band = container.querySelector('.broadcast-ticker') as HTMLElement;
+    expect(band.hasAttribute('data-sparse')).toBe(false);
+    // The seamless loop still needs its second, decorative pass.
+    expect(container.querySelectorAll('.broadcast-ticker-row')).toHaveLength(2);
   });
 
   it('marks a live broadcast as live', async () => {

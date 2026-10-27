@@ -453,9 +453,20 @@ matches lead and upcoming ones follow, so the band is still useful when nothing 
 
 Which sport a route reads is a path → provider category map (`BROADCAST_TICKER_SPORTS` in
 `AppLayout.tsx`), not a ticker "mode": the categories are V1's names, so the NFL page asks for
-`american-football` rather than the football feeds. That category carries the full NFL and college
-slate — 41 rows when the feature was built, including every Week 9 fixture — so the strip is dense
-on game days and thins out on a Tuesday, which is honest rather than padded.
+`american-football` rather than the football feeds. Coverage is the provider's, and it varies by
+sport — measured when each page was wired:
+
+| page | category | what V1 carried |
+|---|---|---|
+| `/nba-scores`, `/wnba-scores`, `/college-basketball-scores` | `basketball` | a fixture slate |
+| `/nfl-scores` | `american-football` | 41 rows: NFL Network plus every Week 9 NFL and college fixture |
+| `/mlb-scores` | `baseball` | one scheduled game (Rays–Brewers) |
+| `/tennis-scores` | `tennis` | one 24/7 channel (Tennis Channel) |
+
+Thin coverage is real, not padded: a one-card catalogue renders still and centred rather than as a
+single tile drifting through empty gradient for eighty seconds (`TICKER_SPARSE_LIMIT`, under four
+cards, which is what a doubled marquee needs to fill a desktop band). Every tile in the table above
+was opened against the provider and returned real `sources[].embedUrl` feeds.
 
 The tiles are `PlayCard` itself rather than a lookalike — same composed artwork, same per-team tints,
 same rule that a scheduled fixture shows `vs`. That is deliberate: the ticker cannot drift away from

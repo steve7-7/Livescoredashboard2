@@ -77,8 +77,6 @@ const PAGE_TICKER_MODES: Record<string, LiveTickerMode> = {
   '/football-live-scores': 'all',
   '/premier-league-live-scores': 'all',
   '/premier-league-table': 'all',
-  '/mlb-scores': 'all',
-  '/tennis-scores': 'all',
 };
 
 /**
@@ -103,6 +101,11 @@ const BROADCAST_TICKER_SPORTS: Record<string, string> = {
   // slate. The NFL score page used to sit under the football predictions strip,
   // which is both the wrong sport and nothing anyone can watch.
   '/nfl-scores': 'american-football',
+  // Baseball and tennis likewise have their own categories. Their catalogues
+  // are thin — one scheduled game and one 24/7 channel when this was wired —
+  // but thin is the provider's coverage, not a reason to show football tips.
+  '/mlb-scores': 'baseball',
+  '/tennis-scores': 'tennis',
 };
 
 /** `/nba-scores/` and `/nba-scores` are the same page. */
