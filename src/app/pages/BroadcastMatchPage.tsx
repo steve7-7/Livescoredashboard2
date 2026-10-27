@@ -40,6 +40,7 @@ import { formatKickoffLabel } from '../services/matchTime';
 import { broadcastPath, readBroadcastRoute } from '../services/broadcastLinks';
 import type { SportSrcFeed, SportSrcMatch } from '../services/sportSrcStreams';
 import { useBroadcastDetail } from '../hooks/useBroadcasts';
+import { sportCategoryIcon } from '../data/sportCategoryIcons';
 import { setPageMeta } from '@/utils/seoMeta';
 import { absoluteUrl } from '@/utils/siteUrl';
 
@@ -227,7 +228,12 @@ export function BroadcastMatchPage() {
                   <span>{formatKickoffLabel(new Date(match.startsAt).toISOString())}</span>
                 )}
                 {!match && !waiting && !error && (
-                  <span className="uppercase tracking-wider">{route.sport.replace(/-/g, ' ')}</span>
+                  <span className="uppercase tracking-wider">
+                    <span aria-hidden="true" className="mr-1 normal-case">
+                      {sportCategoryIcon(route.sport)}
+                    </span>
+                    {route.sport.replace(/-/g, ' ')}
+                  </span>
                 )}
               </div>
             </header>

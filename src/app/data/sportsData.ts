@@ -1,6 +1,9 @@
 import { formatKickoffTime } from '@/app/services/matchTime';
 
-export type Sport = 'all' | 'football' | 'basketball' | 'soccer' | 'baseball' | 'tennis' | 'hockey' | 'golf' | 'mma' | 'motorsport';
+// Defined in `sport.ts` and re-exported here so every existing import keeps
+// working; see that module for why it is not declared inline.
+import type { Sport } from './sport';
+export type { Sport };
 
 /**
  * Where a match sits in its lifecycle.

@@ -1,27 +1,36 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router';
-import { Search, Menu, X, User, LogOut, ChevronDown, Crown, Settings, CreditCard, LayoutGrid, Volleyball, Trophy, Dribbble, CircleDot, CircleDashed, Snowflake, Flag, Swords, Gauge, type LucideIcon } from 'lucide-react';
+import { Search, Menu, X, User, LogOut, ChevronDown, Crown, Settings, CreditCard, LayoutGrid, type LucideIcon } from 'lucide-react';
 import { Sport } from '@/app/data/sportsData';
+import { navSportIcon } from '@/app/data/sportCategoryIcons';
 import { useAuth } from '@/app/context/AuthContext';
 import { useSportFilter } from '@/app/hooks/useSportFilter';
 import AuthModal from './AuthModal';
 import NotificationsPanel from './NotificationsPanel';
 
-const sports: { key: Sport; label: string; href: string; exactPathOnly?: boolean; icon: LucideIcon }[] = [
+/**
+ * The header's sport tabs.
+ *
+ * Every sport carries an emoji — the same glyph vocabulary as the broadcasts
+ * filter, by way of `navSportIcon`. Only `all` keeps an icon component: it is
+ * navigation rather than a competition, and a sport glyph would misrepresent
+ * "everything". That is why `icon` is optional here.
+ */
+const sports: { key: Sport; label: string; href: string; exactPathOnly?: boolean; icon?: LucideIcon }[] = [
   { key: 'all', label: 'All Sports', href: '/', icon: LayoutGrid },
   // One football tab: the general football page covers every competition,
   // and the Premier League (plus other leagues) is one click away from it.
   // It previously read "Soccer" next to a duplicate "Football" tab that set
   // the NFL-style sport filter — that confusion is why only this tab remains.
-  { key: 'soccer', label: 'Football', href: '/football-live-scores', icon: Volleyball },
-  { key: 'football', label: 'NFL', href: '/nfl-scores', exactPathOnly: true, icon: Trophy },
-  { key: 'basketball', label: 'Basketball', href: '/nba-scores', icon: Dribbble },
-  { key: 'baseball', label: 'Baseball', href: '/mlb-scores', icon: CircleDot },
-  { key: 'tennis', label: 'Tennis', href: '/tennis-scores', icon: CircleDashed },
-  { key: 'hockey', label: 'Hockey', href: '/nhl-scores', icon: Snowflake },
-  { key: 'golf', label: 'Golf', href: '/golf-scores', icon: Flag },
-  { key: 'mma', label: 'MMA', href: '/mma-scores', icon: Swords },
-  { key: 'motorsport', label: 'F1', href: '/f1-scores', icon: Gauge },
+  { key: 'soccer', label: 'Football', href: '/football-live-scores' },
+  { key: 'football', label: 'NFL', href: '/nfl-scores', exactPathOnly: true },
+  { key: 'basketball', label: 'Basketball', href: '/nba-scores' },
+  { key: 'baseball', label: 'Baseball', href: '/mlb-scores' },
+  { key: 'tennis', label: 'Tennis', href: '/tennis-scores' },
+  { key: 'hockey', label: 'Hockey', href: '/nhl-scores' },
+  { key: 'golf', label: 'Golf', href: '/golf-scores' },
+  { key: 'mma', label: 'MMA', href: '/mma-scores' },
+  { key: 'motorsport', label: 'F1', href: '/f1-scores' },
 ];
 
 const Header: React.FC = () => {
@@ -216,6 +225,9 @@ const Header: React.FC = () => {
           <div id="sports-menu" className={`${mobileMenuOpen ? 'flex flex-col gap-1 py-2' : 'hidden lg:flex'} max-h-[calc(100dvh-9rem)] overflow-y-auto overscroll-contain lg:max-h-none lg:overflow-visible items-start lg:items-center lg:flex-row gap-0 lg:gap-1`}>
             {sports.map((sport) => {
               const isActive = location.pathname === sport.href || (!sport.exactPathOnly && location.pathname === '/' && activeSport === sport.key);
+              // Sports carry an emoji; "All Sports" keeps its grid icon, since
+              // it is navigation rather than a competition.
+              const emoji = navSportIcon(sport.key);
 
               return (
                 <Link
@@ -232,14 +244,28 @@ const Header: React.FC = () => {
                       : 'text-white hover:text-white hover:bg-white/5'
                   }`}
                 >
-                  <sport.icon
-                    className={`h-4 w-4 shrink-0 transition-[opacity,filter] duration-200 ${
-                      isActive
-                        ? 'opacity-100 [filter:drop-shadow(0_0_6px_color-mix(in_srgb,var(--color-accent)_55%,transparent))]'
-                        : 'opacity-55 group-hover:opacity-90'
-                    }`}
-                    aria-hidden="true"
-                  />
+                  {emoji ? (
+                    // Decoration, like the icon it replaces: the link's name is
+                    // its label. Fixed width so the labels stay in a column on
+                    // the mobile menu, where this sits in a vertical list.
+                    <span
+                      aria-hidden="true"
+                      className={`inline-flex w-4 shrink-0 items-center justify-center text-base leading-none transition-opacity duration-200 ${
+                        isActive ? 'opacity-100' : 'opacity-70 group-hover:opacity-100'
+                      }`}
+                    >
+                      {emoji}
+                    </span>
+                  ) : (
+                    <sport.icon
+                      className={`h-4 w-4 shrink-0 transition-[opacity,filter] duration-200 ${
+                        isActive
+                          ? 'opacity-100 [filter:drop-shadow(0_0_6px_color-mix(in_srgb,var(--color-accent)_55%,transparent))]'
+                          : 'opacity-55 group-hover:opacity-90'
+                      }`}
+                      aria-hidden="true"
+                    />
+                  )}
                   {sport.label}
                 </Link>
               );

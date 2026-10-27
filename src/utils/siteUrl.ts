@@ -30,4 +30,18 @@ export function absoluteUrl(path = '/'): string {
   return `${SITE_URL}${normalized}`;
 }
 
+/**
+ * Absolute URL for an image that may already live on another origin.
+ *
+ * og:image and JSON-LD `image` must be absolute, but the league marks are not
+ * all local: the ESPN-hosted crests are already `https://…`, and prefixing the
+ * site origin onto one of those would produce `https://sitehttps://cdn/…`.
+ * Anything already absolute is returned untouched.
+ */
+export function absoluteImageUrl(image: string, origin: string = SITE_URL): string {
+  if (/^https?:\/\//i.test(image)) return image;
+  const normalized = image.startsWith('/') ? image : `/${image}`;
+  return `${origin.replace(/\/+$/, '')}${normalized}`;
+}
+
 export default SITE_URL;

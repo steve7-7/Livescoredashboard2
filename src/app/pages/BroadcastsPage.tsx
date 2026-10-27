@@ -10,6 +10,7 @@ import { formatKickoffLabel, formatMatchDay } from '../services/matchTime';
 import { utcDayKey, type BroadcastLeague, type SportSrcMatch } from '../services/sportSrcStreams';
 import { broadcastPath } from '../services/broadcastLinks';
 import { useBroadcastListing } from '../hooks/useBroadcasts';
+import { sportCategoryIcon } from '../data/sportCategoryIcons';
 import { MatchArtwork } from '../components/broadcasts/MatchArtwork';
 import { PlayCard } from '../components/broadcasts/PlayCard';
 
@@ -358,12 +359,17 @@ export function BroadcastsPage() {
                 onClick={() => chooseSport(entry.id)}
                 aria-pressed={isActive}
                 className={
-                  'min-h-9 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
+                  'inline-flex min-h-10 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
                   (isActive
                     ? 'border-accent bg-accent text-background'
                     : 'border-border bg-surface text-text-secondary hover:bg-surface-raised hover:text-foreground')
                 }
               >
+                {/* Decoration: the chip's name is the label beside it. Sized a
+                    step above the text so it reads as an icon, not a letter. */}
+                <span aria-hidden="true" className="text-base leading-none">
+                  {sportCategoryIcon(entry.id)}
+                </span>
                 {entry.name}
               </button>
             );

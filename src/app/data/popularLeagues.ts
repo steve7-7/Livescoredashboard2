@@ -1,4 +1,8 @@
-import type { Sport } from '@/app/data/sportsData';
+// From `sport.ts`, not `sportsData.ts` and not via the `@/` alias: this module
+// is pulled into vite.config.ts through the league-mark registry, and the
+// Node-side tsconfig has neither the path mapping nor any business loading the
+// match-clock helpers that `sportsData` pulls in.
+import type { Sport } from './sport';
 
 /**
  * The popular league shortcuts shared by Match Center's QuickLinks cards and

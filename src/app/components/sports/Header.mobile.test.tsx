@@ -32,6 +32,39 @@ describe('mobile header controls', () => {
     expect(screen.getByRole('button', { name: 'Open sports menu' }).getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('puts a glyph on every sport tab and keeps the link named for its sport', () => {
+    mountHeader();
+
+    // Same vocabulary as the broadcasts filter, via the app's own Sport keys:
+    // `football` here is the NFL (🏈), not association football (⚽).
+    const expected: [string, string][] = [
+      ['Football', '⚽'],
+      ['NFL', '🏈'],
+      ['Basketball', '🏀'],
+      ['Baseball', '⚾'],
+      ['Tennis', '🎾'],
+      ['Hockey', '🏒'],
+      ['Golf', '⛳'],
+      ['MMA', '🥊'],
+      ['F1', '🏁'],
+    ];
+
+    for (const [label, glyph] of expected) {
+      const link = screen.getByRole('link', { name: label });
+      const mark = link.querySelector('[aria-hidden="true"]');
+      // The glyph is decoration: it must not join the accessible name, or the
+      // link would be announced as "soccer ball Football".
+      expect(link.textContent).toBe(`${glyph}${label}`);
+      expect(mark?.textContent).toBe(glyph);
+    }
+
+    // "All Sports" is navigation, not a competition: it keeps its icon and no
+    // emoji, so the list reads as nine sports under one "everything" entry.
+    const all = screen.getByRole('link', { name: 'All Sports' });
+    expect(all.textContent).toBe('All Sports');
+    expect(all.querySelector('svg')).not.toBeNull();
+  });
+
   it('opens an accessible mobile search and closes it again', () => {
     mountHeader();
     fireEvent.click(screen.getByRole('button', { name: 'Open search' }));

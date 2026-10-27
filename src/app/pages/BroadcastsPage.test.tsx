@@ -12,6 +12,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router';
 import { BroadcastsPage } from './BroadcastsPage';
 import { clearSportSrcCache } from '../services/sportSrcStreams';
+import { sportCategoryIcon } from '../data/sportCategoryIcons';
 
 const LIVE_MATCH = {
   id: 'river-plate-racing-club-ZjoxNDkzMjA2',
@@ -317,6 +318,24 @@ describe('BroadcastsPage — listing', () => {
     expect(calls.some((url) => url.includes('sport=basketball'))).toBe(false);
     expect(calls.some((url) => url.includes('category=basketball'))).toBe(true);
     expect(screen.queryByText('River Plate')).toBeNull();
+  });
+
+  it('puts a glyph on every sport chip without changing its name', async () => {
+    stubProvider();
+    renderPage();
+
+    const chip = await screen.findByRole('button', { name: 'Basketball' });
+
+    // The glyph is the chip's face, not its name: it is decoration, so the
+    // button is still announced as plain "Basketball".
+    expect(chip.textContent).toContain(sportCategoryIcon('basketball'));
+    const glyph = chip.querySelector('[aria-hidden="true"]');
+    expect(glyph?.textContent).toBe(sportCategoryIcon('basketball'));
+    expect(chip.textContent?.replace(glyph!.textContent!, '')).toBe('Basketball');
+
+    // A category the panel has never seen still gets a deliberate glyph.
+    const cricket = screen.getByRole('button', { name: 'Cricket' });
+    expect(cricket.textContent).toContain(sportCategoryIcon('cricket'));
   });
 
   it('does not announce a fallback for a sport the keyless source owns', async () => {
