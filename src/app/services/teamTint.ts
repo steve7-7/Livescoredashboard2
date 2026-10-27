@@ -25,7 +25,7 @@
 // remains the actual identity. When the provider does start sending a real
 // colour, `resolveTeamTint` prefers it and nothing else has to change.
 
-import { readTeamColor } from './sportSrcStreams';
+import { readTeamColor } from './teamColor';
 
 /** Hue in degrees, saturation and lightness in percent — CSS `hsl()` units. */
 export interface TeamTint {

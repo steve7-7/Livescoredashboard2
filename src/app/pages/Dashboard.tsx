@@ -13,8 +13,14 @@ import SportTiles from '@/app/components/sports/SportTiles';
 import StatsBar from '@/app/components/sports/StatsBar';
 import BoardDayBar from '@/app/components/sports/BoardDayBar';
 import DashboardHighlights from '@/app/components/sports/DashboardHighlights';
+import { LiveTickerFallback } from '@/app/components/sports/LiveTickerFallback';
 import TrendingMatchTicker from '@/app/components/sports/TrendingMatchTicker';
 import MobileJumpBar from '@/app/components/sports/MobileJumpBar';
+// The strip is a marquee of broadcast cards: it carries the provider service,
+// the artwork and the card. Lazy for the same reason the board below is — the
+// section sits under the hero, so its chunk arrives long before anyone scrolls
+// to it, and it stays out of the home page's entry budget.
+const LiveMatchTicker = lazy(() => import('@/app/components/sports/LiveMatchTicker'));
 const LiveScores = lazy(() => import('@/app/components/sports/LiveScores'));
 const TopScorers = lazy(() => import('@/app/components/sports/TopScorers'));
 const Standings = lazy(() => import('@/app/components/sports/Standings'));
@@ -165,6 +171,16 @@ export function Dashboard() {
       />
       <HeroSection featuredMatches={matches} onMatchClick={onMatchClick} source={source} />
       <HomeOverview matches={matches} source={source} onMatchClick={onMatchClick} />
+      {/* Live-only strip directly above the highlights. Every card is a live
+          broadcast from the provider catalogue, and tapping one opens that
+          match's page so it can actually be watched. It reads its own data —
+          unlike the trending strip at the top of the page it never shows a
+          fixture or a finished result, so it has no fallback slate. The
+          fallback is the strip's own one-line shell, so resolving it neither
+          shifts the page nor claims the night is over. */}
+      <Suspense fallback={<LiveTickerFallback />}>
+        <LiveMatchTicker />
+      </Suspense>
       <DashboardHighlights />
       <SportTiles matches={matches} sport={sport} onSportChange={setSport} />
       <CoverageBar matches={matches} sport={sport} onSportChange={setSport} />
