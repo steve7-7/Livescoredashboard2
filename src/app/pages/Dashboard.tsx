@@ -13,6 +13,7 @@ import SportTiles from '@/app/components/sports/SportTiles';
 import StatsBar from '@/app/components/sports/StatsBar';
 import BoardDayBar from '@/app/components/sports/BoardDayBar';
 import DashboardHighlights from '@/app/components/sports/DashboardHighlights';
+import LiveMatchTicker from '@/app/components/sports/LiveMatchTicker';
 import TrendingMatchTicker from '@/app/components/sports/TrendingMatchTicker';
 import MobileJumpBar from '@/app/components/sports/MobileJumpBar';
 const LiveScores = lazy(() => import('@/app/components/sports/LiveScores'));
@@ -165,6 +166,11 @@ export function Dashboard() {
       />
       <HeroSection featuredMatches={matches} onMatchClick={onMatchClick} source={source} />
       <HomeOverview matches={matches} source={source} onMatchClick={onMatchClick} />
+      {/* Live-only strip directly above the highlights: every card is a match
+          that is in play right now, with its minute and score. Unlike the
+          trending strip at the top of the page it never shows a fixture or a
+          finished result, so it has no fallback slate to fall back to. */}
+      <LiveMatchTicker matches={matches} onMatchClick={onMatchClick} />
       <DashboardHighlights />
       <SportTiles matches={matches} sport={sport} onSportChange={setSport} />
       <CoverageBar matches={matches} sport={sport} onSportChange={setSport} />
