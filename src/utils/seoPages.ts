@@ -661,29 +661,81 @@ const PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
   '/nfl-scores': {
     key: 'nflScores',
     path: '/nfl-scores',
-    title: 'NFL Scores, Fixtures & Results | ScoreHub',
+    title: 'NFL Scores — Live Results & Kick-off Times | ScoreHub',
     description:
-      'Follow NFL scores, game times, live updates and recent results with ScoreHub football coverage.',
+      "NFL scores for every game of the week — live results as they finish, kick-off times, and every team's record across the full schedule.",
     heading: 'NFL Scores',
-    eyebrow: 'Football coverage',
+    eyebrow: 'NFL coverage',
     intro:
-      'Find NFL games, check live score status and review recent results alongside the broader ScoreHub football and sports match center.',
-    keywords: 'NFL scores, football scores, NFL results, NFL fixtures, live NFL scores',
+      'Find every NFL game of the week with its kick-off time, live score and result, then compare each team’s record across the full schedule. College football has its own board.',
+    keywords:
+      'NFL scores, NFL scores today, live NFL scores, NFL results, NFL fixtures, NFL kick-off times, NFL week schedule, NFL games today',
     links: [
       {
         href: '/matches',
-        label: 'Football match center',
-        description: 'Filter live, upcoming and completed football matches.',
+        label: 'NFL match center',
+        description: 'Filter live, upcoming and completed NFL games.',
       },
       {
         href: '/results',
         label: 'NFL results',
         description: 'Review completed games and recent scorelines.',
       },
+      // The basketball page's own exits, mirrored: a sport hub, the live
+      // broadcast board and the news desk. The NFL page was previously a
+      // three-link dead end that pointed at its sibling sport rather than at
+      // anything that serves football.
+      {
+        href: '/sport/football',
+        label: 'Football hub',
+        description: 'Browse ScoreHub football coverage, schedules and match entry points.',
+      },
+      {
+        href: '/broadcasts',
+        label: 'Live NFL broadcasts',
+        description: 'Find live streams for NFL and college football games that are on now.',
+      },
+      {
+        href: '/sports-news',
+        label: 'NFL news',
+        description: 'Follow headlines, previews and analysis from the football desk.',
+      },
       {
         href: '/nba-scores',
         label: 'NBA scores',
         description: 'Switch to basketball coverage.',
+      },
+    ],
+    // The FAQ block, mirroring the basketball page's (Phase 3.1) structure.
+    // Every answer has to be true of this page as built: the kick-off windows
+    // are the NFL's own scheduling pattern, and the last two answers describe
+    // what the board and the broadcast listing actually do rather than
+    // promising coverage ScoreHub cannot guarantee.
+    faqs: [
+      {
+        question: 'What time do NFL games kick off?',
+        answer:
+          'Kick-off times on this page are shown in US Eastern. Most weeks the Sunday slate starts at 1:00 PM ET with a late window at 4:05 or 4:25 PM ET, Sunday Night Football kicks off around 8:20 PM ET, and Monday and Thursday games around 8:15 PM ET. The week’s exact times are on each game in the board above.',
+      },
+      {
+        question: 'How often do NFL scores update?',
+        answer:
+          'The board reads a live scoreboard feed and refreshes automatically while the page is open, so scores, quarter and clock move without a reload. Timing depends on the provider rather than on the page, so a score can trail the broadcast by a play or two.',
+      },
+      {
+        question: 'Does “football” on ScoreHub mean the NFL?',
+        answer:
+          'Yes. On ScoreHub, football means American football — the NFL here, with college football on its own board. Association football (soccer) has separate pages, including Premier League live scores and the wider football scores board.',
+      },
+      {
+        question: 'Can I watch NFL games on ScoreHub?',
+        answer:
+          'ScoreHub lists live broadcast listings alongside the scores. Which games appear depends on the provider and your region, so a game can have a score without a feed, and a feed is never promised before the provider has confirmed it.',
+      },
+      {
+        question: 'Where can I find last week’s NFL results?',
+        answer:
+          'Completed games stay on the board after the final whistle and are listed on the NFL results page. The match center filters every competition by live, upcoming and finished, so an earlier week can be reviewed in one place.',
       },
     ],
   },

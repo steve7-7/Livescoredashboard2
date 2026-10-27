@@ -103,6 +103,39 @@ describe('setPageMeta social tags', () => {
     expect(metaContent('meta[name="twitter:card"]')).toBe('summary_large_image');
   });
 
+  it('rebuilds the JSON-LD graph from scratch, so build-time-only nodes do not survive', () => {
+    // The reason `/nfl-scores` has no SportsEvent/ItemList node yet. The
+    // prerendered document is written by `vite.config.ts`; the moment the app
+    // hydrates, `setPageMeta` throws that whole script away and writes a fresh
+    // graph from `seoMetaData`. A game list appended at build time would be
+    // structured data that appears and then vanishes — Google's structured data
+    // policy asks for markup of content readers can actually see, and a graph
+    // that changes shape on hydration is the opposite of that.
+    //
+    // When it does get built, the slate has to reach the client too. This test
+    // fails the day someone appends a node to the build graph and assumes it
+    // stays.
+    const canonical = `${SITE_URL}/nfl-scores`;
+    const prerendered = document.createElement('script');
+    prerendered.id = 'scorehub-seo-jsonld';
+    prerendered.type = 'application/ld+json';
+    prerendered.textContent = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@graph': [
+        { '@type': 'ItemList', '@id': `${canonical}#schedule`, itemListElement: [] },
+      ],
+    });
+    document.head.appendChild(prerendered);
+
+    setPageMeta('nflScores');
+
+    const ids = jsonLd()['@graph'].map((node: any) => node['@id']);
+    expect(ids).not.toContain(`${canonical}#schedule`);
+    // The static parts survive because they are rebuilt from the same source
+    // the build used — that is what makes them safe.
+    expect(ids).toContain(`${canonical}#breadcrumb`);
+  });
+
   it('has a mark for every league page the app publishes', () => {
     const leaguePages = [
       'nflScores',

@@ -5,12 +5,19 @@ import react from '@vitejs/plugin-react'
 import fs from 'fs'
 import { escapeHtml } from './src/utils/escapeHtml'
 import { fetchNbaSnapshot, renderNbaSnapshotSection, renderNbaTonightLine } from './src/utils/nbaSnapshot'
+import {
+  fetchNflSnapshot,
+  renderNflScheduleLine,
+  renderNflSnapshotSection,
+} from './src/utils/nflSnapshot'
 import { fetchTeamSnapshots, renderTeamSnapshotSection } from './src/utils/teamSnapshot'
 import { generateSitemap } from './src/utils/sitemapGenerator'
 import { SITE_URL, absoluteImageUrl } from './src/utils/siteUrl'
 import { SEO_PAGE_DEFINITIONS, type SeoPageDefinition } from './src/utils/seoPages'
+import { breadcrumbLabel } from './src/utils/seoLabels'
 import { ALL_CLUB_HUBS } from './src/app/data/teamHubs'
 import type { NbaSnapshot } from './src/utils/nbaSnapshot'
+import type { NflSnapshot } from './src/utils/nflSnapshot'
 import type { TeamSnapshotMap } from './src/utils/teamSnapshot'
 import latestHighlights from './api/highlights/latest'
 import trendingMatches from './api/matches/trending'
@@ -62,7 +69,7 @@ function createSeoJsonLd(page: SeoPageDefinition, siteUrl: string) {
     ...parts.map((part, index) => ({
       '@type': 'ListItem',
       position: index + 2,
-      name: part.replace(/-/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()),
+      name: breadcrumbLabel(part),
       item: `${siteUrl}/${parts.slice(0, index + 1).join('/')}`,
     })),
   ]
@@ -136,6 +143,7 @@ function renderSeoExtras(
   page: SeoPageDefinition,
   snapshot: NbaSnapshot | null,
   teamSnapshots: TeamSnapshotMap = {},
+  nflSnapshot: NflSnapshot | null = null,
 ) {
   const clubSnapshot = page.path.startsWith('/team/')
     ? teamSnapshots[page.path.slice('/team/'.length)]
@@ -154,13 +162,29 @@ function renderSeoExtras(
         ? `\n      ${renderNbaSnapshotSection(snapshot)}`
         : '',
     team: clubSnapshot ? `\n      ${renderTeamSnapshotSection(clubSnapshot)}` : '',
+    // The NFL page is the site's biggest impression earner and its thinnest
+    // prerender; this is the block that gives a crawler the real week.
+    nflTonight:
+      page.path === '/nfl-scores' && nflSnapshot
+        ? `\n      ${renderNflScheduleLine(nflSnapshot)}`
+        : '',
+    nfl:
+      page.path === '/nfl-scores' && nflSnapshot
+        ? `\n      ${renderNflSnapshotSection(nflSnapshot)}`
+        : '',
   }
 }
 
 function renderSeoFallback(
   page: SeoPageDefinition,
   siteUrl: string,
-  extras: { tonight: string; snapshot: string; team?: string } = {
+  extras: {
+    tonight: string;
+    snapshot: string;
+    team?: string;
+    nflTonight?: string;
+    nfl?: string;
+  } = {
     tonight: '',
     snapshot: '',
     team: '',
@@ -190,12 +214,12 @@ function renderSeoFallback(
     <main class="seo-prerender__content">
       <p class="seo-prerender__eyebrow">${escapeHtml(page.eyebrow)}</p>
       <h1>${escapeHtml(page.heading)}</h1>
-      <p class="seo-prerender__intro">${escapeHtml(page.intro)}</p>${extras.tonight}${extras.team ?? ''}
+      <p class="seo-prerender__intro">${escapeHtml(page.intro)}</p>${extras.tonight}${extras.nflTonight ?? ''}${extras.team ?? ''}
       <section aria-labelledby="seo-explore-heading" class="seo-prerender__section">
         <h2 id="seo-explore-heading">Explore ScoreHub</h2>
         <ul>${links}</ul>
       </section>
-      ${faqs}${extras.snapshot}
+      ${faqs}${extras.snapshot}${extras.nfl ?? ''}
       <p class="seo-prerender__updated">Live data changes as competitions and connected providers update.</p>
     </main>
   </div>`
@@ -207,6 +231,7 @@ function renderPrerenderedDocument(
   siteUrl: string,
   snapshot: NbaSnapshot | null,
   teamSnapshots: TeamSnapshotMap = {},
+  nflSnapshot: NflSnapshot | null = null,
 ) {
   const robots = page.indexable === false ? 'noindex, nofollow' : 'index, follow'
   const canonical = `${siteUrl}${page.path}`
@@ -242,7 +267,7 @@ function renderPrerenderedDocument(
     .replace(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>(?:\s*)/gi, '')
     .replace(
       /<div id="root"><\/div>/,
-      `<div id="root">${renderSeoFallback(page, siteUrl, renderSeoExtras(page, snapshot, teamSnapshots))}</div>`,
+      `<div id="root">${renderSeoFallback(page, siteUrl, renderSeoExtras(page, snapshot, teamSnapshots, nflSnapshot))}</div>`,
     )
 
   const routeTemplate = page.path === '/'
@@ -303,8 +328,41 @@ function seoPrerenderer(siteUrl: string) {
         }
       }
 
+      // Build-time NFL snapshot for /nfl-scores. Same best-effort contract as
+      // the two blocks above: no feed, no block, and never a red build.
+      // `NFL_SNAPSHOT_ENDPOINT` points the build at scripts/nfl-snapshot-fixture.mjs
+      // so the rendered path can be verified in a sandbox with no egress.
+      let nflSnapshot: NflSnapshot | null = null
+      if (process.env.NFL_SNAPSHOT_DISABLE !== '1') {
+        try {
+          nflSnapshot = await fetchNflSnapshot({
+            endpoint: process.env.NFL_SNAPSHOT_ENDPOINT || undefined,
+          })
+        } catch (error) {
+          console.warn('[seo-prerenderer] NFL snapshot skipped:', error)
+        }
+        if (!nflSnapshot) {
+          console.warn(
+            '[seo-prerenderer] NFL snapshot unavailable — /nfl-scores prerenders without the week slate.',
+          )
+        } else {
+          console.log(
+            `[seo-prerenderer] NFL snapshot: ${
+              nflSnapshot.weekLabel ?? nflSnapshot.week ?? 'week'
+            } · ${nflSnapshot.results.length} final(s) · ${nflSnapshot.schedule.length} fixture(s)`,
+          )
+        }
+      }
+
       Object.values(SEO_PAGE_DEFINITIONS).forEach((page) => {
-        const document = renderPrerenderedDocument(template, page, siteUrl, snapshot, teamSnapshots)
+        const document = renderPrerenderedDocument(
+          template,
+          page,
+          siteUrl,
+          snapshot,
+          teamSnapshots,
+          nflSnapshot,
+        )
         const output = page.path === '/' ? path.join(dist, 'index.html') : path.join(dist, page.path.slice(1), 'index.html')
         fs.mkdirSync(path.dirname(output), { recursive: true })
         fs.writeFileSync(output, document)

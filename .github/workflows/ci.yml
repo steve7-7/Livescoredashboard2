@@ -61,6 +61,14 @@ jobs:
       - name: Basketball page SEO contract (prerendered output)
         run: npm run check:nba-seo
 
+      # The NFL page earns the most impressions of any URL on the site and had
+      # the thinnest prerender (59 words, no games). This locks the replacement
+      # listing — title, description, exits — and, when the build could reach
+      # ESPN, the week snapshot. CI has no network, so the snapshot branch is
+      # skipped there and only the static floor is asserted.
+      - name: NFL page SEO contract (prerendered output)
+        run: npm run check:nfl-seo
+
       # The thirty /team/* pages shipped with zero inbound internal links and
       # ~170 words each, which is why Search Console kept them in "Crawled –
       # currently not indexed". This asserts the club index exists, links to

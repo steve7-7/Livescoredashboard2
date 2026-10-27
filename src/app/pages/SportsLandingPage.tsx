@@ -173,7 +173,18 @@ const LANDING_FILTERS: Record<string, LandingFilter> = {
   golfScores: { sport: 'golf', newsTitle: 'Golf News' },
   mmaScores: { sport: 'mma', newsTitle: 'MMA News' },
   f1Scores: { sport: 'motorsport', newsTitle: 'Racing News' },
-  nflScores: { sport: 'football', leagueTest: isNfl, newsTitle: 'NFL News' },
+  nflScores: {
+    sport: 'football',
+    leagueTest: isNfl,
+    newsTitle: 'NFL News',
+    // Search-landing treatment, matching the basketball page: the phone jump
+    // bar, the feed-freshness line and — the important one — an honest empty
+    // board. This page earns the most impressions on the site, which means a
+    // lot of its visits arrive from Google; a demo slate dressed as live
+    // scores is the worst possible thing to show them. Everything it turns on
+    // is crawler-invisible: the prerendered document is unchanged.
+    enhance: true,
+  },
 };
 
 /** Anchor ids the mobile jump bar targets (only rendered on enhanced pages). */

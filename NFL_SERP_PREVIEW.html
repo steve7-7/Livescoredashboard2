@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>How /nfl-scores appears in Google — ScoreHub</title>
+<style>
+  :root {
+    --ink: #202124;
+    --sub: #4d5156;
+    --url: #006621;
+    --link: #1a0dab;
+    --line: #dadce0;
+    --bg: #fff;
+    --chip: #f1f3f4;
+    --warn: #b06000;
+    --bad: #c5221f;
+    --good: #137333;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #f8f9fa;
+    color: var(--ink);
+    font: 15px/1.55 Arial, "Helvetica Neue", Helvetica, sans-serif;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 32px 20px 80px; }
+  header.top { border-bottom: 1px solid var(--line); padding-bottom: 20px; margin-bottom: 28px; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 8px; font-weight: 500; }
+  .lede { color: var(--sub); font-size: 15px; max-width: 72ch; margin: 0; }
+  .meta { margin-top: 14px; font-size: 12.5px; color: #5f6368; }
+  .meta code { background: var(--chip); padding: 1px 5px; border-radius: 3px; }
+  h2 { font-size: 19px; font-weight: 500; margin: 40px 0 6px; }
+  h2 .n { color: #9aa0a6; font-weight: 400; margin-right: 8px; }
+  h3 { font-size: 15px; font-weight: 700; margin: 22px 0 8px; }
+  p { margin: 8px 0; }
+  .note { color: var(--sub); font-size: 13.5px; }
+
+  /* ---- Google mock surface ---- */
+  .serp {
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 18px 20px 22px;
+    margin-top: 12px;
+  }
+  .query { font-size: 13px; color: #5f6368; margin-bottom: 14px; }
+  .query b { color: var(--ink); }
+
+  .result { max-width: 600px; margin-bottom: 26px; }
+  .result:last-child { margin-bottom: 0; }
+  .crumb { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #202124; }
+  .favicon {
+    width: 26px; height: 26px; border-radius: 50%;
+    background: linear-gradient(140deg, #00d4ff, #0066ff);
+    color: #06121b; font-size: 12px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    flex: 0 0 auto;
+  }
+  .crumb .site { display: flex; flex-direction: column; line-height: 1.2; }
+  .crumb .site span:first-child { font-weight: 400; }
+  .crumb .site span:last-child { color: #5f6368; font-size: 12px; }
+  .r-title { color: var(--link); font-size: 20px; line-height: 1.3; margin: 6px 0 3px; font-weight: 400; }
+  .r-title:hover { text-decoration: underline; }
+  .r-desc { color: var(--sub); font-size: 14px; line-height: 1.58; }
+  .ours { outline: 2px solid #d2e3fc; outline-offset: 10px; border-radius: 4px; background: #f8fbff; }
+
+  .badge {
+    display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .03em;
+    text-transform: uppercase; padding: 2px 7px; border-radius: 999px; margin-bottom: 10px;
+  }
+  .badge.bad { background: #fce8e6; color: var(--bad); }
+  .badge.good { background: #e6f4ea; color: var(--good); }
+  .badge.neutral { background: var(--chip); color: #3c4043; }
+
+  /* Google's own rich module, distinctly not ours */
+  .module {
+    border: 1px dashed #c9ccd1; background: #fbfbfb;
+    border-radius: 10px; padding: 14px 16px; max-width: 600px; margin-bottom: 26px;
+  }
+  .module .head { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #5f6368; }
+  .module .tag { background: #fff3cd; color: #8a6d3b; }
+  .module table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+  .module td { padding: 4px 6px; border-bottom: 1px solid #eceff1; color: #3c4043; }
+  .module td.score { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  /* phone */
+  .phone {
+    width: 375px; border: 10px solid #1f1f1f; border-radius: 34px;
+    background: #fff; padding: 14px 14px 20px; box-shadow: 0 10px 30px rgba(0,0,0,.12);
+  }
+  .phone .r-title { font-size: 17px; }
+  .phone .r-desc { font-size: 13px; }
+  .phone .result { margin-bottom: 20px; }
+  .side { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; }
+
+  table.data { width: 100%; border-collapse: collapse; margin: 12px 0 4px; font-size: 13.5px; background: #fff; }
+  table.data th, table.data td { text-align: left; padding: 9px 10px; border-bottom: 1px solid #eceff1; vertical-align: top; }
+  table.data th { background: #f8f9fa; font-weight: 700; font-size: 12.5px; color: #3c4043; }
+  table.data td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  pre {
+    background: #202124; color: #e8eaed; padding: 14px 16px; border-radius: 8px;
+    overflow-x: auto; font-size: 12.5px; line-height: 1.6;
+  }
+  pre .k { color: #7ee787; }
+  pre .c { color: #9aa0a6; }
+  .finding { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin: 12px 0; }
+  .finding h3 { margin: 0 0 6px; font-size: 14.5px; }
+  .finding .why { color: var(--sub); font-size: 13.5px; }
+  .finding .ev { margin-top: 8px; font-size: 12.5px; color: #5f6368; background: var(--chip); padding: 6px 9px; border-radius: 6px; }
+  ul.tight { margin: 8px 0; padding-left: 20px; }
+  ul.tight li { margin: 5px 0; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 14px; }
+  @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } .phone { width: 100%; } }
+  footer { margin-top: 46px; border-top: 1px solid var(--line); padding-top: 16px; color: #5f6368; font-size: 12.5px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <h1>How <code>/nfl-scores</code> appears in Google</h1>
+  <p class="lede">
+    A preview of the listing Google shows for your NFL page, built from the exact tags the
+    page shipped <em>before</em> the upgrade — kept as the record of what changed. §4 and §5
+    have been updated to what actually shipped. The competitor rows underneath are the real
+    results Google returned for <b>nfl scores</b> on 28 Oct 2026, so the comparison is
+    like-for-like.
+  </p>
+  <div class="meta">
+    Built from <code>dist/nfl-scores/index.html</code> after a clean <code>vite build</code> ·
+    competitor rows captured 28 Oct 2026 from <code>google.com/search?q=nfl+scores&amp;gl=ke</code> ·
+    your own ranking position is <b>not</b> shown here — Search Console needs your login, so
+    position comes from your Impressions report, not from this file.
+  </div>
+</header>
+
+<!-- ───────────────────────────── 1 ───────────────────────────── -->
+<h2><span class="n">1</span>What your result says today</h2>
+<p class="note">
+  These are the literal values in the prerendered document a crawler receives. Nothing below is invented.
+</p>
+
+<pre><span class="c">&lt;!-- dist/nfl-scores/index.html --&gt;</span>
+<span class="k">&lt;title&gt;</span>NFL Scores, Fixtures &amp; Results | ScoreHub<span class="k">&lt;/title&gt;</span>          <span class="c">44 chars</span>
+<span class="k">&lt;meta</span> name="description" content="Follow NFL scores, game times, live updates and
+      recent results with ScoreHub football coverage." <span class="k">/&gt;</span>              <span class="c">95 chars</span>
+<span class="k">&lt;link</span> rel="canonical" href="https://livescoredashboard2.vercel.app/nfl-scores" <span class="k">/&gt;</span>
+<span class="k">&lt;meta</span> name="robots" content="index, follow" <span class="k">/&gt;</span>
+<span class="k">&lt;meta</span> property="og:image" content="https://a.espncdn.com/i/teamlogos/leagues/500/nfl.png" <span class="k">/&gt;</span>
+
+<span class="c">JSON-LD graph: Organization · WebSite · CollectionPage · BreadcrumbList</span>
+<span class="c">Prerendered body: 59 words. No game, no team, no score, no date.</span></pre>
+
+<div class="side">
+  <div style="flex:1 1 560px; min-width:320px;">
+    <h3>Desktop — exactly as it renders</h3>
+    <div class="serp">
+      <div class="query">Results for <b>nfl scores</b></div>
+      <div class="result ours">
+        <div class="crumb">
+          <div class="favicon">S</div>
+          <div class="site"><span>livescoredashboard2.vercel.app</span><span>https://livescoredashboard2.vercel.app › nfl-scores</span></div>
+        </div>
+        <div class="r-title">NFL Scores, Fixtures &amp; Results | ScoreHub</div>
+        <div class="r-desc">Follow NFL scores, game times, live updates and recent results with ScoreHub football coverage.</div>
+      </div>
+    </div>
+    <p class="note">
+      Two lines of grey text, no numbers, no week, no team names — and the same shape as every
+      other sports site. This is the entire sales pitch.
+    </p>
+  </div>
+
+  <div class="phone">
+    <div class="query" style="margin-bottom:10px;">nfl scores</div>
+    <div class="result ours" style="outline-offset:6px;">
+      <div class="crumb" style="gap:6px;">
+        <div class="favicon" style="width:20px;height:20px;font-size:10px;">S</div>
+        <div class="site"><span style="font-size:11.5px;">livescoredashboard2.vercel.app</span><span style="font-size:11px;">https://livescoredashboard2.vercel.app › nfl-scores</span></div>
+      </div>
+      <div class="r-title">NFL Scores, Fixtures &amp; Results | ScoreHub</div>
+      <div class="r-desc">Follow NFL scores, game times, live updates and recent results with ScoreHub football coverage.</div>
+    </div>
+    <p class="note" style="font-size:11.5px;margin:0;">
+      On a phone the description is <b>3 lines of 13 px grey</b> — under a full screen of
+      Google's own score module.
+    </p>
+  </div>
+</div>
+
+<!-- ───────────────────────────── 2 ───────────────────────────── -->
+<h2><span class="n">2</span>The search page it competes on</h2>
+<p class="note">
+  What a searcher actually sees before reaching <em>any</em> organic result — captured today.
+  Treat the module and the six results below as the real opposition, because they are.
+</p>
+
+<div class="serp">
+  <div class="query">Results for <b>nfl scores</b></div>
+
+  <div class="module">
+    <div class="head"><span class="badge neutral tag">Google's own module — not a website</span></div>
+    <div style="font-size:13.5px;margin-top:6px;color:#3c4043;">
+      <b>NFL</b> · Week 7 of 18 · GAMES · STANDINGS · STATS · PLAYERS
+    </div>
+    <table>
+      <tr><td>Final · Mon, 26 Oct</td><td class="score">Eagles 21 – 38 Cowboys</td></tr>
+      <tr><td>Final · Sun, 25 Oct</td><td class="score">Seahawks 20 – 3 Chiefs</td></tr>
+      <tr><td>Final · Sun, 25 Oct</td><td class="score">Raiders 21 – 35 Rams</td></tr>
+      <tr><td>Final · Sun, 25 Oct</td><td class="score">Lions 20 – 17 Packers</td></tr>
+    </table>
+    <p class="note" style="margin:10px 0 0;font-size:12.5px;">
+      On mobile this fills the first screen. Anyone who wants the scores above has already
+      got them without clicking. Your listing has to win the click on snippet quality alone.
+    </p>
+  </div>
+
+  <div class="result">
+    <div class="crumb"><div class="favicon" style="background:#e8eaed;color:#3c4043;">E</div>
+      <div class="site"><span>ESPN</span><span>https://www.espn.com › nfl › week</span></div></div>
+    <div class="r-title">NFL Scores - Preseason Week 2, 2025</div>
+    <div class="r-desc">Live scores for every 2025 NFL Preseason game on ESPN. Includes box scores, video highlights, play breakdowns and updated odds. Colts 16 Ravens 24 Final …</div>
+  </div>
+
+  <div class="result">
+    <div class="crumb"><div class="favicon" style="background:#e8eaed;color:#3c4043;">N</div>
+      <div class="site"><span>NFL.com</span><span>https://www.nfl.com › scores › week-1</span></div></div>
+    <div class="r-title">NFL 2025 Week 1 Scores and Highlights</div>
+    <div class="r-desc">View NFL Week 1 matchups for the 2025 season from the official scoreboard of the NFL. Get kickoff times, TV channels, and game previews ahead of the action.</div>
+  </div>
+
+  <div class="result">
+    <div class="crumb"><div class="favicon" style="background:#e8eaed;color:#3c4043;">P</div>
+      <div class="site"><span>Pro-Football-Reference.com</span><span>https://www.pro-football-reference.com › boxscores</span></div></div>
+    <div class="r-title">Latest NFL Scores</div>
+    <div class="r-desc">Checkout the latest NFL Scores and Stats including Top Passers, Top Receivers, Top Rushers, Top Defenders and more.</div>
+  </div>
+
+  <div class="result">
+    <div class="crumb"><div class="favicon" style="background:#e8eaed;color:#3c4043;">B</div>
+      <div class="site"><span>Bleacher Report</span><span>https://bleacherreport.com › nfl › scores</span></div></div>
+    <div class="r-title">NFL | Live Scores, Updates, Odds, Injury News and Recaps</div>
+    <div class="r-desc">Visit Bleacher Report for live scores of every NFL game. Catch highlights, play-by-play breakdowns, stats, injury reports, and betting odds, …</div>
+  </div>
+
+  <div class="result">
+    <div class="crumb"><div class="favicon" style="background:#e8eaed;color:#3c4043;">C</div>
+      <div class="site"><span>CBS Sports</span><span>https://www.cbssports.com › nfl</span></div></div>
+    <div class="r-title">NFL News, Scores, Stats, Standings and Rumors</div>
+    <div class="r-desc">CBS Sports has the latest NFL news, live scores, player stats, standings, fantasy games and projections on the National Football League.</div>
+  </div>
+
+  <div class="result" style="margin-bottom:0;">
+    <div class="crumb"><div class="favicon" style="background:#e8eaed;color:#3c4043;">S</div>
+      <div class="site"><span>Sofascore</span><span>https://www.sofascore.com › American football › USA</span></div></div>
+    <div class="r-title">NFL – scores, schedule &amp; standings</div>
+    <div class="r-desc">Check NFL scores and standings, live match updates, line-ups and results on Sofascore.</div>
+  </div>
+
+  <div style="border-top:1px solid #eceff1;margin-top:22px;padding-top:14px;">
+    <span class="badge bad">Your page, for comparison</span>
+    <div class="result ours" style="margin-bottom:0;">
+      <div class="crumb"><div class="favicon">S</div>
+        <div class="site"><span>livescoredashboard2.vercel.app</span><span>https://livescoredashboard2.vercel.app › nfl-scores</span></div></div>
+      <div class="r-title">NFL Scores, Fixtures &amp; Results | ScoreHub</div>
+      <div class="r-desc">Follow NFL scores, game times, live updates and recent results with ScoreHub football coverage.</div>
+    </div>
+    <p class="note" style="margin-top:10px;">
+      Every competitor in this list puts <b>facts</b> in the snippet — a score line, a week number, a
+      season year, a content promise. Yours puts none. When a page earns an impression on a query
+      like this and the snippet reads like a placeholder, the click goes to whichever result looks
+      like it has the answer.
+    </p>
+  </div>
+</div>
+
+<!-- ───────────────────────────── 3 ───────────────────────────── -->
+<h2><span class="n">3</span>Why many impressions, few clicks</h2>
+<p class="note">Six causes, each traceable to something in the built page or the listing above.</p>
+
+<div class="finding">
+  <h3>1 · The title is a commodity — it says nothing the other six don't</h3>
+  <p class="why">
+    <b>NFL Scores, Fixtures &amp; Results | ScoreHub</b> is the same three nouns as ESPN, NFL.com and
+    CBS. There is no week, no season, no "today", no "live now", no team. On a results page people
+    scan for <em>their game</em>; a title with no freshness or specificity gives them no reason to
+    pick you over the official scoreboard.
+  </p>
+  <div class="ev">Competitor titles in §2 carry a week, a season or an action word in 5 of 6 cases.</div>
+</div>
+
+<div class="finding">
+  <h3>2 · The description is 95 characters with no facts in it</h3>
+  <p class="why">
+    "Follow NFL scores, game times, live updates and recent results" is a category, not an answer.
+    ESPN's snippet prints <em>Colts 16 Ravens 24 Final</em>; NFL.com's prints kickoff times and TV
+    channels. Those snippets do the job the page would do — which is exactly what makes them
+    clickable. Nothing in yours is verifiable, specific or current.
+  </p>
+  <div class="ev">95 chars vs Google's ~155-char desktop budget: you are leaving a third of the snippet empty as well as uninformative.</div>
+</div>
+
+<div class="finding">
+  <h3>3 · The page a crawler receives has 59 words on it</h3>
+  <p class="why">
+    The prerendered <code>/nfl-scores</code> is eyebrow, H1, one intro sentence, three link cards and
+    a footer note. Google shows the snippet it can build from the page — and when a description is
+    thin, it rewrites from body text. With 59 words there is nothing to rewrite from, so the static
+    meta description wins by default and the page reads as low-value next to pages listing 16 games.
+    This is the single biggest structural gap: the NBA page gets a build-time snapshot of tonight's
+    games; the NFL page gets none.
+  </p>
+  <div class="ev">Measured from dist: <code>59 words</code> in <code>#root</code> · <code>0</code> SportsEvent / ItemList nodes in the JSON-LD graph.</div>
+</div>
+
+<div class="finding">
+  <h3>4 · "ScoreHub football coverage" reads as soccer to half the audience</h3>
+  <p class="why">
+    On this site "football" means the NFL, but to a US searcher — and to anyone arriving from a
+    soccer query — "football coverage" means the Premier League, which you also publish. The
+    description therefore neither confirms the intent ("NFL") nor differentiates you from your own
+    soccer pages. Say <em>NFL</em>, and say what the page has.
+  </p>
+</div>
+
+<div class="finding">
+  <h3>5 · No FAQ, so no expanded result — while your NBA page has one</h3>
+  <p class="why">
+    <code>/nba-scores</code> ships two FAQs with <code>FAQPage</code> markup. <code>/nfl-scores</code>
+    ships none, so its listing can never expand into "People also ask"-style rows on your own
+    domain. On a SERP where the top of the screen is occupied by Google's score module, extra
+    real estate is the cheapest CTR you can buy.
+  </p>
+  <div class="ev">JSON-LD on /nfl-scores today: Organization, WebSite, CollectionPage, BreadcrumbList — no FAQPage.</div>
+</div>
+
+<div class="finding">
+  <h3>6 · Small, visible defects in the markup Google reads</h3>
+  <ul class="tight why">
+    <li>Breadcrumb node name is <code>"Nfl Scores"</code> — auto-title-cased from the URL, so a
+      proper noun is rendered as <em>Nfl</em>. Google can display breadcrumbs in place of the URL line.</li>
+    <li><code>twitter:card</code> is <code>summary</code> with a square ESPN crest, so shares show a
+      thumbnail rather than the wide card your other pages use.</li>
+    <li>The page is not in the "enhanced" landing mode: no competition chips, no jump bar, no
+      freshness line, no honest-empty state. The NBA page has all four — the NFL page, which you say
+      gets the most impressions, is the plainest landing page you ship.</li>
+  </ul>
+</div>
+
+<!-- ───────────────────────────── 4 ───────────────────────────── -->
+<h2><span class="n">4</span>What it could say instead</h2>
+<p class="note">
+  Same page, sharper listing. The description is the part that has to become <em>true</em>, so it is
+  generated from the same build-time snapshot the NBA page already uses — real week, real count,
+  real fixture.
+</p>
+
+<div class="grid2">
+  <div>
+    <span class="badge bad">Today</span>
+    <div class="serp" style="margin-top:6px;">
+      <div class="result ours" style="margin-bottom:0;">
+        <div class="crumb"><div class="favicon">S</div>
+          <div class="site"><span>livescoredashboard2.vercel.app</span><span>https://livescoredashboard2.vercel.app › nfl-scores</span></div></div>
+        <div class="r-title">NFL Scores, Fixtures &amp; Results | ScoreHub</div>
+        <div class="r-desc">Follow NFL scores, game times, live updates and recent results with ScoreHub football coverage.</div>
+      </div>
+    </div>
+  </div>
+  <div>
+    <span class="badge good">Shipped</span>
+    <div class="serp" style="margin-top:6px;">
+      <div class="result ours" style="margin-bottom:0; outline-color:#ceead6;">
+        <div class="crumb"><div class="favicon">S</div>
+          <div class="site"><span>livescoredashboard2.vercel.app</span><span>https://livescoredashboard2.vercel.app › nfl-scores</span></div></div>
+        <div class="r-title">NFL Scores — Live Results &amp; Kick-off Times | ScoreHub</div>
+        <div class="r-desc">NFL scores for every game of the week — live results as they finish, kick-off times, and every team's record across the full schedule.</div>
+      </div>
+    </div>
+    <p class="note" style="font-size:12.5px;">
+      <b>Why the week is not in the title.</b> The obvious version — "…&amp; Week 8" — would be
+      injected at build and then overwritten: the app re-applies <code>setPageMeta</code> on
+      hydration with the static key, so the crawler would read one title and every visitor
+      another. Worse, a week baked in at deploy time is wrong the following week, and a stale
+      "Week 8" in a December result is not a freshness signal. The facts live in the
+      <em>body</em> instead, where Google can lift them into a snippet and where they are
+      stamped with the moment they were taken.
+    </p>
+  </div>
+</div>
+
+<!-- ───────────────────────────── 5 ───────────────────────────── -->
+<h2><span class="n">5</span>The upgrade, in the order it earns clicks</h2>
+
+<table class="data">
+  <thead>
+    <tr><th style="width:30%;">Change</th><th style="width:48%;">What it did</th><th style="width:22%;">Status</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><b>1. Real slate in the prerender</b></td>
+      <td>59 words of prose became ~230 of the actual week: finals newest-first, the fixtures still to come with kick-off times, the bye list, and a summary line above the fold. Built from ESPN's NFL board, reusing the NBA page's snapshot contract.</td>
+      <td><span class="badge good">Shipped</span></td>
+    </tr>
+    <tr>
+      <td><b>2. A listing that says what the page has</b></td>
+      <td>Title keeps "NFL Scores" as its head and adds the promise ("Live Results &amp; Kick-off Times"); the description names the week's games, kick-off times and each team's record instead of "football coverage". Static, so it cannot drift between the prerender and the hydrated page.</td>
+      <td><span class="badge good">Shipped</span></td>
+    </tr>
+    <tr>
+      <td><b>3. FAQ block + FAQPage schema</b></td>
+      <td>Five answers that are true of the page: kick-off windows, how the board refreshes, what "football" means here, what the broadcast listing can promise, where last week's results are. Questions are pinned in the gate.</td>
+      <td><span class="badge good">Shipped</span></td>
+    </tr>
+    <tr>
+      <td><b>4. SportsEvent / ItemList JSON-LD</b></td>
+      <td><b>Deliberately not shipped, twice over.</b> (1) Google has no rich result for <code>SportsEvent</code> — its gallery of supported markup lists only <em>Article</em> under Sports — so this is machine-readability, not a listing upgrade, and Google's policy also asks that markup describe content readers can see. (2) The graph would not survive: <code>setPageMeta</code> deletes and rewrites the whole <code>scorehub-seo-jsonld</code> script on hydration, so a build-time node vanishes the moment the JS runs. Doing it properly means feeding the live slate to the client as well; there is a test pinning that behaviour so it cannot be half-built by accident.</td>
+      <td><span class="badge neutral">Deferred</span></td>
+    </tr>
+    <tr>
+      <td><b>5. Page parity with the NBA page</b></td>
+      <td>The phone jump bar, the feed-freshness line, and the honest empty state: when the feed is healthy but has no NFL rows, the page says the slate is empty instead of dressing up demo scores. Two tests hold both halves of that — the empty feed, and the failed feed where the demo slate is still allowed but still labelled. All crawler-invisible; the prerendered document does not change.</td>
+      <td><span class="badge good">Shipped</span></td>
+    </tr>
+    <tr>
+      <td><b>6. Link the page into the NFL web</b></td>
+      <td>Exits added to <code>/sport/football</code>, <code>/broadcasts</code> and <code>/sports-news</code>; the page was a three-link dead end pointing at its sibling sport. <b>Still open:</b> there are no NFL team pages to link to — all 30 club hubs are Premier League.</td>
+      <td><span class="badge neutral">Partly</span></td>
+    </tr>
+    <tr>
+      <td><b>Fixes found while measuring</b></td>
+      <td>Breadcrumbs published "Nfl Scores" — both builders title-cased the URL, so every league page shipped a proper noun as a typo. A shared label now spells out the initialisms, and the gate refuses to let it regress.</td>
+      <td><span class="badge good">Shipped</span></td>
+    </tr>
+    <tr>
+      <td><b>Wide social card</b></td>
+      <td><b>Not a tag fix.</b> The tags are already correct: a single-league page declares <code>summary</code> alongside its crest, because a square crest pushed into a 1.91:1 slot gets cropped to the middle and loses the logo the card exists to show. Going wide is an <em>asset</em> task — a 1200×630 card carrying the NFL mark, like the one basketball already has — not a meta-tag change.</td>
+      <td><span class="badge neutral">Needs an asset</span></td>
+    </tr>
+  </tbody>
+</table>
+
+<p class="note" style="margin-top:16px;">
+  Two caveats worth stating plainly. First, Google retired FAQ rich results for almost every
+  site in 2023, so item 3 is not a route to an expanded listing — it is page content and
+  entity context, which is what the surface rewards now. Second, none of this guarantees a
+  click increase. Your position is the
+  other half of the equation, and only your Search Console can show it — the Average Position column
+  on the <code>/nfl-scores</code> row, filtered to the queries that actually earn the impressions.
+  If those queries are things like "nfl scores today", the changes above are aimed exactly at them.
+  If they are player-name queries, the fix is different.
+</p>
+
+<footer>
+  Preview generated from the working tree on 28 Oct 2026; §4 and §5 updated after the upgrade shipped. Titles and descriptions are read from
+  <code>src/utils/seoPages.ts</code> and <code>src/utils/seoMeta.ts</code> and verified against the
+  built <code>dist/nfl-scores/index.html</code>; competitor results were captured live from Google
+  (gl=ke). Google rewrites titles and descriptions routinely, and result order differs by location,
+  device and personalisation — everything shown here is what the page offers Google, not a promise
+  of what Google will print.
+</footer>
+
+</div>
+</body>
+</html>

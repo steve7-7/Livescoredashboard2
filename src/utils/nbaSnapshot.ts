@@ -23,6 +23,7 @@
  * competitions the heading does not promise.
  */
 import { escapeHtml } from './escapeHtml';
+import { snapshotStamp } from './prerenderStamp';
 
 export interface NbaSnapshotGame {
   /** "Boston Celtics 112, New York Knicks 104" — away first, as boards read. */
@@ -225,25 +226,13 @@ export async function fetchNbaSnapshot(options: NbaSnapshotOptions = {}): Promis
   }
 }
 
-/** "Thursday, 8 October 2026 at 14:03 UTC" — the moment the snapshot was taken. */
-export function snapshotStamp(snapshot: NbaSnapshot): string {
-  const date = new Date(snapshot.builtAt);
-  if (Number.isNaN(date.getTime())) return 'build time';
-  const day = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'UTC',
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }).format(date);
-  const time = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'UTC',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(date);
-  return `${day} at ${time} UTC`;
-}
+/**
+ * "Thursday, 8 October 2026 at 14:03 UTC" — the moment the snapshot was taken.
+ *
+ * Re-exported from `prerenderStamp` so the NBA and NFL blocks stamp themselves
+ * identically; every existing importer keeps working.
+ */
+export { snapshotStamp };
 
 /**
  * The snapshot section, for `renderSeoFallback`. Escapes every value and

@@ -198,6 +198,31 @@ describe('SportsLandingPage match cards', () => {
     ).toBeNull();
   });
 
+  it('says the NFL slate is empty rather than seeding scores on the landing page', async () => {
+    // `/nfl-scores` is the site's biggest search landing page, so most of its
+    // visits arrive from Google. When the feed answers healthily but has no NFL
+    // rows (between slates, off-season), the page says so. It must not dress
+    // the demo slate up as the week's games.
+    fetchEspnMock.mockResolvedValue({
+      matches: [live({ id: 9101, sport: 'hockey', league: 'NHL' })],
+      leaguesServed: 2,
+    });
+    renderAt('/nfl-scores');
+
+    expect(await screen.findByText(/No Football games right now/)).toBeTruthy();
+    expect(screen.queryByText('Demo data — live feed unavailable')).toBeNull();
+    expect(screen.queryByText(/San Francisco 49ers/)).toBeNull();
+  });
+
+  it('leads the NFL board with an honest empty state instead of a guess', async () => {
+    fetchEspnMock.mockResolvedValue({ matches: [], leaguesServed: 0 });
+    renderAt('/nfl-scores');
+
+    // A failed feed is different: the demo slate is allowed, but only while
+    // saying plainly that it is demo data.
+    expect(await screen.findByText('Demo data — live feed unavailable')).toBeTruthy();
+  });
+
   it('treats live NFL rows as live — whatever label the feed stamps them with', async () => {
     // Regression: the page used to filter with `league === 'NFL'`, which the
     // real feed ("National Football League") never matched — so the NFL page
