@@ -340,6 +340,20 @@ every day rather than being hidden from all of them.
 When football falls back to V1, the chosen day is applied client-side there too — the whole list
 under a single day's chip would quietly show the wrong day's fixtures.
 
+### Sport chips
+
+The sport filter is a row of pills, each carrying a glyph and its name. The glyphs are emoji, keyed
+by the provider's own category id (`american-football`, `motor-sports`) in
+`src/app/data/sportCategoryIcons.ts`, and every one is `aria-hidden` so the button's accessible name
+stays exactly its label — `getByRole('button', { name: 'Basketball' })` still finds it.
+
+Emoji rather than an icon font because the catalogue is discovered at runtime (`?data=sports`): a
+category added by the provider must still render a chip with a face rather than an empty square, so
+the map is total with a fallback for anything unlisted. A contract test walks
+`SPORTSRC_FALLBACK_CATEGORIES` and fails if a shipped sport has no hand-picked glyph — the fallback
+covers the unknown, it is not a place to leave a known sport. The glyphs are single characters, no
+ZWJ sequences or flags, which are the ones that break across platforms.
+
 ### Artwork and play cards
 
 Neither API reliably supplies a match photo, so the visual cannot be `<img src={poster}>`:
