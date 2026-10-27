@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import type { LiveMatch } from '@/app/data/sportsData';
 import { LiveMatchTicker, isInPlay, liveClockLabel, selectLiveMatches } from './LiveMatchTicker';
@@ -29,6 +29,10 @@ function match(overrides: Partial<LiveMatch> & Pick<LiveMatch, 'id' | 'status'>)
     awayScore: 1,
     homeAbbr: 'ARS',
     awayAbbr: 'CHE',
+    // The feed supplies crests for real clubs; the abbreviation is only the
+    // fallback when an image is missing or fails, so the fixtures carry one.
+    homeLogo: 'https://cdn.example/arsenal.png',
+    awayLogo: 'https://cdn.example/chelsea.png',
     homeColor: '#EF0107',
     awayColor: '#034694',
     time: "67'",
@@ -138,9 +142,11 @@ describe('LiveMatchTicker', () => {
       match({ id: 2, status: 'halftime', homeScore: 0, awayScore: 0, minute: undefined, time: 'HT' }),
     ]);
 
-    expect(screen.getByText('2–1')).toBeTruthy();
+    const scores = screen.getAllByTestId('live-score').map((node) => node.textContent);
+    expect(scores).toContain('2-1');
+    expect(scores).toContain('0-0');
+
     expect(screen.getByText("67'")).toBeTruthy();
-    expect(screen.getByText('0–0')).toBeTruthy();
     expect(screen.getByText('HT')).toBeTruthy();
   });
 
@@ -212,8 +218,9 @@ describe('LiveMatchTicker', () => {
     // rather than a missing score.
     mount([match({ id: 1, status: 'live', homeScore: Number.NaN, awayScore: 1 })]);
 
-    expect(screen.getByText('–')).toBeTruthy();
-    expect(screen.queryByText('–1')).toBeNull();
+    const score = screen.getByTestId('live-score');
+    expect(score.textContent).toBe('–');
+    expect(score.textContent).not.toContain('1');
   });
 
   it('does not speak a NaN scoreline to a screen reader', () => {
@@ -251,5 +258,97 @@ describe('home page placement', () => {
     // the ticker itself.
     const between = dashboardSource.slice(ticker, highlights);
     expect(between.match(/<[A-Z]\w+/g)).toEqual(['<LiveMatchTicker']);
+  });
+});
+
+describe('card design matches the NBA page ticker', () => {
+  // The ticker on /nba-scores renders `PlayCard`: a 16:9 plate washed in the two
+  // clubs' tints, both crests with the scoreline between them, a live pill in
+  // the top-left, the competition along the bottom of the plate, names below.
+  // These assertions keep this strip in that visual language rather than
+  // letting it drift back to a pill row.
+
+  it('draws a team-tinted 16:9 plate behind the fixture', () => {
+    mount([match({ id: 1, status: 'live', homeColor: '#EF0107', awayColor: '#034694' })]);
+
+    const card = screen.getAllByRole('button', { name: /Open match details/ })[0];
+    const plate = card.querySelector('[data-tint-home]');
+    expect(plate, 'the card has no tinted plate').toBeTruthy();
+    expect(plate!.className).toContain('absolute');
+
+    // A real gradient, derived from both sides — not a flat fill. jsdom
+    // normalises `hsl()` to `rgba()` on the way in, so count either.
+    const gradient = (plate as HTMLElement).style.backgroundImage;
+    expect(gradient).toContain('linear-gradient');
+    expect(gradient.match(/(?:hsl|rgba?)\(/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+
+    // Home hue on the left, away hue on the right: two different tints.
+    expect(plate!.getAttribute('data-tint-home')).not.toBe(plate!.getAttribute('data-tint-away'));
+  });
+
+  it('carries the minute in the live pill, not a generic status word', () => {
+    mount([match({ id: 1, status: 'live', minute: "67'", time: "67'" })]);
+
+    const card = screen.getAllByRole('button', { name: /Open match details/ })[0];
+    const pill = card.querySelector('.bg-red-500\\/90');
+    expect(pill, 'the card has no live pill').toBeTruthy();
+    expect(pill!.textContent).toContain("67'");
+    // The pulse dot is decoration.
+    expect(pill!.querySelector('.animate-pulse')).toBeTruthy();
+  });
+
+  it('shows both crests on the plate and both full names below it', () => {
+    mount([match({ id: 1, status: 'live', homeTeam: 'Arsenal', awayTeam: 'Chelsea' })]);
+
+    const card = screen.getAllByRole('button', { name: /Open match details/ })[0];
+    // Crests are labelled images; the plate itself is decorative.
+    const crestAlts = [...card.querySelectorAll('img')].map((img) => img.getAttribute('alt'));
+    expect(crestAlts).toContain('Arsenal');
+    expect(crestAlts).toContain('Chelsea');
+
+    // Full names, not abbreviations, in the footer strip.
+    expect(within(card).getByTitle('Arsenal').textContent).toBe('Arsenal');
+    expect(within(card).getByTitle('Chelsea').textContent).toBe('Chelsea');
+  });
+
+  it('places the competition along the bottom of the plate', () => {
+    mount([match({ id: 1, status: 'live', league: 'Premier League' })]);
+
+    const card = screen.getAllByRole('button', { name: /Open match details/ })[0];
+    const label = card.querySelector('.bottom-2');
+    expect(label).toBeTruthy();
+    expect(label!.textContent).toBe('Premier League');
+  });
+
+  it('adds the competition’s flag beside that label when the feed carries one', () => {
+    mount([match({ id: 1, status: 'live', countryLogo: 'https://cdn.example/eng.png' })]);
+
+    const card = screen.getAllByRole('button', { name: /Open match details/ })[0];
+    const flag = card.querySelector('.bottom-2 img');
+    expect(flag).toBeTruthy();
+    expect(flag!.getAttribute('src')).toBe('https://cdn.example/eng.png');
+    // A flag is not a second name for the competition.
+    expect(flag!.getAttribute('alt')).toBe('');
+  });
+
+  it('uses the league logo as a watermark when the feed supplies one', () => {
+    mount([match({ id: 1, status: 'live', leagueLogo: 'https://cdn.example/epl.png' })]);
+
+    const card = screen.getAllByRole('button', { name: /Open match details/ })[0];
+    const watermark = [...card.querySelectorAll('img')].find((img) =>
+      img.className.includes('opacity-10'),
+    );
+    expect(watermark).toBeTruthy();
+    expect(watermark!.getAttribute('src')).toBe('https://cdn.example/epl.png');
+    // Decorative: it must not add a second name to the accessibility tree.
+    expect(watermark!.getAttribute('alt')).toBe('');
+  });
+
+  it('promises no stream it cannot deliver', () => {
+    mount([match({ id: 1, status: 'live' })]);
+
+    const card = screen.getAllByRole('button', { name: /Open match details/ })[0];
+    // A play glyph would promise a feed; this card opens the match, not a stream.
+    expect(card.querySelector('.lucide-play')).toBeNull();
   });
 });

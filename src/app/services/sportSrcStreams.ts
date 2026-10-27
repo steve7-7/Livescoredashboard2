@@ -20,6 +20,7 @@
 // public.
 
 import { projectId, publicAnonKey } from '/utils/supabase/info';
+import { readTeamColor } from './teamColor';
 
 const FUNCTIONS_BASE = `https://${projectId}.supabase.co/functions/v1`;
 
@@ -250,24 +251,10 @@ export function toHttpsUrl(value: unknown): string | undefined {
   }
 }
 
-/**
- * A provider-supplied colour, normalised to `#rrggbb`, or undefined.
- *
- * Only hex is accepted. The value ends up in a CSS declaration, so anything
- * that is not a literal colour — `red; background: url(...)`, an empty string —
- * is rejected here rather than interpolated.
- */
-export function readTeamColor(value: unknown): string | undefined {
-  if (typeof value !== 'string') return undefined;
-  const trimmed = value.trim();
-  const short = /^#([0-9a-f]{3})$/i.exec(trimmed);
-  if (short) {
-    const [r, g, b] = short[1].split('');
-    return `#${r}${r}${g}${g}${b}${b}`.toLowerCase();
-  }
-  if (/^#[0-9a-f]{6}$/i.test(trimmed)) return trimmed.toLowerCase();
-  return undefined;
-}
+// Re-exported so callers keep importing from the provider module they already
+// know; the implementation lives in `teamColor.ts` so artwork-only consumers do
+// not pull this module (and its Supabase client) into their bundle.
+export { readTeamColor };
 
 /** Epoch ms from a provider timestamp that is already milliseconds. */
 function readStartsAt(value: unknown): number | undefined {

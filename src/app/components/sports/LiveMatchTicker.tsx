@@ -2,8 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { ArrowRight, Radio } from 'lucide-react';
 import { SPORT_LANDINGS, type LiveMatch } from '@/app/data/sportsData';
-import { navSportIcon } from '@/app/data/sportCategoryIcons';
 import { Crest } from '@/app/components/ui/Crest';
+import { plateGradient, resolveTeamTint } from '@/app/services/teamTint';
 
 /**
  * The home page's live-only stream ticker, sitting directly above the
@@ -92,19 +92,33 @@ export function selectLiveMatches(
  * A single dash when either side of the score is unusable, rather than a
  * half-invented `3–` or a double-dash `–`–` that reads as punctuation.
  */
-function scoreLabel(match: LiveMatch): string {
-  if (!Number.isFinite(match.homeScore) || !Number.isFinite(match.awayScore)) return '–';
-  return `${match.homeScore}–${match.awayScore}`;
+/** A single dash when either side of the score is unusable, never `3–` or `–`–`. */
+function hasScore(match: LiveMatch): boolean {
+  return Number.isFinite(match.homeScore) && Number.isFinite(match.awayScore);
 }
 
 /** The spoken scoreline, kept in step with the printed one. */
 function spokenScore(match: LiveMatch): string {
-  if (!Number.isFinite(match.homeScore) || !Number.isFinite(match.awayScore)) {
-    return 'score unavailable against';
-  }
+  if (!hasScore(match)) return 'score unavailable against';
   return `${match.homeScore} to ${match.awayScore}`;
 }
 
+/**
+ * One live match, drawn as the same card the NBA page's ticker uses.
+ *
+ * The ticker on `/nba-scores` renders `PlayCard`: a 16:9 plate washed in the
+ * two clubs' own tints, both crests with the scoreline between them, a live
+ * pill in the top-left corner, the competition along the bottom of the plate,
+ * and the team names in a solid strip beneath it. This is that design, rebuilt
+ * for scoreboard data instead of the broadcast catalogue.
+ *
+ * Two things deliberately differ, because this strip makes a different promise:
+ *
+ *   - The live pill carries the **minute** (`67'`, `HT`), not the provider's
+ *     status wording. The strip exists to show live minutes and scores.
+ *   - There is no play button. The card opens the match, not a stream, and a
+ *     play glyph would promise a feed that is not there.
+ */
 function LiveCard({
   match,
   onOpen,
@@ -115,9 +129,14 @@ function LiveCard({
   duplicate: boolean;
 }) {
   const clock = liveClockLabel(match);
-  const score = scoreLabel(match);
-  const glyph = navSportIcon(match.sport);
   const spoken = spokenScore(match);
+  const score = hasScore(match);
+
+  // Home on the left, away on the right, meeting in the middle — the same
+  // two-sided wash `MatchArtwork` composes, from the same helper.
+  const homeTint = resolveTeamTint(match.homeTeam, match.homeColor);
+  const awayTint = resolveTeamTint(match.awayTeam, match.awayColor);
+  const gradient = plateGradient(homeTint, awayTint);
 
   return (
     <button
@@ -125,60 +144,120 @@ function LiveCard({
       onClick={() => onOpen(match)}
       tabIndex={duplicate ? -1 : 0}
       aria-label={`Live: ${match.homeTeam} ${spoken} ${match.awayTeam}, ${clock}, ${match.league}. Open match details`}
-      className="group flex w-[calc(100vw-2rem)] max-w-72 shrink-0 items-center gap-2 rounded-lg border border-white/10 bg-surface/80 px-2.5 py-1.5 text-left transition-colors hover:border-accent/50 hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent sm:w-60 sm:max-w-none"
+      className="group relative block w-[210px] shrink-0 overflow-hidden rounded-xl border border-border text-left transition-all hover:border-accent/60 hover:shadow-lg hover:shadow-black/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
+      {/* The plate. Decorative: the button label above already carries the
+          fixture, the score, the clock and the league. */}
       <span
-        key={`${match.id}-${match.homeScore}-${match.awayScore}-${clock}`}
-        className="trending-ticker-text min-w-0 flex-1"
+        aria-hidden="true"
+        className="relative isolate flex aspect-[16/9] w-full items-center justify-center overflow-hidden bg-background-deep"
       >
-        <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-white/60">
-          {glyph && (
-            <span aria-hidden="true" className="text-[11px] leading-none">
-              {glyph}
-            </span>
-          )}
-          <span className="min-w-0 truncate">{match.league}</span>
+        <span
+          className="absolute inset-0"
+          style={{ backgroundImage: gradient }}
+          data-tint-home={Math.round(homeTint.hue)}
+          data-tint-away={Math.round(awayTint.hue)}
+        />
+        {/* The competition's mark as a watermark, the way the broadcasts plate
+            uses it — never as a logo competing with the crests. */}
+        {match.leagueLogo && (
+          <img
+            src={match.leagueLogo}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className="absolute left-1/2 top-1/2 h-32 w-32 -translate-x-1/2 -translate-y-1/2 object-contain opacity-10"
+          />
+        )}
+        {/* Deepens the foot of the plate so the league label reads on any hue. */}
+        <span className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/25" />
+
+        {/* Live pill, top-left, carrying the minute. The key is deliberate: a
+            changed clock remounts the node so the ticker's fade replays, the
+            way every other strip on the page signals a value that just moved. */}
+        <span
+          key={`${match.id}-${clock}`}
+          className="trending-ticker-text absolute left-2 top-2 z-10 inline-flex items-center gap-1.5 rounded-full bg-red-500/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white shadow"
+        >
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
+          {clock}
         </span>
-        <span className="mt-0.5 flex items-center gap-1 text-xs font-bold text-foreground">
+
+        {/* The fixture, centred on the plate. Keyed on the score for the same
+            reason: a goal replays the fade rather than silently swapping digits. */}
+        <span
+          key={`${match.id}-${match.homeScore}-${match.awayScore}`}
+          className="trending-ticker-text relative flex items-center gap-2 px-3"
+        >
           <Crest
             src={match.homeLogo}
             alt={match.homeTeam}
             fallback={match.homeAbbr}
             bgColor={match.homeColor}
-            size={18}
+            size={40}
             shape="circle"
           />
-          <span title={match.homeTeam} className="min-w-0 truncate">
-            {match.homeAbbr}
-          </span>
-          <span className="shrink-0 tabular-nums text-accent">{score}</span>
-          <span title={match.awayTeam} className="min-w-0 truncate">
-            {match.awayAbbr}
-          </span>
+          {/* The scoreline on its own, so the accessible name never has to be
+              reconstructed by reading the crests around it. */}
+          {score ? (
+            <span
+              data-testid="live-score"
+              className="text-sm font-black tabular-nums text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)]"
+            >
+              {match.homeScore}
+              <span className="mx-1 text-white/40">-</span>
+              {match.awayScore}
+            </span>
+          ) : (
+            <span
+              data-testid="live-score"
+              className="text-sm font-black uppercase tracking-widest text-white/60"
+            >
+              –
+            </span>
+          )}
           <Crest
             src={match.awayLogo}
             alt={match.awayTeam}
             fallback={match.awayAbbr}
             bgColor={match.awayColor}
-            size={18}
+            size={40}
             shape="circle"
           />
         </span>
+
+        {/* The competition, along the bottom of the plate — the same row the
+            broadcast plate uses, flag included when the feed carries one. */}
+        <span className="absolute bottom-2 left-2 right-2 z-10 flex items-center gap-1.5">
+          {match.countryLogo && (
+            <img
+              src={match.countryLogo}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              className="h-3 w-4 shrink-0 rounded-[2px] object-cover ring-1 ring-white/20"
+            />
+          )}
+          <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-white/80">
+            {match.league}
+          </span>
+        </span>
       </span>
-      <span className="flex shrink-0 flex-col items-end gap-0.5">
-        <span
-          key={`${match.id}-${clock}`}
-          className="trending-ticker-text inline-flex items-center gap-1 text-[10px] font-bold uppercase text-accent-success"
-        >
-          <span className="h-1.5 w-1.5 rounded-full bg-accent-success" aria-hidden="true" />
-          Live
+
+      {/* Names live below the plate, not on it, so they stay legible at any
+          hue — the same split `PlayCard` uses. */}
+      <span className="flex items-center gap-2 bg-surface px-3 py-2">
+        <span className="min-w-0 flex-1">
+          <span title={match.homeTeam} className="block truncate text-xs font-semibold text-foreground">
+            {match.homeTeam}
+          </span>
+          <span title={match.awayTeam} className="block truncate text-xs text-text-secondary">
+            {match.awayTeam}
+          </span>
         </span>
-        <span
-          key={`${match.id}-clock-${clock}`}
-          className="trending-ticker-text max-w-20 truncate text-[11px] font-bold tabular-nums text-foreground"
-        >
-          {clock}
-        </span>
+        {/* The live state is already on the plate; here it is only a marker,
+            the way the broadcast card signs off an in-play fixture. */}
+        <Radio className="h-3.5 w-3.5 shrink-0 text-red-400" aria-hidden="true" />
       </span>
     </button>
   );
