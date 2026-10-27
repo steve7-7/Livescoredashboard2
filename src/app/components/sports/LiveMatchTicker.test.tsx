@@ -344,11 +344,43 @@ describe('card design matches the NBA page ticker', () => {
     expect(watermark!.getAttribute('alt')).toBe('');
   });
 
-  it('promises no stream it cannot deliver', () => {
+  it('offers a play affordance on the plate, like the broadcast card', () => {
     mount([match({ id: 1, status: 'live' })]);
 
     const card = screen.getAllByRole('button', { name: /Open match details/ })[0];
-    // A play glyph would promise a feed; this card opens the match, not a stream.
-    expect(card.querySelector('.lucide-play')).toBeNull();
+    const play = card.querySelector('.lucide-play');
+    expect(play, 'the card has no play glyph').toBeTruthy();
+
+    // The glyph belongs to the card's one button rather than being a control of
+    // its own: a nested button is invalid markup and a second tab stop onto the
+    // same match.
+    expect(play!.getAttribute('aria-hidden')).toBe('true');
+    expect(card.querySelector('button button')).toBeNull();
+    expect(card.querySelector('a')).toBeNull();
+  });
+
+  it('keeps its footprint with the play affordance in place', () => {
+    mount([match({ id: 1, status: 'live' })]);
+
+    const card = screen.getAllByRole('button', { name: /Open match details/ })[0];
+    expect(card.className).toContain('w-[210px]');
+
+    // The plate stays the only box that sets the card's height.
+    const plate = card.querySelector('[data-tint-home]')!.parentElement as HTMLElement;
+    expect(plate.className).toContain('aspect-[16/9]');
+
+    // Pinned in absolute pixels to the top-right corner, so it cannot push the
+    // crests, the scoreline or the league label around.
+    const control = card.querySelector('.lucide-play')!.parentElement as HTMLElement;
+    expect(control.className).toContain('absolute');
+    expect(control.className).toContain('top-2');
+    expect(control.className).toContain('right-2');
+    expect(control.className).toMatch(/\bh-7\b/);
+    expect(control.className).toMatch(/\bw-7\b/);
+
+    // And it sits in the corner, not over the score it would otherwise hide.
+    const scoreline = card.querySelector('[data-testid="live-score"]') as HTMLElement;
+    expect(control.contains(scoreline)).toBe(false);
+    expect(scoreline.contains(control)).toBe(false);
   });
 });

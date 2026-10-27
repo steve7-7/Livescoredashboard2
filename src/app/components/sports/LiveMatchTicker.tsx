@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { ArrowRight, Radio } from 'lucide-react';
+import { ArrowRight, Play, Radio } from 'lucide-react';
 import { SPORT_LANDINGS, type LiveMatch } from '@/app/data/sportsData';
 import { Crest } from '@/app/components/ui/Crest';
 import { plateGradient, resolveTeamTint } from '@/app/services/teamTint';
@@ -116,8 +116,15 @@ function spokenScore(match: LiveMatch): string {
  *
  *   - The live pill carries the **minute** (`67'`, `HT`), not the provider's
  *     status wording. The strip exists to show live minutes and scores.
- *   - There is no play button. The card opens the match, not a stream, and a
- *     play glyph would promise a feed that is not there.
+ *   - The play affordance is pinned to the **top-right corner** of the plate
+ *     rather than centred on it. The broadcast card centres its play circle
+ *     over the artwork, which here would cover the score — the one thing this
+ *     strip exists to show. Cornering it adds the button without moving a
+ *     crest, a digit or the league label, so the card keeps its footprint.
+ *
+ * The glyph is decoration inside the card's single button, exactly as the
+ * broadcast card's is decoration inside its link: a nested button would be
+ * invalid markup and a second tab stop onto the same match.
  */
 function LiveCard({
   match,
@@ -171,6 +178,15 @@ function LiveCard({
         )}
         {/* Deepens the foot of the plate so the league label reads on any hue. */}
         <span className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/25" />
+
+        {/* The play affordance, top-right, clear of the scoreline. Sized in
+            absolute pixels rather than flow, so it cannot alter the card. */}
+        <span
+          aria-hidden="true"
+          className="absolute right-2 top-2 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-white/15 ring-1 ring-white/40 backdrop-blur-sm transition-transform group-hover:scale-110 group-hover:bg-white/25 group-focus-visible:scale-110"
+        >
+          <Play className="ml-0.5 h-3.5 w-3.5 fill-white text-white" aria-hidden="true" />
+        </span>
 
         {/* Live pill, top-left, carrying the minute. The key is deliberate: a
             changed clock remounts the node so the ticker's fade replays, the
