@@ -441,15 +441,32 @@ Deliberately not done: the page is client-rendered. `seo-prerenderer` emits a bo
 `/nba-scores`, so a broadcast page sets its title and description at runtime and gets no crawler
 HTML — the same as `/previews/:league/:eventId`.
 
-### The basketball ticker
+### The broadcast ticker
 
 The global strip was fed by the football predictions and history endpoints on every route that had
-one — including `/nba-scores`. Wrong sport, and nothing on it was watchable.
+one — including `/nba-scores` and `/nfl-scores`. Wrong sport, and nothing on it was watchable.
 
-Basketball routes now get their own strip. It reads the same keyless catalogue as `/broadcasts` (V1 is
-the intended source for basketball; V2 serves football only), so every tile is a match that actually
-has a feed, and each one links to its own broadcast page. Live matches lead and upcoming ones follow,
-so the band is still useful when nothing is on.
+Basketball and NFL routes now get their own strip. It reads the same keyless catalogue as
+`/broadcasts` (V1 is the intended source for every non-football sport; V2 serves football only), so
+every tile is a match that actually has a feed, and each one links to its own broadcast page. Live
+matches lead and upcoming ones follow, so the band is still useful when nothing is on.
+
+Which sport a route reads is a path → provider category map (`BROADCAST_TICKER_SPORTS` in
+`AppLayout.tsx`), not a ticker "mode": the categories are V1's names, so the NFL page asks for
+`american-football` rather than the football feeds. Coverage is the provider's, and it varies by
+sport — measured when each page was wired:
+
+| page | category | what V1 carried |
+|---|---|---|
+| `/nba-scores`, `/wnba-scores`, `/college-basketball-scores` | `basketball` | a fixture slate |
+| `/nfl-scores` | `american-football` | 41 rows: NFL Network plus every Week 9 NFL and college fixture |
+| `/mlb-scores` | `baseball` | one scheduled game (Rays–Brewers) |
+| `/tennis-scores` | `tennis` | one 24/7 channel (Tennis Channel) |
+
+Thin coverage is real, not padded: a one-card catalogue renders still and centred rather than as a
+single tile drifting through empty gradient for eighty seconds (`TICKER_SPARSE_LIMIT`, under four
+cards, which is what a doubled marquee needs to fill a desktop band). Every tile in the table above
+was opened against the provider and returned real `sources[].embedUrl` feeds.
 
 The tiles are `PlayCard` itself rather than a lookalike — same composed artwork, same per-team tints,
 same rule that a scheduled fixture shows `vs`. That is deliberate: the ticker cannot drift away from

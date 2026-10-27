@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getPageTickerMode, isBasketballTickerPath, shouldShowPageTicker } from './AppLayout';
+import { getBroadcastTickerSport, getPageTickerMode, shouldShowPageTicker } from './AppLayout';
 
 describe('page ticker placement', () => {
   it('keeps the ticker on score-focused routes', () => {
@@ -23,7 +23,7 @@ describe('page ticker placement', () => {
       '/college-basketball-scores',
       '/sport/basketball',
     ]) {
-      expect(isBasketballTickerPath(path)).toBe(true);
+      expect(getBroadcastTickerSport(path)).toBe('basketball');
       expect(shouldShowPageTicker(path)).toBe(true);
       // The football modes must not apply: the predictions and history feeds
       // behind them carry no basketball and nothing watchable.
@@ -31,10 +31,36 @@ describe('page ticker placement', () => {
     }
   });
 
-  it('keeps the football ticker off basketball routes and basketball off football', () => {
-    expect(isBasketballTickerPath('/matches')).toBe(false);
-    expect(isBasketballTickerPath('/football-live-scores')).toBe(false);
-    expect(isBasketballTickerPath('/sport/football')).toBe(false);
+  it('gives the NFL page its own broadcasts instead of the football feeds', () => {
+    // The NFL page used to sit under the football predictions strip: wrong
+    // sport, and no tile on it could be watched. American football is a
+    // separate V1 category with an NFL and a college slate of its own.
+    expect(getBroadcastTickerSport('/nfl-scores')).toBe('american-football');
+    expect(shouldShowPageTicker('/nfl-scores')).toBe(true);
+    expect(getPageTickerMode('/nfl-scores')).toBeNull();
+  });
+
+  it('gives the MLB and tennis pages their own catalogues', () => {
+    // Both sat under the football feeds too. The categories are V1's own:
+    // `baseball` and `tennis`. Their catalogues are thin — one scheduled game
+    // and one 24/7 channel — but a thin real strip beats a wrong-sport one.
+    expect(getBroadcastTickerSport('/mlb-scores')).toBe('baseball');
+    expect(getBroadcastTickerSport('/tennis-scores')).toBe('tennis');
+    for (const path of ['/mlb-scores', '/tennis-scores']) {
+      expect(shouldShowPageTicker(path)).toBe(true);
+      expect(getPageTickerMode(path)).toBeNull();
+    }
+  });
+
+  it('treats a trailing slash as the same route', () => {
+    expect(getBroadcastTickerSport('/nfl-scores/')).toBe('american-football');
+    expect(getBroadcastTickerSport('/nba-scores//')).toBe('basketball');
+  });
+
+  it('keeps the football ticker off broadcast routes and broadcasts off football', () => {
+    expect(getBroadcastTickerSport('/matches')).toBeNull();
+    expect(getBroadcastTickerSport('/football-live-scores')).toBeNull();
+    expect(getBroadcastTickerSport('/sport/football')).toBeNull();
     expect(getPageTickerMode('/matches')).toBe('all');
   });
 
