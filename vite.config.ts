@@ -5,10 +5,13 @@ import react from '@vitejs/plugin-react'
 import fs from 'fs'
 import { escapeHtml } from './src/utils/escapeHtml'
 import { fetchNbaSnapshot, renderNbaSnapshotSection, renderNbaTonightLine } from './src/utils/nbaSnapshot'
+import { fetchTeamSnapshots, renderTeamSnapshotSection } from './src/utils/teamSnapshot'
 import { generateSitemap } from './src/utils/sitemapGenerator'
 import { SITE_URL, absoluteImageUrl } from './src/utils/siteUrl'
 import { SEO_PAGE_DEFINITIONS, type SeoPageDefinition } from './src/utils/seoPages'
+import { ALL_CLUB_HUBS } from './src/app/data/teamHubs'
 import type { NbaSnapshot } from './src/utils/nbaSnapshot'
+import type { TeamSnapshotMap } from './src/utils/teamSnapshot'
 import latestHighlights from './api/highlights/latest'
 import trendingMatches from './api/matches/trending'
 import basketballMatches from './api/matches/basketball'
@@ -122,27 +125,46 @@ function createSeoJsonLd(page: SeoPageDefinition, siteUrl: string) {
 
 /**
  * Prerender-only extras for one page: the build-time basketball snapshot
- * (roadmap 3.3) and its one-paragraph summary line (3.5). Both are empty for
- * every page except `/nba-scores`, and empty whenever the build had no
- * snapshot.
+ * (roadmap 3.3) and its one-paragraph summary line (3.5), plus the club
+ * snapshot (results, fixtures, headlines) for `/team/*`.
+ *
+ * Each block is empty for every page that does not own it, and empty whenever
+ * the build had no data for it — so a page with no snapshot keeps the exact
+ * markup it had before the snapshot support existed.
  */
-function renderSeoExtras(page: SeoPageDefinition, snapshot: NbaSnapshot | null) {
-  if (page.path !== '/nba-scores' || !snapshot) {
-    return { tonight: '', snapshot: '' }
-  }
-  // Each block carries its own leading newline and indentation: when there is
-  // no snapshot the prerendered document must stay byte-identical to a build
-  // without the snapshot support, not gain a whitespace-only line.
+function renderSeoExtras(
+  page: SeoPageDefinition,
+  snapshot: NbaSnapshot | null,
+  teamSnapshots: TeamSnapshotMap = {},
+) {
+  const clubSnapshot = page.path.startsWith('/team/')
+    ? teamSnapshots[page.path.slice('/team/'.length)]
+    : undefined
+
   return {
-    tonight: `\n      ${renderNbaTonightLine(snapshot)}`,
-    snapshot: `\n      ${renderNbaSnapshotSection(snapshot)}`,
+    // Each block carries its own leading newline and indentation: when there is
+    // no snapshot the prerendered document must stay byte-identical to a build
+    // without the snapshot support, not gain a whitespace-only line.
+    tonight:
+      page.path === '/nba-scores' && snapshot
+        ? `\n      ${renderNbaTonightLine(snapshot)}`
+        : '',
+    snapshot:
+      page.path === '/nba-scores' && snapshot
+        ? `\n      ${renderNbaSnapshotSection(snapshot)}`
+        : '',
+    team: clubSnapshot ? `\n      ${renderTeamSnapshotSection(clubSnapshot)}` : '',
   }
 }
 
 function renderSeoFallback(
   page: SeoPageDefinition,
   siteUrl: string,
-  extras: { tonight: string; snapshot: string } = { tonight: '', snapshot: '' },
+  extras: { tonight: string; snapshot: string; team?: string } = {
+    tonight: '',
+    snapshot: '',
+    team: '',
+  },
 ) {
   const links = page.links
     .map(
@@ -168,7 +190,7 @@ function renderSeoFallback(
     <main class="seo-prerender__content">
       <p class="seo-prerender__eyebrow">${escapeHtml(page.eyebrow)}</p>
       <h1>${escapeHtml(page.heading)}</h1>
-      <p class="seo-prerender__intro">${escapeHtml(page.intro)}</p>${extras.tonight}
+      <p class="seo-prerender__intro">${escapeHtml(page.intro)}</p>${extras.tonight}${extras.team ?? ''}
       <section aria-labelledby="seo-explore-heading" class="seo-prerender__section">
         <h2 id="seo-explore-heading">Explore ScoreHub</h2>
         <ul>${links}</ul>
@@ -184,6 +206,7 @@ function renderPrerenderedDocument(
   page: SeoPageDefinition,
   siteUrl: string,
   snapshot: NbaSnapshot | null,
+  teamSnapshots: TeamSnapshotMap = {},
 ) {
   const robots = page.indexable === false ? 'noindex, nofollow' : 'index, follow'
   const canonical = `${siteUrl}${page.path}`
@@ -219,7 +242,7 @@ function renderPrerenderedDocument(
     .replace(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>(?:\s*)/gi, '')
     .replace(
       /<div id="root"><\/div>/,
-      `<div id="root">${renderSeoFallback(page, siteUrl, renderSeoExtras(page, snapshot))}</div>`,
+      `<div id="root">${renderSeoFallback(page, siteUrl, renderSeoExtras(page, snapshot, teamSnapshots))}</div>`,
     )
 
   const routeTemplate = page.path === '/'
@@ -256,8 +279,32 @@ function seoPrerenderer(siteUrl: string) {
         }
       }
 
+      // Build-time club snapshots for /team/*. Without them every club page is
+      // the same four link cards and one templated FAQ with a different club
+      // name, which is what Search Console reports as "Crawled – currently not
+      // indexed". Same best-effort contract as the NBA block above: a feed that
+      // is down makes the page thinner, never the build red.
+      let teamSnapshots: TeamSnapshotMap = {}
+      if (process.env.TEAM_SNAPSHOT_DISABLE !== '1') {
+        try {
+          teamSnapshots = await fetchTeamSnapshots(ALL_CLUB_HUBS, {
+            baseUrl: process.env.TEAM_SNAPSHOT_ENDPOINT || undefined,
+          })
+        } catch (error) {
+          console.warn('[seo-prerenderer] club snapshots skipped:', error)
+        }
+        const clubs = Object.keys(teamSnapshots).length
+        if (clubs === 0) {
+          console.warn(
+            '[seo-prerenderer] club snapshots unavailable — club pages prerender without results or headlines.',
+          )
+        } else {
+          console.log(`[seo-prerenderer] club snapshots: ${clubs}/${ALL_CLUB_HUBS.length}`)
+        }
+      }
+
       Object.values(SEO_PAGE_DEFINITIONS).forEach((page) => {
-        const document = renderPrerenderedDocument(template, page, siteUrl, snapshot)
+        const document = renderPrerenderedDocument(template, page, siteUrl, snapshot, teamSnapshots)
         const output = page.path === '/' ? path.join(dist, 'index.html') : path.join(dist, page.path.slice(1), 'index.html')
         fs.mkdirSync(path.dirname(output), { recursive: true })
         fs.writeFileSync(output, document)

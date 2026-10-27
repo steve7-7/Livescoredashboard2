@@ -318,6 +318,42 @@
   font-size: 0.875rem;
 }
 
+/* Club snapshot rows (results, fixtures). Rendered only into the prerendered
+   document, which the app replaces on hydration — so this is the no-JS view of
+   a club page and nothing else. The selector carries the `__section` ancestor
+   so it beats `.seo-prerender__section ul`, which sets a one-column grid. */
+.seo-prerender__section ul.seo-prerender__ledger {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.seo-prerender__section ul.seo-prerender__ledger li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--foreground);
+  line-height: 1.5;
+}
+
+.seo-prerender__ledger time {
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+}
+
+.seo-prerender__outcome {
+  min-width: 1.25rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
 /* Seamless two-pass match ticker. Pause while a pointer or keyboard user is
    interacting with a score, and leave horizontal scrolling available to both. */
 .trending-ticker-viewport { scrollbar-width: none; -ms-overflow-style: none; }

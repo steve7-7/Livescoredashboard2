@@ -22,6 +22,7 @@ const Partners = lazy(() => import("./pages/Partners"));
 const SportsLandingPage = lazy(() => import("./pages/SportsLandingPage"));
 const SportsNewsPage = lazy(() => import("./pages/SportsNewsPage"));
 const TeamNewsPage = lazy(() => import("./pages/TeamNewsPage").then((m) => ({ default: m.TeamNewsPage })));
+const TeamsIndexPage = lazy(() => import("./pages/TeamsIndexPage").then((m) => ({ default: m.TeamsIndexPage })));
 const TransfersPage = lazy(() => import("./pages/TransfersPage"));
 
 /**
@@ -251,6 +252,11 @@ export const router = createBrowserRouter([
       { path: "nhl-scores", element: <LazyPage><SportsLandingPage /></LazyPage> },
       { path: "nfl-scores", element: <LazyPage><SportsLandingPage /></LazyPage> },
       { path: "sports-news", element: <LazyPage><SportsNewsPage /></LazyPage> },
+      // Club index — the hub the thirty /team/* pages hang off. Order matters
+      // only in that "teams" must be declared before the "team/:teamSlug"
+      // parameterised route reads it; react-router matches these exactly, so
+      // /teams never falls into the :teamSlug branch.
+      { path: "teams", element: <LazyPage><TeamsIndexPage /></LazyPage> },
       // Per-club news hub — /team/arsenal renders "Arsenal News" with the
       // club's tagged stories from the shared news feeds.
       { path: "team/:teamSlug", element: <LazyPage><TeamNewsPage /></LazyPage> },

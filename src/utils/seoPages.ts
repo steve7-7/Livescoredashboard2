@@ -59,6 +59,11 @@ const commonLinks: SeoLink[] = [
     description: 'Browse live, upcoming and completed matches in one place.',
   },
   {
+    href: '/teams',
+    label: 'All club news',
+    description: 'Browse every club hub we cover, from the Premier League to the NBA.',
+  },
+  {
     href: '/results',
     label: 'Recent results',
     description: 'Review completed scores and recent match outcomes.',
@@ -69,6 +74,67 @@ const commonLinks: SeoLink[] = [
     description: 'Read match picks with confidence, odds and methodology notes.',
   },
 ];
+
+/** Clubs a club page links to in its crawlable HTML. */
+const SIBLING_CLUB_LINKS = 5;
+
+/**
+ * The clubs a club page links out to.
+ *
+ * Two problems are solved by the same list. The thirty club pages had **zero**
+ * inbound internal links — they were reachable only through the sitemap, which
+ * is the signature of "Discovered – currently not indexed". And they linked to
+ * the same four generic cards as each other, so their link graphs were
+ * byte-identical too.
+ *
+ * Walking *forward* through the league, wrapping at the end, spreads the links
+ * evenly: every club is linked by the five that precede it, instead of the
+ * first five clubs in the registry soaking up every link. A league smaller than
+ * the list — La Liga and Ligue 1 cover three clubs each — is listed in full and
+ * then topped up from the wider registry, so every club page carries the same
+ * number of links.
+ */
+function siblingClubs(hub: TeamHub, limit: number = SIBLING_CLUB_LINKS): TeamHub[] {
+  const indexable = ALL_CLUB_HUBS.filter((club) => club.indexable !== false);
+  const peers = indexable.filter(
+    (club) =>
+      club.slug !== hub.slug &&
+      club.sportPath === hub.sportPath &&
+      club.leagueSlug === hub.leagueSlug,
+  );
+  const picked: TeamHub[] = [];
+
+  if (peers.length <= limit) {
+    // A league small enough to list in full is listed in full — those are the
+    // clubs this club actually competes with.
+    picked.push(...peers);
+  } else {
+    // Rotate through the league so coverage spreads. "Link to the first five"
+    // would leave the tail of a fifteen-club league with no league-peer links.
+    const league = indexable.filter(
+      (club) => club.sportPath === hub.sportPath && club.leagueSlug === hub.leagueSlug,
+    );
+    const start = Math.max(0, league.findIndex((club) => club.slug === hub.slug));
+    for (let step = 1; step <= league.length && picked.length < limit; step += 1) {
+      const candidate = league[(start + step) % league.length];
+      if (candidate.slug !== hub.slug) picked.push(candidate);
+    }
+  }
+
+  // Top up from the wider registry so a one-club league still carries the same
+  // number of links. Rotation continues from this club's own position rather
+  // than from the top, or every small league would point at the same handful.
+  if (picked.length < limit) {
+    const start = Math.max(0, indexable.findIndex((club) => club.slug === hub.slug));
+    for (let step = 1; step <= indexable.length && picked.length < limit; step += 1) {
+      const candidate = indexable[(start + step) % indexable.length];
+      if (candidate.slug === hub.slug || picked.includes(candidate)) continue;
+      picked.push(candidate);
+    }
+  }
+
+  return picked;
+}
 
 /** SEO definition for one club news page, generated from the team registry. */
 function teamSeoDefinition(hub: TeamHub): SeoPageDefinition {
@@ -95,7 +161,20 @@ function teamSeoDefinition(hub: TeamHub): SeoPageDefinition {
         description: 'Follow the latest transfer rumours and completed deals.',
       },
       ...commonLinks,
+      // Club-specific links matter twice over: they are the only part of this
+      // block that is not shared with every other club page, and they are what
+      // gives the club pages inbound links from each other.
+      ...siblingClubs(hub).map((other) => ({
+        href: teamNewsPath(other.slug),
+        label: `${other.name} news`,
+        description: `${other.name} headlines, team news and recent results.`,
+      })),
     ],
+    // Kept deliberately, even though it is templated across all thirty clubs:
+    // `TeamNewsPage.test.tsx` pins it as the page's FAQ structured data. The
+    // shared wording it adds is small next to the club-specific results,
+    // fixtures and headlines the build now injects, and adding real content is
+    // a safer fix for the duplicate cluster than deleting what is already there.
     faqs: [
       {
         question: `Where can I read the latest ${hub.name} news?`,
@@ -885,6 +964,31 @@ const PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
           'Use the related match center link on a story or open the full Match Center to search available live, upcoming and completed fixtures.',
       },
     ],
+  },
+  // The club index. Before it existed, the thirty club pages had no inbound
+  // internal links at all — every one of them was reachable only from the
+  // sitemap, which is why they sat in "Discovered – currently not indexed".
+  // One hub that links to all of them, itself linked from every page's shared
+  // link block, fixes the crawl graph in a single hop.
+  '/teams': {
+    key: 'teams',
+    path: '/teams',
+    title: 'All Club News, Results & Fixtures | ScoreHub',
+    description:
+      'Browse every club hub ScoreHub covers — Premier League, La Liga, Bundesliga, Serie A, Ligue 1 and the NBA — with each club’s latest headlines, recent results and next fixtures.',
+    heading: 'All club news',
+    eyebrow: 'Club hubs',
+    intro:
+      'Every club we cover has its own page on ScoreHub, with that club’s latest headlines, recent results and next fixtures in one place. Pick a club below, or read every story across every sport on the sports news hub.',
+    keywords:
+      'club news, football club news, Premier League clubs, La Liga clubs, Serie A clubs, Bundesliga clubs, NBA club news, team news hub',
+    // The blurb is the club's own copy, so this hub carries thirty genuinely
+    // different descriptions rather than thirty cards stamped from a template.
+    links: ALL_CLUB_HUBS.filter((club) => club.indexable !== false).map((club) => ({
+      href: teamNewsPath(club.slug),
+      label: `${club.name} news`,
+      description: club.blurb,
+    })),
   },
   '/previews': {
     key: 'previews',
