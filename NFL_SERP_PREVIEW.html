@@ -123,9 +123,10 @@
   <h1>How <code>/nfl-scores</code> appears in Google</h1>
   <p class="lede">
     A preview of the listing Google shows for your NFL page, built from the exact tags the
-    deployed page ships — not a mock-up of what you <em>might</em> want. The competitor rows
-    underneath are the real results Google returned for <b>nfl scores</b> today, so the
-    comparison is like-for-like.
+    page shipped <em>before</em> the upgrade — kept as the record of what changed. §4 and §5
+    have been updated to what actually shipped. The competitor rows underneath are the real
+    results Google returned for <b>nfl scores</b> on 28 Oct 2026, so the comparison is
+    like-for-like.
   </p>
   <div class="meta">
     Built from <code>dist/nfl-scores/index.html</code> after a clean <code>vite build</code> ·
@@ -369,18 +370,23 @@
     </div>
   </div>
   <div>
-    <span class="badge good">Proposed</span>
+    <span class="badge good">Shipped</span>
     <div class="serp" style="margin-top:6px;">
       <div class="result ours" style="margin-bottom:0; outline-color:#ceead6;">
         <div class="crumb"><div class="favicon">S</div>
           <div class="site"><span>livescoredashboard2.vercel.app</span><span>https://livescoredashboard2.vercel.app › nfl-scores</span></div></div>
-        <div class="r-title">NFL Scores Today — Live Results, Fixtures &amp; Week 8 | ScoreHub</div>
-        <div class="r-desc">Live NFL scores for Week 8, refreshed through the day. Every game's score, quarter and kick-off time, plus the schedule, results and standings for all 32 teams.</div>
+        <div class="r-title">NFL Scores — Live Results &amp; Kick-off Times | ScoreHub</div>
+        <div class="r-desc">NFL scores for every game of the week — live results as they finish, kick-off times, and every team's record across the full schedule.</div>
       </div>
     </div>
     <p class="note" style="font-size:12.5px;">
-      Week number, game count and the featured fixture are injected at build from the same snapshot
-      that feeds the page — never typed by hand, so it cannot go stale between deploys.
+      <b>Why the week is not in the title.</b> The obvious version — "…&amp; Week 8" — would be
+      injected at build and then overwritten: the app re-applies <code>setPageMeta</code> on
+      hydration with the static key, so the crawler would read one title and every visitor
+      another. Worse, a week baked in at deploy time is wrong the following week, and a stale
+      "Week 8" in a December result is not a freshness signal. The facts live in the
+      <em>body</em> instead, where Google can lift them into a snippet and where they are
+      stamped with the moment they were taken.
     </p>
   </div>
 </div>
@@ -390,44 +396,52 @@
 
 <table class="data">
   <thead>
-    <tr><th style="width:34%;">Change</th><th style="width:41%;">What it does</th><th style="width:25%;">Where</th></tr>
+    <tr><th style="width:30%;">Change</th><th style="width:48%;">What it did</th><th style="width:22%;">Status</th></tr>
   </thead>
   <tbody>
     <tr>
       <td><b>1. Real slate in the prerender</b></td>
-      <td>Turns 59 words into the actual week's games — teams, scores, kick-off times — so Google has facts to build a snippet from instead of a static sentence. Reuses the NBA snapshot pipeline, extended to ESPN's football board.</td>
-      <td><code>vite.config.ts</code> prerender + <code>seoPages.ts</code></td>
+      <td>59 words of prose became ~230 of the actual week: finals newest-first, the fixtures still to come with kick-off times, the bye list, and a summary line above the fold. Built from ESPN's NFL board, reusing the NBA page's snapshot contract.</td>
+      <td><span class="badge good">Shipped</span></td>
     </tr>
     <tr>
-      <td><b>2. Snapshot-driven title &amp; description</b></td>
-      <td>Week, live-game count and the marquee fixture enter the listing. Static fallback stays for builds where the feed is down.</td>
-      <td><code>seoPages.ts</code></td>
+      <td><b>2. A listing that says what the page has</b></td>
+      <td>Title keeps "NFL Scores" as its head and adds the promise ("Live Results &amp; Kick-off Times"); the description names the week's games, kick-off times and each team's record instead of "football coverage". Static, so it cannot drift between the prerender and the hydrated page.</td>
+      <td><span class="badge good">Shipped</span></td>
     </tr>
     <tr>
       <td><b>3. FAQ block + FAQPage schema</b></td>
-      <td>Four real questions (kick-off times, how scores update, byes, how to watch) rendered on-page and marked up. This is the one change that needs an existing gate widened: <code>check-nba-seo.mjs</code> currently <em>asserts</em> no sibling page has a FAQPage node.</td>
-      <td><code>seoPages.ts</code> + the gate</td>
+      <td>Five answers that are true of the page: kick-off windows, how the board refreshes, what "football" means here, what the broadcast listing can promise, where last week's results are. Questions are pinned in the gate.</td>
+      <td><span class="badge good">Shipped</span></td>
     </tr>
     <tr>
       <td><b>4. SportsEvent / ItemList JSON-LD</b></td>
-      <td>Marks up the games as events with start time and teams — the format Google reads for score and schedule surfaces.</td>
-      <td><code>seoMeta.ts</code> graph</td>
+      <td><b>Deliberately not shipped.</b> The JSON-LD graph is rebuilt by <code>setPageMeta</code> on hydration, so a build-time-only node would be <em>removed</em> the moment the page's JavaScript runs — Google would see structured data appear and then vanish. Doing it properly means giving the client the same slate, which is a separate change.</td>
+      <td><span class="badge neutral">Deferred</span></td>
     </tr>
     <tr>
-      <td><b>5. Page parity with NBA</b></td>
-      <td>Competition chips (NFL / college), jump bar, freshness line, honest-empty state, breadcrumb label fixed to <em>NFL Scores</em>, wide social card.</td>
-      <td><code>SportsLandingPage.tsx</code></td>
+      <td><b>5. Page parity with the NBA page</b></td>
+      <td>The phone jump bar, the feed-freshness line, and the honest empty state: when the feed is healthy but has no NFL rows, the page says the slate is empty instead of dressing up demo scores. All crawler-invisible — the prerendered document is unchanged by it.</td>
+      <td><span class="badge good">Shipped</span></td>
     </tr>
     <tr>
       <td><b>6. Link the page into the NFL web</b></td>
-      <td>Cross-links from the football board, the new live ticker and the news rail. Note: the site has 30 club hubs and <b>all 30 are Premier League</b> — there are no NFL team pages to link to yet, which is a bigger, separate job.</td>
-      <td><code>Footer</code>, landing links</td>
+      <td>Exits added to <code>/sport/football</code>, <code>/broadcasts</code> and <code>/sports-news</code>; the page was a three-link dead end pointing at its sibling sport. <b>Still open:</b> there are no NFL team pages to link to — all 30 club hubs are Premier League.</td>
+      <td><span class="badge neutral">Partly</span></td>
+    </tr>
+    <tr>
+      <td><b>Fixes found while measuring</b></td>
+      <td>Breadcrumbs published "Nfl Scores" — both builders title-cased the URL, so every league page shipped a proper noun as a typo. A shared label now spells out the initialisms, and the gate refuses to let it regress.</td>
+      <td><span class="badge good">Shipped</span></td>
     </tr>
   </tbody>
 </table>
 
 <p class="note" style="margin-top:16px;">
-  One caveat worth stating plainly: none of this guarantees a click increase. Your position is the
+  Two caveats worth stating plainly. First, Google retired FAQ rich results for almost every
+  site in 2023, so item 3 is not a route to an expanded listing — it is page content and
+  entity context, which is what the surface rewards now. Second, none of this guarantees a
+  click increase. Your position is the
   other half of the equation, and only your Search Console can show it — the Average Position column
   on the <code>/nfl-scores</code> row, filtered to the queries that actually earn the impressions.
   If those queries are things like "nfl scores today", the changes above are aimed exactly at them.
@@ -435,7 +449,7 @@
 </p>
 
 <footer>
-  Preview generated from the working tree on 28 Oct 2026. Titles and descriptions are read from
+  Preview generated from the working tree on 28 Oct 2026; §4 and §5 updated after the upgrade shipped. Titles and descriptions are read from
   <code>src/utils/seoPages.ts</code> and <code>src/utils/seoMeta.ts</code> and verified against the
   built <code>dist/nfl-scores/index.html</code>; competitor results were captured live from Google
   (gl=ke). Google rewrites titles and descriptions routinely, and result order differs by location,
