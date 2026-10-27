@@ -1,11 +1,11 @@
 // Reading a provider's team colour.
 //
 // This lives on its own rather than in `sportSrcStreams.ts` because it is the
-// one piece of that module the *artwork* needs. The artwork (see `teamTint.ts`)
-// is drawn on pages that never talk to a provider — the home page's live strip,
-// for one — and importing it from the provider module used to drag the whole
-// service, and the Supabase client it constructs at import time, into the entry
-// bundle. The parser is eight lines; it should not cost ten kilobytes.
+// one piece of that module the *artwork* needs. `teamTint.ts` needs to know how
+// to read a colour and nothing else, and the provider module builds a Supabase
+// client at import time — so pulling the parser from there would make every
+// component that draws a plate depend on the whole broadcast service. It is
+// eight lines; it should not carry a network stack with it.
 
 /**
  * A provider-supplied colour, normalised to `#rrggbb`, or undefined.
