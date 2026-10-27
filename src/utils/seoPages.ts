@@ -7,6 +7,7 @@
  * from the page users see.
  */
 import { ALL_CLUB_HUBS, teamNewsPath, type TeamHub } from '../app/data/teamHubs';
+import { leagueMarkForPath } from '../app/data/leagueMarks';
 
 /** Relative path of the basketball social card (see seoMeta.BASKETBALL_OG_IMAGE). */
 export const BASKETBALL_OG_PATH = '/og-image-basketball.png';
@@ -36,10 +37,19 @@ export interface SeoPageDefinition {
   /** Account/developer pages are rendered with noindex and omitted from the sitemap. */
   indexable?: boolean;
   /**
-   * Per-page social card, relative to the site origin (e.g.
-   * '/og-image-basketball.png'). Prerender defaults to '/og-image.png'.
+   * Per-page social card. Either site-relative (e.g. '/og-image-basketball.png')
+   * or an absolute URL — the league marks are served from the ESPN CDN, so they
+   * arrive already absolute. Prerender defaults to '/og-image.png'.
    */
   ogImage?: string;
+  /**
+   * Shape of `ogImage`, which decides the Twitter card type.
+   *
+   * 'card' (default) is the 1200×630 branded card → `summary_large_image`.
+   * 'mark' is a square league crest → `summary`, because a square in a 1.91:1
+   * slot gets centre-cropped and would clip the crest's edges.
+   */
+  ogImageShape?: 'card' | 'mark';
 }
 
 const commonLinks: SeoLink[] = [
@@ -95,7 +105,7 @@ function teamSeoDefinition(hub: TeamHub): SeoPageDefinition {
   };
 }
 
-export const SEO_PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
+const PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
   '/': {
     key: 'home',
     path: '/',
@@ -451,10 +461,13 @@ export const SEO_PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
       },
     ],
   },
+  // No `ogImage` here on purpose: the NBA page belongs to one league, so it
+  // takes the NBA crest from the registry (see `withLeagueMarks`). The WNBA and
+  // college pages below keep the basketball card — they span many competitions,
+  // so no single crest could stand for them.
   '/nba-scores': {
     key: 'nbaScores',
     path: '/nba-scores',
-    ogImage: BASKETBALL_OG_PATH,
     title: 'NBA Scores, Fixtures & Results | ScoreHub',
     description:
       'Live basketball scores, fixtures and results across the NBA, WNBA, NBA G League, NBA Summer League, NCAA men’s and women’s college basketball, the NBL, FIBA World Cup and Olympic basketball with ScoreHub.',
@@ -1172,6 +1185,35 @@ export const SEO_PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
     ]),
   ),
 };
+
+/**
+ * Give every page about one league that league's crest.
+ *
+ * A definition that names its own `ogImage` keeps it — that is how the
+ * basketball card survives on the WNBA and college pages, which belong to no
+ * single league. Everything else asks `leagueMarkForPath`, which is empty for
+ * the shared football page and for the non-sport pages, so those keep the
+ * site-wide card rather than borrowing a competition that is not theirs.
+ */
+function withLeagueMarks(
+  definitions: Record<string, SeoPageDefinition>,
+): Record<string, SeoPageDefinition> {
+  const withMarks: Record<string, SeoPageDefinition> = {};
+
+  for (const [path, page] of Object.entries(definitions)) {
+    if (page.ogImage) {
+      withMarks[path] = page;
+      continue;
+    }
+    const mark = leagueMarkForPath(path);
+    withMarks[path] = mark ? { ...page, ogImage: mark.image, ogImageShape: 'mark' } : page;
+  }
+
+  return withMarks;
+}
+
+export const SEO_PAGE_DEFINITIONS: Record<string, SeoPageDefinition> =
+  withLeagueMarks(PAGE_DEFINITIONS);
 
 export function getSeoPageDefinition(pathname: string): SeoPageDefinition | undefined {
   return SEO_PAGE_DEFINITIONS[pathname];

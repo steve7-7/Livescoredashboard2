@@ -118,16 +118,14 @@ describe('team news pages', () => {
 });
 
 describe('basketball social imagery', () => {
-  it('gives the basketball score pages their own card at runtime and prerender', () => {
-    for (const key of ['nbaScores', 'wnbaScores', 'collegeBasketballScores'] as const) {
+  it('keeps the basketball card on the pages no single league owns', () => {
+    // WNBA and college basketball span several competitions, and a club hub is
+    // about a club, not a league — none of them has a crest that could stand
+    // for the page, so they keep the purpose-built 1200×630 card.
+    for (const key of ['wnbaScores', 'collegeBasketballScores'] as const) {
       expect(seoMetaData[key].ogImage).toBe(`${SITE_URL}/og-image-basketball.png`);
     }
-    for (const path of [
-      '/nba-scores',
-      '/wnba-scores',
-      '/college-basketball-scores',
-      '/team/los-angeles-lakers',
-    ]) {
+    for (const path of ['/wnba-scores', '/college-basketball-scores', '/team/los-angeles-lakers']) {
       expect(getSeoPageDefinition(path)!.ogImage, `${path} prerender card`).toBe(
         '/og-image-basketball.png',
       );
@@ -135,6 +133,15 @@ describe('basketball social imagery', () => {
     // Football pages keep the default card.
     expect(getSeoPageDefinition('/team/arsenal')!.ogImage).toBeUndefined();
     expect(getSeoPageDefinition('/')!.ogImage).toBeUndefined();
+  });
+
+  it('hands the NBA page the NBA crest instead of the generic basketball card', () => {
+    // The NBA page is about exactly one league, so it now identifies itself
+    // with that league's mark — the same crest the dashboard rail renders.
+    expect(seoMetaData.nbaScores.ogImage).toBeUndefined();
+    expect(getSeoPageDefinition('/nba-scores')!.ogImage).toBe(
+      'https://a.espncdn.com/i/teamlogos/leagues/500/nba.png',
+    );
   });
 });
 

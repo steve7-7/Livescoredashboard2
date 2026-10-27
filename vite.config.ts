@@ -6,7 +6,7 @@ import fs from 'fs'
 import { escapeHtml } from './src/utils/escapeHtml'
 import { fetchNbaSnapshot, renderNbaSnapshotSection, renderNbaTonightLine } from './src/utils/nbaSnapshot'
 import { generateSitemap } from './src/utils/sitemapGenerator'
-import { SITE_URL } from './src/utils/siteUrl'
+import { SITE_URL, absoluteImageUrl } from './src/utils/siteUrl'
 import { SEO_PAGE_DEFINITIONS, type SeoPageDefinition } from './src/utils/seoPages'
 import type { NbaSnapshot } from './src/utils/nbaSnapshot'
 import latestHighlights from './api/highlights/latest'
@@ -92,6 +92,9 @@ function createSeoJsonLd(page: SeoPageDefinition, siteUrl: string) {
         url: canonical,
         name: page.title,
         description: page.description,
+        // The page's own image as structured data. This is the surface Google
+        // reads — it ignores og:image, which is for social previews.
+        image: absoluteImageUrl(page.ogImage || '/og-image.png', siteUrl),
         isPartOf: { '@id': `${siteUrl}/#website` },
         breadcrumb: { '@id': `${canonical}#breadcrumb` },
       },
@@ -184,8 +187,13 @@ function renderPrerenderedDocument(
 ) {
   const robots = page.indexable === false ? 'noindex, nofollow' : 'index, follow'
   const canonical = `${siteUrl}${page.path}`
-  // Basketball pages (NBA/WNBA/college + basketball club hubs) ship their own card.
-  const ogImage = `${siteUrl}${page.ogImage || '/og-image.png'}`
+  // League pages carry their competition's crest; everything else the site card.
+  // `absoluteImageUrl` leaves the CDN-hosted crests alone — prefixing the origin
+  // onto an `https://` image would produce `https://sitehttps://cdn/…`.
+  const ogImage = absoluteImageUrl(page.ogImage || '/og-image.png', siteUrl)
+  // A square crest centre-cropped into a 1.91:1 slot loses its edges, so the
+  // card type follows the image's shape rather than being fixed.
+  const twitterCard = page.ogImageShape === 'mark' ? 'summary' : 'summary_large_image'
   const headTags = `
     <title>${escapeHtml(page.title)}</title>
     <meta name="description" content="${escapeHtml(page.description)}" />
@@ -198,7 +206,7 @@ function renderPrerenderedDocument(
     <meta property="og:url" content="${escapeHtml(canonical)}" />
     <meta property="og:site_name" content="ScoreHub" />
     <meta property="og:image" content="${escapeHtml(ogImage)}" />
-    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:card" content="${twitterCard}" />
     <meta name="twitter:title" content="${escapeHtml(page.title)}" />
     <meta name="twitter:description" content="${escapeHtml(page.description)}" />
     <meta name="twitter:image" content="${escapeHtml(ogImage)}" />

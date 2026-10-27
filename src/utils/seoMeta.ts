@@ -3,6 +3,8 @@ export interface SEOMeta {
   description: string;
   keywords?: string;
   ogImage?: string;
+  /** Shape of `ogImage`; see SeoPageDefinition. Defaults to the wide card. */
+  ogImageShape?: 'card' | 'mark';
   ogType?: string;
   canonicalUrl?: string;
   twitterCard?: string;
@@ -10,8 +12,9 @@ export interface SEOMeta {
   structuredData?: Record<string, unknown>;
 }
 
-import { SITE_URL } from './siteUrl';
+import { SITE_URL, absoluteImageUrl } from './siteUrl';
 import { getSeoPageDefinition } from './seoPages';
+import { leagueMarkForPath } from '@/app/data/leagueMarks';
 
 const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.png`;
 /** Basketball pages (NBA/WNBA/college + basketball club hubs) share their own social card. */
@@ -163,7 +166,9 @@ export const seoMetaData: Record<string, SEOMeta> = {
     keywords:
       'NBA scores, WNBA scores, NBA G League scores, NBA Summer League scores, NCAA men’s basketball, NCAA women’s basketball, NBL scores, FIBA World Cup scores, Olympic basketball, live basketball scores, basketball fixtures, basketball results',
     ogType: 'website',
-    ogImage: BASKETBALL_OG_IMAGE,
+    // No ogImage: the NBA page belongs to one league, so `resolveSocialImage`
+    // takes the NBA crest from the registry. The WNBA and college pages below
+    // keep the basketball card — they span many competitions.
     canonicalUrl: `${DOMAIN}/nba-scores`,
     twitterCard: 'summary_large_image',
   },
@@ -232,6 +237,20 @@ export const seoMetaData: Record<string, SEOMeta> = {
     keywords: 'NFL scores, football scores, NFL results, NFL fixtures, live NFL scores',
     ogType: 'website',
     canonicalUrl: `${DOMAIN}/nfl-scores`,
+    twitterCard: 'summary_large_image',
+  },
+  // `AppLayout`'s PATH_META has always routed /nhl-scores to this key, but the
+  // entry itself was missing — and because `seoMetaData` is typed as
+  // `Record<string, SEOMeta>`, TypeScript could not notice. Every visit to the
+  // NHL page therefore reset the document to the *home* title, description and
+  // canonical. Crawlers read the prerendered file and never saw it; anyone
+  // navigating within the app did.
+  nhlScores: {
+    title: 'NHL Scores, Fixtures & Results | ScoreHub',
+    description: 'Follow NHL scores, game times, live updates and recent results with ScoreHub hockey coverage.',
+    keywords: 'NHL scores, hockey scores, NHL results, NHL fixtures, live NHL scores',
+    ogType: 'website',
+    canonicalUrl: `${DOMAIN}/nhl-scores`,
     twitterCard: 'summary_large_image',
   },
   match: {
@@ -389,11 +408,53 @@ export type PageMetaOverrides = Partial<SEOMeta>;
  * canonical, social cards and JSON-LD correct when a visitor navigates without
  * a full page load.
  */
+/**
+ * The social image for a page, and the shape that decides its card type.
+ *
+ * Precedence: what the caller asked for, then the page's own declaration, then
+ * the league the page is about, then the site card. Reading the league from the
+ * canonical URL rather than from the page key means the registry stays the only
+ * place a crest is named.
+ */
+export function resolveSocialImage(meta: SEOMeta): { image: string; shape: 'card' | 'mark' } {
+  if (meta.ogImage) {
+    return { image: absoluteImageUrl(meta.ogImage), shape: meta.ogImageShape ?? 'card' };
+  }
+
+  const pathname = canonicalPathname(meta.canonicalUrl);
+  const mark = pathname ? leagueMarkForPath(pathname) : null;
+  if (mark) return { image: absoluteImageUrl(mark.image), shape: 'mark' };
+
+  return { image: DEFAULT_OG_IMAGE, shape: 'card' };
+}
+
+/**
+ * Pathname of a canonical URL, or null when there is nothing safe to parse.
+ *
+ * `setPageMeta` runs on every route change, so a malformed canonical must not
+ * be able to throw through it and blank a page — the worst case here is a page
+ * that keeps the site card.
+ */
+function canonicalPathname(canonicalUrl: string | undefined): string | null {
+  if (!canonicalUrl) return null;
+  try {
+    return new URL(canonicalUrl).pathname;
+  } catch {
+    return null;
+  }
+}
+
 export function setPageMeta(pageKey: keyof typeof seoMetaData, overrides: PageMetaOverrides = {}) {
   if (typeof document === 'undefined') return;
 
   const meta = { ...(seoMetaData[pageKey] || seoMetaData.home), ...overrides };
   document.title = meta.title;
+
+  const social = resolveSocialImage(meta);
+  // A square crest cropped into a 1.91:1 slot loses its edges, so the card type
+  // follows the image. An explicit `twitterCard` still wins.
+  const twitterCard =
+    overrides.twitterCard ?? (social.shape === 'mark' ? 'summary' : meta.twitterCard || 'summary_large_image');
 
   const updateMeta = (name: string, content: string) => {
     let element = document.querySelector(`meta[name="${name}"]`) as HTMLMetaElement;
@@ -421,15 +482,15 @@ export function setPageMeta(pageKey: keyof typeof seoMetaData, overrides: PageMe
 
   updateProperty('og:title', meta.title);
   updateProperty('og:description', meta.description);
-  updateProperty('og:image', meta.ogImage || DEFAULT_OG_IMAGE);
+  updateProperty('og:image', social.image);
   updateProperty('og:site_name', SITE_NAME);
   if (meta.ogType) updateProperty('og:type', meta.ogType);
   if (meta.canonicalUrl) updateProperty('og:url', meta.canonicalUrl);
 
-  if (meta.twitterCard) updateMeta('twitter:card', meta.twitterCard);
+  updateMeta('twitter:card', twitterCard);
   updateMeta('twitter:title', meta.title);
   updateMeta('twitter:description', meta.description);
-  updateMeta('twitter:image', meta.ogImage || DEFAULT_OG_IMAGE);
+  updateMeta('twitter:image', social.image);
   if (meta.canonicalUrl) updateMeta('twitter:url', meta.canonicalUrl);
 
   if (meta.canonicalUrl) {
@@ -483,6 +544,9 @@ export function setPageMeta(pageKey: keyof typeof seoMetaData, overrides: PageMe
       url: canonical,
       name: meta.title,
       description: meta.description,
+      // The page's own image as structured data — this is what Google reads.
+      // It ignores og:image, which exists for social previews.
+      image: social.image,
       isPartOf: { '@id': `${DOMAIN}/#website` },
       breadcrumb: { '@id': `${canonical}#breadcrumb` },
     },

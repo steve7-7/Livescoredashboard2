@@ -340,6 +340,43 @@ every day rather than being hidden from all of them.
 When football falls back to V1, the chosen day is applied client-side there too — the whole list
 under a single day's chip would quietly show the wrong day's fixtures.
 
+### League marks as page social images
+
+Every page that is about exactly one league now declares that league's crest as its social image —
+`og:image`, `twitter:image` and the `CollectionPage.image` in JSON-LD:
+
+| page | mark |
+|---|---|
+| `/nfl-scores` · `/nba-scores` · `/mlb-scores` · `/nhl-scores` | the league shield |
+| `/tennis-scores` (ATP) · `/golf-scores` (PGA) · `/mma-scores` (UFC) · `/f1-scores` (F1) | the tour/organisation mark |
+| `/premier-league-live-scores` · `/premier-league-table` | the Premier League lion |
+
+Three rules hold it together:
+
+- **The marks come from `POPULAR_LEAGUES`**, the same registry the dashboard rail renders from, so a
+  page's preview can never show a different crest from the one on the site. `leagueMarks.ts` derives
+  the route map from it rather than repeating the URLs.
+- **A shared route gets no mark.** `/football-live-scores` is the href of La Liga, Serie A and
+  Bundesliga at once, so it keeps the site card. Captioning it with one of the three would be a
+  claim the page cannot support. WNBA and college basketball keep the purpose-built 1200×630
+  basketball card for the same reason — they span many competitions.
+- **The card type follows the image's shape.** The crests are square; declared as
+  `summary_large_image` they get centre-cropped to 1.91:1 and lose their edges, so league pages emit
+  `twitter:card = summary` while the 1200×630 cards keep `summary_large_image`.
+
+**What this does and does not do for search.** `og:image` is for link previews — WhatsApp, Facebook,
+X, LinkedIn, Slack, Telegram. Google's *result listing* shows the site favicon, which is one image
+for the whole site and cannot be set per page; the surface Google actually reads for page imagery is
+structured data, which is why the same URL is written into `CollectionPage.image`.
+
+The crests are hosted on the ESPN CDN, the same files the site already displays. Probed from the
+database (the sandbox has no egress): `a.espncdn.com` answers an anonymous GET with
+`content-type: image/png` and no `Referer` — 18,178 bytes for the NFL shield, 23,552 for the Premier
+League lion, 6,395 for UFC — which is what a preview crawler asks for. The risk to watch is ESPN
+changing its hotlink policy: if previews suddenly go blank, that is the first thing to check. Moving
+the files into `public/league-logos/` would remove the dependency (the ATP mark is already served
+from there), and needs a machine that can reach the CDN.
+
 ### Sport chips
 
 The sport filter is a row of pills, each carrying a glyph and its name. The glyphs are emoji, keyed
