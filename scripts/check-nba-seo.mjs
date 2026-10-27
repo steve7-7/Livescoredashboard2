@@ -188,15 +188,18 @@ if (snapshotMatches) {
   );
 }
 
-// The Phase 3.1 addition is scoped to THIS page only: a FAQ block appearing on
-// a sibling sport page would be an unapproved Class B change on that URL.
-for (const sibling of ['nhl-scores', 'mlb-scores', 'nfl-scores', 'tennis-scores']) {
+// The Phase 3.1 addition is scoped to the pages that were approved for it: a
+// FAQ block appearing on any other sibling sport page would be an unapproved
+// change on that URL. `/nfl-scores` gained its own FAQ — and its own contract,
+// `scripts/check-nfl-seo.mjs`, which pins the questions — so it is no longer in
+// this list. The other three remain: no FAQ without a ticket.
+for (const sibling of ['nhl-scores', 'mlb-scores', 'tennis-scores']) {
   const siblingPath = resolve(root, sibling, 'index.html');
   if (!existsSync(siblingPath)) continue;
   const siblingHtml = readFileSync(siblingPath, 'utf8');
   check(
     !siblingHtml.includes('"@type":"FAQPage"'),
-    `${sibling} gained a FAQPage node — the Phase 3.1 FAQ block is scoped to /nba-scores`,
+    `${sibling} gained a FAQPage node — no FAQ is approved for this page yet`,
   );
   // Scoped by *identity*, not by the absence of any snapshot: /nfl-scores now
   // ships its own week snapshot (see scripts/check-nfl-seo.mjs), which is a

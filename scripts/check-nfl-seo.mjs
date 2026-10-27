@@ -165,6 +165,47 @@ if (typeof jsonLdRaw === 'string') {
   }
 }
 
+// ── FAQ block ───────────────────────────────────────────────────────────────
+// Pinned question by question: the copy is the crawler-visible part, and it has
+// to stay true of the page (kick-off windows, what the board does, what the
+// broadcast listing can promise). Loosening one of these is an edit someone has
+// to make deliberately, in both places.
+const FAQ_QUESTIONS = [
+  'What time do NFL games kick off?',
+  'How often do NFL scores update?',
+  'Does “football” on ScoreHub mean the NFL?',
+  'Can I watch NFL games on ScoreHub?',
+  'Where can I find last week’s NFL results?',
+];
+
+check(
+  html.includes('aria-labelledby="seo-faq-heading"'),
+  'prerendered FAQ section (aria-labelledby="seo-faq-heading") is missing',
+);
+for (const question of FAQ_QUESTIONS) {
+  check(decoded.includes(question), `prerendered FAQ question is missing: ${question}`);
+}
+check(!decoded.includes('<details></details>'), 'prerendered FAQ block rendered without answers');
+
+if (typeof jsonLdRaw === 'string') {
+  try {
+    const graph = JSON.parse(jsonLdRaw)['@graph'] ?? [];
+    const faqNode = graph.find((node) => node['@type'] === 'FAQPage');
+    check(Boolean(faqNode), 'JSON-LD @graph lost its FAQPage node');
+    check(
+      faqNode?.['@id'] === `${canonical}#faq`,
+      `JSON-LD FAQPage @id must be ${canonical}#faq — got ${JSON.stringify(faqNode?.['@id'])}`,
+    );
+    const questions = (faqNode?.mainEntity ?? []).map((entry) => entry?.name);
+    check(
+      JSON.stringify(questions) === JSON.stringify(FAQ_QUESTIONS),
+      `JSON-LD FAQPage questions changed: ${JSON.stringify(questions)}`,
+    );
+  } catch {
+    failures.push('JSON-LD block is not valid JSON');
+  }
+}
+
 // ── Week snapshot (optional by design) ──────────────────────────────────────
 // Same contract as the NBA block: absent is fine (CI has no ESPN access), but
 // when it is present it must be labelled as a build-time snapshot and must
