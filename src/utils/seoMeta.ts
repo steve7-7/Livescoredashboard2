@@ -13,6 +13,7 @@ export interface SEOMeta {
 }
 
 import { SITE_URL, absoluteImageUrl } from './siteUrl';
+import { breadcrumbLabel } from './seoLabels';
 import { getSeoPageDefinition } from './seoPages';
 import { leagueMarkForPath } from '@/app/data/leagueMarks';
 
@@ -231,10 +232,19 @@ export const seoMetaData: Record<string, SEOMeta> = {
     canonicalUrl: `${DOMAIN}/f1-scores`,
     twitterCard: 'summary_large_image',
   },
+  // The listing has to say what the page has. "Football coverage" was doubly
+  // unhelpful: on this site "football" means the NFL, but to a searcher it means
+  // the Premier League we also publish — so the description neither confirmed
+  // intent nor separated the page from our own soccer URLs. Measured against
+  // the seven listings on page one for "nfl scores" (ESPN, NFL.com, PFR,
+  // Bleacher Report, CBS, Sofascore), a title of three generic nouns was the
+  // only one carrying no fact at all: no week, no season, no promise of times.
+  // Both this and SEO_PAGE_DEFINITIONS must stay in step; the prerendered
+  // document is built from that one and the hydrated page from this one.
   nflScores: {
-    title: 'NFL Scores, Fixtures & Results | ScoreHub',
-    description: 'Follow NFL scores, game times, live updates and recent results with ScoreHub football coverage.',
-    keywords: 'NFL scores, football scores, NFL results, NFL fixtures, live NFL scores',
+    title: 'NFL Scores — Live Results & Kick-off Times | ScoreHub',
+    description: "NFL scores for every game of the week — live results as they finish, kick-off times, and every team's record across the full schedule.",
+    keywords: 'NFL scores, NFL scores today, live NFL scores, NFL results, NFL fixtures, NFL kick-off times, NFL week schedule, NFL games today',
     ogType: 'website',
     canonicalUrl: `${DOMAIN}/nfl-scores`,
     twitterCard: 'summary_large_image',
@@ -523,7 +533,7 @@ export function setPageMeta(pageKey: keyof typeof seoMetaData, overrides: PageMe
     ...breadcrumbParts.map((part, index) => ({
       '@type': 'ListItem',
       position: index + 2,
-      name: part.replace(/-/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()),
+      name: breadcrumbLabel(part),
       item: `${DOMAIN}/${breadcrumbParts.slice(0, index + 1).join('/')}`,
     })),
   ];

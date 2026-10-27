@@ -198,8 +198,12 @@ for (const sibling of ['nhl-scores', 'mlb-scores', 'nfl-scores', 'tennis-scores'
     !siblingHtml.includes('"@type":"FAQPage"'),
     `${sibling} gained a FAQPage node — the Phase 3.1 FAQ block is scoped to /nba-scores`,
   );
+  // Scoped by *identity*, not by the absence of any snapshot: /nfl-scores now
+  // ships its own week snapshot (see scripts/check-nfl-seo.mjs), which is a
+  // separate, approved block. What may not appear is the NBA one.
   check(
-    !siblingHtml.includes('seo-snapshot-heading'),
+    !siblingHtml.includes('seo-snapshot-heading') &&
+      !siblingHtml.includes('>NBA snapshot<'),
     `${sibling} gained the NBA snapshot — Phase 3.3 is scoped to /nba-scores`,
   );
 }

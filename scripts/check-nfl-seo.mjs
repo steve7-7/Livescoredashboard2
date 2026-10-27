@@ -1,0 +1,245 @@
+// NFL page SEO contract — checked against the BUILT output.
+//
+// `/nfl-scores` is the site's biggest impression earner and its thinnest page:
+// before this contract existed its prerendered document was 59 words of prose
+// and three link cards, while the seven listings around it on page one for
+// "nfl scores" all printed facts. This script locks what actually reaches
+// Google — the head, the week snapshot, the internal links — so a regression
+// fails CI instead of quietly returning the page to a placeholder listing.
+//
+// Run it with `npm run check:nfl-seo` (CI runs it right after the basketball
+// contract). The snapshot block is best-effort and only asserted when the
+// build actually rendered it; CI has no ESPN access, so it will not.
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const root = resolve('dist');
+const pagePath = resolve(root, 'nfl-scores/index.html');
+const sitemapPath = resolve(root, 'sitemap.xml');
+const failures = [];
+const check = (condition, message) => {
+  if (!condition) failures.push(message);
+};
+
+if (!existsSync(pagePath)) {
+  console.error(`✗ ${pagePath} is missing — run \`npm run build\` first.`);
+  process.exit(1);
+}
+
+const html = readFileSync(pagePath, 'utf8');
+const decoded = html
+  .replace(/&amp;/g, '&')
+  .replace(/&#0?39;/g, "'")
+  .replace(/&quot;/g, '"')
+  .replace(/&lt;/g, '<')
+  .replace(/&gt;/g, '>');
+
+const decodeEntities = (value) =>
+  value
+    .replace(/&amp;/g, '&')
+    .replace(/&#0?39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>');
+
+const title = decodeEntities(html.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? '');
+const description = decodeEntities(
+  html.match(/<meta name="description" content="([^"]*)"/)?.[1] ?? '',
+);
+const robots = html.match(/<meta name="robots" content="([^"]*)"/)?.[1];
+const canonical = html.match(/<link rel="canonical" href="([^"]*)"/)?.[1];
+const ogUrl = html.match(/<meta property="og:url" content="([^"]*)"/)?.[1];
+const ogImage = html.match(/<meta property="og:image" content="([^"]*)"/)?.[1];
+
+// ── Head ─────────────────────────────────────────────────────────────────────
+// Pinned, not pattern-matched: the whole point of the rewrite was that this
+// page's listing stopped being three generic nouns. It must not drift back.
+check(
+  title === 'NFL Scores — Live Results & Kick-off Times | ScoreHub',
+  `title changed: ${JSON.stringify(title)}`,
+);
+check(
+  description ===
+    "NFL scores for every game of the week — live results as they finish, kick-off times, and every team's record across the full schedule.",
+  `description changed: ${JSON.stringify(description)}`,
+);
+// A snippet that fits. Google truncates around 155 characters; a description
+// that overruns loses the sentence that was doing the work.
+check(
+  typeof description === 'string' && description.length <= 155,
+  `description is ${description?.length ?? 0} characters — over the 155 a snippet shows`,
+);
+check(
+  typeof title === 'string' && title.length <= 60,
+  `title is ${title?.length ?? 0} characters — likely truncated in results`,
+);
+check(robots === 'index, follow', `robots must stay index, follow — got ${JSON.stringify(robots)}`);
+check(
+  canonical === 'https://livescoredashboard2.vercel.app/nfl-scores',
+  `canonical changed: ${JSON.stringify(canonical)}`,
+);
+check(ogUrl === canonical, `og:url must mirror the canonical — got ${JSON.stringify(ogUrl)}`);
+check(
+  typeof ogImage === 'string' && ogImage.startsWith('https://'),
+  'og:image must stay an absolute URL',
+);
+// The NFL page carries the competition's crest, so a square card in a 1.91:1
+// slot would be cropped. `summary` is deliberate; `summary_large_image` here
+// would stretch it.
+check(
+  html.includes('<meta name="twitter:card" content="summary" />'),
+  'twitter:card must stay "summary" for the square league crest',
+);
+
+// ── Prerendered body (what a crawler reads before JS runs) ───────────────────
+check(html.includes('<h1>NFL Scores</h1>'), 'prerendered H1 "NFL Scores" is missing');
+check(
+  html.includes('data-seo-route="/nfl-scores"'),
+  'prerendered fallback marker data-seo-route="/nfl-scores" is missing',
+);
+check(html.includes('NFL coverage'), 'eyebrow "NFL coverage" is missing');
+
+// The word count is the actual fix for "many impressions, few clicks": a page
+// Google cannot build a snippet from earns the impression and loses the click.
+//
+// Two floors, because the page legitimately has two shapes. The static one —
+// intro, exits, footer — must clear 100 on every build; it was 59 before the
+// upgrade, so 100 still catches a regression. The snapshot path is held to a
+// higher bar, and is only asserted when the build actually rendered it: CI has
+// no ESPN access, and a gate that fails for lack of the network would be a gate
+// everyone learns to ignore.
+const bodyText = decoded
+  .slice(decoded.indexOf('<div id="root">'))
+  .replace(/<script[\s\S]*?<\/script>/g, ' ')
+  .replace(/<[^>]+>/g, ' ')
+  .replace(/\s+/g, ' ')
+  .trim();
+const wordCount = bodyText ? bodyText.split(' ').length : 0;
+const hasSnapshotNow = html.includes('aria-labelledby="seo-nfl-snapshot-heading"');
+const MIN_WORDS = 100;
+const MIN_WORDS_WITH_SNAPSHOT = 200;
+check(
+  wordCount >= MIN_WORDS,
+  `prerendered body is ${wordCount} words — below the ${MIN_WORDS}-word floor (it was 59 before the NFL upgrade)`,
+);
+if (hasSnapshotNow) {
+  check(
+    wordCount >= MIN_WORDS_WITH_SNAPSHOT,
+    `prerendered body is ${wordCount} words — the week snapshot should take it past ${MIN_WORDS_WITH_SNAPSHOT}`,
+  );
+}
+
+// The exits. These were three links that dead-ended; the page now points at a
+// football hub and the broadcast board as well.
+for (const href of ['/matches', '/results', '/sport/football', '/broadcasts', '/sports-news']) {
+  check(html.includes(`href="${href}"`), `internal link ${href} is missing`);
+}
+
+// ── JSON-LD graph ────────────────────────────────────────────────────────────
+const jsonLdRaw = html.match(
+  /<script id="scorehub-seo-jsonld" type="application\/ld\+json">([\s\S]*?)<\/script>/,
+)?.[1];
+check(typeof jsonLdRaw === 'string', 'JSON-LD script #scorehub-seo-jsonld is missing');
+if (typeof jsonLdRaw === 'string') {
+  try {
+    const graph = JSON.parse(jsonLdRaw)['@graph'] ?? [];
+    const types = graph.map((node) => node['@type']);
+    for (const type of ['Organization', 'WebSite', 'CollectionPage', 'BreadcrumbList']) {
+      check(types.includes(type), `JSON-LD @graph lost its ${type} node`);
+    }
+    const collection = graph.find((node) => node['@type'] === 'CollectionPage');
+    check(
+      collection?.url === canonical,
+      `JSON-LD CollectionPage url must be the canonical — got ${JSON.stringify(collection?.url)}`,
+    );
+    // "Nfl Scores" was the URL title-cased by a naive replace. It is a proper
+    // noun, and Google can print a breadcrumb in place of the URL line.
+    const crumbs = graph.find((node) => node['@type'] === 'BreadcrumbList')?.itemListElement ?? [];
+    const names = crumbs.map((item) => item?.name);
+    check(
+      !names.includes('Nfl Scores'),
+      'breadcrumb still auto-title-cases the path to "Nfl Scores"',
+    );
+  } catch {
+    failures.push('JSON-LD block is not valid JSON');
+  }
+}
+
+// ── Week snapshot (optional by design) ──────────────────────────────────────
+// Same contract as the NBA block: absent is fine (CI has no ESPN access), but
+// when it is present it must be labelled as a build-time snapshot and must
+// never present a running game as a live score.
+const hasSnapshot = html.includes('aria-labelledby="seo-nfl-snapshot-heading"');
+if (hasSnapshot) {
+  check(
+    decoded.includes('when this page was last built'),
+    'snapshot must state that it is a build-time snapshot',
+  );
+  check(
+    decoded.includes('always fresher than this list'),
+    'snapshot must point readers to the live board',
+  );
+  check(
+    /built, [A-Z][a-z]+day, \d/.test(decoded),
+    'snapshot must carry the instant it was taken',
+  );
+  check(
+    html.includes('seo-prerender__tonight'),
+    'snapshot rendered without the week summary line',
+  );
+  check(
+    /(Week \d+|Wild Card|Divisional Round|Conference Championship|Super Bowl|NFL):? ?\d+ game/.test(
+      decoded,
+    ) || /every game on this slate has finished/.test(decoded),
+    'the week summary line must state the slate plainly',
+  );
+  // A running game is counted, never scored: the block is stamped with the
+  // build instant and a quarter-by-quarter line would read as a live board.
+  check(
+    !/\(Q[1-4] \d/.test(decoded),
+    'snapshot printed a live quarter clock — games in progress must only be counted',
+  );
+  check(
+    decoded.includes('<h3>Most recent results</h3>') ||
+      decoded.includes('<h3>Still to play</h3>') ||
+      decoded.includes('<h3>On bye</h3>'),
+    'snapshot rendered without any content',
+  );
+} else {
+  // Nothing may point at a block that is not there.
+  check(
+    !html.includes('seo-nfl-snapshot-heading'),
+    'a reference to the NFL snapshot heading survived without the section',
+  );
+}
+
+// The NBA page's own blocks stay scoped to it. This is the inverse of the check
+// in check-nba-seo.mjs: that one guards against the NBA snapshot leaking out,
+// this one guards against the NFL one leaking in.
+check(
+  !html.includes('seo-snapshot-heading'),
+  '/nfl-scores gained the NBA snapshot — that block is scoped to /nba-scores',
+);
+
+// ── Sitemap entry ────────────────────────────────────────────────────────────
+if (!existsSync(sitemapPath)) {
+  failures.push(`${sitemapPath} is missing`);
+} else {
+  const sitemap = readFileSync(sitemapPath, 'utf8');
+  const block = sitemap.match(/<url>\s*<loc>[^<]*\/nfl-scores<\/loc>[\s\S]*?<\/url>/)?.[0];
+  check(Boolean(block), '/nfl-scores missing from dist/sitemap.xml');
+  check(block?.includes('<changefreq>hourly</changefreq>') === true, 'sitemap changefreq must stay hourly');
+  check(block?.includes('<priority>0.8</priority>') === true, 'sitemap priority must stay 0.8');
+}
+
+if (failures.length) {
+  console.error('✗ NFL page SEO contract violated:');
+  for (const failure of failures) console.error(`  - ${failure}`);
+  console.error('\nSee NFL_SERP_PREVIEW.html §5 for why each of these is pinned.');
+  process.exit(1);
+}
+console.log(
+  `✓ NFL page SEO contract intact (dist/nfl-scores/index.html · ${wordCount} prerendered words${
+    hasSnapshot ? ' · week snapshot present' : ' · no snapshot this build'
+  }).`,
+);
