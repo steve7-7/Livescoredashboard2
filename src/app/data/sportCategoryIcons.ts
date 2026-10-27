@@ -44,3 +44,44 @@ export function sportCategoryIcon(categoryId: string): string {
 
 /** Categories that have a hand-picked glyph — used by the contract test. */
 export const SPORT_CATEGORY_WITH_ICON: readonly string[] = Object.keys(CATEGORY_ICONS);
+
+// ---------------------------------------------------------------------------
+// The app's own nav keys
+// ---------------------------------------------------------------------------
+
+/**
+ * Glyphs for the header navigation, keyed by the app's `Sport` union.
+ *
+ * This is deliberately a **second map**, not a reuse of the one above: the two
+ * vocabularies disagree on the one word that matters. In the provider's
+ * catalogue `football` is association football (⚽) and `american-football` is
+ * the NFL (🏈); in this app's `Sport` union those are exactly inverted —
+ * `soccer` is ⚽ and `football` is the NFL. Sharing a key space would put a
+ * soccer ball on the NFL tab, so the collision is made explicit here instead.
+ *
+ * `all` is absent on purpose: it is a navigation affordance, not a sport, and
+ * the header keeps its grid icon for it.
+ */
+const NAV_SPORT_ICONS: Record<string, string> = {
+  soccer: '⚽',
+  football: '🏈',
+  basketball: '🏀',
+  baseball: '⚾',
+  tennis: '🎾',
+  hockey: '🏒',
+  golf: '⛳',
+  mma: '🥊',
+  motorsport: '🏁',
+};
+
+/**
+ * The glyph for a header nav entry, or null for `all` and anything unlisted so
+ * the caller can keep rendering its icon instead.
+ */
+export function navSportIcon(sport: string): string | null {
+  return NAV_SPORT_ICONS[sport.trim().toLowerCase()] ?? null;
+}
+
+/** Nav keys with a hand-picked glyph — used by the contract test. */
+export const NAV_SPORT_WITH_ICON: readonly string[] = Object.keys(NAV_SPORT_ICONS);
+

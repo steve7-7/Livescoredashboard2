@@ -7,8 +7,10 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+  NAV_SPORT_WITH_ICON,
   SPORT_CATEGORY_FALLBACK_ICON,
   SPORT_CATEGORY_WITH_ICON,
+  navSportIcon,
   sportCategoryIcon,
 } from './sportCategoryIcons';
 import { SPORTSRC_FALLBACK_CATEGORIES } from '../services/sportSrcStreams';
@@ -61,5 +63,39 @@ describe('sportCategoryIcon', () => {
     ]) {
       expect(SPORT_CATEGORY_WITH_ICON).toContain(id);
     }
+  });
+});
+
+describe('navSportIcon', () => {
+  it('gives every header sport a glyph, and none to "all"', () => {
+    for (const key of ['soccer', 'football', 'basketball', 'baseball', 'tennis', 'hockey', 'golf', 'mma', 'motorsport']) {
+      expect(navSportIcon(key), `no glyph for "${key}"`).not.toBeNull();
+    }
+    // "All Sports" is navigation, not a competition — it keeps its grid icon.
+    expect(navSportIcon('all')).toBeNull();
+    expect(NAV_SPORT_WITH_ICON).not.toContain('all');
+  });
+
+  it('does not copy the provider vocabulary, where football means soccer', () => {
+    // The trap this map exists for: in V1's catalogue `football` is association
+    // football, but in the app's Sport union `football` is the NFL. Reusing the
+    // category map would put a soccer ball on the NFL tab.
+    expect(navSportIcon('football')).toBe('🏈');
+    expect(navSportIcon('soccer')).toBe('⚽');
+    expect(navSportIcon('football')).not.toBe(sportCategoryIcon('football'));
+    expect(sportCategoryIcon('football')).toBe('⚽');
+    expect(sportCategoryIcon('american-football')).toBe('🏈');
+  });
+
+  it('returns null rather than a wrong-sport fallback for the unknown', () => {
+    // A trophy on code that is not a sport would be worse than the caller
+    // keeping whatever icon it already had.
+    expect(navSportIcon('kabaddi')).toBeNull();
+    expect(navSportIcon('')).toBeNull();
+  });
+
+  it('matches case-insensitively', () => {
+    expect(navSportIcon('Basketball')).toBe('🏀');
+    expect(navSportIcon(' motorsport ')).toBe('🏁');
   });
 });

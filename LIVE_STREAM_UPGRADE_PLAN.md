@@ -354,6 +354,14 @@ the map is total with a fallback for anything unlisted. A contract test walks
 covers the unknown, it is not a place to leave a known sport. The glyphs are single characters, no
 ZWJ sequences or flags, which are the ones that break across platforms.
 
+The header's sport tabs use the same vocabulary, by way of a **second** map keyed by the app's own
+`Sport` union. That duplication is deliberate: the two vocabularies disagree on the one word that
+matters. In the provider's catalogue `football` is association football (⚽) and
+`american-football` is the NFL (🏈); in the app's `Sport` union those are exactly inverted —
+`soccer` is ⚽ and `football` is the NFL. Sharing one key space would silently put a soccer ball on
+the NFL tab, so a test pins the inversion from both directions. `all` has no glyph in either map:
+"All Sports" keeps its grid icon, because it is navigation rather than a competition.
+
 ### Artwork and play cards
 
 Neither API reliably supplies a match photo, so the visual cannot be `<img src={poster}>`:
