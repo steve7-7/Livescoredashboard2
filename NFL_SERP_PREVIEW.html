@@ -416,12 +416,12 @@
     </tr>
     <tr>
       <td><b>4. SportsEvent / ItemList JSON-LD</b></td>
-      <td><b>Deliberately not shipped.</b> The JSON-LD graph is rebuilt by <code>setPageMeta</code> on hydration, so a build-time-only node would be <em>removed</em> the moment the page's JavaScript runs — Google would see structured data appear and then vanish. Doing it properly means giving the client the same slate, which is a separate change.</td>
+      <td><b>Deliberately not shipped, twice over.</b> (1) Google has no rich result for <code>SportsEvent</code> — its gallery of supported markup lists only <em>Article</em> under Sports — so this is machine-readability, not a listing upgrade, and Google's policy also asks that markup describe content readers can see. (2) The graph would not survive: <code>setPageMeta</code> deletes and rewrites the whole <code>scorehub-seo-jsonld</code> script on hydration, so a build-time node vanishes the moment the JS runs. Doing it properly means feeding the live slate to the client as well; there is a test pinning that behaviour so it cannot be half-built by accident.</td>
       <td><span class="badge neutral">Deferred</span></td>
     </tr>
     <tr>
       <td><b>5. Page parity with the NBA page</b></td>
-      <td>The phone jump bar, the feed-freshness line, and the honest empty state: when the feed is healthy but has no NFL rows, the page says the slate is empty instead of dressing up demo scores. All crawler-invisible — the prerendered document is unchanged by it.</td>
+      <td>The phone jump bar, the feed-freshness line, and the honest empty state: when the feed is healthy but has no NFL rows, the page says the slate is empty instead of dressing up demo scores. Two tests hold both halves of that — the empty feed, and the failed feed where the demo slate is still allowed but still labelled. All crawler-invisible; the prerendered document does not change.</td>
       <td><span class="badge good">Shipped</span></td>
     </tr>
     <tr>
@@ -433,6 +433,11 @@
       <td><b>Fixes found while measuring</b></td>
       <td>Breadcrumbs published "Nfl Scores" — both builders title-cased the URL, so every league page shipped a proper noun as a typo. A shared label now spells out the initialisms, and the gate refuses to let it regress.</td>
       <td><span class="badge good">Shipped</span></td>
+    </tr>
+    <tr>
+      <td><b>Wide social card</b></td>
+      <td><b>Not a tag fix.</b> The tags are already correct: a single-league page declares <code>summary</code> alongside its crest, because a square crest pushed into a 1.91:1 slot gets cropped to the middle and loses the logo the card exists to show. Going wide is an <em>asset</em> task — a 1200×630 card carrying the NFL mark, like the one basketball already has — not a meta-tag change.</td>
+      <td><span class="badge neutral">Needs an asset</span></td>
     </tr>
   </tbody>
 </table>
