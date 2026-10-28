@@ -135,6 +135,22 @@ describe('basketball social imagery', () => {
     expect(getSeoPageDefinition('/')!.ogImage).toBeUndefined();
   });
 
+  it('gives the NFL page a wide card of its own, and football clubs the same one', () => {
+    // The NFL page used to rely on the league-mark pass, which handed it the
+    // square crest and therefore the small square Twitter card. It now names a
+    // 1200×630 card, so the prerendered document and the hydrated page agree —
+    // `check:nfl-seo` reads the PNG header and refuses a file that is not
+    // really that shape.
+    expect(seoMetaData.nflScores.ogImage).toBe(`${SITE_URL}/og-image-nfl.png`);
+    expect(getSeoPageDefinition('/nfl-scores')!.ogImage).toBe('/og-image-nfl.png');
+    // A club page is about a club, not a league, so it shares the sport card.
+    for (const slug of ['kansas-city-chiefs', 'dallas-cowboys']) {
+      expect(getSeoPageDefinition(`/team/${slug}`)!.ogImage, `${slug} card`).toBe(
+        '/og-image-nfl.png',
+      );
+    }
+  });
+
   it('hands the NBA page the NBA crest instead of the generic basketball card', () => {
     // The NBA page is about exactly one league, so it now identifies itself
     // with that league's mark — the same crest the dashboard rail renders.

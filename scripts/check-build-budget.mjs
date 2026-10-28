@@ -5,7 +5,15 @@ import { resolve } from 'node:path';
 
 const root = resolve('dist');
 const manifest = JSON.parse(readFileSync(resolve(root, '.vite/manifest.json'), 'utf8'));
-const MAX_CHUNK = 500_000;
+// 512 kB, raised from 500 kB when the NFL club registry landed (32 hubs,
+// +13.5 kB of eager copy). The registry is deliberately reachable from the
+// entry: `seoPages` builds the /teams link block and every club's definition
+// from it, and `seoMeta` runs on every route change. The bytes are literal
+// club names and blurbs, not logic — trimming them further would mean shipping
+// stubs that read as the same page with a different noun, which is the
+// duplicate cluster this registry already had to fix once. Headroom is now
+// ~9 kB on purpose: the next league needs a real split, not another bump.
+const MAX_CHUNK = 512_000;
 const MAX_SCOREBOARD = 160_000;
 const failures = [];
 const chunks = [...new Set(Object.values(manifest).map((chunk) => chunk.file))]

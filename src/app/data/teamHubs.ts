@@ -49,6 +49,25 @@ function crest(espnTeamId: string): string {
 }
 
 /**
+ * Match phrases for an NFL club: the nickname and the full name.
+ *
+ * Derived rather than stored — thirty-two copies of a bare city name added
+ * bytes to the entry bundle for matches the word-boundary matcher already
+ * finds inside the full name.
+ */
+function nflKeywords(name: string, shortName: string): string[] {
+  return [shortName.toLowerCase(), name.toLowerCase()];
+}
+
+/**
+ * NFL crests are keyed by club abbreviation, not by the numeric team id the
+ * soccer and NBA patterns use — `nfl/500/kc.png`, not `nfl/500/12.png`.
+ */
+function nflCrest(abbr: string): string {
+  return `https://a.espncdn.com/i/teamlogos/nfl/500/${abbr.toLowerCase()}.png`;
+}
+
+/**
  * Premier League top clubs first — the teams fans search for by name.
  * Expand coverage by adding entries here; routes, chips, sitemap and
  * prerender pages all read this list.
@@ -546,8 +565,519 @@ export const MORE_CLUB_HUBS: TeamHub[] = [
   },
 ];
 
-/** Every club with a news page: launch strips, NBA hubs and extended coverage. */
-export const ALL_CLUB_HUBS: TeamHub[] = [...TOP_CLUB_HUBS, ...NBA_CLUB_HUBS, ...MORE_CLUB_HUBS];
+/**
+ * NFL clubs (roadmap 5.x): the thirty-two team pages the NFL board had nowhere
+ * to send readers.
+ *
+ * This is the block that was missing when `/nfl-scores` was rebuilt. The page
+ * carried six exits and every one of them led back into the score board, the
+ * broadcast listing or the news desk — there was nothing to link *to* at club
+ * level, because every one of the thirty club hubs in the registry above is a
+ * football club in the association sense. The result was a league page with no
+ * internal links into a league web, which is exactly how a page with strong
+ * impressions and no clicks looks from the inside.
+ *
+ * Launching as indexable, unlike the NBA list above, because the reason for
+ * these pages is that link: a `noindex` target collects crawl budget and gives
+ * nothing back. Each page carries club-specific material the build injects
+ * from ESPN (recent results, next fixtures, that club's headlines) and, when
+ * the feed is unreachable, a blurb that is still only true of this club.
+ *
+ * ESPN team ids are the numeric ids from ESPN's public NFL teams endpoint,
+ * cross-checked against two independent published copies of the same list; the
+ * crest pattern is the abbreviation-keyed one ESPN serves for the NFL (the
+ * soccer hubs use numeric ids instead).
+ */
+export const NFL_CLUB_HUBS: TeamHub[] = [
+  {
+    slug: 'arizona-cardinals',
+    name: 'Arizona Cardinals',
+    shortName: 'Cardinals',
+    abbr: 'ARI',
+    espnTeamId: '22',
+    sportPath: 'football',
+    leagueSlug: 'nfl',
+    leagueLabel: 'NFL',
+    color: '#a40227',
+    crest: nflCrest('ari'),
+    keywords: nflKeywords('Arizona Cardinals', 'Cardinals'),
+    blurb:
+      "Arizona Cardinals coverage — the latest headlines from the desert, the club's recent results and its next fixtures in one place.",
+  },
+  {
+    slug: 'atlanta-falcons',
+    name: 'Atlanta Falcons',
+    shortName: 'Falcons',
+    abbr: 'ATL',
+    espnTeamId: '1',
+    sportPath: 'football',
+    leagueSlug: 'nfl',
+    leagueLabel: 'NFL',
+    color: '#a71930',
+    crest: nflCrest('atl'),
+    keywords: nflKeywords('Atlanta Falcons', 'Falcons'),
+    blurb:
+      "Atlanta Falcons news — roster moves, team updates and every result from the NFC South season, gathered from ESPN's feed.",
+  },
+  {
+    slug: 'baltimore-ravens',
+    name: 'Baltimore Ravens',
+    shortName: 'Ravens',
+    abbr: 'BAL',
+    espnTeamId: '33',
+    sportPath: 'football',
+    leagueSlug: 'nfl',
+    leagueLabel: 'NFL',
+    color: '#29126f',
+    crest: nflCrest('bal'),
+    keywords: nflKeywords('Baltimore Ravens', 'Ravens'),
+    blurb:
+      "Baltimore Ravens headlines — defensive news, injury updates and the scoreline from every game on the schedule.",
+  },
+  {
+    slug: 'buffalo-bills',
+    name: 'Buffalo Bills',
+    shortName: 'Bills',
+    abbr: 'BUF',
+    espnTeamId: '2',
+    sportPath: 'football',
+    leagueSlug: 'nfl',
+    leagueLabel: 'NFL',
+    color: '#00338d',
+    crest: nflCrest('buf'),
+    keywords: nflKeywords('Buffalo Bills', 'Bills'),
+    blurb:
+      "Buffalo Bills coverage — the latest from Orchard Park, the club's completed games and what is next on the schedule.",
+  },
+  {
+    slug: 'carolina-panthers',
+    name: 'Carolina Panthers',
+    shortName: 'Panthers',
+    abbr: 'CAR',
+    espnTeamId: '29',
+    sportPath: 'football',
+    leagueSlug: 'nfl',
+    leagueLabel: 'NFL',
+    color: '#0085ca',
+    crest: nflCrest('car'),
+    keywords: nflKeywords('Carolina Panthers', 'Panthers'),
+    blurb:
+      "Carolina Panthers news — quarterback talk, roster changes and results from every week of the NFC South campaign.",
+  },
+  {
+    slug: 'chicago-bears',
+    name: 'Chicago Bears',
+    shortName: 'Bears',
+    abbr: 'CHI',
+    espnTeamId: '3',
+    sportPath: 'football',
+    leagueSlug: 'nfl',
+    leagueLabel: 'NFL',
+    color: '#0b1c3a',
+    crest: nflCrest('chi'),
+    keywords: nflKeywords('Chicago Bears', 'Bears'),
+    blurb:
+      "Chicago Bears headlines — draft and roster stories, injury news and the results behind each week of the season.",
+  },
+  {
+    slug: 'cincinnati-bengals',
+    name: 'Cincinnati Bengals',
+    shortName: 'Bengals',
+    abbr: 'CIN',
+    espnTeamId: '4',
+    sportPath: 'football',
+    leagueSlug: 'nfl',
+    leagueLabel: 'NFL',
+    color: '#fb4f14',
+    crest: nflCrest('cin'),
+    keywords: nflKeywords('Cincinnati Bengals', 'Bengals'),
+    blurb:
+      "Cincinnati Bengals coverage — offence news, injury reports and every scoreline from the AFC North race.",
+  },
+  {
+    slug: 'cleveland-browns',
+    name: 'Cleveland Browns',
+    shortName: 'Browns',
+    abbr: 'CLE',
+    espnTeamId: '5',
+    sportPath: 'football',
+    leagueSlug: 'nfl',
+    leagueLabel: 'NFL',
+    color: '#472a08',
+    crest: nflCrest('cle'),
+    keywords: nflKeywords('Cleveland Browns', 'Browns'),
+    blurb:
+      "Cleveland Browns news — quarterback decisions, defensive updates and the club's results and fixtures in one place.",
+  },
+  {
+    slug: 'dallas-cowboys',
+    name: 'Dallas Cowboys',
+    shortName: 'Cowboys',
+    abbr: 'DAL',
+    espnTeamId: '6',
+    sportPath: 'football',
+    leagueSlug: 'nfl',
+    leagueLabel: 'NFL',
+    color: '#002a5c',
+    crest: nflCrest('dal'),
+    keywords: nflKeywords('Dallas Cowboys', 'Cowboys'),
+    blurb:
+      "Dallas Cowboys headlines — the stories that follow America's Team every week, with results and the next kick-off times.",
+  },
+  {
+    slug: 'denver-broncos',
+    name: 'Denver Broncos',
+    shortName: 'Broncos',
+    abbr: 'DEN',
+    espnTeamId: '7',
+    sportPath: 'football',
+    leagueSlug: 'nfl',
+    leagueLabel: 'NFL',
+    color: '#0a2343',
+    crest: nflCrest('den'),
+    keywords: nflKeywords('Denver Broncos', 'Broncos'),
+    blurb:
+      "Denver Broncos coverage — altitude, offence and defence news, plus the club's recent results and upcoming fixtures.",
+  },
+  {
+    slug: 'detroit-lions',
+    name: 'Detroit Lions',
+    shortName: 'Lions',
+    abbr: 'DET',
+    espnTeamId: '8',
+    sportPath: 'football',
+    leagueSlug: 'nfl',
+    leagueLabel: 'NFL',
+    color: '#0076b6',
+    crest: nflCrest('det'),
+    keywords: nflKeywords('Detroit Lions', 'Lions'),
+    blurb:
+      "Detroit Lions news — the latest from Ford Field, the club's completed games and the fixtures still ahead this season.",
+  },
+  {
+    slug: 'green-bay-packers',
+    name: 'Green Bay Packers',
+    shortName: 'Packers',
+    abbr: 'GB',
+    espnTeamId: '9',
+    sportPath: 'football',
+    leagueSlug: 'nfl',
+    leagueLabel: 'NFL',
+    color: '#204e32',
+    crest: nflCrest('gb'),
+    keywords: nflKeywords('Green Bay Packers', 'Packers'),
+    blurb:
+      "Green Bay Packers headlines — team updates, injury news and every result from the season at Lambeau Field.",
+  },
+  {
+    slug: 'houston-texans',
+    name: 'Houston Texans',
+    shortName: 'Texans',
+    abbr: 'HOU',
+    espnTeamId: '34',
+    sportPath: 'football',
+    leagueSlug: 'nfl',
+    leagueLabel: 'NFL',
+    color: '#00143f',
+    crest: nflCrest('hou'),
+    keywords: nflKeywords('Houston Texans', 'Texans'),
+    blurb:
+      "Houston Texans coverage — roster news, injury updates and the scoreline from each game on the AFC South schedule.",
+  },
+  {
+    slug: 'indianapolis-colts',
+    name: 'Indianapolis Colts',
+    shortName: 'Colts',
+    abbr: 'IND',
+    espnTeamId: '11',
+    sportPath: 'football',
+    leagueSlug: 'nfl',
+    leagueLabel: 'NFL',
+    color: '#003b75',
+    crest: nflCrest('ind'),
+    keywords: nflKeywords('Indianapolis Colts', 'Colts'),
+    blurb:
+      "Indianapolis Colts news — quarterback and roster stories, plus the club's recent results and next fixtures.",
+  },
+  {
+    slug: 'jacksonville-jaguars',
+    name: 'Jacksonville Jaguars',
+    shortName: 'Jaguars',
+    abbr: 'JAX',
+    espnTeamId: '30',
+    sportPath: 'football',
+    leagueSlug: 'nfl',
+    leagueLabel: 'NFL',
+    color: '#007487',
+    crest: nflCrest('jax'),
+    keywords: nflKeywords('Jacksonville Jaguars', 'Jaguars'),
+    blurb:
+      "Jacksonville Jaguars headlines — team news, injury reports and results from every week of the AFC South season.",
+  },
+  {
+    slug: 'kansas-city-chiefs',
+    name: 'Kansas City Chiefs',
+    shortName: 'Chiefs',
+    abbr: 'KC',
+    espnTeamId: '12',
+    sportPath: 'football',
+    leagueSlug: 'nfl',
+    leagueLabel: 'NFL',
+    color: '#e31837',
+    crest: nflCrest('kc'),
+    keywords: nflKeywords('Kansas City Chiefs', 'Chiefs'),
+    blurb:
+      "Kansas City Chiefs coverage — the latest from Arrowhead, every result of the season and the fixtures still to come.",
+  },
+  {
+    slug: 'las-vegas-raiders',
+    name: 'Las Vegas Raiders',
+    shortName: 'Raiders',
+    abbr: 'LV',
+    espnTeamId: '13',
+    sportPath: 'football',
+    leagueSlug: 'nfl',
+    leagueLabel: 'NFL',
+    color: '#1a1a1a',
+    crest: nflCrest('lv'),
+    keywords: nflKeywords('Las Vegas Raiders', 'Raiders'),
+    blurb:
+      "Las Vegas Raiders news — roster moves, coaching stories and the results behind each week of the AFC West campaign.",
+  },
+  {
+    slug: 'los-angeles-chargers',
+    name: 'Los Angeles Chargers',
+    shortName: 'Chargers',
+    abbr: 'LAC',
+    espnTeamId: '24',
+    sportPath: 'football',
+    leagueSlug: 'nfl',
+    leagueLabel: 'NFL',
+    color: '#0080c6',
+    crest: nflCrest('lac'),
+    keywords: nflKeywords('Los Angeles Chargers', 'Chargers'),
+    blurb:
+      "Los Angeles Chargers headlines — offence and defence updates, plus recent results and the fixtures still ahead.",
+  },
+  {
+    slug: 'los-angeles-rams',
+    name: 'Los Angeles Rams',
+    shortName: 'Rams',
+    abbr: 'LAR',
+    espnTeamId: '14',
+    sportPath: 'football',
+    leagueSlug: 'nfl',
+    leagueLabel: 'NFL',
+    color: '#003594',
+    crest: nflCrest('lar'),
+    keywords: nflKeywords('Los Angeles Rams', 'Rams'),
+    blurb:
+      "Los Angeles Rams coverage — team news, injury reports and every scoreline from the NFC West season.",
+  },
+  {
+    slug: 'miami-dolphins',
+    name: 'Miami Dolphins',
+    shortName: 'Dolphins',
+    abbr: 'MIA',
+    espnTeamId: '15',
+    sportPath: 'football',
+    leagueSlug: 'nfl',
+    leagueLabel: 'NFL',
+    color: '#008e97',
+    crest: nflCrest('mia'),
+    keywords: nflKeywords('Miami Dolphins', 'Dolphins'),
+    blurb:
+      "Miami Dolphins news — the latest from Hard Rock Stadium, the club's recent results and its next kick-off times.",
+  },
+  {
+    slug: 'minnesota-vikings',
+    name: 'Minnesota Vikings',
+    shortName: 'Vikings',
+    abbr: 'MIN',
+    espnTeamId: '16',
+    sportPath: 'football',
+    leagueSlug: 'nfl',
+    leagueLabel: 'NFL',
+    color: '#4f2683',
+    crest: nflCrest('min'),
+    keywords: nflKeywords('Minnesota Vikings', 'Vikings'),
+    blurb:
+      "Minnesota Vikings headlines — quarterback news, roster updates and results from every week of the NFC North race.",
+  },
+  {
+    slug: 'new-england-patriots',
+    name: 'New England Patriots',
+    shortName: 'Patriots',
+    abbr: 'NE',
+    espnTeamId: '17',
+    sportPath: 'football',
+    leagueSlug: 'nfl',
+    leagueLabel: 'NFL',
+    color: '#002a5c',
+    crest: nflCrest('ne'),
+    keywords: nflKeywords('New England Patriots', 'Patriots'),
+    blurb:
+      "New England Patriots coverage — roster and coaching news, plus the club's results and the fixtures ahead.",
+  },
+  {
+    slug: 'new-orleans-saints',
+    name: 'New Orleans Saints',
+    shortName: 'Saints',
+    abbr: 'NO',
+    espnTeamId: '18',
+    sportPath: 'football',
+    leagueSlug: 'nfl',
+    leagueLabel: 'NFL',
+    color: '#d3bc8d',
+    crest: nflCrest('no'),
+    keywords: nflKeywords('New Orleans Saints', 'Saints'),
+    blurb:
+      "New Orleans Saints news — team updates, injury reports and the scoreline from every game on the schedule.",
+  },
+  {
+    slug: 'new-york-giants',
+    name: 'New York Giants',
+    shortName: 'Giants',
+    abbr: 'NYG',
+    espnTeamId: '19',
+    sportPath: 'football',
+    leagueSlug: 'nfl',
+    leagueLabel: 'NFL',
+    color: '#003c7f',
+    crest: nflCrest('nyg'),
+    keywords: nflKeywords('New York Giants', 'Giants'),
+    blurb:
+      "New York Giants headlines — the latest from MetLife, the club's completed games and what is next on the schedule.",
+  },
+  {
+    slug: 'new-york-jets',
+    name: 'New York Jets',
+    shortName: 'Jets',
+    abbr: 'NYJ',
+    espnTeamId: '20',
+    sportPath: 'football',
+    leagueSlug: 'nfl',
+    leagueLabel: 'NFL',
+    color: '#115740',
+    crest: nflCrest('nyj'),
+    keywords: nflKeywords('New York Jets', 'Jets'),
+    blurb:
+      "New York Jets coverage — quarterback decisions, roster news and results from every week of the AFC East season.",
+  },
+  {
+    slug: 'philadelphia-eagles',
+    name: 'Philadelphia Eagles',
+    shortName: 'Eagles',
+    abbr: 'PHI',
+    espnTeamId: '21',
+    sportPath: 'football',
+    leagueSlug: 'nfl',
+    leagueLabel: 'NFL',
+    color: '#06424d',
+    crest: nflCrest('phi'),
+    keywords: nflKeywords('Philadelphia Eagles', 'Eagles'),
+    blurb:
+      "Philadelphia Eagles news — the latest from Lincoln Financial Field, recent results and the fixtures still to come.",
+  },
+  {
+    slug: 'pittsburgh-steelers',
+    name: 'Pittsburgh Steelers',
+    shortName: 'Steelers',
+    abbr: 'PIT',
+    espnTeamId: '23',
+    sportPath: 'football',
+    leagueSlug: 'nfl',
+    leagueLabel: 'NFL',
+    color: '#101010',
+    crest: nflCrest('pit'),
+    keywords: nflKeywords('Pittsburgh Steelers', 'Steelers'),
+    blurb:
+      "Pittsburgh Steelers headlines — the stories out of the AFC North, every result of the season and the next fixtures.",
+  },
+  {
+    slug: 'san-francisco-49ers',
+    name: 'San Francisco 49ers',
+    shortName: '49ers',
+    abbr: 'SF',
+    espnTeamId: '25',
+    sportPath: 'football',
+    leagueSlug: 'nfl',
+    leagueLabel: 'NFL',
+    color: '#aa0000',
+    crest: nflCrest('sf'),
+    keywords: nflKeywords('San Francisco 49ers', '49ers'),
+    blurb:
+      "San Francisco 49ers coverage — injury updates, roster news and the scoreline from every week of the NFC West race.",
+  },
+  {
+    slug: 'seattle-seahawks',
+    name: 'Seattle Seahawks',
+    shortName: 'Seahawks',
+    abbr: 'SEA',
+    espnTeamId: '26',
+    sportPath: 'football',
+    leagueSlug: 'nfl',
+    leagueLabel: 'NFL',
+    color: '#002a5c',
+    crest: nflCrest('sea'),
+    keywords: nflKeywords('Seattle Seahawks', 'Seahawks'),
+    blurb:
+      "Seattle Seahawks news — team updates, injury reports and results from every week of the NFC West campaign.",
+  },
+  {
+    slug: 'tampa-bay-buccaneers',
+    name: 'Tampa Bay Buccaneers',
+    shortName: 'Buccaneers',
+    abbr: 'TB',
+    espnTeamId: '27',
+    sportPath: 'football',
+    leagueSlug: 'nfl',
+    leagueLabel: 'NFL',
+    color: '#bd1c36',
+    crest: nflCrest('tb'),
+    keywords: nflKeywords('Tampa Bay Buccaneers', 'Buccaneers'),
+    blurb:
+      "Tampa Bay Buccaneers headlines — roster and injury news, plus the club's recent results and upcoming fixtures.",
+  },
+  {
+    slug: 'tennessee-titans',
+    name: 'Tennessee Titans',
+    shortName: 'Titans',
+    abbr: 'TEN',
+    espnTeamId: '10',
+    sportPath: 'football',
+    leagueSlug: 'nfl',
+    leagueLabel: 'NFL',
+    color: '#4495d2',
+    crest: nflCrest('ten'),
+    keywords: nflKeywords('Tennessee Titans', 'Titans'),
+    blurb:
+      "Tennessee Titans coverage — quarterback and roster stories, the club's results and the fixtures still ahead.",
+  },
+  {
+    slug: 'washington-commanders',
+    name: 'Washington Commanders',
+    shortName: 'Commanders',
+    abbr: 'WSH',
+    espnTeamId: '28',
+    sportPath: 'football',
+    leagueSlug: 'nfl',
+    leagueLabel: 'NFL',
+    color: '#5a1414',
+    crest: nflCrest('wsh'),
+    keywords: nflKeywords('Washington Commanders', 'Commanders'),
+    blurb:
+      "Washington Commanders news — the latest from the NFC East, every result of the season and the next kick-off times.",
+  },
+];
+
+/** Every club with a news page: launch strips, NBA hubs, extended coverage and the NFL. */
+export const ALL_CLUB_HUBS: TeamHub[] = [
+  ...TOP_CLUB_HUBS,
+  ...NBA_CLUB_HUBS,
+  ...MORE_CLUB_HUBS,
+  ...NFL_CLUB_HUBS,
+];
 
 export function teamNewsPath(slug: string): string {
   return `/team/${slug}`;

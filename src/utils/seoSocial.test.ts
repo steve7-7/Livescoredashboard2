@@ -14,7 +14,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { resolveSocialImage, setPageMeta, seoMetaData } from './seoMeta';
 import { SITE_URL } from './siteUrl';
 
-const NFL_MARK = 'https://a.espncdn.com/i/teamlogos/leagues/500/nfl.png';
+const NBA_MARK = 'https://a.espncdn.com/i/teamlogos/leagues/500/nba.png';
+const NFL_CARD = `${SITE_URL}/og-image-nfl.png`;
 
 function metaContent(selector: string): string | null {
   return document.querySelector(selector)?.getAttribute('content') ?? null;
@@ -31,9 +32,17 @@ afterEach(() => {
 });
 
 describe('resolveSocialImage', () => {
-  it('takes the league crest for a single-league page', () => {
-    const resolved = resolveSocialImage({ title: 't', description: 'd', canonicalUrl: `${SITE_URL}/nfl-scores` });
-    expect(resolved).toEqual({ image: NFL_MARK, shape: 'mark' });
+  it('takes the league crest for a page that has not been given a card', () => {
+    const resolved = resolveSocialImage({ title: 't', description: 'd', canonicalUrl: `${SITE_URL}/nba-scores` });
+    expect(resolved).toEqual({ image: NBA_MARK, shape: 'mark' });
+  });
+
+  it('gives the NFL page its own wide card instead of the league crest', () => {
+    // A 500×500 crest centre-cropped into a 1.91:1 slot loses the edges of the
+    // mark, which is why the page used to fall back to a small square card.
+    // With a real 1200×630 card the page can keep the wide card instead.
+    const resolved = resolveSocialImage(seoMetaData.nflScores);
+    expect(resolved).toEqual({ image: `${SITE_URL}/og-image-nfl.png`, shape: 'card' });
   });
 
   it('falls back to the site card for a page no single league owns', () => {
@@ -52,8 +61,8 @@ describe('resolveSocialImage', () => {
   });
 
   it('keeps an already-absolute image absolute', () => {
-    const resolved = resolveSocialImage({ title: 't', description: 'd', ogImage: NFL_MARK });
-    expect(resolved.image).toBe(NFL_MARK);
+    const resolved = resolveSocialImage({ title: 't', description: 'd', ogImage: NBA_MARK });
+    expect(resolved.image).toBe(NBA_MARK);
   });
 
   it('never throws on a canonical it cannot parse', () => {
@@ -68,13 +77,21 @@ describe('resolveSocialImage', () => {
 
 describe('setPageMeta social tags', () => {
   it('puts the league crest on the page and switches to the summary card', () => {
-    setPageMeta('nflScores');
+    setPageMeta('nbaScores');
 
-    expect(metaContent('meta[property="og:image"]')).toBe(NFL_MARK);
-    expect(metaContent('meta[name="twitter:image"]')).toBe(NFL_MARK);
+    expect(metaContent('meta[property="og:image"]')).toBe(NBA_MARK);
+    expect(metaContent('meta[name="twitter:image"]')).toBe(NBA_MARK);
     // A square crest in a 1.91:1 slot would be cropped, so the card shrinks to
     // a square-friendly type.
     expect(metaContent('meta[name="twitter:card"]')).toBe('summary');
+  });
+
+  it('keeps the wide card on the NFL page, because its image really is wide', () => {
+    setPageMeta('nflScores');
+
+    expect(metaContent('meta[property="og:image"]')).toBe(NFL_CARD);
+    expect(metaContent('meta[name="twitter:image"]')).toBe(NFL_CARD);
+    expect(metaContent('meta[name="twitter:card"]')).toBe('summary_large_image');
   });
 
   it('keeps the wide card where the image really is wide', () => {
@@ -85,10 +102,10 @@ describe('setPageMeta social tags', () => {
   });
 
   it('gives the page its own image in structured data, for Google', () => {
-    setPageMeta('nflScores');
+    setPageMeta('nbaScores');
 
     const page = jsonLd()['@graph'].find((node: any) => node['@type'] === 'CollectionPage');
-    expect(page.image).toBe(NFL_MARK);
+    expect(page.image).toBe(NBA_MARK);
     // The site-wide logo stays on the Organization node — a page image is not
     // the brand mark.
     const org = jsonLd()['@graph'].find((node: any) => node['@type'] === 'Organization');
@@ -137,8 +154,9 @@ describe('setPageMeta social tags', () => {
   });
 
   it('has a mark for every league page the app publishes', () => {
+    // `nflScores` is deliberately absent: it carries its own 1200×630 card now,
+    // and a card is not a mark. `seo.test.ts` pins that card instead.
     const leaguePages = [
-      'nflScores',
       'nbaScores',
       'mlbScores',
       'nhlScores',

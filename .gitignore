@@ -6,6 +6,11 @@ dist/
 build/
 coverage/
 
+# Artwork working files. The social cards themselves live in public/; what sits
+# here is the source photo and the crops used to compose them, which are large
+# and not needed by the build.
+.artwork/
+
 # Logs
 *.log
 npm-debug.log*

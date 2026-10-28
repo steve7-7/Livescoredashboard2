@@ -426,8 +426,13 @@
     </tr>
     <tr>
       <td><b>6. Link the page into the NFL web</b></td>
-      <td>Exits added to <code>/sport/football</code>, <code>/broadcasts</code> and <code>/sports-news</code>; the page was a three-link dead end pointing at its sibling sport. <b>Still open:</b> there are no NFL team pages to link to — all 30 club hubs are Premier League.</td>
-      <td><span class="badge neutral">Partly</span></td>
+      <td>Exits added to <code>/sport/football</code>, <code>/broadcasts</code> and <code>/sports-news</code>; the page was a three-link dead end pointing at its sibling sport. Then the deeper gap: there were <em>no NFL team pages</em> to link to, because every club hub in the registry was a football club in the other sense. <b>Now shipped:</b> all 32 NFL clubs have their own page, and this page links to the eight biggest — Cowboys, Chiefs, Eagles, 49ers, Packers, Steelers, Bills, Ravens — plus the club index.</td>
+      <td><span class="badge good">Shipped</span></td>
+    </tr>
+    <tr>
+      <td><b>32 NFL club hubs</b></td>
+      <td>The pages step 6 needed. Each is a real page — ESPN's schedule feed for that club's results and next fixtures, its tagged headlines, and a blurb that is true only of that club — launched indexable, with the NFL card as its social image. Before this, a reader who wanted the Cowboys had nowhere to go from the league page.</td>
+      <td><span class="badge good">Shipped</span></td>
     </tr>
     <tr>
       <td><b>Fixes found while measuring</b></td>
@@ -436,8 +441,8 @@
     </tr>
     <tr>
       <td><b>Wide social card</b></td>
-      <td><b>Not a tag fix.</b> The tags are already correct: a single-league page declares <code>summary</code> alongside its crest, because a square crest pushed into a 1.91:1 slot gets cropped to the middle and loses the logo the card exists to show. Going wide is an <em>asset</em> task — a 1200×630 card carrying the NFL mark, like the one basketball already has — not a meta-tag change.</td>
-      <td><span class="badge neutral">Needs an asset</span></td>
+      <td>A purpose-built <code>og-image-nfl.png</code> at exactly 1200×630: the SCOREHUB lockup, the accent rule and "NFL · Scores, Results &amp; Kick-off Times" on a floodlit field. The card type follows the image — <code>summary_large_image</code> now, because the file really is wide. <code>check:nfl-seo</code> reads the PNG header and fails if anything other than 1200×630 ships, so a square can never be swapped in under the same name. No NFL or club trademarks in the artwork.</td>
+      <td><span class="badge good">Shipped</span></td>
     </tr>
   </tbody>
 </table>
