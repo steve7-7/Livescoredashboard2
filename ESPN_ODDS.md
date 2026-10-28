@@ -277,6 +277,7 @@ opposite purpose: not a second opinion on a pick, but the price itself.
 | 1 / X / 2 prices + implied % | aggregator | Implied is `100 / decimal`, so the three sum above 100 — the card states the margin rather than hiding it |
 | Spread / over-under lines | aggregator | Rendered only when the feed shipped them |
 | ESPN model read (`1 58% · X 22% · 2 20%`) | core `/predictor`, then `/probabilities` | `fetchOpinionForEvent` — the board row already names the event, so there is **no scoreboard scan to resolve teams to ids** |
+| Form chips + season record | aggregator (scoreboard `competitors[]`) | `form` is a `W`/`D`/`L` string, **oldest first** — verified against the schedule feed: Chelsea's `DLWWL` ends on the 0-2 home defeat that is their latest result |
 | Book comparison, movement, fair price | core `/odds` | `listProviderQuotes` keeps *every* book instead of `mapOdds`' first-wins |
 
 Two behaviours are deliberate:
@@ -287,6 +288,31 @@ Two behaviours are deliberate:
 - **Movement needs an opening price.** `listProviderQuotes` reads
   `homeTeamOdds.open.moneyLine.value` (decimal) from the core snapshot blocks;
   where the payload has none, the card shows no drift rather than a zero.
+
+### Form and record
+
+`api/matches/odds.ts` reads two fields the scoreboard already carries on every
+competitor, so a form strip costs **no extra request**:
+
+```jsonc
+"competitors": [{
+  "homeAway": "home",
+  "form": "DLWWL",                                        // oldest → newest
+  "records": [{ "type": "total", "summary": "4-1-3" }]    // verbatim
+}]
+```
+
+`normalizeForm` keeps only `W`/`D`/`L` and the five most recent; `normalizeRecord`
+validates the `N-N[-N]` shape and otherwise passes the string through untouched.
+The record is deliberately **not** split into parts: `4-1-3` is W-D-L in soccer,
+W-L-OTL in hockey and W-L in basketball, so any caption on the components would
+be wrong in at least two of those. The card prints it under "Record" and lets the
+tally next to the chips carry the meaning.
+
+Order was not assumed. The schedule feed for Chelsea on 2026-10-28 showed their
+latest completed match as a 0-2 home defeat to Tottenham; the board's `form` for
+the same club was `DLWWL`, which only ends on that loss if the string runs
+oldest-first.
 
 Cost control: each card asks for one model read on mount and nothing else.
 The per-book comparison is fetched **only when the dialog opens**, so an

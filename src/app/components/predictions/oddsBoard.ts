@@ -88,6 +88,30 @@ export function groupByLeague(rows: EspnMatchOdds[]): OddsLeagueGroup[] {
   return Array.from(groups, ([league, leagueRows]) => ({ league, rows: leagueRows }));
 }
 
+/**
+ * One form letter → what it means. ESPN publishes `W` / `D` / `L`; anything
+ * else reaching this point was already filtered upstream, so the fallback is
+ * unreachable in practice and returns the letter itself rather than a guess.
+ */
+export function formLetterLabel(letter: string): string {
+  if (letter === 'W') return 'Win';
+  if (letter === 'L') return 'Loss';
+  if (letter === 'D') return 'Draw';
+  return letter;
+}
+
+/** "2W 1D 2L" for a form strip; empty string when there is no form. */
+export function formTally(form: string[]): string {
+  if (!form.length) return '';
+  const count = (letter: string) => form.filter((entry) => entry === letter).length;
+  const parts = [
+    count('W') ? `${count('W')}W` : null,
+    count('D') ? `${count('D')}D` : null,
+    count('L') ? `${count('L')}L` : null,
+  ].filter(Boolean);
+  return parts.join(' ');
+}
+
 /** Three-letter cap-style abbreviation derived from the team name. */
 export function abbrOf(name: string): string {
   const words = name.replace(/[^A-Za-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean);

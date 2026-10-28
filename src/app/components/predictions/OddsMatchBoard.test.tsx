@@ -46,6 +46,10 @@ const row = (overrides: Partial<EspnMatchOdds> = {}): EspnMatchOdds => ({
   american: { home: '+110', draw: '+240', away: '+210' },
   spread: null,
   total: null,
+  homeForm: [],
+  awayForm: [],
+  homeRecord: null,
+  awayRecord: null,
   isPremium: false,
   ...overrides,
 });

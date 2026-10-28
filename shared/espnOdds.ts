@@ -628,6 +628,36 @@ export function listProviderQuotes(raw: unknown): ProviderQuote[] {
   return out;
 }
 
+/**
+ * ESPN form string → `W`/`D`/`L` letters, oldest first, at most five.
+ *
+ * Anything that is not a result letter is dropped rather than mapped: a form
+ * field that arrives as `"1"`, `"W-W-L"` or a number would otherwise render as
+ * a row of meaningless chips. Empty input yields `null` so the card can skip
+ * the strip entirely instead of drawing an empty one.
+ */
+export function normalizeForm(raw: unknown): string[] | null {
+  if (typeof raw !== 'string') return null;
+  const letters = raw.toUpperCase().replace(/[^WDL]/g, '').split('');
+  if (!letters.length) return null;
+  return letters.slice(-5);
+}
+
+/**
+ * ESPN record summary → the string itself, or null.
+ *
+ * Deliberately unparsed: the same `4-1-3` means W-D-L in soccer, W-L-OTL in
+ * hockey and W-L in basketball, so splitting it here would invite the UI to
+ * caption the parts wrongly. The card prints it verbatim under "Record".
+ */
+export function normalizeRecord(raw: unknown): string | null {
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    return /^\d{1,3}(?:-\d{1,3}){1,2}$/.test(trimmed) ? trimmed : null;
+  }
+  return null;
+}
+
 // ── Aggregator response contract ─────────────────────────────────────────────
 
 export interface EspnOddsRow {
@@ -645,6 +675,17 @@ export interface EspnOddsRow {
   away_logo: string | null;
   kickoff: string | null;
   venue: string | null;
+  /**
+   * Recent results as ESPN publishes them on the scoreboard: a short string of
+   * `W` / `D` / `L` per side, **oldest first**. Verified against the schedule
+   * feed (Chelsea's `DLWWL` ends on the 0-2 home defeat that is their latest
+   * result), so the last character is the most recent match.
+   */
+  home_form: string | null;
+  away_form: string | null;
+  /** Season record exactly as ESPN spells it (`4-1-3`, `10-3`); never parsed here. */
+  home_record: string | null;
+  away_record: string | null;
   odds: MappedOdds;
   /**
    * Flag-only freemium marker: the first `FREE_MATCHES` rows of a slate are

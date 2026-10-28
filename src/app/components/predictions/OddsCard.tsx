@@ -27,6 +27,8 @@ import { OddsCompareDialog } from './OddsCompareDialog';
 import {
   abbrOf,
   boardSport,
+  formLetterLabel,
+  formTally,
   isTwoWaySport,
   matchPath,
   pointMarketLabel,
@@ -68,6 +70,91 @@ function TeamBlock({ name, logo }: { name: string; logo: string | null }) {
       <span className="line-clamp-2 w-full break-words px-0.5 text-center text-xs font-semibold leading-tight text-foreground">
         {name}
       </span>
+    </div>
+  );
+}
+
+/**
+ * Recent results, straight from the scoreboard the prices came from.
+ *
+ * ESPN's `form` string runs **oldest → newest**, verified against the schedule
+ * feed (Chelsea's `DLWWL` ends on the 0-2 defeat that is their latest result),
+ * so the chips are drawn in that order and captioned as such. The tally beside
+ * them is order-independent, which is what makes it worth printing: "2W 1D 2L"
+ * survives a mislabelled end, a bare sequence does not.
+ *
+ * Nothing here is computed beyond counting letters. A club with no published
+ * form renders no strip at all rather than five empty boxes.
+ */
+function FormStrip({
+  home,
+  away,
+  homeRecord,
+  awayRecord,
+}: {
+  home: string[];
+  away: string[];
+  homeRecord: string | null;
+  awayRecord: string | null;
+}) {
+  if (!home.length && !away.length && !homeRecord && !awayRecord) return null;
+
+  const chip = (letter: string, side: 'home' | 'away', index: number) => (
+    <span
+      key={`${side}-${index}-${letter}`}
+      title={`${formLetterLabel(letter)}`}
+      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded text-[9px] font-bold ${
+        letter === 'W'
+          ? 'bg-accent-success/20 text-accent-success'
+          : letter === 'L'
+            ? 'bg-premium/20 text-premium'
+            : 'bg-surface-raised text-text-secondary'
+      }`}
+    >
+      {letter}
+    </span>
+  );
+
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      {(
+        [
+          ['home', home, homeRecord],
+          ['away', away, awayRecord],
+        ] as const
+      )
+        .filter(([, form, record]) => form.length > 0 || !!record)
+        .map(([side, form, record]) => (
+          <div key={side} className="flex min-w-0 items-center gap-1.5">
+            <span className="w-8 shrink-0 truncate text-[9px] font-semibold uppercase tracking-wide text-text-tertiary">
+              {side === 'home' ? 'H' : 'A'}
+            </span>
+            <span
+              className="flex items-center gap-0.5"
+              aria-label={
+                form.length
+                  ? `${side === 'home' ? 'Home' : 'Away'} form, oldest to newest: ${form
+                      .map(formLetterLabel)
+                      .join(', ')}`
+                  : undefined
+              }
+            >
+              {form.map((letter, index) => chip(letter, side, index))}
+            </span>
+            <span className="shrink-0 text-[9px] tabular-nums text-text-tertiary">
+              {formTally(form)}
+              {/* Record prints verbatim: `4-1-3` is W-D-L in soccer, W-L-OTL in
+                  hockey and W-L in basketball, so captioning the parts would
+                  be wrong in at least two of those. */}
+              {record ? (
+                <span className="ml-1 text-text-tertiary" title="Season record">
+                  {formTally(form) ? '· ' : ''}
+                  {record}
+                </span>
+              ) : null}
+            </span>
+          </div>
+        ))}
     </div>
   );
 }
@@ -213,6 +300,13 @@ export function OddsCard({ row }: { row: EspnMatchOdds }) {
           </span>
           <TeamBlock name={row.awayTeam} logo={row.awayLogo} />
         </div>
+
+        <FormStrip
+          home={row.homeForm ?? []}
+          away={row.awayForm ?? []}
+          homeRecord={row.homeRecord}
+          awayRecord={row.awayRecord}
+        />
 
         <div
           className="grid gap-1.5"

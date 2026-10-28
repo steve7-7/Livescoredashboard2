@@ -39,6 +39,10 @@ const row = (overrides: Partial<EspnMatchOdds> = {}): EspnMatchOdds => ({
   american: { home: '+110', draw: '+240', away: '+210' },
   spread: null,
   total: null,
+  homeForm: [],
+  awayForm: [],
+  homeRecord: null,
+  awayRecord: null,
   isPremium: false,
   ...overrides,
 });
@@ -139,6 +143,39 @@ describe('OddsCard', () => {
     mount({ competitionId: null });
     expect(fetchBoardOpinion).not.toHaveBeenCalled();
     expect(screen.queryByText('ESPN model')).toBeNull();
+  });
+
+  it('shows each side’s recent form oldest-first, with a tally', () => {
+    mount({ homeForm: ['D', 'L', 'W', 'W', 'L'], awayForm: ['W', 'W', 'D', 'L', 'W'] });
+
+    // The chips in ESPN's published order — D L W W L reads left to right.
+    const home = screen.getByLabelText('Home form, oldest to newest: Draw, Loss, Win, Win, Loss');
+    expect(home.textContent).toBe('DLWWL');
+    const away = screen.getByLabelText('Away form, oldest to newest: Win, Win, Draw, Loss, Win');
+    expect(away.textContent).toBe('WWDLW');
+
+    expect(screen.getByText('2W 1D 2L')).toBeTruthy();
+    expect(screen.getByText('3W 1D 1L')).toBeTruthy();
+  });
+
+  it('prints the season record verbatim rather than captioning its parts', () => {
+    mount({ homeRecord: '4-1-3', awayRecord: '10-3' });
+    // `4-1-3` is W-D-L in soccer and W-L-OTL in hockey, so the string is shown
+    // as ESPN spells it.
+    expect(screen.getByText('4-1-3')).toBeTruthy();
+    expect(screen.getByText('10-3')).toBeTruthy();
+  });
+
+  it('draws no form strip at all when ESPN publishes none', () => {
+    mount();
+    expect(screen.queryByLabelText(/form, oldest to newest/)).toBeNull();
+    expect(screen.queryByText(/^\d+W/)).toBeNull();
+  });
+
+  it('still renders the record when there is no form to go with it', () => {
+    mount({ homeRecord: '12-5-2' });
+    expect(screen.getByText('12-5-2')).toBeTruthy();
+    expect(screen.queryByLabelText(/form, oldest to newest/)).toBeNull();
   });
 
   it('states the bookmaker margin instead of implying the prices are fair', () => {

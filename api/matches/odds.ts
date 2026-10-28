@@ -29,6 +29,8 @@ import {
   dayStamp,
   mapOdds,
   LEAGUE_KEY_TO_ESPN_PATH,
+  normalizeForm,
+  normalizeRecord,
   ODDS_SPORTS,
   type EspnOddsPayload,
   type EspnOddsRow,
@@ -194,6 +196,26 @@ function teamName(side: unknown): string {
   return typeof name === 'string' ? name : '';
 }
 
+/**
+ * Recent form from a scoreboard competitor (`form: "DLWWL"`).
+ *
+ * The scoreboard already carries it, so a form strip costs no extra request —
+ * and it is the one "tip card" affordance that previously had no data source
+ * in this app.
+ */
+function teamForm(side: unknown): string | null {
+  const form = isRecord(side) ? normalizeForm(side.form) : null;
+  return form ? form.join('') : null;
+}
+
+/** Season record from `records[type=total].summary`, verbatim. */
+function teamRecord(side: unknown): string | null {
+  if (!isRecord(side)) return null;
+  const records = Array.isArray(side.records) ? side.records : [];
+  const total = records.find((entry) => isRecord(entry) && entry.type === 'total') ?? records[0];
+  return isRecord(total) ? normalizeRecord(total.summary) : null;
+}
+
 function teamLogo(side: unknown): string | null {
   const team = isRecord(side) && isRecord(side.team) ? side.team : {};
   if (typeof team.logo === 'string' && team.logo) return team.logo;
@@ -284,6 +306,10 @@ function collectRow(
       away_logo: teamLogo(away),
       kickoff: typeof ev.date === 'string' ? ev.date : null,
       venue: typeof venue.fullName === 'string' ? venue.fullName : null,
+      home_form: teamForm(home),
+      away_form: teamForm(away),
+      home_record: teamRecord(home),
+      away_record: teamRecord(away),
       odds,
     },
   };

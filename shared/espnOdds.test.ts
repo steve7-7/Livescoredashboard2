@@ -15,6 +15,8 @@ import {
   LEAGUE_KEY_TO_ESPN_PATH,
   listProviderQuotes,
   mapOdds,
+  normalizeForm,
+  normalizeRecord,
   ODDS_LEAGUES,
   parsePredictor,
   parseWinProbabilities,
@@ -619,5 +621,51 @@ describe('listProviderQuotes', () => {
   it('lists a book once even when ESPN repeats its node', () => {
     const quotes = listProviderQuotes({ items: [coreItem('2000', -130, 110), coreItem('2000', -140, 105)] });
     expect(quotes).toHaveLength(1);
+  });
+});
+
+describe('normalizeForm', () => {
+  it('keeps the letters ESPN actually sends, oldest first', () => {
+    // Chelsea's live string: D L W W L, ending on their latest result (a loss).
+    expect(normalizeForm('DLWWL')).toEqual(['D', 'L', 'W', 'W', 'L']);
+  });
+
+  it('accepts lowercase and strips separators without reordering', () => {
+    expect(normalizeForm('w-w-d')).toEqual(['W', 'W', 'D']);
+    expect(normalizeForm('WDL')).toEqual(['W', 'D', 'L']);
+  });
+
+  it('keeps only the five most recent of a longer run', () => {
+    expect(normalizeForm('WWWWWWWDL')).toEqual(['W', 'W', 'W', 'D', 'L']);
+  });
+
+  it('returns null rather than an empty strip', () => {
+    expect(normalizeForm('')).toBeNull();
+    expect(normalizeForm(null)).toBeNull();
+    expect(normalizeForm(undefined)).toBeNull();
+    expect(normalizeForm(42)).toBeNull();
+  });
+
+  it('drops characters that are not results', () => {
+    // "1"/"N"/"-" are not outcomes; a chip for each would be meaningless.
+    expect(normalizeForm('W1N-L')).toEqual(['W', 'L']);
+    expect(normalizeForm('123')).toBeNull();
+  });
+});
+
+describe('normalizeRecord', () => {
+  it('keeps a record verbatim instead of splitting it', () => {
+    expect(normalizeRecord('4-1-3')).toBe('4-1-3');
+    expect(normalizeRecord('10-3')).toBe('10-3');
+    expect(normalizeRecord(' 38-14-6 ')).toBe('38-14-6');
+  });
+
+  it('rejects anything that is not a W-L-style record', () => {
+    expect(normalizeRecord('5th in Premier League')).toBeNull();
+    expect(normalizeRecord('')).toBeNull();
+    expect(normalizeRecord('4')).toBeNull();
+    expect(normalizeRecord('4-1-3-2')).toBeNull();
+    expect(normalizeRecord(null)).toBeNull();
+    expect(normalizeRecord(41)).toBeNull();
   });
 });
