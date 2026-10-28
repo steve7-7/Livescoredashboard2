@@ -5,7 +5,7 @@ import { PredictionFilters, PredictionFilterOptions } from '../components/Predic
 import { Button, Card, CardContent } from '../components/ui';
 import { getPredictions, getFederations, getMarkets, normalizeApiPrediction } from '../services/footballApi';
 import { attachPredictionAssets } from '../services/espnPredictionAssets';
-import { RefreshCw, WifiOff, Wifi, Calendar, Globe2, Filter, Target, Code, Copy, Check, Clock3 } from 'lucide-react';
+import { RefreshCw, WifiOff, Wifi, Calendar, Globe2, Filter, Target, Code, Copy, Check, Clock3, Layers } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useSavedPredictions } from '../hooks/useSavedPredictions';
@@ -42,6 +42,8 @@ export function PredictionsList() {
   // market the sender was looking at, and highlight the card they shared.
   const sharedMatchId = searchParams.get('match') || '';
   const [filter, setFilter] = useState<'all' | 'finished' | 'pending'>('all');
+  // League chip picked from the "on the board" strip below the feed controls.
+  const [selectedLeague, setSelectedLeague] = useState<string>('');
   const [selectedFederation, setSelectedFederation] = useState<string>('');
   const [selectedMarket, setSelectedMarket] = useState<string>(searchParams.get('market') || 'classic');
   const [selectedDate, setSelectedDate] = useState<string>(
@@ -153,6 +155,24 @@ export function PredictionsList() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /**
+   * Leagues on today's board, biggest first. Counted from the unfiltered feed
+   * so the chips don't collapse to whatever the other filters left behind —
+   * a count that changes when you select it is worse than no count.
+   */
+  const leagueBoard = useMemo<{ name: string; count: number }[]>(() => {
+    const counts = new Map<string, number>();
+    for (const pred of livePredictions) {
+      const name = (pred.league || '').trim();
+      if (!name) continue;
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+    return [...counts.entries()]
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+      .slice(0, 10);
+  }, [livePredictions]);
+
   const allPredictions = useMemo<PredictionT[]>(() => {
     let combined = [...livePredictions];
 
@@ -160,6 +180,8 @@ export function PredictionsList() {
     if (filter === 'pending') combined = combined.filter(isPendingPrediction);
 
     combined = combined.filter((pred) => {
+      if (selectedLeague && (pred.league || '').trim() !== selectedLeague) return false;
+
       if (filterOptions.sport && filterOptions.sport !== 'all') {
         const predSport = (pred as any).sport || 'football';
         if (predSport !== filterOptions.sport) return false;
@@ -201,7 +223,14 @@ export function PredictionsList() {
     }
 
     return combined;
-  }, [filter, livePredictions, filterOptions, savedPredictions]);
+  }, [filter, livePredictions, filterOptions, savedPredictions, selectedLeague]);
+
+  // A refetch can drop the league being viewed. Clear the chip rather than
+  // leave the grid held empty by a filter the reader can no longer see.
+  useEffect(() => {
+    if (!selectedLeague) return;
+    if (!leagueBoard.some((entry) => entry.name === selectedLeague)) setSelectedLeague('');
+  }, [leagueBoard, selectedLeague]);
 
   const finishedCount = livePredictions.filter(isFinishedPrediction).length;
   const pendingCount = livePredictions.filter(isPendingPrediction).length;
@@ -470,6 +499,66 @@ export function PredictionsList() {
           >
             Unlock Premium
           </button>
+        </div>
+      )}
+
+      {/* Which leagues are actually on the feed, with honest counts. Built from
+          the unfiltered list, so a chip keeps its count while selected; picking
+          one narrows the grid and clicking it again clears the filter. */}
+      {leagueBoard.length > 1 && (
+        <div
+          role="group"
+          aria-label="Leagues on the board"
+          className="space-y-2 rounded-lg border border-border bg-card p-4"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <Layers className="h-3.5 w-3.5" aria-hidden="true" /> On the board
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              {livePredictions.length} {livePredictions.length === 1 ? 'pick' : 'picks'} across{' '}
+              {leagueBoard.length} {leagueBoard.length === 1 ? 'league' : 'leagues'}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setSelectedLeague('')}
+              aria-pressed={!selectedLeague}
+              aria-label={`All leagues — ${livePredictions.length} ${
+                livePredictions.length === 1 ? 'pick' : 'picks'
+              }`}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                !selectedLeague
+                  ? 'bg-accent text-background'
+                  : 'border border-border bg-surface text-foreground hover:bg-surface-raised'
+              }`}
+            >
+              All leagues
+              <span className="tabular-nums opacity-70">{livePredictions.length}</span>
+            </button>
+            {leagueBoard.map(({ name, count }) => {
+              const active = selectedLeague === name;
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  onClick={() => setSelectedLeague(active ? '' : name)}
+                  aria-pressed={active}
+                  aria-label={`${name} — ${count} ${count === 1 ? 'pick' : 'picks'}`}
+                  title={`${name} — ${count} ${count === 1 ? 'pick' : 'picks'}`}
+                  className={`inline-flex max-w-full items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    active
+                      ? 'bg-accent text-background'
+                      : 'border border-border bg-surface text-foreground hover:bg-surface-raised'
+                  }`}
+                >
+                  <span className="truncate">{name}</span>
+                  <span className="tabular-nums opacity-70">{count}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 

@@ -1,12 +1,33 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Prediction } from '../../data/mockData';
 import { format } from 'date-fns';
-import { Lock, LockOpen, Info, Bookmark, ChevronRight, Check, X } from 'lucide-react';
+import {
+  Lock,
+  LockOpen,
+  Info,
+  Bookmark,
+  ChevronRight,
+  Check,
+  X,
+  Clock,
+  TrendingDown,
+  TrendingUp,
+} from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSavedPredictions } from '../../hooks/useSavedPredictions';
 import { useEspnSecondOpinion, type SecondOpinionView } from '../../hooks/useEspnSecondOpinion';
 import { formatOdds } from '../../utils/formatOdds';
+import { relativeKickoffLabel } from '../../services/matchTime';
+import {
+  confidenceBand,
+  confidenceBandLabel,
+  type ConfidenceBand,
+  impliedProbability,
+  marketLabel,
+  valueEdgeLabel,
+  valueEdgePoints,
+} from '../../utils/predictionMetrics';
 import { SharePredictionButton } from './SharePredictionButton';
 
 interface PredictionCardProps {
@@ -21,6 +42,39 @@ interface PredictionCardProps {
 function teamInitial(name: string) {
   return (name || '?').trim().charAt(0).toUpperCase();
 }
+
+/**
+ * Minutes-to-kick-off, re-read once a minute while the card is mounted.
+ *
+ * Only future kick-offs render: `relativeKickoffLabel` answers "Kicking off"
+ * for anything already started, and a countdown that says that next to a
+ * finished result would be worse than no countdown at all.
+ */
+function KickoffCountdown({ iso }: { iso: string }) {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const label = relativeKickoffLabel(iso, nowMs);
+  if (!label || !label.startsWith('in ')) return null;
+
+  return (
+    <span className="inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-medium text-accent">
+      <Clock className="h-3 w-3" aria-hidden="true" />
+      {label}
+    </span>
+  );
+}
+
+/** Meter fill per band — success for a strong pick, accent for fair, premium for cautious. */
+const METER_FILL: Record<ConfidenceBand, string> = {
+  strong: 'bg-accent-success',
+  fair: 'bg-accent',
+  cautious: 'bg-premium',
+};
 
 function SecondOpinionStrip({
   opinion,
@@ -73,6 +127,17 @@ export function PredictionCard({
   const pickLocked = forceLocked;
   const saved = isSaved(prediction.id);
   const oddsLabel = formatOdds(prediction.odds, prediction.pickCode || prediction.prediction);
+  // Two numbers the card can derive instead of storing: what the price implies
+  // and how far the model sits from it. Both come from values already on the
+  // card, so neither can drift from a feed.
+  const confidenceValue = Number(prediction.confidence);
+  const confidencePct = Number.isFinite(confidenceValue)
+    ? Math.max(0, Math.min(100, Math.round(confidenceValue)))
+    : 0;
+  const band = confidenceBand(prediction.confidence);
+  const implied = impliedProbability(oddsLabel === '—' ? null : oddsLabel);
+  const edge = valueEdgeLabel(valueEdgePoints(prediction.confidence, implied));
+  const market = marketLabel(prediction.pickCode, prediction.prediction);
   // Disabled on locked cards: a visible ESPN read would leak the pick's direction.
   const { status: secondOpinionStatus, opinion: secondOpinion } = useEspnSecondOpinion(prediction, {
     enabled: !pickLocked,
@@ -130,8 +195,9 @@ export function PredictionCard({
               ) : null}
               <span className="truncate">{prediction.league}</span>
             </span>
-            <div className="mt-0.5 text-sm text-foreground/80">
-              {format(new Date(prediction.date), 'MMM d, HH:mm')}
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-foreground/80">
+              <span>{format(new Date(prediction.date), 'MMM d, HH:mm')}</span>
+              <KickoffCountdown iso={prediction.date} />
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -220,7 +286,14 @@ export function PredictionCard({
             </div>
           ) : (
             <div className="flex min-w-0 items-center justify-between gap-3 rounded-md border border-accent/30 bg-accent/10 px-3 py-2">
-              <span className="shrink-0 text-sm font-medium text-muted-foreground">Pick</span>
+              <span className="shrink-0 text-sm font-medium text-muted-foreground">
+                {/* The market name doubles as the heading — unless it is the
+                    pick itself ("Both teams to score"), which would just repeat
+                    the line beside it. */}
+                {market && market.toLowerCase() !== prediction.prediction.trim().toLowerCase()
+                  ? market
+                  : 'Pick'}
+              </span>
               <span className="min-w-0 break-words text-right text-sm font-bold text-accent">
                 {prediction.prediction}
                 {prediction.pickCode ? (
@@ -260,8 +333,46 @@ export function PredictionCard({
                 Confidence
               </span>
               <p className="text-sm font-semibold tabular-nums text-accent-success">
-                {prediction.confidence}%
+                {confidencePct}% · {confidenceBandLabel(band)}
               </p>
+            </div>
+          </div>
+
+          {/* The model's read against the price. The meter shows the number;
+              the line under it says what the market makes of the same event,
+              and only speaks up when the gap is bigger than noise. */}
+          <div className="px-1">
+            <div
+              role="meter"
+              aria-label="Model confidence"
+              aria-valuenow={confidencePct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              className="h-1.5 w-full overflow-hidden rounded-full bg-surface-raised"
+            >
+              <div
+                className={`h-full rounded-full transition-[width] duration-300 ${METER_FILL[band]}`}
+                style={{ width: `${confidencePct}%` }}
+              />
+            </div>
+            <div className="mt-1.5 flex min-w-0 items-center justify-between gap-2 text-[11px]">
+              <span className="truncate text-muted-foreground">
+                {implied != null ? `Price implies ${implied}%` : 'No market price'}
+              </span>
+              {edge ? (
+                <span
+                  className={`inline-flex shrink-0 items-center gap-1 font-semibold tabular-nums ${
+                    edge.above ? 'text-accent-success' : 'text-muted-foreground'
+                  }`}
+                >
+                  {edge.above ? (
+                    <TrendingUp className="h-3 w-3" aria-hidden="true" />
+                  ) : (
+                    <TrendingDown className="h-3 w-3" aria-hidden="true" />
+                  )}
+                  {edge.text}
+                </span>
+              ) : null}
             </div>
           </div>
 
