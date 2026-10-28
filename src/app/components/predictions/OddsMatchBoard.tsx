@@ -9,19 +9,36 @@
 //
 // Everything here is feed-driven: a fixture renders only when the aggregator
 // returned it with at least one market, so a quiet board shows an honest empty
-// state instead of invented prices. Rows link to the Match Centre and carry a
+// state instead of invented prices. Cards link to the Match Centre and carry a
 // seed fixture in router state, so a match outside the live scoreboard window
 // (tomorrow's kickoff, say) still opens with its teams, kickoff and prices.
 
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router';
-import { AlertCircle, ChevronRight, Loader2, RefreshCw, TrendingUp } from 'lucide-react';
+import { AlertCircle, RefreshCw, TrendingUp } from 'lucide-react';
 import { Badge } from '../ui';
-import { fetchOdds, formatOdds, type MatchOdds } from '@/app/services/matchOdds';
+import { fetchOdds } from '@/app/services/matchOdds';
 import type { EspnMatchOdds } from '@/app/services/espnOdds';
-import { matchPath, type LiveMatch, type Sport } from '@/app/data/sportsData';
-import { formatKickoffTime, formatMatchDay } from '@/app/services/matchTime';
-import { formatLine, formatPoint } from '@/app/services/oddsFormat';
+import type { Sport } from '@/app/data/sportsData';
+import { OddsCard } from './OddsCard';
+import { OddsCardSkeleton } from './OddsCardSkeleton';
+import { boardSport, groupByLeague, sportLabel } from './oddsBoard';
+
+// The pure helpers used to live here. They moved to `./oddsBoard` so the cards
+// and the comparison dialog can share them, and are re-exported to keep the
+// board's public surface — and its tests — unchanged.
+export {
+  abbrOf,
+  boardSport,
+  groupByLeague,
+  isTwoWaySport,
+  matchPath,
+  pointMarketLabel,
+  priceBoxes,
+  shortestPrice,
+  sportLabel,
+  toMatchCentreSeed,
+} from './oddsBoard';
+export type { EspnMatchOdds, OddsLeagueGroup, PriceBox } from './oddsBoard';
 
 /** Total rows requested. The aggregator caps at 48; 18 keeps the board scannable. */
 export const ODDS_BOARD_LIMIT = 18;
@@ -37,243 +54,6 @@ export const ODDS_BOARD_PER_LEAGUE = 3;
  * timeouts and 5xx stay on the retry banner.
  */
 const EMPTY_ANSWER = /no usable|^http 2\d\d$/i;
-
-const SPORT_LABELS: Record<string, string> = {
-  soccer: 'Soccer',
-  basketball: 'Basketball',
-  football: 'American football',
-  baseball: 'Baseball',
-  hockey: 'Hockey',
-  tennis: 'Tennis',
-  mma: 'MMA',
-  motorsport: 'Motorsport',
-  golf: 'Golf',
-};
-
-const KNOWN_SPORTS = new Set<Sport>([
-  'football',
-  'basketball',
-  'soccer',
-  'baseball',
-  'tennis',
-  'hockey',
-  'golf',
-  'mma',
-  'motorsport',
-]);
-
-/** The app `Sport` a ledger row belongs to, defaulting to soccer for unknown slugs. */
-export function boardSport(row: MatchOdds): Sport {
-  const value = (row as Partial<EspnMatchOdds>).sport;
-  return value && KNOWN_SPORTS.has(value as Sport) ? (value as Sport) : 'soccer';
-}
-
-export function sportLabel(sport: string): string {
-  return SPORT_LABELS[sport] ?? sport.charAt(0).toUpperCase() + sport.slice(1);
-}
-
-/**
- * Two-way markets: a level result is impossible, so a draw box reaching the row
- * from a three-way feed would be a lie (mirrors the sport-page list rows).
- */
-export function isTwoWaySport(sport: string): boolean {
-  return (
-    sport === 'basketball' ||
-    sport === 'baseball' ||
-    sport === 'tennis' ||
-    sport === 'mma' ||
-    sport === 'motorsport'
-  );
-}
-
-/** Kickoff instant for sorting; rows without one go last. */
-function kickoffMs(row: MatchOdds): number {
-  const parsed = row.kickoffAt ? Date.parse(row.kickoffAt) : NaN;
-  return Number.isFinite(parsed) ? parsed : Number.MAX_SAFE_INTEGER;
-}
-
-export interface OddsLeagueGroup {
-  league: string;
-  rows: EspnMatchOdds[];
-}
-
-/**
- * Group rows by competition, soonest fixture first. Groups themselves follow
- * their earliest kickoff, so the board reads chronologically across leagues
- * while each league's fixtures stay together.
- */
-export function groupByLeague(rows: EspnMatchOdds[]): OddsLeagueGroup[] {
-  const groups = new Map<string, EspnMatchOdds[]>();
-  for (const row of [...rows].sort((a, b) => kickoffMs(a) - kickoffMs(b))) {
-    const key = row.league || 'Other';
-    const bucket = groups.get(key);
-    if (bucket) bucket.push(row);
-    else groups.set(key, [row]);
-  }
-  return Array.from(groups, ([league, leagueRows]) => ({ league, rows: leagueRows }));
-}
-
-/** Three-letter cap-style abbreviation derived from the team name. */
-export function abbrOf(name: string): string {
-  const words = name.replace(/[^A-Za-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean);
-  if (words.length === 0) return name.slice(0, 3).toUpperCase();
-  if (words.length === 1) return words[0].slice(0, 3).toUpperCase();
-  return words.slice(0, 3).map((word) => word[0]).join('').toUpperCase();
-}
-
-/**
- * Match Centre seed for a ledger row.
- *
- * The page resolves `/match/:id` against the live scoreboard first; when the
- * fixture sits outside that window it falls back to this seed. Ids follow the
- * scoreboard convention (the ESPN event id as the match id) so both paths agree.
- */
-export function toMatchCentreSeed(row: EspnMatchOdds): LiveMatch {
-  const routeId = row.eventId || row.id;
-  const numeric = Number(routeId);
-  const hasMoneyline = row.homeOdds != null && row.awayOdds != null;
-  const triple = hasMoneyline
-    ? {
-        home: formatOdds(row.homeOdds),
-        ...(row.drawOdds != null ? { draw: formatOdds(row.drawOdds) } : {}),
-        away: formatOdds(row.awayOdds),
-      }
-    : undefined;
-
-  return {
-    id: Number.isFinite(numeric) ? numeric : 0,
-    sport: boardSport(row),
-    league: row.league,
-    homeTeam: row.homeTeam,
-    awayTeam: row.awayTeam,
-    homeScore: 0,
-    awayScore: 0,
-    time: formatKickoffTime(row.kickoffAt) ?? '',
-    status: 'scheduled',
-    kickoffAt: row.kickoffAt,
-    venue: row.venue ?? undefined,
-    // Same neutral palette the Match Centre uses when a provider ships no
-    // team colours — never a guessed club colour.
-    homeColor: '#f59e0b',
-    awayColor: '#60a5fa',
-    homeAbbr: abbrOf(row.homeTeam),
-    awayAbbr: abbrOf(row.awayTeam),
-    homeLogo: row.homeLogo ?? undefined,
-    awayLogo: row.awayLogo ?? undefined,
-    espnEventId: row.eventId || undefined,
-    espnLeagueSlug: row.leaguePath || undefined,
-    odds: triple,
-  };
-}
-
-function TeamLine({ name, logo }: { name: string; logo: string | null }) {
-  return (
-    <span className="flex min-w-0 items-center gap-2">
-      {logo ? (
-        <img
-          decoding="async"
-          src={logo}
-          alt=""
-          aria-hidden="true"
-          loading="lazy"
-          onError={(event) => {
-            event.currentTarget.style.display = 'none';
-          }}
-          className="h-4 w-4 shrink-0 object-contain"
-        />
-      ) : (
-        <span
-          aria-hidden="true"
-          className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-surface-raised text-[8px] font-bold text-text-tertiary"
-        >
-          {abbrOf(name).slice(0, 2)}
-        </span>
-      )}
-      <span className="truncate text-sm font-medium text-foreground">{name}</span>
-    </span>
-  );
-}
-
-function OddsRow({ row }: { row: EspnMatchOdds }) {
-  const routeId = row.eventId || row.id;
-  const sport = boardSport(row);
-  const twoWay = isTwoWaySport(sport);
-
-  const boxes = [
-    { label: '1', title: row.homeTeam, price: row.homeOdds },
-    ...(row.drawOdds != null && !twoWay
-      ? [{ label: 'X', title: 'Draw', price: row.drawOdds }]
-      : []),
-    { label: '2', title: row.awayTeam, price: row.awayOdds },
-  ];
-  const best = boxes.reduce<number | null>(
-    (min, box) => (box.price == null ? min : min == null || box.price < min ? box.price : min),
-    null,
-  );
-
-  // Point markets are the prices point-sport readers actually use; they are
-  // only shown when the feed shipped the line.
-  const spreadLine = row.spread?.line != null ? formatPoint(row.spread.line) : null;
-  const totalLine = row.total?.line != null ? formatLine(row.total.line) : null;
-  const pointLabel = [spreadLine ? `Spread ${spreadLine}` : null, totalLine ? `O/U ${totalLine}` : null]
-    .filter(Boolean)
-    .join(' · ');
-
-  return (
-    <Link
-      to={matchPath(routeId)}
-      state={{ selectedMatch: toMatchCentreSeed(row) }}
-      aria-label={`View match centre for ${row.homeTeam} versus ${row.awayTeam}`}
-      className="group flex items-center gap-3 px-3 py-3 transition-colors hover:bg-surface-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent sm:gap-4 sm:px-4"
-    >
-      <span className="w-14 shrink-0 sm:w-[68px]">
-        <span className="block text-[10px] font-semibold uppercase tracking-wider text-text-tertiary">
-          {formatMatchDay(row.kickoffAt) ?? '—'}
-        </span>
-        <span className="block text-xs font-semibold tabular-nums text-foreground">
-          {formatKickoffTime(row.kickoffAt) ?? 'TBD'}
-        </span>
-      </span>
-
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <TeamLine name={row.homeTeam} logo={row.homeLogo} />
-        <TeamLine name={row.awayTeam} logo={row.awayLogo} />
-      </span>
-
-      <span className="flex shrink-0 flex-col items-end gap-1">
-        <span
-          className="flex items-center gap-1"
-          aria-label={`Odds: ${boxes
-            .map((box) => `${box.label} ${box.price != null ? formatOdds(box.price) : 'unavailable'}`)
-            .join(', ')}`}
-        >
-          {boxes.map((box) => (
-            <span
-              key={box.label}
-              title={box.title}
-              className={`flex w-11 flex-col items-center rounded border px-1 py-0.5 tabular-nums ${
-                box.price != null && box.price === best
-                  ? 'border-accent/50 bg-accent/10'
-                  : 'border-border bg-surface'
-              }`}
-            >
-              <span className="text-[9px] font-semibold uppercase text-text-tertiary">{box.label}</span>
-              <span className="text-xs font-semibold text-foreground">{formatOdds(box.price)}</span>
-            </span>
-          ))}
-        </span>
-        {pointLabel && (
-          <span className="text-[10px] tabular-nums text-text-tertiary">{pointLabel}</span>
-        )}
-      </span>
-
-      <ChevronRight
-        aria-hidden="true"
-        className="hidden h-4 w-4 shrink-0 text-text-tertiary transition-transform group-hover:translate-x-0.5 group-hover:text-accent sm:block"
-      />
-    </Link>
-  );
-}
 
 /**
  * The odds board itself. Self-contained: it fetches its own slate so a slow or
@@ -393,9 +173,13 @@ export function OddsMatchBoard() {
       )}
 
       {loading && rows.length === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-border bg-card py-10 text-center">
-          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden="true" />
-          <p className="text-sm text-text-secondary">Loading pre-match prices…</p>
+        <div className="space-y-3" aria-busy="true" aria-live="polite">
+          <p className="sr-only">Loading pre-match prices…</p>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {Array.from({ length: 6 }).map((_, index) => (
+              <OddsCardSkeleton key={index} />
+            ))}
+          </div>
         </div>
       ) : failed && rows.length === 0 ? (
         <div className="flex items-start gap-3 rounded-xl border border-premium/30 bg-premium/10 p-4 text-sm text-premium">
@@ -426,9 +210,9 @@ export function OddsMatchBoard() {
                   {group.rows.length} {group.rows.length === 1 ? 'match' : 'matches'}
                 </span>
               </div>
-              <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {group.rows.map((row) => (
-                  <OddsRow key={`${row.eventId || row.id}-${row.homeTeam}-${row.awayTeam}`} row={row} />
+                  <OddsCard key={`${row.eventId || row.id}-${row.homeTeam}-${row.awayTeam}`} row={row} />
                 ))}
               </div>
             </div>

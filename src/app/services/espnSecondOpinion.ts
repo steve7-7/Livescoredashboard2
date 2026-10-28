@@ -231,6 +231,57 @@ async function fetchEventOpinion(
 }
 
 /**
+ * ESPN's read for an event the caller already identified.
+ *
+ * The odds board knows every id it needs — the aggregator row carries the
+ * event and competition ids — so there is nothing to resolve and no scoreboard
+ * to scan: read the predictor, fall back to win probabilities, done. Same
+ * cache and in-flight de-duplication as the resolver path, so a card that
+ * re-renders never re-asks.
+ *
+ * Returns null for an unusable ref (bad sport segment, non-numeric ids) and
+ * for a fixture ESPN publishes nothing for. Never throws.
+ */
+export async function fetchOpinionForEvent(ref: {
+  sport: string;
+  league: string;
+  eventId: string;
+  competitionId: string;
+}): Promise<EspnSecondOpinion | null> {
+  const coreRef: CoreEventRef = {
+    sport: ref.sport,
+    league: ref.league,
+    eventId: ref.eventId,
+    competitionId: ref.competitionId,
+  };
+  const predictorPath = corePredictorPath(coreRef);
+  if (!predictorPath) return null;
+  const eventId = String(ref.eventId);
+
+  const key = `${ref.sport}/${ref.league}:${ref.eventId}:${ref.competitionId}`;
+  const pending = opinionInflight.get(key);
+  if (pending) return pending;
+
+  const run = (async (): Promise<EspnSecondOpinion | null> => {
+    const parsed = parsePredictor(await fetchCoreBetting(predictorPath));
+    if (parsed) {
+      return { ...parsed, favorite: favoriteOf(parsed), source: 'predictor', eventId };
+    }
+    const probsPath = coreProbabilitiesPath(coreRef);
+    if (!probsPath) return null;
+    const probs = parseWinProbabilities(await fetchCoreBetting(probsPath));
+    if (probs) {
+      return { ...probs, favorite: favoriteOf(probs), source: 'probabilities', eventId };
+    }
+    return null;
+  })().finally(() => {
+    opinionInflight.delete(key);
+  });
+  opinionInflight.set(key, run);
+  return run;
+}
+
+/**
  * ESPN's read on one provider fixture, or null when the league is unknown to
  * ESPN, the fixture isn't on the neighbouring boards, or ESPN publishes no
  * predictor/probabilities for it. Never throws.

@@ -33,6 +33,7 @@ published book.
 | `api/matches/odds.ts` | Vercel aggregator: `GET/POST /api/matches/odds`, fans out to ESPN scoreboards, caches 60s |
 | `api/espn.ts` | Proxy allowlist extended with the six core-API betting shapes (odds, probabilities, predictor, futures, ATS, odds-records) |
 | `src/app/services/espnOdds.ts` | Browser client: slate fetching, row mapping, core betting detail reads |
+| `src/app/services/espnBoardQuotes.ts` | Odds-board reads: every book's quote per fixture (`listProviderQuotes`) plus ESPN's model read, behind a 4-slot queue and a 60s per-fixture cache |
 | `src/app/services/matchOdds.ts` | Thin facade over the ESPN client: shared `MatchOdds` / `OddsPointMarkets` types and the join key |
 | `src/app/components/OddsPanel.tsx` | Match-centre odds card: moneyline, spread and totals from ESPN |
 | `src/app/hooks/useMatchOdds.ts` | Sport-page odds resolution over point markets |
@@ -263,6 +264,38 @@ Coverage caveat: this lights up where ESPN publishes predictor or
 probability data. The parsers are verified against documented shapes with
 hand-built fixtures, but soccer predictor coverage should be confirmed
 against live ESPN — where there is no read, cards render exactly as before.
+
+## Odds board: prices as cards
+
+The predictions page's *Matches with odds* section (`OddsMatchBoard` →
+`OddsCard`) uses the same per-event core reads as the pick cards, but for the
+opposite purpose: not a second opinion on a pick, but the price itself.
+
+| Card element | Source | Notes |
+| --- | --- | --- |
+| Crests, kickoff, venue, league | `/api/matches/odds` (aggregator) | Already in `EspnMatchOdds` |
+| 1 / X / 2 prices + implied % | aggregator | Implied is `100 / decimal`, so the three sum above 100 — the card states the margin rather than hiding it |
+| Spread / over-under lines | aggregator | Rendered only when the feed shipped them |
+| ESPN model read (`1 58% · X 22% · 2 20%`) | core `/predictor`, then `/probabilities` | `fetchOpinionForEvent` — the board row already names the event, so there is **no scoreboard scan to resolve teams to ids** |
+| Book comparison, movement, fair price | core `/odds` | `listProviderQuotes` keeps *every* book instead of `mapOdds`' first-wins |
+
+Two behaviours are deliberate:
+
+- **One book is not a comparison.** ESPN's public board is usually a single
+  provider, so the dialog says so and shows the market as-is rather than
+  rendering a one-row table. `comparableBooks()` gates it on two *named* books.
+- **Movement needs an opening price.** `listProviderQuotes` reads
+  `homeTeamOdds.open.moneyLine.value` (decimal) from the core snapshot blocks;
+  where the payload has none, the card shows no drift rather than a zero.
+
+Cost control: each card asks for one model read on mount and nothing else.
+The per-book comparison is fetched **only when the dialog opens**, so an
+untouched board costs one upstream read per fixture, not two. Reads go through
+a four-slot queue (`espnBoardQuotes.ts`) and a 60 s per-fixture cache that
+remembers misses too — a fixture ESPN has no data for is not retried on every
+render. The proxy's own 30 s edge cache sits behind that.
+
+---
 
 ## Failure modes
 

@@ -13,6 +13,7 @@ import {
   dayStamp,
   decimalToAmerican,
   LEAGUE_KEY_TO_ESPN_PATH,
+  listProviderQuotes,
   mapOdds,
   ODDS_LEAGUES,
   parsePredictor,
@@ -537,5 +538,86 @@ describe('parsePredictor', () => {
     expect(parsePredictor({})).toBeNull();
     expect(parsePredictor({ homeTeam: { id: '12' }, awayTeam: { id: '34' } })).toBeNull();
     expect(parsePredictor({ items: [] })).toBeNull();
+  });
+});
+
+describe('listProviderQuotes', () => {
+  const coreItem = (id: string, home: number, away: number, extra: Record<string, unknown> = {}) => ({
+    provider: { id, name: `Book ${id}`, priority: 1 },
+    homeTeamOdds: { moneyLine: home, open: { moneyLine: { value: 1.769 } } },
+    awayTeamOdds: { moneyLine: away },
+    ...extra,
+  });
+
+  it('keeps every published book instead of collapsing to one price', () => {
+    const quotes = listProviderQuotes({ items: [coreItem('100', -130, 110), coreItem('2000', -120, 105)] });
+    expect(quotes).toHaveLength(2);
+    // Neutral books rank last, so the publishable brand leads the table.
+    expect(quotes[0].provider).toBe('Bet365');
+    expect(quotes[1].provider).toBe('ESPN');
+    expect(quotes[0].home).toBeCloseTo(1.833, 3);
+    expect(quotes[0].away).toBeCloseTo(2.05, 3);
+  });
+
+  it('reads the opening price off the core snapshot blocks', () => {
+    const [quote] = listProviderQuotes({ items: [coreItem('2000', -130, 110)] });
+    expect(quote.homeOpen).toBeCloseTo(1.769, 3);
+    // No away snapshot published → no invented opening price.
+    expect(quote.awayOpen).toBeNull();
+  });
+
+  it('accepts a bare array and a competition node alike', () => {
+    const entry = coreItem('2000', -130, 110);
+    expect(listProviderQuotes([entry])).toHaveLength(1);
+    expect(listProviderQuotes({ id: '401', odds: [entry] })).toHaveLength(1);
+  });
+
+  it('keeps a spread and total on the book that published them', () => {
+    const [quote] = listProviderQuotes({
+      items: [
+        {
+          provider: { id: '2000', name: 'Bet365' },
+          spread: -2.5,
+          overUnder: 42.5,
+          homeTeamOdds: { moneyLine: -130, spreadOdds: -108 },
+          awayTeamOdds: { moneyLine: 110, spreadOdds: -112 },
+          overOdds: -115,
+          underOdds: -105,
+        },
+      ],
+    });
+    expect(quote.spreadLine).toBe(-2.5);
+    expect(quote.totalLine).toBe(42.5);
+    expect(quote.homeSpread).toBeCloseTo(1.926, 3);
+    expect(quote.over).toBeCloseTo(1.87, 3);
+    expect(quote.under).toBeCloseTo(1.952, 3);
+  });
+
+  it('does not read a BTTS label as an over/under market', () => {
+    const [quote] = listProviderQuotes({
+      items: [
+        {
+          provider: { id: '2000' },
+          details: 'Both teams to score',
+          homeTeamOdds: { moneyLine: 150 },
+          awayTeamOdds: { moneyLine: -180 },
+        },
+      ],
+    });
+    expect(quote.over).toBeNull();
+    expect(quote.under).toBeNull();
+    expect(quote.home).toBeCloseTo(2.5, 3);
+  });
+
+  it('returns nothing for shapes it cannot read', () => {
+    expect(listProviderQuotes(null)).toEqual([]);
+    expect(listProviderQuotes({})).toEqual([]);
+    expect(listProviderQuotes('nope')).toEqual([]);
+    expect(listProviderQuotes({ items: [null, 3, 'x'] })).toEqual([]);
+  });
+
+  it('lists a book once even when ESPN repeats its node', () => {
+    const quotes = listProviderQuotes({ items: [coreItem('2000', -130, 110), coreItem('2000', -140, 105)] });
+    expect(quotes).toHaveLength(1);
   });
 });

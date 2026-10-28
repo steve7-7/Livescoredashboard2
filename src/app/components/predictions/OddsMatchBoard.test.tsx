@@ -137,6 +137,37 @@ describe('matches-with-odds board', () => {
     expect(oddsMock).toHaveBeenCalledTimes(1);
   });
 
+  it('holds the grid with skeletons while prices load, instead of a spinner', async () => {
+    let release: (value: unknown) => void = () => {};
+    oddsMock.mockReturnValue(new Promise((resolve) => {
+      release = resolve;
+    }));
+    const { container } = mount();
+
+    const busy = container.querySelector('[aria-busy="true"]');
+    expect(busy).toBeTruthy();
+    // Six placeholders — the number of cards a full board shows above the fold.
+    expect(busy!.querySelectorAll('[aria-hidden="true"]').length).toBeGreaterThanOrEqual(6);
+    expect(screen.getByText('Loading pre-match prices…')).toBeTruthy();
+
+    release(ok([row()]));
+    expect(
+      await screen.findByRole('link', { name: 'View match centre for Arsenal versus Chelsea' }),
+    ).toBeTruthy();
+    expect(container.querySelector('[aria-busy="true"]')).toBeNull();
+  });
+
+  it('gives every card a price comparison it can open', async () => {
+    oddsMock.mockResolvedValue(ok([row(), basketballRow]));
+    mount();
+
+    await screen.findByRole('link', { name: 'View match centre for Arsenal versus Chelsea' });
+    expect(screen.getByRole('button', { name: 'Compare prices for Arsenal versus Chelsea' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Compare prices for Boston Celtics versus New York Knicks' }),
+    ).toBeTruthy();
+  });
+
   it('shows an honest empty state when the feed has no published prices', async () => {
     oddsMock.mockResolvedValue({
       success: false,
