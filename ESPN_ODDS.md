@@ -1,4 +1,7 @@
 # ESPN Odds Integration
+> **Protocol reference:** this file covers the product decisions around odds. For the
+> wire-level detail — every ESPN endpoint, the two odds payload shapes, and what ESPN does
+> and does not publish about predictions — see [`ESPN_ENDPOINTS.md`](./ESPN_ENDPOINTS.md).
 
 ESPN's public scoreboards embed pre-match odds for most fixtures they cover,
 and the core API publishes betting detail (probabilities, predictor, futures,

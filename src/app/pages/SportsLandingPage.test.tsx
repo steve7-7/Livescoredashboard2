@@ -211,7 +211,9 @@ describe('SportsLandingPage match cards', () => {
 
     expect(await screen.findByText(/No Football games right now/)).toBeTruthy();
     expect(screen.queryByText('Demo data — live feed unavailable')).toBeNull();
-    expect(screen.queryByText(/San Francisco 49ers/)).toBeNull();
+    // No seeded game card either — the club-link block may name a club, but the
+    // board itself must not invent a fixture.
+    expect(screen.queryByRole('link', { name: /View match centre for/i })).toBeNull();
   });
 
   it('leads the NFL board with an honest empty state instead of a guess', async () => {
@@ -261,7 +263,12 @@ describe('SportsLandingPage match cards', () => {
       screen.getByRole('link', { name: /View match centre for Dallas Cowboys versus Philadelphia Eagles/i }),
     ).toBeTruthy();
     // Live rows must not be replaced by the seeded demo slate (e.g. 49ers–Seahawks).
-    expect(screen.queryByText(/San Francisco 49ers/)).toBeNull();
+    // Assert the *card*, not the club name: since the NFL club hubs exist, the
+    // page links to "San Francisco 49ers headlines…" in its relations block, and
+    // a bare name match would now fail for the wrong reason.
+    expect(
+      screen.queryByRole('link', { name: /View match centre for San Francisco 49ers versus/i }),
+    ).toBeNull();
   });
 
   it('labels scheduled live-feed matches as upcoming instead of live', async () => {

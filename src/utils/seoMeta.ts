@@ -20,6 +20,19 @@ import { leagueMarkForPath } from '@/app/data/leagueMarks';
 const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.png`;
 /** Basketball pages (NBA/WNBA/college + basketball club hubs) share their own social card. */
 export const BASKETBALL_OG_IMAGE = `${SITE_URL}/og-image-basketball.png`;
+/**
+ * Purpose-built 1200×630 card for the NFL page and NFL club hubs.
+ *
+ * The NFL page used to declare the league crest, which forced the *square*
+ * Twitter card: a 500×500 logo centre-cropped into a 1.91:1 slot loses the
+ * edges of the very mark the card exists to show, so the honest option was a
+ * small square thumbnail. A real 1200×630 card lets the page keep the wide
+ * card every other league page already uses, and it can say what the page is —
+ * "NFL · Scores, Results & Kick-off Times" — which a crest cannot.
+ *
+ * The image carries no NFL or club trademarks, so it is safe to ship as-is.
+ */
+export const NFL_OG_IMAGE = `${SITE_URL}/og-image-nfl.png`;
 const SITE_NAME = 'ScoreHub';
 const DOMAIN = SITE_URL;
 
@@ -246,6 +259,10 @@ export const seoMetaData: Record<string, SEOMeta> = {
     description: "NFL scores for every game of the week — live results as they finish, kick-off times, and every team's record across the full schedule.",
     keywords: 'NFL scores, NFL scores today, live NFL scores, NFL results, NFL fixtures, NFL kick-off times, NFL week schedule, NFL games today',
     ogType: 'website',
+    // The wide card, not the crest: see NFL_OG_IMAGE. `resolveSocialImage`
+    // reads the shape off the declaration, so this page declares a card and
+    // gets `summary_large_image` instead of squeezing a square logo into it.
+    ogImage: NFL_OG_IMAGE,
     canonicalUrl: `${DOMAIN}/nfl-scores`,
     twitterCard: 'summary_large_image',
   },

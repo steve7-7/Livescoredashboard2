@@ -10,7 +10,7 @@
 // Run it with `npm run check:nfl-seo` (CI runs it right after the basketball
 // contract). The snapshot block is best-effort and only asserted when the
 // build actually rendered it; CI has no ESPN access, so it will not.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const root = resolve('dist');
@@ -83,13 +83,43 @@ check(
   typeof ogImage === 'string' && ogImage.startsWith('https://'),
   'og:image must stay an absolute URL',
 );
-// The NFL page carries the competition's crest, so a square card in a 1.91:1
-// slot would be cropped. `summary` is deliberate; `summary_large_image` here
-// would stretch it.
+// The page now declares a purpose-built 1200×630 card instead of the square
+// league crest. Two things have to stay true together, so both are pinned:
+// the card type matches the image's shape, and the image is really that wide.
+// Swapping the crest back in without flipping the card type would crop the
+// mark; swapping a square file in under the same name would stretch it.
 check(
-  html.includes('<meta name="twitter:card" content="summary" />'),
-  'twitter:card must stay "summary" for the square league crest',
+  html.includes('<meta name="twitter:card" content="summary_large_image" />'),
+  'twitter:card must be summary_large_image — the NFL page declares a wide card',
 );
+check(
+  ogImage === 'https://livescoredashboard2.vercel.app/og-image-nfl.png',
+  `og:image changed: ${JSON.stringify(ogImage)} — the NFL page uses its own card`,
+);
+check(
+  /<meta name="twitter:image" content="https:\/\/livescoredashboard2\.vercel\.app\/og-image-nfl\.png" \/>/.test(html),
+  'twitter:image must carry the same wide card as og:image',
+);
+
+// ── The card itself ──────────────────────────────────────────────────────────
+// A meta tag pointing at a 500×500 file declared `summary_large_image` is the
+// failure this whole change exists to avoid, and no HTML assertion can catch
+// it. Read the PNG header: bytes 16..24 are width and height, big-endian.
+const CARD = resolve('public/og-image-nfl.png');
+if (!existsSync(CARD)) {
+  failures.push('public/og-image-nfl.png is missing — the NFL social card was not shipped');
+} else {
+  const header = readFileSync(CARD).subarray(0, 24);
+  const isPng = header.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  const width = isPng ? header.readUInt32BE(16) : 0;
+  const height = isPng ? header.readUInt32BE(20) : 0;
+  check(isPng, 'public/og-image-nfl.png is not a PNG');
+  // 1.91:1 is what every social feed crops to. Anything else gets cropped.
+  check(
+    width === 1200 && height === 630,
+    `the NFL card is ${width}×${height} — it must be 1200×630 to survive a 1.91:1 crop`,
+  );
+}
 
 // ── Prerendered body (what a crawler reads before JS runs) ───────────────────
 check(html.includes('<h1>NFL Scores</h1>'), 'prerendered H1 "NFL Scores" is missing');
@@ -130,9 +160,40 @@ if (hasSnapshotNow) {
 }
 
 // The exits. These were three links that dead-ended; the page now points at a
-// football hub and the broadcast board as well.
-for (const href of ['/matches', '/results', '/sport/football', '/broadcasts', '/sports-news']) {
+// football hub, the broadcast board, the news desk — and, since the NFL club
+// hubs exist, into the league web at club level. The club links are the ones
+// that matter for the crawl graph: a league page that links to nothing inside
+// the league is a leaf.
+for (const href of [
+  '/matches',
+  '/results',
+  '/sport/football',
+  '/broadcasts',
+  '/sports-news',
+  '/teams',
+]) {
   check(html.includes(`href="${href}"`), `internal link ${href} is missing`);
+}
+
+// Every featured club link must be a real page: the href has to be one the
+// registry produces, and its prerendered document has to exist in this build.
+// Listing a club the build did not emit is how internal links rot.
+const featuredTeams = ['dallas-cowboys', 'kansas-city-chiefs', 'philadelphia-eagles'];
+for (const slug of featuredTeams) {
+  check(html.includes(`href="/team/${slug}"`), `NFL team link /team/${slug} is missing`);
+}
+const clubDir = resolve('dist', 'team');
+if (existsSync(clubDir)) {
+  const clubs = readdirSync(clubDir);
+  check(
+    clubs.length >= 60,
+    `only ${clubs.length} club pages prerendered — the NFL hubs are missing`,
+  );
+  for (const slug of featuredTeams) {
+    check(clubs.includes(slug), `/team/${slug} did not prerender`);
+  }
+} else {
+  failures.push('dist/team/ is missing — no club pages prerendered at all');
 }
 
 // ── JSON-LD graph ────────────────────────────────────────────────────────────

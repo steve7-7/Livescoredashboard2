@@ -6,11 +6,13 @@
  * prevents the HTML Google receives before JavaScript runs from drifting away
  * from the page users see.
  */
-import { ALL_CLUB_HUBS, teamNewsPath, type TeamHub } from '../app/data/teamHubs';
+import { ALL_CLUB_HUBS, NFL_CLUB_HUBS, teamNewsPath, type TeamHub } from '../app/data/teamHubs';
 import { leagueMarkForPath } from '../app/data/leagueMarks';
 
 /** Relative path of the basketball social card (see seoMeta.BASKETBALL_OG_IMAGE). */
 export const BASKETBALL_OG_PATH = '/og-image-basketball.png';
+/** Relative path of the NFL social card (see seoMeta.NFL_OG_IMAGE). */
+export const NFL_OG_PATH = '/og-image-nfl.png';
 
 export interface SeoLink {
   href: string;
@@ -141,8 +143,10 @@ function teamSeoDefinition(hub: TeamHub): SeoPageDefinition {
   return {
     key: `team-${hub.slug}`,
     path: teamNewsPath(hub.slug),
-    // Basketball clubs share the basketball social card, not the football one.
+    // A club page is about a club, not a league, so it never gets a league
+    // crest — it shares its sport's purpose-built wide card instead.
     ...(hub.sportPath === 'basketball' ? { ogImage: BASKETBALL_OG_PATH } : {}),
+    ...(hub.sportPath === 'football' ? { ogImage: NFL_OG_PATH } : {}),
     title: `${hub.name} News — Latest Headlines & Updates | ScoreHub`,
     description: hub.blurb,
     heading: `${hub.name} News`,
@@ -182,6 +186,42 @@ function teamSeoDefinition(hub: TeamHub): SeoPageDefinition {
       },
     ],
   };
+}
+
+/**
+ * The NFL clubs `/nfl-scores` links to.
+ *
+ * Not all thirty-two: the page's job is to score a week, and thirty-two exit
+ * links would push the board off the screen before a reader saw a game. These
+ * are the franchises with the largest search demand, so they are the pages a
+ * reader arriving on "nfl scores" is most likely to want next. Every one of
+ * them exists in the registry, so the link can never 404.
+ */
+const NFL_FEATURED_TEAMS = [
+  'dallas-cowboys',
+  'kansas-city-chiefs',
+  'philadelphia-eagles',
+  'san-francisco-49ers',
+  'green-bay-packers',
+  'pittsburgh-steelers',
+  'buffalo-bills',
+  'baltimore-ravens',
+];
+
+function nflTeamLinks(): SeoLink[] {
+  const bySlug = new Map(NFL_CLUB_HUBS.map((club) => [club.slug, club]));
+  return NFL_FEATURED_TEAMS.flatMap((slug) => {
+    const club = bySlug.get(slug);
+    return club
+      ? [
+          {
+            href: teamNewsPath(club.slug),
+            label: `${club.shortName} news`,
+            description: `${club.name} headlines, recent results and next fixtures.`,
+          },
+        ]
+      : [];
+  });
 }
 
 const PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
@@ -661,6 +701,9 @@ const PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
   '/nfl-scores': {
     key: 'nflScores',
     path: '/nfl-scores',
+    // Named here rather than left to the league-mark pass: that pass would give
+    // this page the square crest and force the small square Twitter card.
+    ogImage: NFL_OG_PATH,
     title: 'NFL Scores — Live Results & Kick-off Times | ScoreHub',
     description:
       "NFL scores for every game of the week — live results as they finish, kick-off times, and every team's record across the full schedule.",
@@ -704,6 +747,15 @@ const PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
         href: '/nba-scores',
         label: 'NBA scores',
         description: 'Switch to basketball coverage.',
+      },
+      // The league web. Until the NFL club hubs existed there was nowhere at
+      // club level for this page to point — every hub in the registry was a
+      // football club in the other sense — so the board ended at itself.
+      ...nflTeamLinks(),
+      {
+        href: '/teams',
+        label: 'All NFL team news',
+        description: 'Every club hub ScoreHub covers, NFL included.',
       },
     ],
     // The FAQ block, mirroring the basketball page's (Phase 3.1) structure.
@@ -1027,7 +1079,7 @@ const PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
     path: '/teams',
     title: 'All Club News, Results & Fixtures | ScoreHub',
     description:
-      'Browse every club hub ScoreHub covers — Premier League, La Liga, Bundesliga, Serie A, Ligue 1 and the NBA — with each club’s latest headlines, recent results and next fixtures.',
+      'Browse every club hub ScoreHub covers — NFL, Premier League, La Liga, Bundesliga, Serie A, Ligue 1 and the NBA — with each club’s latest headlines, recent results and next fixtures.',
     heading: 'All club news',
     eyebrow: 'Club hubs',
     intro:
