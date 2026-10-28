@@ -35,6 +35,7 @@ Three hosts matter:
 | `site.api.espn.com` | `/apis/site/v2/sports/…` | **The board.** Scoreboards, news, teams, summaries. Everything, in the shape the site renders, odds included. |
 | `site.web.api.espn.com` | `/apis/…` | Some traffic the site has since moved off `site.api` (search, some league meta). Same `/apis` root. |
 | `sports.core.api.espn.com` | `/v2/sports/…` | **The detail layer.** No `/apis` prefix. Per-event betting detail, predictors, win-probability series, futures, ATS records, athlete and team resource lookups. |
+| `content.core.api.espn.com` | `/v1/sports/…` | **The newsroom.** Full editorial articles, by id. The one host that serves prose rather than numbers — see §6.5, including the reason not to use it. |
 
 The split matters: a fixture list comes from `site`, and the odds *markets* for a fixture
 come from `core`. They overlap — the scoreboard embeds a summary of each game's odds — but
@@ -94,6 +95,7 @@ The ones this project actually reads. `Repo` points at the code that consumes ea
 | ATS records | core | `…/seasons/{s}/{t}/types/{type}/teams/{id}/ats` | Against-the-spread record | `shared/espnOdds.ts` (builder only) |
 | Team odds records | core | `…/teams/{id}/odds-records` | Over/under and totals records | `shared/espnOdds.ts` (builder only) |
 | Athlete | core | `/v2/sports/{sport}/athletes/{id}` | Name, position, headshot | `src/app/services/espnScorers.ts` |
+| Article body | content | `/v1/sports/news/{id}` | Full editorial text, related stories, keywords | **not used** — see §6.5 |
 
 Everything above is server-side in this app. The browser only ever calls same-origin
 `/api/...` routes — see §8 for why.
@@ -292,10 +294,12 @@ field.
 
 ---
 
-## 6. Predictions: what ESPN actually publishes
+## 6. Predictions and analysis: what ESPN actually publishes
 
-"Predictions" covers four different things on ESPN, with very different reliability. All
-verified live on 2026-10-28 for `DEN @ KC` (event `401872931`).
+"Predictions" covers four different things on ESPN, with very different reliability — and
+"analysis" is a fifth, arriving as prose rather than numbers. The model outputs were all
+verified live on 2026-10-28 for `DEN @ KC` (event `401872931`); the editorial material was
+verified against NFL articles the same day.
 
 ### 6.1 The game predictor ✅ — one number per side
 
@@ -401,7 +405,70 @@ records. This repo builds and allowlists the paths but has no parser, so **the s
 unverified**. Fetch one before building a UI on it — and treat a `404` as "no record", not
 as a bug.
 
-### 6.5 What is *not* available
+### 6.5 Editorial analysis — prose, and why we do not use it ✅
+
+Yes. ESPN publishes its own written analysis, and it is retrievable in two tiers.
+
+**Tier one — what we use: headline + standfirst (`site`) ✅**
+
+`/apis/site/v2/sports/{sport}/{league}/news` returns, per article: `headline`, `description`
+(one-sentence standfirst), `byline`, `published`, `premium`, image assets, `links.web.href`,
+and `categories[]` tagging the league, teams and athletes. No body.
+
+Two fields do real work here:
+
+- **`type`** distinguishes `"Story"` (a written piece — analysis, feature, ranking, mailbag)
+  from `"HeadlineNews"` (a short wire item). The NFL feed on 2026-10-28 mixed them: a
+  1,200-word 49ers trade-deadline analysis came back as `Story`, a four-players-ruled-out
+  injury note as `HeadlineNews`. If you want analysis specifically, that is the filter.
+- **`premium`** marks ESPN+ gating. A `true` here means the headline is public and the piece
+  is not; never surface more than the teaser.
+
+This tier is what every headline on the site is built from: headline, standfirst, byline,
+*Reported by ESPN*, and a link out.
+
+**Tier two — full article text (`content`) ✅**
+
+Every article carries its own `links.api.self`, pointing at a different host:
+
+```
+GET https://content.core.api.espn.com/v1/sports/news/{id}
+```
+
+Verified on 2026-10-28 against two NFL pieces. Beyond the headline fields above, it returns:
+
+| Field | Contents |
+| --- | --- |
+| `story` | **The complete article body**, as text with `\n` paragraph breaks |
+| `related[]` | Further pieces on the same subject — id, headline, byline, image, link |
+| `keywords[]` | `["NFL", "DeForest Buckner", "San Francisco 49ers", "Nick Wagoner"]` |
+| `isLiveBlog` | Whether the "article" is actually a running live file |
+| `tracking.coverageType` | e.g. `"InstantAnalysis"`; also appears as an `editorialindicator` category |
+| `video`, `images` | Ready-made assets, including HLS and progressive sources |
+
+So the technical answer is unambiguous: **yes, ESPN serves full analysis** — a real
+1,200-word column came back intact, quotes and all.
+
+**And here is why this app does not read that field.**
+
+ESPN's terms prohibit republishing their editorial content. "The endpoint returns it" and
+"we may publish it" are different questions, and only the second one matters on a live site.
+The `story` field is listed above so that nobody re-discovers it and assumes the omission was
+an oversight: it is a licensing boundary, not a technical one. What the site does instead is
+the thing that is both allowed and durable — a short attributed teaser plus a link to the
+original, so ESPN gets the pageview and we get the context.
+
+If you ever want more analysis on a page, the levers that do not cross that line are:
+`related[]` (for "more on this story" links), `type: "Story"` (to prefer analysis over wire
+copy in a feed), and the model outputs in §6.1–6.4, which are ESPN's *numbers*, not its
+prose.
+
+**Not verified:** the match-summary payload is widely reported to carry an `article` block
+(recap in the past tense, preview before kickoff). This repo's summary parser does not read
+one, and the payload is ~50 pages of JSON, so it was not chased down here. Treat it as ⚠️
+until you fetch a summary for a finished game and find the key yourself.
+
+### 6.6 What is *not* available
 
 Worth writing down, because it stops people building on sand:
 
@@ -432,6 +499,10 @@ Worth writing down, because it stops people building on sand:
 | ATS / O-U records table | `ats`, `odds-records` | ⚠️ Unverified shape — fetch before designing |
 | Player props | `propBets` | ❌ Not on the public board |
 | In-play odds | — | ❌ Does not exist publicly |
+| Analysis teaser (headline, standfirst, byline, link) | site `news` | ✅ Shipped — every headline on the site |
+| "More on this story" links | content `related[]` | ✅ Available, unused |
+| Full article text | content `story` | ❌ Retrievable, **not licensed for republication** |
+| Match recap / preview copy | summary `article` | ⚠️ Reported, unverified here |
 
 ---
 
@@ -544,9 +615,10 @@ with odds", this one answers "what does ESPN actually send".
 
 ## 10. Ground rules
 
-- **Attribution.** ESPN's terms do not grant redistribution rights to their data. This app
-  links back to ESPN-sourced surfaces and never re-publishes their editorial content as its
-  own.
+- **Attribution.** ESPN's terms do not grant redistribution rights to their data or their
+  journalism. This app links back to ESPN-sourced surfaces and never re-publishes their
+  editorial content as its own — including the `story` field in §6.5, which is technically
+  retrievable and not licensed for republication.
 - **A price is not a promise.** Odds move up to kickoff and are void or adjusted after the
   fact. Any panel showing them should say so — the one in the screenshot does.
 - **A prediction is not a price.** `gameProjection` is a model output. Displaying it beside a
