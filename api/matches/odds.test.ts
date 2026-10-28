@@ -38,8 +38,18 @@ function boardEvent(overrides: Record<string, any> = {}) {
         status: { type: { state } },
         venue: { fullName: 'Lumen Field' },
         competitors: [
-          { homeAway: 'home', team: { displayName: home, logo: 'https://x/home.png' } },
-          { homeAway: 'away', team: { displayName: away, logo: 'https://x/away.png' } },
+          {
+            homeAway: 'home',
+            form: 'DLWWL',
+            records: [{ name: 'All Splits', type: 'total', summary: '4-1-3' }],
+            team: { displayName: home, logo: 'https://x/home.png' },
+          },
+          {
+            homeAway: 'away',
+            form: 'WWDLW',
+            records: [{ name: 'All Splits', type: 'total', summary: '6-0-2' }],
+            team: { displayName: away, logo: 'https://x/away.png' },
+          },
         ],
         odds: [
           {
@@ -77,6 +87,51 @@ function stubBoards(boards: Record<string, unknown>) {
 
 beforeEach(() => clearOddsCache());
 afterEach(() => vi.unstubAllGlobals());
+
+describe('form and record on aggregated rows', () => {
+  beforeEach(() => {
+    clearOddsCache();
+    vi.useFakeTimers({ now: new Date('2026-10-20T12:00:00Z') });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify(board([boardEvent()])), { status: 200 })),
+    );
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('carries each competitor’s form and record through to the row', async () => {
+    const res = response();
+    await oddsApi({ method: 'GET', query: { leagues: 'nfl' } } as any, res as any);
+    const [match] = payloadOf(res).matches;
+    expect(match.home_form).toBe('DLWWL');
+    expect(match.away_form).toBe('WWDLW');
+    expect(match.home_record).toBe('4-1-3');
+    expect(match.away_record).toBe('6-0-2');
+  });
+
+  it('leaves them null when the board omits them, rather than inventing a strip', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        const event = boardEvent();
+        delete (event.competitions[0].competitors[0] as any).form;
+        delete (event.competitions[0].competitors[0] as any).records;
+        return new Response(JSON.stringify(board([event])), { status: 200 });
+      }),
+    );
+    const res = response();
+    await oddsApi({ method: 'GET', query: { leagues: 'nfl' } } as any, res as any);
+    const [match] = payloadOf(res).matches;
+    expect(match.home_form).toBeNull();
+    expect(match.home_record).toBeNull();
+    // The other side still carries its own.
+    expect(match.away_form).toBe('WWDLW');
+  });
+});
 
 describe('odds aggregator', () => {
   it('reads the default primary slate and flags rows past the free allowance', async () => {

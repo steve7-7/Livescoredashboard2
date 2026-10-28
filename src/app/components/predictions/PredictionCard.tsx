@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { Prediction } from '../../data/mockData';
 import { format } from 'date-fns';
@@ -10,7 +10,6 @@ import {
   ChevronRight,
   Check,
   X,
-  Clock,
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
@@ -18,7 +17,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useSavedPredictions } from '../../hooks/useSavedPredictions';
 import { useEspnSecondOpinion, type SecondOpinionView } from '../../hooks/useEspnSecondOpinion';
 import { formatOdds } from '../../utils/formatOdds';
-import { relativeKickoffLabel } from '../../services/matchTime';
+import { KickoffCountdown } from './KickoffCountdown';
 import {
   confidenceBand,
   confidenceBandLabel,
@@ -41,32 +40,6 @@ interface PredictionCardProps {
 
 function teamInitial(name: string) {
   return (name || '?').trim().charAt(0).toUpperCase();
-}
-
-/**
- * Minutes-to-kick-off, re-read once a minute while the card is mounted.
- *
- * Only future kick-offs render: `relativeKickoffLabel` answers "Kicking off"
- * for anything already started, and a countdown that says that next to a
- * finished result would be worse than no countdown at all.
- */
-function KickoffCountdown({ iso }: { iso: string }) {
-  const [nowMs, setNowMs] = useState(() => Date.now());
-
-  useEffect(() => {
-    const id = window.setInterval(() => setNowMs(Date.now()), 60_000);
-    return () => window.clearInterval(id);
-  }, []);
-
-  const label = relativeKickoffLabel(iso, nowMs);
-  if (!label || !label.startsWith('in ')) return null;
-
-  return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-medium text-accent">
-      <Clock className="h-3 w-3" aria-hidden="true" />
-      {label}
-    </span>
-  );
 }
 
 /** Meter fill per band — success for a strong pick, accent for fair, premium for cautious. */

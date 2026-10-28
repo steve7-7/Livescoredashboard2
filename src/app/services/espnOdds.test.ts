@@ -22,6 +22,10 @@ function row(overrides: Partial<EspnOddsRow> = {}): EspnOddsRow {
     away_logo: 'https://x/away.png',
     kickoff: '2026-10-20T17:00:00Z',
     venue: 'Lumen Field',
+    home_form: null,
+    away_form: null,
+    home_record: null,
+    away_record: null,
     odds: {
       home: 1.571,
       draw: null,
@@ -279,5 +283,32 @@ describe('core betting detail', () => {
     await expect(fetchCoreBetting('')).resolves.toBeNull();
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('nope', { status: 500 })));
     await expect(fetchCoreBetting('v2/sports/soccer/leagues/eng.1/seasons/2026/futures')).resolves.toBeNull();
+  });
+});
+
+describe('form and record mapping', () => {
+  it('maps the aggregator form string to per-match letters', () => {
+    const mapped = espnRowToMatchOdds(row({ home_form: 'DLWWL', away_form: 'WWWDL' }));
+    expect(mapped?.homeForm).toEqual(['D', 'L', 'W', 'W', 'L']);
+    expect(mapped?.awayForm).toEqual(['W', 'W', 'W', 'D', 'L']);
+  });
+
+  it('carries the record through untouched', () => {
+    const mapped = espnRowToMatchOdds(row({ home_record: '4-1-3', away_record: '10-3' }));
+    expect(mapped?.homeRecord).toBe('4-1-3');
+    expect(mapped?.awayRecord).toBe('10-3');
+  });
+
+  it('gives an empty array — not a blank chip — when ESPN publishes no form', () => {
+    const mapped = espnRowToMatchOdds(row({ home_form: null, away_form: 'nonsense' }));
+    expect(mapped?.homeForm).toEqual([]);
+    expect(mapped?.awayForm).toEqual([]);
+    expect(mapped?.homeRecord).toBeNull();
+  });
+
+  it('caps the strip at five results', () => {
+    const mapped = espnRowToMatchOdds(row({ home_form: 'WWWWWWDL' }));
+    expect(mapped?.homeForm).toHaveLength(5);
+    expect(mapped?.homeForm).toEqual(['W', 'W', 'W', 'D', 'L']);
   });
 });

@@ -39,6 +39,10 @@ const espnRow: EspnMatchOdds = {
   american: { home: '-200', draw: null, away: '+160' },
   spread: { line: -3.5, homeOdds: 1.909, awayOdds: 1.909, homeAmerican: '-110', awayAmerican: '-110' },
   total: { line: 44.5, overOdds: 1.909, underOdds: 1.909, overAmerican: '-110', underAmerican: '-110' },
+  homeForm: [],
+  awayForm: [],
+  homeRecord: null,
+  awayRecord: null,
   isPremium: false,
 };
 

@@ -480,6 +480,184 @@ export function mapOdds(comp: unknown): MappedOdds {
   return out;
 }
 
+// ── Per-provider quotes ─────────────────────────────────────────────────────
+//
+// `mapOdds` answers "what is the price": one number per side, first-book-wins,
+// which is right for a scoreboard row and useless for a comparison table. This
+// keeps every published book instead, so a card can say "cheapest is 2.10 at
+// one book, 2.25 at another" without inventing anything.
+//
+// Movement comes from the same payload: the core shape carries `open`,
+// `close` and `current` blocks with the decimal price inside, so "opened 1.64,
+// now 1.76" is a real reading, not a guess. Every field is nullable — a book
+// that publishes only a moneyline still yields a quote with its O/U empty.
+
+export interface ProviderQuote {
+  /** Book id from ESPN's provider node; null when the payload omits it. */
+  providerId: string | null;
+  /** Display name — the neutral label when the brand is not publishable. */
+  provider: string;
+  neutral: boolean;
+  home: number | null;
+  draw: number | null;
+  away: number | null;
+  spreadLine: number | null;
+  homeSpread: number | null;
+  awaySpread: number | null;
+  totalLine: number | null;
+  over: number | null;
+  under: number | null;
+  /** Decimal home moneyline when the market opened (current − open = drift). */
+  homeOpen: number | null;
+  awayOpen: number | null;
+  /** ESPN's own market label, e.g. "KC -2.5". */
+  details: string | null;
+}
+
+/**
+ * A price node that may be decimal (`{ value: 1.76 }`), American
+ * (`{ american: "-130" }`) or a bare scoreboard spelling (`{ odds: "-130" }`).
+ * Read in that order: decimal first, because a decimal 1.76 read as American
+ * would be rejected as a line rather than silently inverted.
+ */
+function blockPrice(node: unknown): number | null {
+  if (isRecord(node)) {
+    return priceToDecimal(node.value) ?? priceToDecimal(node.american) ?? priceToDecimal(node.odds);
+  }
+  return priceToDecimal(node);
+}
+
+function snapshotValue(node: unknown, key: 'open' | 'close' | 'current'): number | null {
+  if (!isRecord(node)) return null;
+  const snap = node[key];
+  if (!isRecord(snap)) return null;
+  return blockPrice(snap.moneyLine ?? snap.moneyline ?? snap);
+}
+
+/**
+ * Every book's quote for one competition, best-ranked first.
+ *
+ * `raw` accepts the core odds payload (`{ items: [...] }`), a bare array of
+ * book entries, or a single competition node carrying an embedded `odds`
+ * array — the three shapes the app already reads. Unknown shapes yield `[]`
+ * rather than throwing, so a reshaped upstream degrades to "no comparison".
+ */
+export function listProviderQuotes(raw: unknown): ProviderQuote[] {
+  const items = Array.isArray(raw)
+    ? raw
+    : isRecord(raw) && Array.isArray(raw.items)
+      ? raw.items
+      : isRecord(raw) && Array.isArray(raw.odds)
+        ? raw.odds
+        : isRecord(raw)
+          ? [raw]
+          : [];
+
+  const out: ProviderQuote[] = [];
+  const seen = new Set<string>();
+
+  for (const { entry, neutral } of rankEntries(items)) {
+    const resolved = resolveProvider(entry.provider);
+    // One row per book: ESPN sometimes repeats a provider across markets.
+    const key = resolved.id ?? resolved.name;
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    const homeSide = entry.homeTeamOdds;
+    const awaySide = entry.awayTeamOdds;
+    const moneyline = isRecord(entry.moneyline) ? entry.moneyline : null;
+    const pointSpread = isRecord(entry.pointSpread) ? entry.pointSpread : null;
+    const total = isRecord(entry.total) ? entry.total : null;
+    const details = typeof entry.details === 'string' ? entry.details.trim() : '';
+    const ouLine = lineValue(entry.overUnder ?? entry.over_under, 1000);
+    // A book that publishes only a total line (no label) is still pricing the
+    // over/under — same "bare line entry" convention `mapOdds` documents.
+    const totalish =
+      !BTTS_DETAILS.test(details) &&
+      (TOTAL_DETAILS.test(details) ||
+        OVER_DETAILS.test(details) ||
+        UNDER_DETAILS.test(details) ||
+        ouLine != null);
+
+    const quote: ProviderQuote = {
+      providerId: resolved.id,
+      provider: neutral ? NEUTRAL_BOOK_LABEL : resolved.name,
+      neutral,
+      home: sideMoney(homeSide) ?? (moneyline ? marketPrice(moneyline.home) : null),
+      draw: sideMoney(entry.drawOdds) ?? (moneyline ? marketPrice(moneyline.draw) : null),
+      away: sideMoney(awaySide) ?? (moneyline ? marketPrice(moneyline.away) : null),
+      spreadLine:
+        lineValue(entry.spread, 100) ?? (pointSpread ? marketLine(pointSpread.home, 100) : null),
+      homeSpread: sideSpreadOdds(homeSide) ?? (pointSpread ? marketPrice(pointSpread.home) : null),
+      awaySpread: sideSpreadOdds(awaySide) ?? (pointSpread ? marketPrice(pointSpread.away) : null),
+      totalLine:
+        ouLine ?? (total ? (marketLine(total.over, 1000) ?? marketLine(total.under, 1000)) : null),
+      // Explicit O/U payouts first, then the site shape's total block, then the
+      // bare-entry convention (home money prices the over, away money the under).
+      over:
+        priceToDecimal(entry.overOdds) ??
+        (total ? marketPrice(total.over) : null) ??
+        (totalish ? sideMoney(homeSide) : null),
+      under:
+        priceToDecimal(entry.underOdds) ??
+        (total ? marketPrice(total.under) : null) ??
+        (totalish ? sideMoney(awaySide) : null),
+      homeOpen:
+        snapshotValue(homeSide, 'open') ?? (moneyline ? snapshotValue(moneyline.home, 'open') : null),
+      awayOpen:
+        snapshotValue(awaySide, 'open') ?? (moneyline ? snapshotValue(moneyline.away, 'open') : null),
+      details: details || null,
+    };
+
+    // A node that carried no price at all is not a quote — dropping it keeps
+    // "one book publishes prices" from being reported as two.
+    if (
+      quote.home == null &&
+      quote.draw == null &&
+      quote.away == null &&
+      quote.spreadLine == null &&
+      quote.totalLine == null &&
+      quote.over == null &&
+      quote.under == null
+    ) {
+      continue;
+    }
+    out.push(quote);
+  }
+
+  return out;
+}
+
+/**
+ * ESPN form string → `W`/`D`/`L` letters, oldest first, at most five.
+ *
+ * Anything that is not a result letter is dropped rather than mapped: a form
+ * field that arrives as `"1"`, `"W-W-L"` or a number would otherwise render as
+ * a row of meaningless chips. Empty input yields `null` so the card can skip
+ * the strip entirely instead of drawing an empty one.
+ */
+export function normalizeForm(raw: unknown): string[] | null {
+  if (typeof raw !== 'string') return null;
+  const letters = raw.toUpperCase().replace(/[^WDL]/g, '').split('');
+  if (!letters.length) return null;
+  return letters.slice(-5);
+}
+
+/**
+ * ESPN record summary → the string itself, or null.
+ *
+ * Deliberately unparsed: the same `4-1-3` means W-D-L in soccer, W-L-OTL in
+ * hockey and W-L in basketball, so splitting it here would invite the UI to
+ * caption the parts wrongly. The card prints it verbatim under "Record".
+ */
+export function normalizeRecord(raw: unknown): string | null {
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    return /^\d{1,3}(?:-\d{1,3}){1,2}$/.test(trimmed) ? trimmed : null;
+  }
+  return null;
+}
+
 // ── Aggregator response contract ─────────────────────────────────────────────
 
 export interface EspnOddsRow {
@@ -497,6 +675,17 @@ export interface EspnOddsRow {
   away_logo: string | null;
   kickoff: string | null;
   venue: string | null;
+  /**
+   * Recent results as ESPN publishes them on the scoreboard: a short string of
+   * `W` / `D` / `L` per side, **oldest first**. Verified against the schedule
+   * feed (Chelsea's `DLWWL` ends on the 0-2 home defeat that is their latest
+   * result), so the last character is the most recent match.
+   */
+  home_form: string | null;
+  away_form: string | null;
+  /** Season record exactly as ESPN spells it (`4-1-3`, `10-3`); never parsed here. */
+  home_record: string | null;
+  away_record: string | null;
   odds: MappedOdds;
   /**
    * Flag-only freemium marker: the first `FREE_MATCHES` rows of a slate are

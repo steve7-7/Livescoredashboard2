@@ -57,6 +57,12 @@ export interface EspnMatchOdds extends MatchOdds {
   american: { home: string | null; draw: string | null; away: string | null };
   spread: EspnSpread | null;
   total: EspnTotal | null;
+  /** Recent results, oldest first (`['D','L','W','W','L']`); empty when unpublished. */
+  homeForm: string[];
+  awayForm: string[];
+  /** Season record verbatim as ESPN spells it — sport-dependent, never parsed. */
+  homeRecord: string | null;
+  awayRecord: string | null;
   /** Flag-only freemium marker from the server (see `FREE_MATCHES`). */
   isPremium: boolean;
 }
@@ -132,6 +138,16 @@ function textOrNull(value: unknown): string | null {
  * is unusable (missing sides, or no market at all survived) so a reshaped
  * upstream degrades to "fewer rows" instead of a crash.
  */
+/**
+ * Form string → per-match letters. The aggregator already normalises to `W`/`D`
+ * /`L`; this re-checks so a stale or third-party payload cannot put junk on the
+ * card, and keeps the array empty (not `['']`) when there is nothing to show.
+ */
+function formToArray(raw: unknown): string[] {
+  if (typeof raw !== 'string') return [];
+  return raw.toUpperCase().match(/[WDL]/g)?.slice(-5) ?? [];
+}
+
 export function espnRowToMatchOdds(row: EspnOddsRow): EspnMatchOdds | null {
   if (!row || typeof row.home_team !== 'string' || !row.home_team || typeof row.away_team !== 'string' || !row.away_team) {
     return null;
@@ -196,6 +212,10 @@ export function espnRowToMatchOdds(row: EspnOddsRow): EspnMatchOdds | null {
     },
     spread,
     total,
+    homeForm: formToArray(row.home_form),
+    awayForm: formToArray(row.away_form),
+    homeRecord: textOrNull(row.home_record),
+    awayRecord: textOrNull(row.away_record),
     isPremium: row.is_premium === true,
   };
 }
