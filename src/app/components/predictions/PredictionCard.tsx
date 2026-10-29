@@ -1,8 +1,8 @@
-import { useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Prediction } from '../../data/mockData';
 import { format } from 'date-fns';
 import {
+  Loader2,
   Lock,
   LockOpen,
   Info,
@@ -28,6 +28,12 @@ import {
   valueEdgePoints,
 } from '../../utils/predictionMetrics';
 import { SharePredictionButton } from './SharePredictionButton';
+// Loaded on demand, not imported: this card is reachable from the dashboard's
+// discovery strip, so it is part of the entry chunk — and the drawer is eight
+// kilobytes nobody needs until they open one.
+const PredictionDetailDrawer = lazy(() =>
+  import('./PredictionDetailDrawer').then((m) => ({ default: m.PredictionDetailDrawer })),
+);
 
 interface PredictionCardProps {
   prediction: Prediction;
@@ -95,7 +101,7 @@ export function PredictionCard({
 }: PredictionCardProps) {
   const { user } = useAuth();
   const { isSaved, toggleSaved } = useSavedPredictions();
-  const navigate = useNavigate();
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const cardRef = useRef<HTMLElement | null>(null);
   const pickLocked = forceLocked;
   const saved = isSaved(prediction.id);
@@ -358,26 +364,36 @@ export function PredictionCard({
 
           <button
             type="button"
-            onClick={() => {
-              const params = new URLSearchParams({
-                home_team: prediction.homeTeam,
-                away_team: prediction.awayTeam,
-                league: prediction.league,
-                sport: 'football',
-                tip: prediction.prediction,
-                confidence: String(prediction.confidence),
-                is_premium: String(prediction.isPremium),
-                match_date: prediction.date,
-              });
-              navigate(`/predictions/match-details?${params.toString()}`);
-            }}
-            className="flex w-full items-center justify-center gap-1 rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-surface-raised hover:text-accent"
+            onClick={() => setDetailsOpen(true)}
+            aria-expanded={detailsOpen}
+            aria-haspopup="dialog"
+            className="flex w-full items-center justify-center gap-1 rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-surface-raised hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             View match details
             <ChevronRight className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>
+
+      {detailsOpen && (
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70">
+              <Loader2 className="h-6 w-6 animate-spin text-accent" aria-hidden="true" />
+              <span className="sr-only">Opening match details…</span>
+            </div>
+          }
+        >
+          <PredictionDetailDrawer
+            prediction={prediction}
+            locked={pickLocked}
+            opinion={secondOpinion}
+            opinionStatus={secondOpinionStatus}
+            onClose={() => setDetailsOpen(false)}
+            onUpgrade={onUpgrade}
+          />
+        </Suspense>
+      )}
     </article>
   );
 }

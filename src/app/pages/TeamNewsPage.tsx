@@ -8,6 +8,7 @@ import { articlesForTeam, otherTeamHubs } from '../services/teamNews';
 import { ALL_CLUB_HUBS, TOP_CLUB_HUBS, resolveTeamHub, teamNewsPath } from '../data/teamHubs';
 import { TeamMatchesSection } from '../components/team/TeamMatchesSection';
 import { BASKETBALL_OG_IMAGE, NFL_OG_IMAGE, setPageMeta } from '@/utils/seoMeta';
+import { clubHubFaqs } from '@/utils/seoFaqs';
 import { SITE_URL } from '@/utils/siteUrl';
 
 /**
@@ -39,6 +40,9 @@ export function TeamNewsPage() {
       // meta must agree, or a noindex club leaks into search on client-side
       // navigation.
       robots: hub.indexable === false ? 'noindex, nofollow' : 'index, follow',
+      // The question names the club, so it is built here where the hub is
+      // already resolved rather than looked up by route in `seoFaqs`.
+      faqs: clubHubFaqs(hub),
     });
   }, [hub]);
 

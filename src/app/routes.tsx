@@ -51,7 +51,6 @@ const SureBets = lazy(() => import("./components/sports/SureBets").then((m) => (
 const LeaderboardPage = lazy(() => import("./components/LeaderboardPage").then((m) => ({ default: m.LeaderboardPage })));
 const PremiumUpgrade = lazy(() => import("./pages/PremiumUpgrade").then((m) => ({ default: m.PremiumUpgrade })));
 const MatchCentrePage = lazy(() => import("./pages/MatchCentrePage").then((m) => ({ default: m.MatchCentrePage })));
-const MatchDetailsPage = lazy(() => import("./pages/MatchDetailsPage"));
 const MatchCenter = lazy(() => import("./pages/MatchCenter").then((m) => ({ default: m.MatchCenter })));
 const StreamsPage = lazy(() => import("./pages/StreamsPage").then((m) => ({ default: m.StreamsPage })));
 // A second, independent broadcast provider. Deliberately a separate route: its
@@ -99,14 +98,6 @@ export const router = createBrowserRouter([
         element: (
           <LazyPage>
             <PredictionsList />
-          </LazyPage>
-        ),
-      },
-      {
-        path: "predictions/match-details",
-        element: (
-          <LazyPage>
-            <MatchDetailsPage />
           </LazyPage>
         ),
       },

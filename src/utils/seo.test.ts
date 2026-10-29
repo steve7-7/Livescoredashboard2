@@ -5,6 +5,8 @@ import { generateSitemap } from './sitemapGenerator';
 import { seoMetaData } from './seoMeta';
 import { getSeoPageDefinition } from './seoPages';
 import { ALL_CLUB_HUBS, teamNewsPath } from '../app/data/teamHubs';
+import { clubHubFaqs, faqsForPath } from './seoFaqs';
+import seoMetaSource from './seoMeta.ts?raw';
 // `?raw` pulls routes.tsx in as source text rather than executing it, so this
 // test needs no Node APIs — tsconfig.json types this tree as `vite/client`
 // only, which has no node:fs / process declarations.
@@ -175,6 +177,36 @@ describe('previews & reports hub', () => {
   it('keeps the runtime meta and the prerender definition in sync', () => {
     expect(seoMetaData.previews.title).toBe(getSeoPageDefinition('/previews')!.title);
     expect(seoMetaData.previews.canonicalUrl).toBe(`${SITE_URL}/previews`);
+  });
+});
+
+/**
+ * `seoMeta` runs on every client-side navigation and ships in the entry chunk.
+ * `seoPages` carries the full link registry and every club blurb, and it used
+ * to be pulled into the entry graph for one field: the page's `faqs`. Reading
+ * that copy from `seoFaqs` instead is worth ~58 kB — a stray import here would
+ * silently give it all back, so pin the direction of the dependency.
+ */
+describe('seo entry graph', () => {
+  it('does not reach the link registry from the head code', () => {
+    expect(seoMetaSource).not.toMatch(/from '\.\/seoPages'/);
+    expect(seoMetaSource).not.toMatch(/from '.*data\/teamHubs'/);
+  });
+
+  it('answers FAQ lookups from the extracted copy', () => {
+    expect(faqsForPath('/nba-scores')).toHaveLength(5);
+    expect(faqsForPath('/nfl-scores')).toHaveLength(5);
+    expect(faqsForPath('/team/arsenal')).toBeUndefined();
+    expect(faqsForPath('/not-a-page')).toBeUndefined();
+  });
+
+  it('builds club hub FAQs that match the registry definition', () => {
+    // Man Utd, not a club whose short name equals its name: this pins the
+    // interpolation order as well as the wording.
+    const hub = ALL_CLUB_HUBS.find((item) => item.slug === 'manchester-united')!;
+    expect(clubHubFaqs(hub)).toEqual(getSeoPageDefinition(teamNewsPath(hub.slug))?.faqs);
+    expect(clubHubFaqs(hub)[0].question).toBe('Where can I read the latest Manchester United news?');
+    expect(clubHubFaqs(hub)[0].answer).toContain('every Man Utd headline');
   });
 });
 
