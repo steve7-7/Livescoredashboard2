@@ -6,7 +6,6 @@ import { useSportFilter } from '@/app/hooks/useSportFilter';
 const TAB_LABELS: Record<string, string> = {
   '/': 'Dashboard',
   '/predictions': 'Predictions',
-  '/predictions/match-details': 'Match Details',
   '/results': 'Results & Performance',
   '/sure-bets': 'Sports Picks & Analysis',
   '/leaderboard': 'Leaderboard',
