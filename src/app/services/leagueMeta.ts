@@ -143,3 +143,55 @@ export function getLeagueMeta(league: string): LeagueMeta {
 export function flagUrl(code: string, width: 20 | 40 | 80 | 160 = 40): string {
   return `https://flagcdn.com/w${width}/${code}.png`;
 }
+
+/**
+ * flagcdn URL → emoji for the competitions the app badges.
+ *
+ * Some surfaces render a competition's flag as text — one of the ported
+ * prediction cards paints it into a canvas — so they cannot use `flagUrl`'s
+ * PNG. This map is the emoji equivalent of the same codes.
+ */
+const FLAG_EMOJI_BY_URL: Record<string, string> = {
+  'https://flagcdn.com/w20/gb-eng.png': '🏴󠁧󠁢󠁥󠁮󠁧󠁿',
+  'https://flagcdn.com/w20/gb-sct.png': '🏴󠁧󠁢󠁳󠁣󠁴󠁿',
+  'https://flagcdn.com/w20/eu.png': '🇪🇺',
+  'https://flagcdn.com/w20/es.png': '🇪🇸',
+  'https://flagcdn.com/w20/it.png': '🇮🇹',
+  'https://flagcdn.com/w20/de.png': '🇩🇪',
+  'https://flagcdn.com/w20/fr.png': '🇫🇷',
+  'https://flagcdn.com/w20/nl.png': '🇳🇱',
+  'https://flagcdn.com/w20/pt.png': '🇵🇹',
+  'https://flagcdn.com/w20/be.png': '🇧🇪',
+  'https://flagcdn.com/w20/tr.png': '🇹🇷',
+  'https://flagcdn.com/w20/at.png': '🇦🇹',
+  'https://flagcdn.com/w20/us.png': '🇺🇸',
+  'https://flagcdn.com/w20/mx.png': '🇲🇽',
+  'https://flagcdn.com/w20/br.png': '🇧🇷',
+  'https://flagcdn.com/w20/ar.png': '🇦🇷',
+  'https://flagcdn.com/w20/za.png': '🇿🇦',
+  'https://flagcdn.com/w20/sa.png': '🇸🇦',
+  'https://flagcdn.com/w20/jp.png': '🇯🇵',
+  'https://flagcdn.com/w20/au.png': '🇦🇺',
+  'https://flagcdn.com/w20/co.png': '🇨🇴',
+  'https://flagcdn.com/w20/cl.png': '🇨🇱',
+  'https://flagcdn.com/w20/pe.png': '🇵🇪',
+  'https://flagcdn.com/w20/uy.png': '🇺🇾',
+  'https://flagcdn.com/w20/py.png': '🇵🇾',
+  'https://flagcdn.com/w20/ve.png': '🇻🇪',
+  'https://flagcdn.com/w20/ec.png': '🇪🇨',
+  'https://flagcdn.com/w20/ua.png': '🇺🇦',
+  'https://flagcdn.com/w20/ru.png': '🇷🇺',
+  'https://flagcdn.com/w20/id.png': '🇮🇩',
+  'https://flagcdn.com/w20/uz.png': '🇺🇿',
+};
+
+/**
+ * Competition → emoji for surfaces that render a flag as text.
+ *
+ * Unknown competitions get `⚽` rather than an empty string: the card slot is
+ * always drawn, so a blank would read as a missing badge instead of "no flag".
+ */
+export function leagueFlagEmoji(league: string): string {
+  const url = flagUrl(getLeagueMeta(league).flagCodes[0] ?? '', 20);
+  return (url && FLAG_EMOJI_BY_URL[url]) || '⚽';
+}
