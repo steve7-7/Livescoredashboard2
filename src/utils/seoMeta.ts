@@ -10,11 +10,19 @@ export interface SEOMeta {
   twitterCard?: string;
   robots?: string;
   structuredData?: Record<string, unknown>;
+  /**
+   * Questions this page publishes as `FAQPage` structured data.
+   *
+   * Only needed when the copy is generated rather than looked up by route —
+   * club hubs interpolate the club name, so `/team/:slug` builds its own and
+   * passes it here. Everything else is resolved from `faqsForPath`.
+   */
+  faqs?: SeoFaq[];
 }
 
 import { SITE_URL, absoluteImageUrl } from './siteUrl';
 import { breadcrumbLabel } from './seoLabels';
-import { getSeoPageDefinition } from './seoPages';
+import { faqsForPath, type SeoFaq } from './seoFaqs';
 import { leagueMarkForPath } from '@/app/data/leagueMarks';
 
 const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.png`;
@@ -594,12 +602,15 @@ export function setPageMeta(pageKey: keyof typeof seoMetaData, overrides: PageMe
     },
   ];
 
-  const pageDefinition = getSeoPageDefinition(new URL(canonical).pathname);
-  if (pageDefinition?.faqs?.length) {
+  // `faqsForPath` rather than the whole `seoPages` registry: this is the only
+  // thing `seoMeta` ever read from it, and importing the registry dragged the
+  // club blurbs and the `/teams` link block into the entry chunk.
+  const faqs = meta.faqs ?? faqsForPath(new URL(canonical).pathname);
+  if (faqs?.length) {
     graph.push({
       '@type': 'FAQPage',
       '@id': `${canonical}#faq`,
-      mainEntity: pageDefinition.faqs.map((faq) => ({
+      mainEntity: faqs.map((faq) => ({
         '@type': 'Question',
         name: faq.question,
         acceptedAnswer: { '@type': 'Answer', text: faq.answer },

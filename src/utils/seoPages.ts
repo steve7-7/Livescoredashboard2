@@ -7,6 +7,7 @@
  * from the page users see.
  */
 import { ALL_CLUB_HUBS, NFL_CLUB_HUBS, teamNewsPath, type TeamHub } from '../app/data/teamHubs';
+import { SEO_FAQS, clubHubFaqs } from './seoFaqs';
 import { leagueMarkForPath } from '../app/data/leagueMarks';
 
 /** Relative path of the basketball social card (see seoMeta.BASKETBALL_OG_IMAGE). */
@@ -179,12 +180,7 @@ function teamSeoDefinition(hub: TeamHub): SeoPageDefinition {
     // shared wording it adds is small next to the club-specific results,
     // fixtures and headlines the build now injects, and adding real content is
     // a safer fix for the duplicate cluster than deleting what is already there.
-    faqs: [
-      {
-        question: `Where can I read the latest ${hub.name} news?`,
-        answer: `ScoreHub's ${hub.name} news page collects every ${hub.shortName} headline tracked from ESPN's public news feed — transfers, team news and match reaction — sorted with the newest stories first.`,
-      },
-    ],
+    faqs: clubHubFaqs(hub),
   };
 }
 
@@ -259,18 +255,7 @@ const PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
       },
       ...commonLinks,
     ],
-    faqs: [
-      {
-        question: 'How often are ScoreHub scores updated?',
-        answer:
-          'Live match data is refreshed by the connected sports feeds and the dashboard checks for updates automatically. Availability can vary by competition and provider.',
-      },
-      {
-        question: 'Which sports does ScoreHub cover?',
-        answer:
-          'ScoreHub currently presents football, basketball, baseball and tennis coverage, with additional competitions depending on the live data feed.',
-      },
-    ],
+    faqs: SEO_FAQS['/'],
   },
   '/matches': {
     key: 'matches',
@@ -350,18 +335,7 @@ const PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
         description: 'Learn how ScoreHub presents prediction information and limitations.',
       },
     ],
-    faqs: [
-      {
-        question: 'Are ScoreHub predictions guaranteed?',
-        answer:
-          'No. Predictions are estimates based on available data and can be wrong. They are provided for information and entertainment, not as a guarantee of profit or a substitute for independent research.',
-      },
-      {
-        question: 'What information is shown with a prediction?',
-        answer:
-          'Where available, ScoreHub shows the fixture, competition, market, odds, confidence, rationale and eventual outcome so visitors can assess the pick in context.',
-      },
-    ],
+    faqs: SEO_FAQS['/predictions'],
   },
   '/results': {
     key: 'results',
@@ -420,13 +394,7 @@ const PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
         description: 'Read the limits and responsible-use notice before using picks.',
       },
     ],
-    faqs: [
-      {
-        question: 'Does ScoreHub promise a winning bet?',
-        answer:
-          'No. ScoreHub does not promise a winning bet, guaranteed return or risk-free result. Sports outcomes are uncertain and users should never stake money they cannot afford to lose.',
-      },
-    ],
+    faqs: SEO_FAQS['/sure-bets'],
   },
   '/leaderboard': {
     key: 'leaderboard',
@@ -514,13 +482,7 @@ const PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
         description: 'Browse football plus other sports in the full match center.',
       },
     ],
-    faqs: [
-      {
-        question: 'Where can I find today’s football scores?',
-        answer:
-          'Open the Football Live Scores page or the full Match Center to see available live, upcoming and completed football fixtures from the connected data feeds.',
-      },
-    ],
+    faqs: SEO_FAQS['/football-live-scores'],
   },
   '/premier-league-live-scores': {
     key: 'premierLeagueScores',
@@ -641,33 +603,7 @@ const PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
     // behaviour the page actually has — the status tabs, the feed freshness
     // line, the quarter linescores and the competition chips — and never
     // promises live data the feeds may not carry.
-    faqs: [
-      {
-        question: 'What time do NBA games start?',
-        answer:
-          'Tip-off times come from the connected basketball feed and are shown in your local time next to each fixture. Games still to be played appear under the upcoming and schedule tabs so you can plan around them.',
-      },
-      {
-        question: 'Where can I find last night’s NBA scores?',
-        answer:
-          'Completed games stay on the page under the finished tab, with the final score, the quarter-by-quarter linescore and each team’s recent form. The Results page collects completed games across every sport ScoreHub covers.',
-      },
-      {
-        question: 'How often do NBA scores update?',
-        answer:
-          'While the page is open it refreshes the basketball feed automatically, and the note beside the source label shows when the feed last updated along with how many games are live and upcoming. Availability can vary by competition and provider.',
-      },
-      {
-        question: 'Can I see quarter-by-quarter NBA scores?',
-        answer:
-          'Yes. Live and finished games show the Q1 to Q4 linescore underneath both teams, and extra periods are labelled OT when a game goes to overtime.',
-      },
-      {
-        question: 'What other basketball leagues does ScoreHub cover?',
-        answer:
-          'Beyond the NBA the basketball hub pulls the WNBA, NBA G League, every NBA Summer League (Las Vegas, California Classic, Salt Lake City, Sacramento, Orlando, Golden State), NCAA men’s and women’s college basketball, the Australian NBL, and the FIBA World Cup plus Olympic men’s and women’s basketball. The competition chips above the list filter it to one of them, and season records and recent form appear whenever the feed supplies them.',
-      },
-    ],
+    faqs: SEO_FAQS['/nba-scores'],
   },
   '/nhl-scores': {
     key: 'nhlScores',
@@ -763,33 +699,7 @@ const PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
     // are the NFL's own scheduling pattern, and the last two answers describe
     // what the board and the broadcast listing actually do rather than
     // promising coverage ScoreHub cannot guarantee.
-    faqs: [
-      {
-        question: 'What time do NFL games kick off?',
-        answer:
-          'Kick-off times on this page are shown in US Eastern. Most weeks the Sunday slate starts at 1:00 PM ET with a late window at 4:05 or 4:25 PM ET, Sunday Night Football kicks off around 8:20 PM ET, and Monday and Thursday games around 8:15 PM ET. The week’s exact times are on each game in the board above.',
-      },
-      {
-        question: 'How often do NFL scores update?',
-        answer:
-          'The board reads a live scoreboard feed and refreshes automatically while the page is open, so scores, quarter and clock move without a reload. Timing depends on the provider rather than on the page, so a score can trail the broadcast by a play or two.',
-      },
-      {
-        question: 'Does “football” on ScoreHub mean the NFL?',
-        answer:
-          'Yes. On ScoreHub, football means American football — the NFL here, with college football on its own board. Association football (soccer) has separate pages, including Premier League live scores and the wider football scores board.',
-      },
-      {
-        question: 'Can I watch NFL games on ScoreHub?',
-        answer:
-          'ScoreHub lists live broadcast listings alongside the scores. Which games appear depends on the provider and your region, so a game can have a score without a feed, and a feed is never promised before the provider has confirmed it.',
-      },
-      {
-        question: 'Where can I find last week’s NFL results?',
-        answer:
-          'Completed games stay on the board after the final whistle and are listed on the NFL results page. The match center filters every competition by live, upcoming and finished, so an earlier week can be reviewed in one place.',
-      },
-    ],
+    faqs: SEO_FAQS['/nfl-scores'],
   },
   // Phase 4.1 (Class B, approved): WNBA landing page. It ships noindex and out
   // of the sitemap for this release, so the prerendered file can be checked
@@ -1061,13 +971,7 @@ const PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
         description: 'Open basketball scores, game times and results.',
       },
     ],
-    faqs: [
-      {
-        question: 'Where can I check the score for a news story?',
-        answer:
-          'Use the related match center link on a story or open the full Match Center to search available live, upcoming and completed fixtures.',
-      },
-    ],
+    faqs: SEO_FAQS['/sports-news'],
   },
   // The club index. Before it existed, the thirty club pages had no inbound
   // internal links at all — every one of them was reachable only from the
@@ -1119,13 +1023,7 @@ const PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
       },
       ...commonLinks,
     ],
-    faqs: [
-      {
-        question: 'How are the big matches on this page chosen?',
-        answer:
-          'Upcoming fixtures are ranked by the combined league-table position of the two sides, so ties between teams at the top of their tables appear first. Finished matches are ranked the same way.',
-      },
-    ],
+    faqs: SEO_FAQS['/previews'],
   },
   '/about': {
     key: 'about',
@@ -1184,18 +1082,7 @@ const PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
         description: 'Learn how to interpret picks, confidence and outcomes.',
       },
     ],
-    faqs: [
-      {
-        question: 'Why is a score or stream unavailable?',
-        answer:
-          'Coverage depends on the connected sports data provider and competition. A match can be unavailable, delayed or temporarily missing while the feed recovers.',
-      },
-      {
-        question: 'How should I use predictions?',
-        answer:
-          'Treat predictions as informational analysis, not certainty. Check the published context, understand the risks and never stake money you cannot afford to lose.',
-      },
-    ],
+    faqs: SEO_FAQS['/help'],
   },
   '/contact': {
     key: 'contact',
