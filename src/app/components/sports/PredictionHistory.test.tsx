@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import * as betigoloApi from '@/app/services/betigoloApi';
 import PredictionHistory from './PredictionHistory';
 
@@ -59,5 +59,74 @@ describe('PredictionHistory data sharing and return metrics', () => {
 
     await waitFor(() => expect(onPredictionsLoaded).toHaveBeenCalledWith(null));
     expect(screen.queryByText('Demo FC')).toBeNull();
+  });
+
+  it('never counts a row the feed has not graded', async () => {
+    // The normalizer has to return an outcome for every row, and an unscored one
+    // falls back to 0-0 → "win". Counting those would print a perfect strike
+    // rate for a feed that has graded nothing, so they are dropped instead.
+    vi.spyOn(betigoloApi, 'getBetigoloHistory').mockResolvedValue({
+      data: [
+        { id: 'unscored-1', home_team: 'Arsenal', away_team: 'Chelsea' },
+        { id: 'unscored-2', home_team: 'Spurs', away_team: 'Everton' },
+      ],
+      error: null,
+      rawResponse: null,
+    });
+    const onPredictionsLoaded = vi.fn();
+
+    render(<PredictionHistory onPredictionsLoaded={onPredictionsLoaded} />);
+
+    await waitFor(() => expect(onPredictionsLoaded).toHaveBeenCalledWith(null));
+    expect(screen.queryByText('Wins')).toBeNull();
+    expect(screen.getByText('Prediction history is currently unavailable.')).toBeTruthy();
+  });
+
+  it('keeps the settled rows when the feed also sends ungraded ones', async () => {
+    vi.spyOn(betigoloApi, 'getBetigoloHistory').mockResolvedValue({
+      data: [
+        { id: 'unscored', home_team: 'Arsenal', away_team: 'Chelsea' },
+        { id: 'graded', home_team: 'Spurs', away_team: 'Everton', home_score: 2, away_score: 0, result: 'home', odds: '2.00', date: '2026-10-20' },
+      ],
+      error: null,
+      rawResponse: null,
+    });
+
+    render(<PredictionHistory />);
+
+    await waitFor(() => expect(screen.getByText('1 of 1 completed predictions')).toBeTruthy());
+    expect(screen.queryByText('Arsenal')).toBeNull();
+    expect(screen.getByText('Spurs')).toBeTruthy();
+  });
+
+  it('offers a retry that re-asks the feed', async () => {
+    const history = vi.spyOn(betigoloApi, 'getBetigoloHistory')
+      .mockResolvedValueOnce({ data: [], error: 'You are not subscribed to this API.', rawResponse: null })
+      .mockResolvedValue({
+        data: [{ id: 'graded', home_team: 'Spurs', away_team: 'Everton', home_score: 2, away_score: 0, result: 'home', odds: '2.00', date: '2026-10-20' }],
+        error: null,
+        rawResponse: null,
+      });
+
+    render(<PredictionHistory />);
+
+    await waitFor(() => expect(screen.getByText('Try again')).toBeTruthy());
+    fireEvent.click(screen.getByText('Try again'));
+
+    await waitFor(() => expect(screen.getByText('Spurs')).toBeTruthy());
+    expect(history).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks the feed for no demo fallback at all', async () => {
+    // The service's default pads an outage with six invented fixtures. Those
+    // rows carry scores, so a settled filter alone would not reject them —
+    // the call itself has to forbid them.
+    const history = vi.spyOn(betigoloApi, 'getBetigoloHistory')
+      .mockResolvedValue({ data: [], error: 'upstream down', rawResponse: null });
+
+    render(<PredictionHistory />);
+
+    await waitFor(() => expect(history).toHaveBeenCalled());
+    expect(history).toHaveBeenCalledWith({ fallbackToDemo: false });
   });
 });

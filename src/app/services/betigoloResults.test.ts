@@ -22,7 +22,9 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
 import {
+  extractBetigoloRows,
   getBetigoloHistory,
+  isSettledBetigoloRow,
   normalizeBetigoloResult,
   type BetigoloResult,
 } from './betigoloApi';
@@ -140,5 +142,133 @@ describe('betigoloHistoryToHistoryTips', () => {
     for (const row of betigoloHistoryToHistoryTips([SETTLED])) {
       expect(['won', 'lost', 'void']).toContain(row.status);
     }
+  });
+});
+
+/**
+ * The "history unavailable" bug.
+ *
+ * A 200 whose rows arrived under an envelope key the reader did not probe
+ * (`results`, `tips`, nested `{ data: { results } }`) produced an empty row list,
+ * which the helper reported as `error` — indistinguishable from a real outage.
+ * The section then printed "Prediction history is currently unavailable" for a
+ * feed that had answered perfectly.
+ */
+describe('extractBetigoloRows', () => {
+  const row: BetigoloResult = { id: 'r1', home_team: 'A', away_team: 'B' };
+
+  it('accepts a bare array', () => {
+    expect(extractBetigoloRows([row])).toEqual([row]);
+  });
+
+  it.each(['data', 'history', 'predictions', 'results', 'matches', 'sample', 'tips', 'items'])(
+    'unwraps `%s`',
+    (key) => {
+      expect(extractBetigoloRows({ [key]: [row] })).toEqual([row]);
+    },
+  );
+
+  it('unwraps a nested envelope', () => {
+    expect(extractBetigoloRows({ data: { results: [row] } })).toEqual([row]);
+  });
+
+  it('finds rows under an envelope key nobody listed', () => {
+    expect(extractBetigoloRows({ payload: [row] })).toEqual([row]);
+  });
+
+  it('prefers a populated array over an empty one', () => {
+    expect(extractBetigoloRows({ data: [], history: [row] })).toEqual([row]);
+  });
+
+  it('returns nothing for a body with no rows', () => {
+    expect(extractBetigoloRows({})).toEqual([]);
+    expect(extractBetigoloRows(null)).toEqual([]);
+    expect(extractBetigoloRows({ data: [] })).toEqual([]);
+  });
+
+  it('survives a self-referencing body', () => {
+    const loop: Record<string, unknown> = { data: {} };
+    (loop.data as Record<string, unknown>).data = loop;
+    expect(extractBetigoloRows(loop)).toEqual([]);
+  });
+});
+
+describe('getBetigoloHistory envelope tolerance', () => {
+  it.each(['results', 'tips', 'matches', 'sample'])(
+    'reads rows from `%s` instead of reporting them missing',
+    async (key) => {
+      // This is the whole fix: a 200 under an unprobed key used to look exactly
+      // like an outage, so the page said "unavailable" forever.
+      fetchSupabaseApi.mockResolvedValue({ [key]: [SETTLED] });
+      const result = await getBetigoloHistory({ fallbackToDemo: false });
+      expect(result.error).toBeNull();
+      expect(result.data).toHaveLength(1);
+    },
+  );
+
+  it('reads rows from a nested envelope', async () => {
+    fetchSupabaseApi.mockResolvedValue({ data: { history: [SETTLED] } });
+    const result = await getBetigoloHistory({ fallbackToDemo: false });
+    expect(result.error).toBeNull();
+    expect(result.data).toHaveLength(1);
+  });
+});
+
+describe('isSettledBetigoloRow', () => {
+  it('trusts an explicit verdict', () => {
+    expect(isSettledBetigoloRow({ tip_successful: true })).toBe(true);
+    expect(isSettledBetigoloRow({ tipSuccessful: false })).toBe(true);
+    expect(isSettledBetigoloRow({ tip_profit: 0.8 })).toBe(true);
+  });
+
+  it('trusts a real scoreline', () => {
+    expect(isSettledBetigoloRow({ home_score: 1, away_score: 0 })).toBe(true);
+    expect(isSettledBetigoloRow({ homeScore: 0, awayScore: 0 })).toBe(true);
+  });
+
+  it('trusts a result string', () => {
+    expect(isSettledBetigoloRow({ result: '2 - 1' })).toBe(true);
+    expect(isSettledBetigoloRow({ result: 'win' })).toBe(true);
+    expect(isSettledBetigoloRow({ result: 'home' })).toBe(true);
+  });
+
+  it('rejects a row that records nothing', () => {
+    expect(isSettledBetigoloRow({ home_team: 'A', away_team: 'B' })).toBe(false);
+    expect(isSettledBetigoloRow({ home_team: 'A', away_team: 'B', result: '' })).toBe(false);
+    expect(isSettledBetigoloRow({ home_team: 'A', away_team: 'B', result: 'pending' })).toBe(false);
+  });
+
+  it('rejects a half-recorded score', () => {
+    // `away_score: undefined` must not read as 0 — that is the 0-0 that the
+    // normalizer turns into a win.
+    expect(isSettledBetigoloRow({ home_score: 2, away_score: undefined })).toBe(false);
+  });
+
+  it('exposes the trap it guards against', () => {
+    const unscored: BetigoloResult = { home_team: 'A', away_team: 'B' };
+    const n = normalizeBetigoloResult(unscored, 0);
+    // The normalizer cannot leave `outcome` blank, so it reports a win…
+    expect(n.outcome).toBe('win');
+    // …and that verdict is what the table must not count.
+    expect(n.settled).toBe(false);
+  });
+
+  it('marks a row it can actually grade', () => {
+    expect(normalizeBetigoloResult(SETTLED, 0).settled).toBe(true);
+  });
+});
+
+describe('undecided rows never reach a published record', () => {
+  it('drops them from the results table', () => {
+    expect(betigoloHistoryToHistoryTips([{ home_team: 'A', away_team: 'B' }])).toEqual([]);
+  });
+
+  it('keeps the settled rows beside them', () => {
+    const rows = betigoloHistoryToHistoryTips([
+      { home_team: 'A', away_team: 'B' },
+      SETTLED,
+    ]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].status).toBe('won');
   });
 });

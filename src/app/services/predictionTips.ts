@@ -313,13 +313,16 @@ export function computeWeek(tips: Tip[]): DailyPerformance[] {
  *
  * It reuses `normalizeBetigoloResult` rather than re-deriving the win/loss
  * verdict, so the table and every other Betigolo surface in the app agree about
- * the same fixture. That normalizer's branch chain is exhaustive — its last
- * fallback assigns a verdict from the score — so every row it returns is already
- * settled and none are dropped for being undecided.
+ * the same fixture — but the verdict is only trusted for rows the feed actually
+ * settled. That normalizer has to return *some* outcome, and its last resort is
+ * `homeScore >= awayScore ? 'win' : 'loss'`: a row carrying neither a score nor
+ * a result therefore reads as 0-0 and lands as a **win**. Counting those would
+ * inflate a published strike rate, so undecided rows are dropped.
  */
 export function betigoloHistoryToHistoryTips(rows: readonly BetigoloResult[]): HistoryTip[] {
   return rows.flatMap((row, index) => {
     const n = normalizeBetigoloResult(row, index);
+    if (!n.settled) return [];
 
     const status: 'won' | 'lost' = n.outcome === 'win' ? 'won' : 'lost';
 
