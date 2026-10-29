@@ -31,6 +31,7 @@ import { fetchSupabaseApi } from '@/app/services/supabaseApi';
 import { getBetigoloHistory } from '@/app/services/betigoloApi';
 import { attachPredictionAssets } from '@/app/services/espnPredictionAssets';
 import { attachTipForm } from '@/app/services/espnTipForm';
+import { fetchEspnOddsTips } from '@/app/services/espnOddsTips';
 import {
   betigoloHistoryToHistoryTips,
   computePerformance,
@@ -63,6 +64,11 @@ interface SureBetsResponse {
 }
 
 const DAY_INDEX_TODAY = 0;
+
+/** Distinct league names in a tip list — used to describe ESPN's coverage. */
+function countLeagues(tips: Tip[]): number {
+  return new Set(tips.map((tip) => tip.league).filter(Boolean)).size;
+}
 
 export function SureBetsBoards({ isPremiumUser = false }: { isPremiumUser?: boolean }) {
   const [tips, setTips] = useState<Tip[]>([]);
@@ -149,24 +155,48 @@ export function SureBetsBoards({ isPremiumUser = false }: { isPremiumUser?: bool
         assets = [];
       }
 
-      setTips(normalized.map((pred, i) => toTip(pred, assets[i])));
-      if (rows.length === 0) setApiStatus('offline');
+      let board: Tip[] = normalized.map((pred, i) => toTip(pred, assets[i]));
+
+      // Both prediction resellers are metered per month, and when either runs
+      // dry the board used to go blank — no tips, and therefore no leagues
+      // either, because the league filter is derived from the tips on screen.
+      // ESPN's odds board needs no subscription, quotes real prices across a
+      // dozen soccer competitions, and ships the crests and recent form with
+      // them, so the shortest price becomes the pick here.
+      if (board.length === 0) {
+        const fallbackTips = await fetchEspnOddsTips();
+        if (token !== loadToken.current) return;
+        if (fallbackTips.length > 0) {
+          board = fallbackTips;
+          setApiStatus('live');
+          setApiNote(
+            `The prediction feed is unavailable, so these picks are the market's favourites across ${countLeagues(fallbackTips)} leagues, priced from ESPN's odds board.`,
+          );
+        } else {
+          setApiStatus('offline');
+        }
+      }
+
+      setTips(board);
 
       // Form and head-to-head are a second, slower ESPN pass — one schedule
       // request per team — so they fill in behind the already-rendered cards
       // rather than holding the board back. A failure here leaves the cards
       // exactly as they are; it never invents a run to fill the gap.
-      void attachTipForm(normalized)
+      void attachTipForm(board.map((tip) => ({ homeTeam: tip.homeTeam, awayTeam: tip.awayTeam, league: tip.league })))
         .then((form) => {
           if (token !== loadToken.current) return;
           setTips((current) => {
             // The board may have been reloaded while this was in flight; only
             // patch the list these patches were built for.
-            if (current.length !== normalized.length) return current;
+            if (current.length !== board.length) return current;
             return current.map((tip, i) => ({
               ...tip,
-              homeForm: form[i]?.homeForm.length ? form[i].homeForm : undefined,
-              awayForm: form[i]?.awayForm.length ? form[i].awayForm : undefined,
+              // `??` rather than `undefined`: a card built from ESPN's odds
+              // board already carries the form that feed published, and a
+              // failed schedule lookup must not erase it.
+              homeForm: form[i]?.homeForm.length ? form[i].homeForm : tip.homeForm,
+              awayForm: form[i]?.awayForm.length ? form[i].awayForm : tip.awayForm,
               homeFormStats: form[i]?.homeFormStats ?? undefined,
               awayFormStats: form[i]?.awayFormStats ?? undefined,
               headToHead: form[i]?.headToHead ?? undefined,
