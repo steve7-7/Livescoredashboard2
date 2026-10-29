@@ -1,43 +1,29 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { X, TrendingUp, ExternalLink, Crown, BarChart3, ShieldCheck } from "lucide-react";
 import type { Tip, OddsComparison } from "@/types/goaledge";
 
 export function OddsCompareModal({
   tip,
   onClose,
+  comparison: comparisonProp = null,
 }: {
   tip: Tip | null;
   onClose: () => void;
+  /**
+   * Prices for this tip, supplied by the page.
+   *
+   * The ported version fetched `/api/odds?tipId=…` from goaledge's backend. That
+   * route does not exist in this deployment — `api/` is excluded from the SPA
+   * catch-all, so the request always 404'd and the modal could only ever show
+   * its error state. When the page has no per-bookmaker prices the modal now
+   * says so plainly instead.
+   */
+  comparison?: OddsComparison | null;
 }) {
-  const [comparison, setComparison] = useState<OddsComparison | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    if (!tip) return;
-    let cancelled = false;
-    setLoading(true);
-    setError("");
-    setComparison(null);
-    fetch(`/api/odds?tipId=${encodeURIComponent(tip.id)}`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (cancelled) return;
-        if (data.comparison) setComparison(data.comparison);
-        else setError(data.error || "Failed to load odds");
-      })
-      .catch(() => {
-        if (!cancelled) setError("Failed to load odds comparison");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [tip]);
+  const comparison = comparisonProp;
+  const loading = false;
+  const error = comparison ? "" : "No per-bookmaker prices are available for this tip yet.";
 
   if (!tip) return null;
 

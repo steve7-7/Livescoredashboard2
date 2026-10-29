@@ -22,7 +22,6 @@ import {
   TrendingUp,
   Ticket,
 } from "lucide-react";
-import { generateAnalysis } from "@/lib/generate-analysis";
 import { FadeIn, StaggerContainer, StaggerItem } from "@/components/goaledge/animations";
 import { MatchCountdown } from "@/components/goaledge/MatchCountdown";
 

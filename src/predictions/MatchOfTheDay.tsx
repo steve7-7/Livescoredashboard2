@@ -4,7 +4,7 @@ import { FadeIn } from "@/components/goaledge/animations";
 import { Radio, ArrowRight, Ticket, Eye } from "lucide-react";
 import { toast } from "sonner";
 import type { Tip } from "@/types/goaledge";
-import { MatchCountdown } from "../MatchCountdown";
+import { MatchCountdown } from "./MatchCountdown";
 
 export function MatchOfTheDay({
   tips,

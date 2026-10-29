@@ -207,7 +207,9 @@ describe('/nba-scores Phase 3 additions (crawler-visible, approved)', () => {
     expect(page.title).toBe('NBA Scores, Fixtures & Results | ScoreHub');
     expect(page.heading).toBe('NBA Scores');
     expect(page.path).toBe('/nba-scores');
-    // 3.2 appended four links; the originals stay first and unchanged.
+    // 3.2 appended four links; the originals stay first and unchanged. Phase 4
+    // appends the one NBA club hub, which is `/nba-scores`'s only route to a
+    // `/team/*` page — without it the Lakers hub is linked from `/teams` alone.
     expect(page.links.map((link) => link.href)).toEqual([
       '/matches',
       '/results',
@@ -216,6 +218,7 @@ describe('/nba-scores Phase 3 additions (crawler-visible, approved)', () => {
       '/streams',
       '/predictions',
       '/sports-news',
+      '/team/los-angeles-lakers',
     ]);
   });
 
@@ -232,7 +235,13 @@ describe('/nba-scores Phase 3 additions (crawler-visible, approved)', () => {
       ).toBeTruthy();
     }
     // …and the four appended ones actually render as anchors too.
-    for (const href of ['/sport/basketball', '/streams', '/predictions', '/sports-news']) {
+    for (const href of [
+      '/sport/basketball',
+      '/streams',
+      '/predictions',
+      '/sports-news',
+      '/team/los-angeles-lakers',
+    ]) {
       expect(
         document.querySelector(`a[href="${href}"]`),
         `appended internal link ${href} did not render`,

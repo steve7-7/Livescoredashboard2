@@ -55,7 +55,7 @@ check(
 );
 check(robots === 'index, follow', `robots must stay index, follow — got ${JSON.stringify(robots)}`);
 check(
-  canonical === 'https://livescoredashboard2.vercel.app/nba-scores',
+  canonical === 'https://scorehub.hyper.co.ke/nba-scores',
   `canonical changed: ${JSON.stringify(canonical)}`,
 );
 check(ogUrl === canonical, `og:url must mirror the canonical — got ${JSON.stringify(ogUrl)}`);

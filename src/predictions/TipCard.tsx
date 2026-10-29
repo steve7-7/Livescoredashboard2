@@ -54,7 +54,7 @@ export function TipCard({
   onCompare?: () => void;
 }) {
   const currentOdds = liveOddsData?.odds ?? tip.odds;
-  const potentialReturn = (parseFloat(currentOdds) * (parseFloat(calcStake ?? "100") || 0)).toFixed(0);
+  const potentialReturn = (Number(currentOdds) * (Number(calcStake ?? "100") || 0)).toFixed(0);
 
   return (
     <div

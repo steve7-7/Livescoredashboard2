@@ -4,8 +4,8 @@
  * This is a NEW URL, so the rules are the strict ones from roadmap §5 Phase 4:
  *   - unique title / description / H1, distinct from `/nba-scores`
  *   - prerendered, served by an explicit Vercel rewrite, lazy-routed
- *   - shipped `noindex` and OUT of the sitemap in its launch deploy; the next
- *     deploy flips `indexable` and the sitemap follows (pinned below)
+ *   - flips `indexable` only after its prerendered file has been checked; the
+ *     sitemap follows `indexable` (pinned below)
  *   - the board and news show WNBA only, never NBA or other sports
  *
  * Value pins are deliberate: changing any of them is a roadmap decision.
@@ -18,6 +18,7 @@ import { MemoryRouter } from 'react-router';
 import { fetchBasketballMatchesViaServer } from '@/app/services/basketballMatches';
 import type { LiveMatch } from '@/app/data/sportsData';
 import { SEO_PAGE_DEFINITIONS, getIndexableSeoPages } from '@/utils/seoPages';
+import { SITE_URL } from '@/utils/siteUrl';
 import { seoMetaData } from '@/utils/seoMeta';
 import { generateSitemap } from '@/utils/sitemapGenerator';
 import routesSource from '@/app/routes.tsx?raw';
@@ -112,11 +113,12 @@ describe('/wnba-scores definition (Phase 4.1, new URL)', () => {
     expect(page.heading).not.toBe(nba.heading);
   });
 
-  it('ships noindex and out of the sitemap in this launch deploy', () => {
-    // Flip to `true` (and the sitemap follows) in the NEXT deploy, per §5 Phase 4.
-    expect(page.indexable).toBe(false);
-    expect(getIndexableSeoPages().map((p) => p.path)).not.toContain('/wnba-scores');
-    expect(generateSitemap()).not.toContain('/wnba-scores');
+  it('is indexable and in the sitemap', () => {
+    // Flipped after the launch deploy: the prerendered file was checked and
+    // carried a FAQ block. Flipping this back to `false` re-hides the page.
+    expect(page.indexable).not.toBe(false);
+    expect(getIndexableSeoPages().map((p) => p.path)).toContain('/wnba-scores');
+    expect(generateSitemap()).toContain('/wnba-scores');
   });
 
   it('links to the NBA page and the basketball hub, both of which exist', () => {
@@ -145,7 +147,7 @@ describe('/wnba-scores definition (Phase 4.1, new URL)', () => {
     const meta = seoMetaData.wnbaScores;
     expect(meta.title).toBe(page.title);
     expect(meta.description).toBe(page.description);
-    expect(meta.canonicalUrl).toBe('https://livescoredashboard2.vercel.app/wnba-scores');
+    expect(meta.canonicalUrl).toBe(`${SITE_URL}/wnba-scores`);
   });
 
   it('is reachable from the footer', () => {

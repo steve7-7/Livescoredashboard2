@@ -69,14 +69,16 @@ describe('ai-catalog.json', () => {
   it('declares the host', () => {
     expect(catalog.specVersion).toBeTruthy();
     expect(catalog.host?.displayName).toBe('ScoreHub');
-    expect(catalog.host?.identifier).toBe('livescoredashboard2.vercel.app');
+    // Derived, not repeated: the catalogue must name whatever origin
+    // `SITE_URL` publishes, so a domain move cannot leave it stale.
+    expect(catalog.host?.identifier).toBe(new URL(SITE_URL).host);
   });
 
   it('lists entries with URN identifiers, types and URLs on this origin', () => {
     expect(catalog.entries && catalog.entries.length > 0).toBe(true);
     for (const entry of catalog.entries!) {
       expect(entry.identifier, `${entry.displayName} missing identifier`).toMatch(
-        /^urn:ai:livescoredashboard2\.vercel\.app:/,
+        new RegExp(`^urn:ai:${new URL(SITE_URL).host.replace(/\./g, '\\.')}:`),
       );
       expect(entry.displayName).toBeTruthy();
       // IANA media type of the artifact the entry points at.

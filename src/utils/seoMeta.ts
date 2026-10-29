@@ -118,9 +118,13 @@ export const seoMetaData: Record<string, SEOMeta> = {
     twitterCard: 'summary_large_image',
   },
   broadcasts: {
-    title: 'Match Broadcasts, Feeds & Languages | ScoreHub',
+    // Kept byte-identical to SEO_PAGE_DEFINITIONS['/broadcasts']: the prerenderer
+    // writes this head into the document a crawler reads, and `setPageMeta`
+    // rewrites it in the browser. If the two disagree, the page shows one title
+    // and ranks under another.
+    title: 'Live Match Broadcasts, Feeds & Languages | ScoreHub',
     description:
-      'Browse the fixtures that have a live broadcast attached, with every feed available in each language and quality, alongside live scores elsewhere on ScoreHub.',
+      'Browse every fixture that has a live broadcast attached, grouped by competition, with the feeds and languages available for each match on ScoreHub.',
     keywords: 'match broadcasts, live football broadcast, match feeds, live stream languages',
     ogType: 'website',
     canonicalUrl: `${DOMAIN}/broadcasts`,

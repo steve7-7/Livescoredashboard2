@@ -25,7 +25,7 @@ const check = (condition, message) => {
   if (!condition) failures.push(message);
 };
 
-const SITE_URL = 'https://livescoredashboard2.vercel.app';
+const SITE_URL = 'https://scorehub.hyper.co.ke';
 
 // The club list is read from the registry so this check cannot go stale when a
 // club is added: parse the slugs and the launch flags out of the TypeScript

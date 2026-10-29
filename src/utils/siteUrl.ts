@@ -7,7 +7,7 @@
  * sitemapGenerator, predictionShare, index.html, robots.txt, sitemap.xml) and
  * they drifted out of sync. Change it here instead.
  *
- * Override with `VITE_SITE_URL` when a custom domain replaces the Vercel URL —
+ * Override with `VITE_SITE_URL` to serve a different origin —
  * no trailing slash is ever stored, so `${SITE_URL}/path` is always correct.
  *
  * NOTE: this module is imported from browser code *and* from vite.config.ts,
@@ -17,13 +17,13 @@
  */
 const meta = import.meta as { env?: Record<string, string | undefined> };
 
-const DEFAULT_SITE_URL = 'https://livescoredashboard2.vercel.app';
+const DEFAULT_SITE_URL = 'https://scorehub.hyper.co.ke';
 
 export const SITE_URL = (meta.env?.VITE_SITE_URL || DEFAULT_SITE_URL).replace(/\/+$/, '');
 
 /**
  * Absolute URL for a route path.
- * `absoluteUrl('/predictions')` → `https://livescoredashboard2.vercel.app/predictions`
+ * `absoluteUrl('/predictions')` → `https://scorehub.hyper.co.ke/predictions`
  */
 export function absoluteUrl(path = '/'): string {
   const normalized = path.startsWith('/') ? path : `/${path}`;

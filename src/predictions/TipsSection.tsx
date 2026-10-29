@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { FadeIn, StaggerContainer, StaggerItem } from "@/components/goaledge/animations";
 import { RefreshCw, Search, ChevronRight, Star } from "lucide-react";
 import { toast } from "sonner";
 import type { Tip, LiveOddsData, ApiStatus, OddsComparison } from "@/types/goaledge";
-import { TipCard } from "../TipCard";
-import { TipCardSkeleton } from "../TipCardSkeleton";
+import { TipCard } from "./TipCard";
+import { TipCardSkeleton } from "./TipCardSkeleton";
 
 export function TipsSection({
   loading,
@@ -36,6 +36,7 @@ export function TipsSection({
   onSetSearchOpen,
   onSeeAll,
   onSetCompareTip,
+  oddsComparisons: oddsComparisonsProp,
 }: {
   loading: boolean;
   apiStatus: ApiStatus;
@@ -64,29 +65,19 @@ export function TipsSection({
   onSetSearchOpen: (v: boolean) => void;
   onSeeAll: () => void;
   onSetCompareTip: (tip: Tip) => void;
+  /** Optional per-bookmaker prices, keyed by tip id. */
+  oddsComparisons?: Record<string, OddsComparison>;
 }) {
-  // Fetch per-bookmaker odds comparisons once and keep them in sync with tips.
-  const [oddsComparisons, setOddsComparisons] = useState<Record<string, OddsComparison>>({});
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/odds")
-      .then((res) => res.json())
-      .then((data) => {
-        if (cancelled || !data.comparisons) return;
-        const map: Record<string, OddsComparison> = {};
-        data.comparisons.forEach((c: OddsComparison) => {
-          map[c.tipId] = c;
-        });
-        setOddsComparisons(map);
-      })
-      .catch(() => {
-        // Odds comparison is optional — cards fall back to base odds.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [tipsCount]);
+  /**
+   * Per-bookmaker odds comparisons.
+   *
+   * The ported version fetched these from `/api/odds`, which goaledge's backend
+   * served and this deployment does not — `api/` is excluded from the SPA
+   * catch-all, so the call 404'd on every load. They now arrive from the page,
+   * and when it has none the cards fall back to the tip's own price, which is
+   * the behaviour the empty state already had.
+   */
+  const oddsComparisons = oddsComparisonsProp ?? {};
   return (
     <section id="tips" className="scroll-mt-16 relative overflow-hidden mx-auto max-w-6xl px-4 py-16 sm:px-6">
       <FadeIn>

@@ -9,6 +9,7 @@ import { attachPredictionAssets, type PredictionAssets } from '@/app/services/es
 import { guessLeagueRef } from '@/app/services/espnLeagueMeta';
 import { Crest } from '@/app/components/ui/Crest';
 import PredictionTrustPanel from '@/app/components/PredictionTrustPanel';
+import { SureBetsBoards } from '@/app/components/predictions/SureBetsBoards';
 
 const CACHE_DURATION = {
   LEAGUES: 24,
@@ -575,7 +576,14 @@ export function SureBets() {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="mb-8">
+        {/*
+         * The ported prediction board: twelve components from `src/predictions/`
+         * driven by this page's own feed (see SureBetsBoards). It owns its own
+         * data load, so it renders independently of the list below.
+         */}
+        <SureBetsBoards isPremiumUser={isPremium} />
+
+        <div className="mb-8 mt-12">
           <PredictionTrustPanel compact />
         </div>
         {!isPremium && (

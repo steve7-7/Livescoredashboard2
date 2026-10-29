@@ -18,6 +18,8 @@ export { isFinishedPrediction, isPendingPrediction };
 import PredictionTrustPanel from '../components/PredictionTrustPanel';
 import SureBetsSection from '../components/predictions/SureBetsSection';
 import OddsMatchBoard from '../components/predictions/OddsMatchBoard';
+import { PredictionStatsStrip } from '../components/predictions/PredictionStatsStrip';
+import { PredictionCardSkeleton } from '../components/predictions/PredictionCardSkeleton';
 import WonPredictionsTicker from '../components/predictions/WonPredictionsTicker';
 import PredictionsHero from '../components/predictions/PredictionsHero';
 
@@ -273,19 +275,16 @@ export function PredictionsList() {
         {/* Settled wins up top — the track record the picks below are judged by. */}
         <WonPredictionsTicker />
 
-        <div data-testid="prediction-summary-stats" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {[
-            { label: 'Showing', value: String(allPredictions.length) },
-            { label: 'Finished', value: String(finishedCount) },
-            { label: 'Avg odds', value: String(avgOdds) },
-            { label: 'Avg confidence', value: `${avgConfidence}%` },
-          ].map((stat) => (
-            <div key={stat.label} className="rounded-lg border border-border bg-card px-4 py-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{stat.label}</p>
-              <p className="font-display mt-1 text-xl font-semibold tabular-nums text-foreground">{stat.value}</p>
-            </div>
-          ))}
-        </div>
+        {/* Design ported from the uploaded StatsTicker; every value is counted
+            from the data this page already loaded — see the component. */}
+        <PredictionStatsStrip
+          showing={allPredictions.length}
+          finished={finishedCount}
+          pending={pendingCount}
+          averageOdds={String(avgOdds)}
+          averageConfidence={avgConfidence}
+          leagues={leagueBoard.length}
+        />
 
         <header id="prediction-board" className="scroll-mt-24 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div>
@@ -563,9 +562,10 @@ export function PredictionsList() {
       )}
 
       {loading && allPredictions.length === 0 ? (
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3" aria-busy="true" aria-live="polite">
+          <p className="sr-only">Loading predictions…</p>
           {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="h-64 rounded-lg border border-border bg-card" />
+            <PredictionCardSkeleton key={i} />
           ))}
         </div>
       ) : allPredictions.length > 0 ? (

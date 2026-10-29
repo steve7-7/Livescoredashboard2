@@ -9,29 +9,64 @@ import {
 } from "lucide-react";
 import type { OddsFeedItem } from "@/types/goaledge";
 
-export function StatsTicker({ oddsFeed }: { oddsFeed: OddsFeedItem[] }) {
+/**
+ * The four headline figures, supplied by the page.
+ *
+ * The ported version hardcoded these — "Total Predictions 1,247", "Win Rate
+ * (30d) 53.2%", "Active Users 2,841", "Avg. Odds Hit 1.72", each with an
+ * invented week-on-week trend. None of those numbers exist in this product, and
+ * publishing them on a live betting page would misstate the service's record.
+ *
+ * Every value here is now computed from the prediction feed the page already
+ * loads, and "Active Users" — which nothing in this app measures — is replaced
+ * by leagues covered, which it does know. A figure with no real source renders
+ * as an em dash rather than a guess.
+ */
+export interface StatsTickerValues {
+  /** Published predictions currently in the feed. */
+  totalPredictions: string;
+  /** Win rate over settled picks in the last 30 days. */
+  winRate30d: string;
+  /** Distinct competitions represented in the feed. */
+  leaguesCovered: string;
+  /** Mean price of winning selections. */
+  avgOdds: string;
+}
+
+export function StatsTicker({
+  values,
+  oddsFeed,
+  leagues = [],
+}: {
+  values: StatsTickerValues;
+  oddsFeed: OddsFeedItem[];
+  /** Real competition names for the marquee; empty hides it. */
+  leagues?: string[];
+}) {
+  const stats = [
+    { label: "Published Predictions", value: values.totalPredictions, icon: <Target className="h-5 w-5" />, tooltip: "Predictions currently published in the feed" },
+    { label: "Win rate (30d)", value: values.winRate30d, icon: <TrendingUp className="h-5 w-5" />, tooltip: "Share of settled picks that won in the last 30 days" },
+    { label: "Leagues covered", value: values.leaguesCovered, icon: <Users className="h-5 w-5" />, tooltip: "Distinct competitions with published predictions" },
+    { label: "Avg. winning odds", value: values.avgOdds, icon: <Zap className="h-5 w-5" />, tooltip: "Mean price of selections that won" },
+  ];
+
+  // The marquee repeats the list so the loop is seamless; two copies is enough
+  // however many leagues the feed returns.
+  const marquee = leagues.length > 0 ? [...leagues, ...leagues] : [];
+
   return (
     <>
       {/* ==================== STATS TICKER ==================== */}
       <section className="border-y border-slate-200 bg-white py-8 sm:py-10 dark:border-slate-800 dark:bg-slate-900/60">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-6">
-            {[
-              { label: "Total Predictions", value: "1,247", icon: <Target className="h-5 w-5" />, trend: "+12%", color: "text-emerald-600 dark:text-emerald-400", tooltip: "Total number of tips posted across all leagues since launch" },
-              { label: "Win Rate (30d)", value: "53.2%", icon: <TrendingUp className="h-5 w-5" />, trend: "+2.1%", color: "text-emerald-600 dark:text-emerald-400", tooltip: "Percentage of tips that won in the last 30 days" },
-              { label: "Active Users", value: "2,841", icon: <Users className="h-5 w-5" />, trend: "+18%", color: "text-emerald-600 dark:text-emerald-400", tooltip: "Users who placed at least one bet in the last 7 days" },
-              { label: "Avg. Odds Hit", value: "1.72", icon: <Zap className="h-5 w-5" />, trend: "+0.05", color: "text-emerald-600 dark:text-emerald-400", tooltip: "Average odds of winning tips — higher means more value found" },
-            ].map((stat) => (
+            {stats.map((stat) => (
               <div key={stat.label} className="stat-card-bg group relative text-center rounded-2xl p-5 transition-all hover:shadow-md hover:shadow-emerald-500/5">
                 <div className="mx-auto mb-2.5 flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 transition-all group-hover:scale-110 group-hover:shadow-md group-hover:shadow-emerald-500/10 dark:bg-emerald-900/30 dark:text-emerald-400">
                   {stat.icon}
                 </div>
-                <p className="text-2xl font-bold text-slate-900 dark:text-slate-50">{stat.value}</p>
+                <p className="text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-50">{stat.value}</p>
                 <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{stat.label}</p>
-                <span className={`mt-1.5 inline-flex items-center gap-0.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold ${stat.color} dark:bg-emerald-900/30`}>
-                  <TrendingUp className="h-3 w-3" />
-                  {stat.trend}
-                </span>
                 {/* Tooltip on hover */}
                 <div className="pointer-events-none absolute -top-10 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-lg bg-slate-800 px-3 py-1.5 text-[11px] font-medium text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 dark:bg-slate-700">
                   {stat.tooltip}
@@ -72,25 +107,20 @@ export function StatsTicker({ oddsFeed }: { oddsFeed: OddsFeedItem[] }) {
       )}
 
       {/* ==================== LEAGUE MARQUEE ==================== */}
-      <div className="overflow-hidden border-b border-slate-200 bg-slate-50 py-3 dark:border-slate-800 dark:bg-slate-900/40">
-        <div className="marquee-fade-left marquee-fade-right">
-          <div className="marquee-track flex gap-8 animate-marquee">
-            {["Premier League", "La Liga", "Serie A", "Bundesliga", "Ligue 1", "NPFL", "Eredivisie", "Primeira Liga", "Champions League", "Europa League"].map((league) => (
-              <span key={league} className="flex shrink-0 items-center gap-2 text-sm font-medium text-slate-400 dark:text-slate-500">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                {league}
-              </span>
-            ))}
-            {/* Duplicate for seamless loop */}
-            {["Premier League", "La Liga", "Serie A", "Bundesliga", "Ligue 1", "NPFL", "Eredivisie", "Primeira Liga", "Champions League", "Europa League"].map((league) => (
-              <span key={`dup-${league}`} className="flex shrink-0 items-center gap-2 text-sm font-medium text-slate-400 dark:text-slate-500">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                {league}
-              </span>
-            ))}
+      {marquee.length > 0 && (
+        <div className="overflow-hidden border-b border-slate-200 bg-slate-50 py-3 dark:border-slate-800 dark:bg-slate-900/40">
+          <div className="marquee-fade-left marquee-fade-right">
+            <div className="marquee-track flex gap-8 animate-marquee">
+              {marquee.map((league, i) => (
+                <span key={`${league}-${i}`} className="flex shrink-0 items-center gap-2 text-sm font-medium text-slate-400 dark:text-slate-500">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  {league}
+                </span>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </>
   );
 }

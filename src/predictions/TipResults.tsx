@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { FadeIn } from "@/components/goaledge/animations";
 import {
   Award,
@@ -10,9 +10,9 @@ import {
   TrendingUp,
   TrendingDown,
 } from "lucide-react";
-import type { HistoryFilter } from "@/types/goaledge";
+import type { HistoryFilter, TipStatus } from "@/types/goaledge";
 
-interface HistoryTip {
+export interface HistoryTip {
   id: string;
   homeTeam: string;
   awayTeam: string;
@@ -20,13 +20,14 @@ interface HistoryTip {
   prediction: string;
   predictionType: string;
   odds: string;
-  status: string;
+  /** Settled verdict — the type the filter buttons and the stat helpers share. */
+  status: TipStatus;
   analysis?: string | null;
   matchTime: string;
   createdAt: string;
 }
 
-interface PerformanceData {
+export interface PerformanceData {
   performance?: {
     totalStaked: number;
     totalReturns: number;
@@ -62,37 +63,33 @@ export function TipResults({
   historyPeriod,
   onSetHistoryFilter,
   onSetHistoryPeriod,
+  tips = [],
+  performance = null,
+  loading = false,
+  sourceNote,
 }: {
   historyFilter: HistoryFilter;
   historyPeriod: "week" | "month" | "all";
   onSetHistoryFilter: (v: HistoryFilter) => void;
   onSetHistoryPeriod: (v: "week" | "month" | "all") => void;
+  /**
+   * Settled picks, supplied by the page from this app's own prediction feed.
+   *
+   * The ported version fetched `/api/admin/tips?history=true` and
+   * `/api/performance` from goaledge's backend. Neither route exists in this
+   * deployment — `vercel.json` excludes `api/` from the SPA catch-all, so both
+   * calls answered 404 and the table was permanently empty.
+   */
+  tips?: HistoryTip[];
+  performance?: PerformanceData["performance"] | null;
+  loading?: boolean;
+  /**
+   * Optional one-line disclosure about where these rows came from.
+   *
+   * Omitted by default, so any other caller renders exactly as before.
+   */
+  sourceNote?: string;
 }) {
-  const [tips, setTips] = useState<HistoryTip[]>([]);
-  const [perf, setPerf] = useState<PerformanceData["performance"] | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let cancelled = false;
-    Promise.all([
-      fetch("/api/admin/tips?history=true").then((r) => r.json()),
-      fetch("/api/performance").then((r) => r.json()),
-    ])
-      .then(([tipsRes, perfRes]) => {
-        if (cancelled) return;
-        setTips((tipsRes.tips ?? []) as HistoryTip[]);
-        if (perfRes.performance) setPerf(perfRes.performance);
-      })
-      .catch(() => {
-        // keep empty state
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const settled = useMemo(
     () =>
@@ -146,10 +143,10 @@ export function TipResults({
   }, [trend]);
 
   const periodLabel = historyPeriod === "week" ? "Last 7 days" : historyPeriod === "month" ? "Last 30 days" : "All time";
-  const totalStaked = perf?.totalStaked ?? 0;
-  const totalReturns = perf?.totalReturns ?? 0;
-  const netPL = perf?.netPL ?? 0;
-  const roi = perf?.roi ?? 0;
+  const totalStaked = performance?.totalStaked ?? 0;
+  const totalReturns = performance?.totalReturns ?? 0;
+  const netPL = performance?.netPL ?? 0;
+  const roi = performance?.roi ?? 0;
 
   return (
     <section id="tip-results" className="scroll-mt-16 border-y border-slate-200 bg-slate-50 px-4 py-16 sm:px-6 dark:border-slate-800 dark:bg-slate-900/30">
@@ -166,6 +163,9 @@ export function TipResults({
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                 Transparency in every prediction — see our recent performance.
               </p>
+              {sourceNote && (
+                <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">{sourceNote}</p>
+              )}
             </div>
             <div className="flex items-center gap-4">
               <div className="text-right">

@@ -31,6 +31,9 @@ const PRIORITY: Record<string, { changefreq: SitemapEntry['changefreq']; priorit
   '/premier-league-table': { changefreq: 'daily', priority: 0.8 },
   '/sure-bets': { changefreq: 'daily', priority: 0.7 },
   '/streams': { changefreq: 'hourly', priority: 0.7 },
+  // The broadcast listing moves as fixtures kick off, so it ranks with the
+  // other live surfaces rather than as a monthly page.
+  '/broadcasts': { changefreq: 'hourly', priority: 0.7 },
   '/leaderboard': { changefreq: 'daily', priority: 0.6 },
   // News hub — refreshed continuously as providers publish, so it ranks with
   // the other daily pages rather than falling back to DEFAULT_PRIORITY.

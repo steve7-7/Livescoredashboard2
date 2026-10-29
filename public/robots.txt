@@ -6,4 +6,4 @@ Disallow: /private/
 # Dev-only tooling — never indexed.
 Disallow: /webhook
 
-Sitemap: https://livescoredashboard2.vercel.app/sitemap.xml
+Sitemap: https://scorehub.hyper.co.ke/sitemap.xml
