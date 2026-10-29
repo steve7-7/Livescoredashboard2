@@ -1,0 +1,129 @@
+/**
+ * Guard for the twelve prediction components ported into `src/predictions/`.
+ *
+ * They arrived from another project with four imports that did not exist in
+ * this repo — `@/types/goaledge`, `@/components/goaledge/animations`,
+ * `@/components/goaledge/MatchCountdown` and `@/lib/generate-analysis` — so
+ * `tsc` could not compile them and CI went red on `main`. They were also
+ * fetching four endpoints from a backend this deployment does not run.
+ *
+ * This file pins the three things that made them work, because each one is
+ * easy to undo by accident and none of them fails loudly:
+ *
+ *   1. every one of the twelve is actually wired into `/sure-bets`;
+ *   2. none of them calls an `/api/…` endpoint (they would 404 — `vercel.json`
+ *      deliberately excludes `api/` from the SPA catch-all);
+ *   3. no fabricated figures come back — the stats and the weekly chart are
+ *      computed from the feed, and a component that hardcodes a win rate or a
+ *      shilling profit fails here.
+ */
+import { describe, expect, it } from 'vitest';
+
+import board from '@/app/components/predictions/SureBetsBoards.tsx?raw';
+import sureBetsPage from '@/app/components/sports/SureBets.tsx?raw';
+
+/**
+ * Every `.tsx` in `src/predictions/`, as source text.
+ *
+ * Imported with Vite's `?raw` loader rather than `node:fs`: the app's tsconfig
+ * does not include Node's types, so a filesystem read fails `tsc`. The sibling
+ * guard file is `.ts`, so the glob never includes itself.
+ */
+const sourcesRaw = import.meta.glob('./*.tsx', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+}) as Record<string, string>;
+
+const BOARD = 'SureBetsBoards.tsx';
+
+/** The twelve components the brief asked for, by file name. */
+const WIRED = [
+  'MatchCountdown',
+  'MatchOfTheDay',
+  'OddsCompareModal',
+  'QuickPredict',
+  'ShareModal',
+  'StatsTicker',
+  'TipCard',
+  'TipCardSkeleton',
+  'TipDetailPanel',
+  'TipResults',
+  'TipsSection',
+  'WeeklyPerformance',
+] as const;
+
+/**
+ * Strip comments before scanning.
+ *
+ * The components legitimately *describe* the values that were removed — the
+ * StatsTicker docstring names "Active Users 2,841" to explain why it is gone —
+ * and scanning raw text flags the explanation instead of the code.
+ */
+function stripComments(src: string): string {
+  return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+}
+
+/** Only the production sources — sibling `.test.tsx` files are not shipped. */
+const sources = Object.entries(sourcesRaw)
+  .filter(([path]) => !path.endsWith('.test.tsx'))
+  .map(([path, body]) => ({ name: path.replace(/^\.\//, ''), body: stripComments(body) }));
+
+describe('ported prediction components', () => {
+  it('ships exactly the twelve components the board expects', () => {
+    const names = sources.map((s) => s.name.replace(/\.tsx$/, '')).sort();
+    expect(names).toEqual([...WIRED].sort());
+  });
+
+  it('wires all twelve into the sure-bets board', () => {
+    // Reached transitively counts: TipCard renders MatchCountdown, and
+    // TipsSection renders TipCard and TipCardSkeleton. Only the two that are
+    // exclusively used lower down are exempt from a direct import.
+    const indirect = new Set(['MatchCountdown', 'TipCard', 'TipCardSkeleton']);
+    const missing = WIRED.filter((name) => {
+      if (indirect.has(name)) return false;
+      return !new RegExp(`from '@/predictions/${name}'`).test(board);
+    });
+    expect(missing, `not mounted by ${BOARD}`).toEqual([]);
+  });
+
+  it('mounts the board on the sure-bets page', () => {
+    expect(sureBetsPage).toContain('<SureBetsBoards');
+  });
+
+  it('never calls an /api/ endpoint', () => {
+    // The catch-all in vercel.json is `/((?!api/|_vercel/|\.well-known/).*)`,
+    // so anything under /api/ is passed to the platform and 404s here.
+    const offenders = sources
+      .filter(({ body }) => /fetch\(\s*[`"']\/api\//.test(body))
+      .map((s) => s.name);
+    expect(offenders, '/api/ requests would 404 in this deployment').toEqual([]);
+  });
+
+  it('does not hardcode headline figures or profits', () => {
+    const fabricated = [
+      /value:\s*"\d[\d,.]*"/, // StatsTicker's invented "1,247"
+      /Active Users/, // a metric this product does not measure
+      /profit:\s*"[+-]?Ksh/, // WeeklyPerformance's invented returns
+      /won:\s*\d+,\s*total:\s*\d+/, // hardcoded daily tallies
+    ];
+    const offenders = sources
+      .filter(({ body }) => fabricated.some((re) => re.test(body)))
+      .map((s) => s.name);
+    expect(offenders, 'fabricated figures must come from the feed instead').toEqual([]);
+  });
+
+  it('keeps the goaledge stylesheet out of the theme', () => {
+    // `globals.css` was goaledge's *entire* Tailwind entry — `@import
+    // "tailwindcss"`, a second `@theme inline` and its own `:root`. Importing it
+    // would have redefined the palette underneath every page of this app.
+    //
+    // It is gone, and the styles the components actually need were lifted into
+    // `src/styles/predictions.css`. Verified structurally rather than by reading
+    // the CSS: vitest stubs `.css` imports to an empty string, so a `?raw` read
+    // proves nothing. The glob below covers `.tsx` only, so the real assertion is
+    // that the board imports the scoped sheet and no second entry survives.
+    expect(sources.map((s) => s.name)).not.toContain('globals.css');
+    expect(board).toContain("@/styles/predictions.css");
+  });
+});

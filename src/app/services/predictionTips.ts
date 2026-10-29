@@ -1,0 +1,293 @@
+/**
+ * Adapter: this app's prediction data → the `Tip` model the ported components
+ * expect.
+ *
+ * The components in `src/predictions/` were written for another product, so
+ * they do not know about `ApiPrediction`, ESPN artwork, or this app's status
+ * strings. Rather than reshape the live feed — which dozens of other screens
+ * read — everything is mapped here, in one place, from real data only.
+ *
+ * Two rules govern the mapping:
+ *
+ *   1. **Nothing is invented.** A field the feed cannot supply stays undefined,
+ *      and the component that would have rendered it degrades. The alternative
+ *      — filling gaps with the other project's sample values — is how a betting
+ *      page ends up advertising a record it does not have.
+ *   2. **Every derived figure is computed from the feed**, and returns an em
+ *      dash when the inputs are missing rather than a plausible-looking number.
+ */
+import type { ApiPrediction } from './footballApi';
+import type { PredictionAssets } from './espnPredictionAssets';
+import type { HistoryTip, PerformanceData } from '@/predictions/TipResults';
+import type { DailyPerformance } from '@/predictions/WeeklyPerformance';
+import type { StatsTickerValues } from '@/predictions/StatsTicker';
+import type { FormResult, Tip, TipStatus } from '@/types/goaledge';
+
+/** Flat stake assumed by the performance figures, in Ksh. */
+export const FLAT_STAKE = 100;
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/**
+ * `MatchCountdown` parses `"16 Jul, 01:08"` with a regex, so the adapter has to
+ * emit exactly that shape — feeding it ISO would render an empty badge.
+ */
+export function toMatchTimeLabel(input: string | undefined): string {
+  if (!input) return '';
+  const date = new Date(input);
+  if (Number.isNaN(date.getTime())) return '';
+  const day = date.getDate();
+  const month = MONTHS[date.getMonth()];
+  const hh = String(date.getHours()).padStart(2, '0');
+  const mm = String(date.getMinutes()).padStart(2, '0');
+  return `${day} ${month}, ${hh}:${mm}`;
+}
+
+/** Confidence band label for a 0–100 score. */
+export function confidenceLabelFor(confidence: number): string {
+  if (confidence >= 85) return 'Very high';
+  if (confidence >= 70) return 'High';
+  if (confidence >= 55) return 'Medium';
+  return 'Low';
+}
+
+/**
+ * Map the feed's status onto the three settled states plus `upcoming`.
+ *
+ * The feed uses `won`/`lost`/`void` for settled picks and a mix of
+ * `expired`/`finished`/`pending`/absent otherwise; everything that is not
+ * explicitly settled stays `upcoming`, which is what the cards already treat as
+ * "not yet decided".
+ */
+export function toTipStatus(status: string | undefined, result?: unknown): TipStatus {
+  const value = (status ?? '').toLowerCase();
+  if (value === 'won' || value === 'win') return 'won';
+  if (value === 'lost' || value === 'loss') return 'lost';
+  if (value === 'void') return 'void';
+  // A recorded full-time score means the match happened, but the feed only
+  // says so via `result`; without a win/loss verdict it is not a settled pick.
+  if (result && (value === 'expired' || value === 'finished')) return 'upcoming';
+  return 'upcoming';
+}
+
+/** Shape of one row after `normalizeApiPrediction` has run. */
+export interface NormalizedPrediction {
+  id: string;
+  homeTeam: string;
+  awayTeam: string;
+  homeLogo: string;
+  awayLogo: string;
+  league: string;
+  date: string;
+  prediction: string;
+  confidence: number;
+  odds: string;
+  isPremium?: boolean;
+  rationale?: string;
+  federation?: string;
+  market?: string;
+  status?: string;
+  result?: unknown;
+}
+
+/** Build a `Tip` from one normalised prediction plus optionally-fetched artwork. */
+export function toTip(pred: NormalizedPrediction, assets?: PredictionAssets): Tip {
+  return {
+    id: pred.id,
+    homeTeam: pred.homeTeam,
+    awayTeam: pred.awayTeam,
+    league: pred.league,
+    // `federation` is the closest thing the feed carries to a country.
+    country: pred.federation,
+    flag: assets?.leagueFlag,
+    matchTime: toMatchTimeLabel(pred.date),
+    odds: pred.odds,
+    confidence: pred.confidence,
+    confidenceLabel: confidenceLabelFor(pred.confidence),
+    prediction: pred.prediction,
+    predictionType: pred.market ?? '1X2',
+    status: toTipStatus(pred.status, pred.result),
+    isPremium: pred.isPremium,
+    // Crests come from ESPN via `attachPredictionAssets`; the avatars from
+    // `normalizeApiPrediction` are the honest fallback when ESPN is down.
+    homeTeamCrest: assets?.homeLogo || pred.homeLogo,
+    awayTeamCrest: assets?.awayLogo || pred.awayLogo,
+    analysis: pred.rationale,
+    // No form guide and no head-to-head are available from this feed, so both
+    // stay undefined and the detail panel omits those blocks.
+    homeForm: undefined,
+    awayForm: undefined,
+    headToHead: undefined,
+  };
+}
+
+/** Convenience for callers holding raw `ApiPrediction` rows. */
+export function normalizeHint(_p: ApiPrediction): void {
+  /* Present so the module stays the single import surface for callers; the
+     actual normalisation is `normalizeApiPrediction` in footballApi. */
+}
+
+const FORM_RESULTS: FormResult[] = ['W', 'D', 'L'];
+
+/** Whether a form string is one the pills can render. */
+export function isFormResult(value: string): value is FormResult {
+  return (FORM_RESULTS as string[]).includes(value);
+}
+
+/* ────────────────────────────── derived stats ────────────────────────────── */
+
+function settledTips(tips: Tip[]): Tip[] {
+  return tips.filter((t) => t.status === 'won' || t.status === 'lost' || t.status === 'void');
+}
+
+function withinDays(tip: Tip, days: number): boolean {
+  const when = new Date(tip.matchTime).getTime();
+  if (Number.isNaN(when)) return true;
+  return Date.now() - when <= days * 86400000;
+}
+
+/**
+ * The four headline figures.
+ *
+ * Averaging and rate calculations exclude void selections, since a void is
+ * neither a win nor a loss.
+ */
+export function computeStats(tips: Tip[]): StatsTickerValues {
+  const settled = settledTips(tips);
+  const decided = settled.filter((t) => t.status !== 'void');
+  const won = decided.filter((t) => t.status === 'won');
+
+  const leagues = new Set(tips.map((t) => t.league).filter(Boolean));
+
+  const thirtyDay = decided.filter((t) => withinDays(t, 30));
+  const thirtyDayWon = thirtyDay.filter((t) => t.status === 'won');
+
+  const winningOdds = won
+    .map((t) => Number(t.odds))
+    .filter((n) => Number.isFinite(n) && n > 1);
+
+  const dash = '—';
+
+  return {
+    totalPredictions: tips.length > 0 ? tips.length.toLocaleString() : '0',
+    winRate30d:
+      thirtyDay.length > 0
+        ? `${Math.round((thirtyDayWon.length / thirtyDay.length) * 100)}%`
+        : dash,
+    leaguesCovered: leagues.size > 0 ? String(leagues.size) : dash,
+    avgOdds:
+      winningOdds.length > 0
+        ? (winningOdds.reduce((a, b) => a + b, 0) / winningOdds.length).toFixed(2)
+        : dash,
+  };
+}
+
+/** Settled history rows for the results table. */
+export function toHistoryTips(tips: Tip[], createdAtOf: (tip: Tip) => string): HistoryTip[] {
+  return settledTips(tips).map((tip) => ({
+    id: tip.id,
+    homeTeam: tip.homeTeam,
+    awayTeam: tip.awayTeam,
+    league: tip.league,
+    prediction: tip.prediction,
+    predictionType: tip.predictionType,
+    odds: tip.odds,
+    status: tip.status,
+    analysis: tip.analysis ?? null,
+    matchTime: tip.matchTime,
+    createdAt: createdAtOf(tip),
+  }));
+}
+
+/**
+ * Stake/return totals at a flat stake.
+ *
+ * A won selection returns stake × odds; a lost one returns nothing; a void one
+ * returns the stake. That is the standard settlement, and it is the only
+ * profit model this app can justify without inventing a stake history.
+ */
+export function computePerformance(tips: Tip[]): NonNullable<PerformanceData['performance']> {
+  const settled = settledTips(tips);
+  let totalStaked = 0;
+  let totalReturns = 0;
+  let won = 0;
+  let lost = 0;
+  let voidCount = 0;
+
+  for (const tip of settled) {
+    totalStaked += FLAT_STAKE;
+    if (tip.status === 'won') {
+      won += 1;
+      const price = Number(tip.odds);
+      totalReturns += Number.isFinite(price) ? FLAT_STAKE * price : FLAT_STAKE;
+    } else if (tip.status === 'void') {
+      voidCount += 1;
+      totalReturns += FLAT_STAKE;
+    } else {
+      lost += 1;
+    }
+  }
+
+  const netPL = totalReturns - totalStaked;
+  return {
+    totalStaked,
+    totalReturns,
+    netPL,
+    roi: totalStaked > 0 ? (netPL / totalStaked) * 100 : 0,
+    won,
+    lost,
+    void: voidCount,
+    totalTips: tips.length,
+    pending: tips.length - settled.length,
+  };
+}
+
+/**
+ * The last seven days, oldest first, for the accuracy chart.
+ *
+ * Days with no settled picks keep `total: 0` and `profit: null` so the chart can
+ * show a gap instead of drawing a zero that reads like a losing day.
+ */
+export function computeWeek(tips: Tip[]): DailyPerformance[] {
+  const settled = settledTips(tips);
+  const today = new Date();
+  const out: DailyPerformance[] = [];
+
+  for (let back = 6; back >= 0; back -= 1) {
+    const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() - back);
+    const key = day.toDateString();
+    const rows = settled.filter((tip) => {
+      const when = new Date(tip.matchTime);
+      return !Number.isNaN(when.getTime()) && when.toDateString() === key;
+    });
+
+    if (rows.length === 0) {
+      out.push({
+        day: day.toLocaleDateString('en-GB', { weekday: 'short' }),
+        won: 0,
+        total: 0,
+        profit: null,
+      });
+      continue;
+    }
+
+    let profit = 0;
+    for (const tip of rows) {
+      if (tip.status === 'won') {
+        const price = Number(tip.odds);
+        profit += Number.isFinite(price) ? FLAT_STAKE * (price - 1) : 0;
+      } else if (tip.status === 'lost') {
+        profit -= FLAT_STAKE;
+      }
+    }
+
+    out.push({
+      day: day.toLocaleDateString('en-GB', { weekday: 'short' }),
+      won: rows.filter((t) => t.status === 'won').length,
+      total: rows.filter((t) => t.status !== 'void').length,
+      profit,
+    });
+  }
+
+  return out;
+}
