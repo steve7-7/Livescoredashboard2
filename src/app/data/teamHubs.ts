@@ -186,7 +186,6 @@ export const NBA_CLUB_HUBS: TeamHub[] = [
     keywords: ['lakers', 'los angeles lakers', 'la lakers'],
     blurb:
       'Every Lakers story tracked on ScoreHub — roster moves, team news, game reaction and NBA coverage in one place.',
-    indexable: false,
   },
 ];
 

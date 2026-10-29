@@ -598,6 +598,15 @@ const PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
         label: 'Sports news',
         description: 'Follow headlines and analysis from the wider ScoreHub news desk.',
       },
+      // Appended (Phase 4): the NBA club hub. `/team/*` pages are only reachable if the league page
+      // that owns them links out, and the Lakers hub is the one NBA club page
+      // — without this it is linked from `/teams` alone, which is the orphan
+      // shape `seoLinkGraph.test.ts` exists to catch.
+      {
+        href: '/team/los-angeles-lakers',
+        label: 'Los Angeles Lakers news',
+        description: 'Lakers headlines, roster moves and game reaction.',
+      },
     ],
     // Phase 3.1 (Class B, approved): the FAQ block. Every answer describes
     // behaviour the page actually has — the status tabs, the feed freshness
@@ -701,9 +710,10 @@ const PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
     // promising coverage ScoreHub cannot guarantee.
     faqs: SEO_FAQS['/nfl-scores'],
   },
-  // Phase 4.1 (Class B, approved): WNBA landing page. It ships noindex and out
-  // of the sitemap for this release, so the prerendered file can be checked
-  // first. The next deploy flips `indexable` (and the sitemap follows it).
+  // Phase 4.1 (Class B). Launched noindex; the prerendered file has now been
+  // checked and the page is indexable and in the sitemap. The staged launch did
+  // its job: it rendered 70 words, thin enough to be crawled and then ignored,
+  // so it ships with its own FAQ block. That block is what clears the floor.
   '/wnba-scores': {
     key: 'wnbaScores',
     path: '/wnba-scores',
@@ -733,11 +743,11 @@ const PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
         description: 'Review completed scores across every sport ScoreHub covers.',
       },
     ],
-    indexable: false,
+    faqs: SEO_FAQS['/wnba-scores'],
   },
-  // Phase 4.2 (Class B, approved): men's college basketball landing page. It
-  // ships noindex and out of the sitemap for this release; the next deploy
-  // flips `indexable` (the sitemap follows it).
+  // Phase 4.2 (Class B). Launched noindex alongside the WNBA page and flipped
+  // for the same reason: the prerendered file was 90 words, so it now carries
+  // its own FAQ block, and the sitemap follows `indexable`.
   '/college-basketball-scores': {
     key: 'collegeBasketballScores',
     path: '/college-basketball-scores',
@@ -772,7 +782,7 @@ const PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
         description: 'Review completed scores across every sport ScoreHub covers.',
       },
     ],
-    indexable: false,
+    faqs: SEO_FAQS['/college-basketball-scores'],
   },
   '/mlb-scores': {
     key: 'mlbScores',
@@ -969,6 +979,13 @@ const PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
         href: '/nba-scores',
         label: 'NBA coverage',
         description: 'Open basketball scores, game times and results.',
+      },
+      {
+        // Second inbound edge for the Lakers hub, from the news surface that
+        // most resembles it. Keeps the club page off the single-link floor.
+        href: '/team/los-angeles-lakers',
+        label: 'Lakers news',
+        description: 'Los Angeles Lakers headlines and reaction.',
       },
     ],
     faqs: SEO_FAQS['/sports-news'],

@@ -22,8 +22,10 @@ describe('Lakers club hub (Phase 4.4, new URL)', () => {
     expect(lakers?.crest).toBe('https://a.espncdn.com/i/teamlogos/nba/500/lal.png');
   });
 
-  it('launches noindex', () => {
-    expect(lakers?.indexable).toBe(false);
+  it('is indexable after its launch check', () => {
+    // Staged noindex at launch; flipped once the prerendered club page cleared
+    // the word floor that `scripts/check-team-seo.mjs` enforces.
+    expect(lakers?.indexable).not.toBe(false);
   });
 
   it('resolves through the route lookup, case-insensitively', () => {
@@ -40,13 +42,13 @@ describe('Lakers club hub (Phase 4.4, new URL)', () => {
   it('has a prerendered SEO definition with its own copy, noindex', () => {
     const page = SEO_PAGE_DEFINITIONS['/team/los-angeles-lakers'];
     expect(page).toBeTruthy();
-    expect(page.indexable).toBe(false);
+    expect(page.indexable).not.toBe(false);
     expect(page.heading).toBe('Los Angeles Lakers News');
     expect(page.heading).not.toBe(SEO_PAGE_DEFINITIONS['/team/arsenal'].heading);
   });
 
-  it('is kept out of the sitemap in this launch deploy', () => {
-    expect(generateSitemap()).not.toContain('/team/los-angeles-lakers');
+  it('is in the sitemap now that it is indexable', () => {
+    expect(generateSitemap()).toContain('/team/los-angeles-lakers');
   });
 
   it('leaves the Premier League club pages exactly as they were', () => {

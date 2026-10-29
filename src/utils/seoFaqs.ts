@@ -137,6 +137,73 @@ export const SEO_FAQS: Record<string, SeoFaq[]> = {
             'Treat predictions as informational analysis, not certainty. Check the published context, understand the risks and never stake money you cannot afford to lose.',
         },
       ],
+
+  /**
+   * Launch copy for the WNBA landing page. Every answer describes what the page
+   * does as built: the board filters the basketball feed to WNBA fixtures, the
+   * news block is the ESPN public feed, and there is no odds board on this page
+   * — so none of it is promised here.
+   */
+  '/wnba-scores': [
+    {
+      question: 'What time do WNBA games tip off?',
+      answer:
+        'Tip-off times come from the connected basketball feed and are shown in your local time next to each fixture. Games still to be played stay on the board under the upcoming tab, so the next tip-off is visible without leaving the page.',
+    },
+    {
+      question: 'Where can I find last night’s WNBA scores?',
+      answer:
+        'Completed games stay on the page under the finished tab with the final score. The Results page collects completed games across every sport ScoreHub covers.',
+    },
+    {
+      question: 'How often do WNBA scores update?',
+      answer:
+        'While the page is open it refreshes the basketball feed automatically, and the note beside the source label shows when the feed last synced. Closing the page stops the refresh.',
+    },
+    {
+      question: 'Are WNBA scores kept separate from NBA scores?',
+      answer:
+        'Yes. This page filters the basketball board to WNBA fixtures only, so WNBA results are never mixed in with NBA ones. NBA games live on the NBA scores page, which links back here.',
+    },
+    {
+      question: 'What else is on the WNBA page?',
+      answer:
+        'Below the board the page carries WNBA news gathered from ESPN’s public news feed, plus links to the NBA scores page, the basketball hub and recent results across the site.',
+    },
+  ],
+
+  /**
+   * Launch copy for the college basketball landing page. The board accepts both
+   * NCAA men's and women's games, which is why the answers say so rather than
+   * picking one.
+   */
+  '/college-basketball-scores': [
+    {
+      question: 'Which college basketball games appear on this page?',
+      answer:
+        'NCAA men’s and women’s games. The board is filtered to college basketball, so NBA, WNBA and other leagues never appear in the list, and each fixture names the competition it belongs to.',
+    },
+    {
+      question: 'Where can I find last night’s college basketball scores?',
+      answer:
+        'Completed games stay on the page under the finished tab with the final score. The Results page collects completed games across every sport ScoreHub covers.',
+    },
+    {
+      question: 'How often do college basketball scores update?',
+      answer:
+        'While the page is open it refreshes the basketball feed automatically, and the note beside the source label shows when the feed last synced. Closing the page stops the refresh.',
+    },
+    {
+      question: 'Are men’s and women’s college games on the same page?',
+      answer:
+        'Yes. Both are carried by the same board, and each fixture names its own competition so you can tell which one you are reading.',
+    },
+    {
+      question: 'What else is on the college basketball page?',
+      answer:
+        'Below the board the page carries college basketball news gathered from ESPN’s public news feed, plus links to the NBA and WNBA score pages, the basketball hub and recent results.',
+    },
+  ],
 };
 
 /**

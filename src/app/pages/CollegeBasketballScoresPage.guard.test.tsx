@@ -4,8 +4,8 @@
  * This is a NEW URL, so the rules are the strict ones from roadmap §5 Phase 4:
  *   - unique title / description / H1, distinct from `/nba-scores`
  *   - prerendered, served by an explicit Vercel rewrite, lazy-routed
- *   - shipped `noindex` and OUT of the sitemap in its launch deploy; the next
- *     deploy flips `indexable` and the sitemap follows (pinned below)
+ *   - flips `indexable` only after its prerendered file has been checked; the
+ *     sitemap follows `indexable` (pinned below)
  *   - the board and news show college basketball only, never NBA, WNBA or other sports
  *
  * Value pins are deliberate: changing any of them is a roadmap decision.
@@ -116,11 +116,12 @@ describe('/college-basketball-scores definition (Phase 4.2, new URL)', () => {
     expect(page.heading).not.toBe(wnba.heading);
   });
 
-  it('ships noindex and out of the sitemap in this launch deploy', () => {
-    // Flip to `true` (and the sitemap follows) in the NEXT deploy, per §5 Phase 4.
-    expect(page.indexable).toBe(false);
-    expect(getIndexableSeoPages().map((p) => p.path)).not.toContain('/college-basketball-scores');
-    expect(generateSitemap()).not.toContain('/college-basketball-scores');
+  it('is indexable and in the sitemap', () => {
+    // Flipped after the launch deploy: the prerendered file was checked and
+    // carried a FAQ block. Flipping this back to `false` re-hides the page.
+    expect(page.indexable).not.toBe(false);
+    expect(getIndexableSeoPages().map((p) => p.path)).toContain('/college-basketball-scores');
+    expect(generateSitemap()).toContain('/college-basketball-scores');
   });
 
   it('links to the NBA page and the basketball hub, both of which exist', () => {
