@@ -272,3 +272,79 @@ describe('undecided rows never reach a published record', () => {
     expect(rows[0].status).toBe('won');
   });
 });
+
+/**
+ * The shape the live feed actually returns, captured from
+ * `betigolo-tips.p.rapidapi.com/premium/history` on 2026-10-29.
+ *
+ * Every row was a bare-array element carrying `tip` (not `prediction`),
+ * `match_dat` (not `date`), `tip_odd`/`fair_odd` (no `odds`), no `id`, and a
+ * `result` of `"0-0 (0-0)"` — full time plus half time in parentheses. Pinned
+ * here so a future "tidy up" of the normalizer does not quietly lose any of it.
+ */
+const LIVE_ROW: BetigoloResult = {
+  match_dat: '2026-10-29 15:30:00',
+  sport: 'Football',
+  country: 'Iraq',
+  league: 'Iraq Iraq Stars League',
+  home_team: 'Quwa Al Jawiya',
+  away_team: 'Minaa Basra',
+  tip: 'Home Wins FT',
+  fair_odd: 1.61,
+  tip_odd: 2.01,
+  result: '0-0 (0-0)',
+  tip_successful: false,
+  tip_profit: -1,
+};
+
+describe('the live history payload', () => {
+  it('is read without falling back to placeholder names', () => {
+    const n = normalizeBetigoloResult(LIVE_ROW, 0);
+    expect(n.homeTeam).toBe('Quwa Al Jawiya');
+    expect(n.awayTeam).toBe('Minaa Basra');
+    expect(n.prediction).toBe('Home Wins FT');
+    expect(n.league).toBe('Iraq Iraq Stars League');
+    expect(n.country).toBe('Iraq');
+  });
+
+  it('prices the pick from tip_odd', () => {
+    const n = normalizeBetigoloResult(LIVE_ROW, 0);
+    expect(n.odds).toContain('2.01');
+  });
+
+  it('takes the verdict from tip_successful, not the scoreline', () => {
+    const n = normalizeBetigoloResult(LIVE_ROW, 0);
+    expect(n.outcome).toBe('loss');
+    expect(n.profitNum).toBe(-1);
+    expect(n.settled).toBe(true);
+  });
+
+  it('parses the "FT (HT)" score format', () => {
+    const n = normalizeBetigoloResult({ ...LIVE_ROW, result: '3-2 (3-0)', tip_successful: true, tip_profit: 2.15 }, 0);
+    expect(n.homeScore).toBe(3);
+    expect(n.awayScore).toBe(2);
+    expect(n.outcome).toBe('win');
+  });
+
+  it('still recognises settlement when only the FT (HT) result is present', () => {
+    // No `tip_successful`, no `tip_profit` — the scoreline has to carry it, and
+    // the parenthesised half-time score must not defeat the match.
+    const { tip_successful, tip_profit, ...scored } = LIVE_ROW;
+    expect(isSettledBetigoloRow({ ...scored, result: '0-0 (0-0)' })).toBe(true);
+    expect(isSettledBetigoloRow({ ...scored, result: '2-1 (1-0)' })).toBe(true);
+  });
+
+  it('dates a row from match_dat', () => {
+    const [row] = betigoloHistoryToHistoryTips([LIVE_ROW]);
+    expect(Number.isNaN(new Date(row.createdAt).getTime())).toBe(false);
+    expect(new Date(row.createdAt).getTime()).toBe(new Date('2026-10-29 15:30:00').getTime());
+  });
+
+  it('reads a bare array, which is what the endpoint returns', async () => {
+    fetchSupabaseApi.mockResolvedValue([LIVE_ROW]);
+    const result = await getBetigoloHistory({ fallbackToDemo: false });
+    expect(result.error).toBeNull();
+    expect(result.data).toHaveLength(1);
+    expect(betigoloHistoryToHistoryTips(result.data!)[0].status).toBe('lost');
+  });
+});

@@ -135,7 +135,10 @@ export function isSettledBetigoloRow(r: BetigoloResult): boolean {
 
   const raw = typeof r.result === 'string' ? r.result.trim().toLowerCase() : '';
   if (!raw) return false;
-  if (/^\d+\s*[-:]\s*\d+$/.test(raw)) return true;
+  // The live feed sends `result` as "0-0 (0-0)" — full time, then half time in
+  // parentheses — so this has to match the score at the start of the string
+  // rather than require the whole of it to be a scoreline.
+  if (/^\d+\s*[-:]\s*\d+/.test(raw)) return true;
   return ['win', 'won', 'loss', 'lost', 'home', 'away', 'draw', 'push', 'void', '1', '2', 'x'].includes(raw);
 }
 
