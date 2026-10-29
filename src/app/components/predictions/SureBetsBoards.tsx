@@ -21,7 +21,7 @@
  *   ShareModal       opened by the detail panel's share action
  *   MatchCountdown   rendered inside the card and the detail panel
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   getPredictions,
   normalizeApiPrediction,
@@ -30,6 +30,7 @@ import {
 import { fetchSupabaseApi } from '@/app/services/supabaseApi';
 import { getBetigoloHistory } from '@/app/services/betigoloApi';
 import { attachPredictionAssets } from '@/app/services/espnPredictionAssets';
+import { attachTipForm } from '@/app/services/espnTipForm';
 import {
   betigoloHistoryToHistoryTips,
   computePerformance,
@@ -65,6 +66,8 @@ const DAY_INDEX_TODAY = 0;
 
 export function SureBetsBoards({ isPremiumUser = false }: { isPremiumUser?: boolean }) {
   const [tips, setTips] = useState<Tip[]>([]);
+  /** Bumped on every reload so a slow ESPN form pass cannot patch a newer list. */
+  const loadToken = useRef(0);
   /**
    * Settled picks from the Betigolo tips feed.
    *
@@ -103,6 +106,8 @@ export function SureBetsBoards({ isPremiumUser = false }: { isPremiumUser?: bool
   const [historyPeriod, setHistoryPeriod] = useState<'week' | 'month' | 'all'>('week');
 
   const load = useCallback(async () => {
+    loadToken.current += 1;
+    const token = loadToken.current;
     setLoading(true);
     setApiNote(null);
     try {
@@ -146,6 +151,32 @@ export function SureBetsBoards({ isPremiumUser = false }: { isPremiumUser?: bool
 
       setTips(normalized.map((pred, i) => toTip(pred, assets[i])));
       if (rows.length === 0) setApiStatus('offline');
+
+      // Form and head-to-head are a second, slower ESPN pass — one schedule
+      // request per team — so they fill in behind the already-rendered cards
+      // rather than holding the board back. A failure here leaves the cards
+      // exactly as they are; it never invents a run to fill the gap.
+      void attachTipForm(normalized)
+        .then((form) => {
+          if (token !== loadToken.current) return;
+          setTips((current) => {
+            // The board may have been reloaded while this was in flight; only
+            // patch the list these patches were built for.
+            if (current.length !== normalized.length) return current;
+            return current.map((tip, i) => ({
+              ...tip,
+              homeForm: form[i]?.homeForm.length ? form[i].homeForm : undefined,
+              awayForm: form[i]?.awayForm.length ? form[i].awayForm : undefined,
+              homeFormStats: form[i]?.homeFormStats ?? undefined,
+              awayFormStats: form[i]?.awayFormStats ?? undefined,
+              headToHead: form[i]?.headToHead ?? undefined,
+              headToHeadRecord: form[i]?.headToHeadRecord ?? undefined,
+            }));
+          });
+        })
+        .catch(() => {
+          /* No form this load — the cards keep their crests and odds. */
+        });
     } catch {
       setApiStatus('offline');
       setApiNote('The prediction feed could not be reached. Nothing is shown rather than stale picks.');

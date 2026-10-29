@@ -59,6 +59,90 @@ const demoHistory: BetigoloResult[] = [
 ];
 
 /**
+ * Envelope keys this provider has been seen (or is plausibly able) to wrap its
+ * rows in. RapidAPI resellers rewrite their response shape without notice, so
+ * this list is deliberately wider than the three keys the first version probed.
+ */
+const ROW_KEYS = ['data', 'history', 'predictions', 'results', 'matches', 'sample', 'tips', 'items', 'records', 'rows'];
+
+/**
+ * Pulls the row array out of whatever envelope the feed replied with.
+ *
+ * This is the bug behind "Prediction history is currently unavailable": the
+ * helper used to probe only `data` / `history` / `predictions`, so a perfectly
+ * successful 200 whose rows arrived under `results`, `tips` or a nested
+ * `{ data: { results: [] } }` was read as "no history". The caller could not
+ * tell that apart from an outage, because both produced a non-empty `error`.
+ * `getPreviousResults` next door already probed permissively for this exact
+ * reason; both readers now share one implementation.
+ */
+export function extractBetigoloRows(payload: unknown, depth = 0): BetigoloResult[] {
+  if (Array.isArray(payload)) return payload as BetigoloResult[];
+  if (!payload || typeof payload !== 'object' || depth > 2) return [];
+
+  const record = payload as Record<string, unknown>;
+
+  for (const key of ROW_KEYS) {
+    const value = record[key];
+    if (Array.isArray(value) && value.length > 0) return value as BetigoloResult[];
+  }
+
+  // Wrappers like `{ data: { results: [...] } }`. Bounded by `depth` so a
+  // self-referencing body cannot spin here.
+  for (const key of ROW_KEYS) {
+    const value = record[key];
+    if (value && typeof value === 'object') {
+      const found = extractBetigoloRows(value, depth + 1);
+      if (found.length > 0) return found;
+    }
+  }
+
+  // Last resort: an envelope key nobody has seen yet. Returning the first array
+  // of objects beats reporting "no history" for a reply that plainly has rows.
+  for (const value of Object.values(record)) {
+    if (Array.isArray(value) && value.length > 0) return value as BetigoloResult[];
+  }
+
+  return [];
+}
+
+/** True only when a value is a real score, not a missing field or a null. */
+function isScore(value: unknown): boolean {
+  if (value === null || value === undefined || value === '') return false;
+  return Number.isFinite(Number(value));
+}
+
+/**
+ * Whether a raw row records a settled outcome.
+ *
+ * `normalizeBetigoloResult` has to return *some* verdict, and its last resort is
+ * `homeScore >= awayScore ? 'win' : 'loss'`. For a row carrying no scores and no
+ * verdict — exactly what an un-settled or differently-shaped row looks like —
+ * every score reads as 0-0 and every row becomes a **win**. That silently turns
+ * a partial feed into a 100% strike rate on a page that publishes one, so
+ * surfaces that show a record must filter on this rather than trusting the
+ * normalizer's fallback.
+ */
+export function isSettledBetigoloRow(r: BetigoloResult): boolean {
+  if (typeof r.tip_successful === 'boolean' || typeof r.tipSuccessful === 'boolean') return true;
+  if (typeof r.tip_profit === 'number' || typeof r.tipProfit === 'number') return true;
+
+  const hasScore =
+    (isScore(r.home_score) && isScore(r.away_score)) ||
+    (isScore(r.homeScore) && isScore(r.awayScore)) ||
+    (isScore(r.score_home) && isScore(r.score_away));
+  if (hasScore) return true;
+
+  const raw = typeof r.result === 'string' ? r.result.trim().toLowerCase() : '';
+  if (!raw) return false;
+  // The live feed sends `result` as "0-0 (0-0)" — full time, then half time in
+  // parentheses — so this has to match the score at the start of the string
+  // rather than require the whole of it to be a scoreline.
+  if (/^\d+\s*[-:]\s*\d+/.test(raw)) return true;
+  return ['win', 'won', 'loss', 'lost', 'home', 'away', 'draw', 'push', 'void', '1', '2', 'x'].includes(raw);
+}
+
+/**
  * Fetches history/tips from Betigolo history endpoint
  * For use in LiveTickerStrip and other components
  */
@@ -103,16 +187,7 @@ export async function getBetigoloHistory(
 
     const res = { data: response, error: null as string | null };
 
-    let historyData: BetigoloResult[] = [];
-    if (Array.isArray(res.data)) {
-      historyData = res.data;
-    } else if (Array.isArray(res.data.data)) {
-      historyData = res.data.data;
-    } else if (Array.isArray(res.data.history)) {
-      historyData = res.data.history;
-    } else if (Array.isArray(res.data.predictions)) {
-      historyData = res.data.predictions;
-    }
+    const historyData = extractBetigoloRows(res.data);
 
     return {
       data: historyData.length > 0 ? historyData : fallback,
@@ -177,17 +252,7 @@ export async function getPreviousResults(): Promise<{
   }
 
   // Try multiple shapes - be very permissive
-  let arr: BetigoloResult[] = [];
-  if (Array.isArray(res.data)) arr = res.data;
-  else if (Array.isArray(res.data?.data)) arr = res.data.data;
-  else if (Array.isArray(res.data?.results)) arr = res.data.results;
-  else if (Array.isArray(res.data?.matches)) arr = res.data.matches;
-  else if (Array.isArray(res.data?.sample)) arr = res.data.sample;
-  else if (Array.isArray(res.data?.predictions)) arr = res.data.predictions;
-  else if (typeof res.data === 'object') {
-    const firstArray = Object.values(res.data).find(v => Array.isArray(v));
-    if (firstArray) arr = firstArray as BetigoloResult[];
-  }
+  const arr = extractBetigoloRows(res.data);
 
   return { 
     data: arr, 
@@ -273,6 +338,12 @@ export function normalizeBetigoloResult(r: BetigoloResult, index: number) {
     homeScore,
     awayScore,
     outcome,
+    /**
+     * Whether the feed actually settled this row. `outcome` above is always
+     * populated, but for an unscored, unverdicted row it is the normalizer's
+     * fallback rather than a result — `outcome` alone must never be counted.
+     */
+    settled: isSettledBetigoloRow(r),
     profit,
     goalDiff,
     goalDiffStr,

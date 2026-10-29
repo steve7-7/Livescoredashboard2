@@ -17,6 +17,7 @@ import {
 import { toast } from "sonner";
 import type { Tip, LiveOddsData, OddsComparison } from "@/types/goaledge";
 import { MatchCountdown } from "@/components/goaledge/MatchCountdown";
+import { streakLabel } from "@/app/services/espnTipForm";
 
 export function TipCard({
   tip,
@@ -72,9 +73,15 @@ export function TipCard({
             <p className="text-xs text-slate-400 dark:text-slate-500">
               {tip.country}
             </p>
-            <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
-              <TrendingUp className="h-3 w-3" />3-win streak
-            </span>
+            {/* ESPN form run. Hidden when ESPN has no completed games for this
+                team — the card used to print a literal "3-win streak" here on
+                every tip, which was true for none of them. */}
+            {streakLabel(tip.homeForm) && (
+              <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                <TrendingUp className="h-3 w-3" />
+                {streakLabel(tip.homeForm)}
+              </span>
+            )}
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">

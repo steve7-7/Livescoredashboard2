@@ -126,4 +126,24 @@ describe('ported prediction components', () => {
     expect(sources.map((s) => s.name)).not.toContain('globals.css');
     expect(board).toContain("@/styles/predictions.css");
   });
+
+  it('never invents a number to fill a data block', () => {
+    // Three fabrications shipped in this folder and were removed by the ESPN
+    // pass; each is pinned here so it cannot come back by accident.
+    //
+    //   • TipCard printed a literal "3-win streak" on every card.
+    //   • TipDetailPanel drew xG, possession, shots and corners from
+    //     `Math.random()` and presented them as match statistics.
+    //   • Its league table hardcoded positions for the real sides and filled
+    //     the rest with "Team Alpha/Beta/Gamma".
+    const fabrications = [
+      /Math\.random\s*\(/, // random numbers shown as stats
+      /3-win streak/, // the fixed form badge
+      /Team (Alpha|Beta|Gamma)/, // placeholder clubs in the table
+    ];
+    const offenders = sources
+      .filter(({ body }) => fabrications.some((re) => re.test(stripComments(body))))
+      .map((s) => s.name);
+    expect(offenders, 'a real feed or ESPN must supply these, not a literal').toEqual([]);
+  });
 });

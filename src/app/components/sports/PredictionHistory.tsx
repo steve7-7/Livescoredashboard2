@@ -48,31 +48,50 @@ const PredictionHistory: React.FC<PredictionHistoryProps> = ({ onPredictionsLoad
   const [selectedCountry, setSelectedCountry] = useState('all');
   const [selectedLeague, setSelectedLeague] = useState('all');
   const [visibleCount, setVisibleCount] = useState(20);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let active = true;
 
     const loadHistory = async () => {
+      setLoading(true);
       try {
-        const response = await getBetigoloHistory();
+        // `fallbackToDemo: false` is load-bearing. The helper answers an
+        // unreachable feed with six invented fixtures; those rows carry scores,
+        // so they would look settled and land in a published win/loss record.
+        const response = await getBetigoloHistory({ fallbackToDemo: false });
         if (!active) return;
 
-        // The service supplies sample results when the provider is unavailable.
-        // Do not present those examples as a real win/loss record on this page.
-        if (response.error) {
-          setError('Prediction history is currently unavailable. Please try again later.');
-          onPredictionsLoaded?.(null);
-        } else if (response.data?.length) {
-          const normalized = response.data.map(normalizeBetigoloResult);
-          setPredictions(normalized);
-          onPredictionsLoaded?.(normalized);
+        // `settled` matters as much as the demo filter: the normalizer has to
+        // return an outcome for every row, and an unscored, unverdicted one
+        // falls back to 0-0 → "win". Showing those would print a perfect record
+        // for a feed that has not graded anything.
+        const settled = (response.data ?? [])
+          .map((row, index) => normalizeBetigoloResult(row, index))
+          .filter((row) => row.settled);
+
+        // The helper only sets `error` when it fell back, so rows arriving with
+        // an error are not the provider's answer and must not be counted.
+        if (!response.error && settled.length > 0) {
+          setPredictions(settled);
+          setError(null);
+          onPredictionsLoaded?.(settled);
         } else {
-          setError('No prediction history is available yet.');
+          // Distinguish "the feed is broken" from "the feed has graded nothing
+          // yet", and keep the real reason — the previous version discarded it,
+          // so every failure looked identical from the outside.
+          const reason = response.error || 'The history feed returned no settled results.';
+          console.warn('[PredictionHistory] no settled history to show:', reason);
+          setPredictions([]);
+          setError(reason);
           onPredictionsLoaded?.(null);
         }
-      } catch {
+      } catch (caught) {
         if (!active) return;
-        setError('Prediction history is currently unavailable. Please try again later.');
+        const reason = caught instanceof Error ? caught.message : 'Unknown error';
+        console.warn('[PredictionHistory] history feed request failed:', reason);
+        setPredictions([]);
+        setError(reason);
         onPredictionsLoaded?.(null);
       } finally {
         if (active) setLoading(false);
@@ -81,7 +100,7 @@ const PredictionHistory: React.FC<PredictionHistoryProps> = ({ onPredictionsLoad
 
     void loadHistory();
     return () => { active = false; };
-  }, [onPredictionsLoaded]);
+  }, [onPredictionsLoaded, reloadKey]);
 
   const countries = Array.from(new Set(predictions.map((prediction) => prediction.country))).sort();
   const leagues = Array.from(new Set(predictions.map((prediction) => prediction.league))).sort();
@@ -245,7 +264,24 @@ const PredictionHistory: React.FC<PredictionHistoryProps> = ({ onPredictionsLoad
         ) : !loading ? (
           <div className="text-center py-12">
             <Clock3 className="w-12 h-12 text-white mx-auto mb-4" />
-            <p className="text-white font-medium">{error || (predictions.length > 0 ? 'No predictions match the selected filters' : 'No prediction history available')}</p>
+            <p className="text-white font-medium">
+              {predictions.length > 0
+                ? 'No predictions match the selected filters'
+                : 'Prediction history is currently unavailable.'}
+            </p>
+            <p className="mt-2 text-xs text-text-secondary">
+              {error ? 'The results feed did not answer. ' : ''}
+              Nothing is shown here rather than unverified results.
+            </p>
+            {predictions.length === 0 && (
+              <button
+                type="button"
+                onClick={() => setReloadKey((key) => key + 1)}
+                className="mt-5 px-4 py-2 rounded-xl border border-white/10 bg-white/5 text-sm font-semibold text-accent-success hover:bg-white/10 transition-all"
+              >
+                Try again
+              </button>
+            )}
           </div>
         ) : null}
       </div>
