@@ -307,6 +307,43 @@ const PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
       ...commonLinks,
     ],
   },
+  // The broadcast listing. Until now this route was client-rendered only: the
+  // Vercel catch-all served the SPA shell, so `/broadcasts` returned 200 with
+  // the *home* page's canonical and `<title>`, which tells Google it is a
+  // duplicate of `/`. Defining it here prerenders a real document, gives the
+  // route its own head, and puts it in the sitemap with a matching canonical.
+  '/broadcasts': {
+    key: 'broadcasts',
+    path: '/broadcasts',
+    title: 'Live Match Broadcasts, Feeds & Languages | ScoreHub',
+    description:
+      'Browse every fixture that has a live broadcast attached, grouped by competition, with the feeds and languages available for each match on ScoreHub.',
+    heading: 'Live Match Broadcasts',
+    eyebrow: 'Fixtures with a broadcast attached',
+    intro:
+      'See which fixtures have a broadcast attached, grouped by competition and filterable by sport, live or upcoming status and matchday. Each match opens on its own page with every feed the provider carries — language variants and quality options — while scores and match facts stay on ScoreHub.',
+    keywords:
+      'match broadcasts, live match feeds, broadcast fixtures, football broadcasts, stream languages',
+    links: [
+      {
+        href: '/streams',
+        label: 'Live streams',
+        description: 'See what is streaming right now with the score alongside it.',
+      },
+      {
+        href: '/matches',
+        label: 'Match center',
+        description: 'Follow scores and match events when no broadcast is attached.',
+      },
+      {
+        href: '/football-live-scores',
+        label: 'Football live scores',
+        description: 'Open a focused football scores page with competition links.',
+      },
+      ...commonLinks,
+    ],
+    faqs: SEO_FAQS['/broadcasts'],
+  },
   '/predictions': {
     key: 'predictions',
     path: '/predictions',

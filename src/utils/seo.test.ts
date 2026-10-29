@@ -19,8 +19,8 @@ import routesSource from '../app/routes.tsx?raw';
  * from it.
  */
 describe('site URL', () => {
-  it('is the deployed Vercel origin with no trailing slash', () => {
-    expect(SITE_URL).toBe('https://livescoredashboard2.vercel.app');
+  it('is the canonical origin with no trailing slash', () => {
+    expect(SITE_URL).toBe('https://scorehub.hyper.co.ke');
     expect(SITE_URL.endsWith('/')).toBe(false);
   });
 

@@ -19,6 +19,36 @@ export interface SeoFaq {
 
 /** Path → the questions rendered on that page. */
 export const SEO_FAQS: Record<string, SeoFaq[]> = {
+  // The broadcast listing. Every answer below maps to something BroadcastsPage
+  // actually draws: the sport chips, the live/upcoming toggle, the matchday
+  // filter, the per-competition grouping and the external-player notice.
+  '/broadcasts': [
+    {
+      question: 'What does the ScoreHub broadcasts page show?',
+      answer:
+        'It lists the fixtures that currently have a live broadcast attached, grouped by competition. You can switch between live and upcoming listings, filter by sport, and narrow upcoming fixtures to a single matchday.',
+    },
+    {
+      question: 'Where do the broadcast feeds come from?',
+      answer:
+        'Listings and feeds come from an independent third-party broadcast provider rather than from the sports data feeds behind the score pages. Feeds open in the provider\'s own player, which carries its own advertising.',
+    },
+    {
+      question: 'Can I watch a match in another language?',
+      answer:
+        'Yes, where the provider publishes one. Opening a match shows every feed it carries, including language variants and the different quality options the provider offers.',
+    },
+    {
+      question: 'Why does a match show a score but no broadcast?',
+      answer:
+        'Scores and fixtures come from ScoreHub\'s own sports data and are independent of the broadcast provider. A fixture can have live score coverage without any broadcast attached, and the match center stays available for those games.',
+    },
+    {
+      question: 'Are broadcasts the same as the live streams page?',
+      answer:
+        'No. The live streams page lists what is streaming right now and keeps the score alongside it, while the broadcasts page lists fixtures with an attached broadcast and opens each one on its own page. They are deliberately separate listings.',
+    },
+  ],
   '/':   [
         {
           question: 'How often are ScoreHub scores updated?',

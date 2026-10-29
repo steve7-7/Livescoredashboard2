@@ -75,7 +75,7 @@ check(
 );
 check(robots === 'index, follow', `robots must stay index, follow — got ${JSON.stringify(robots)}`);
 check(
-  canonical === 'https://livescoredashboard2.vercel.app/nfl-scores',
+  canonical === 'https://scorehub.hyper.co.ke/nfl-scores',
   `canonical changed: ${JSON.stringify(canonical)}`,
 );
 check(ogUrl === canonical, `og:url must mirror the canonical — got ${JSON.stringify(ogUrl)}`);
@@ -93,11 +93,11 @@ check(
   'twitter:card must be summary_large_image — the NFL page declares a wide card',
 );
 check(
-  ogImage === 'https://livescoredashboard2.vercel.app/og-image-nfl.png',
+  ogImage === 'https://scorehub.hyper.co.ke/og-image-nfl.png',
   `og:image changed: ${JSON.stringify(ogImage)} — the NFL page uses its own card`,
 );
 check(
-  /<meta name="twitter:image" content="https:\/\/livescoredashboard2\.vercel\.app\/og-image-nfl\.png" \/>/.test(html),
+  /<meta name="twitter:image" content="https:\/\/scorehub\.hyper\.co\.ke\/og-image-nfl\.png" \/>/.test(html),
   'twitter:image must carry the same wide card as og:image',
 );
 

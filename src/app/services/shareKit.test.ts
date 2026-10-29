@@ -9,6 +9,7 @@ import {
   shareLinks,
   siteHost,
 } from './shareKit';
+import { SITE_URL } from '@/utils/siteUrl';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -70,7 +71,7 @@ describe('shareFileName', () => {
 
 describe('siteHost', () => {
   it('returns the canonical hostname', () => {
-    expect(siteHost()).toMatch(/livescoredashboard2\.vercel\.app|localhost/);
+    expect(new URL(SITE_URL).host).toContain(siteHost());
   });
 });
 

@@ -6,51 +6,51 @@ ScoreHub is a web dashboard, free to browse without an account. Live data availa
 
 ## Core pages
 
-- [Live scores dashboard](https://livescoredashboard2.vercel.app/): Real-time scores, fixtures and results across all covered sports
-- [Match center](https://livescoredashboard2.vercel.app/matches): Browse live, upcoming and completed matches with statistics and standings
-- [Sports news](https://livescoredashboard2.vercel.app/sports-news): Multi-sport news hub with sport, league and club filters
-- [Transfer news](https://livescoredashboard2.vercel.app/transfers): Football transfer rumours and completed deals
-- [Highlights](https://livescoredashboard2.vercel.app/highlights): Goal clips and full-time recaps for recently finished matches
-- [Predictions](https://livescoredashboard2.vercel.app/predictions): Match predictions with confidence levels, odds context and published results
-- [Recent results](https://livescoredashboard2.vercel.app/results): Completed scores and recent match outcomes
-- [Live streams listings](https://livescoredashboard2.vercel.app/streams): Available stream listings alongside live match updates
+- [Live scores dashboard](https://scorehub.hyper.co.ke/): Real-time scores, fixtures and results across all covered sports
+- [Match center](https://scorehub.hyper.co.ke/matches): Browse live, upcoming and completed matches with statistics and standings
+- [Sports news](https://scorehub.hyper.co.ke/sports-news): Multi-sport news hub with sport, league and club filters
+- [Transfer news](https://scorehub.hyper.co.ke/transfers): Football transfer rumours and completed deals
+- [Highlights](https://scorehub.hyper.co.ke/highlights): Goal clips and full-time recaps for recently finished matches
+- [Predictions](https://scorehub.hyper.co.ke/predictions): Match predictions with confidence levels, odds context and published results
+- [Recent results](https://scorehub.hyper.co.ke/results): Completed scores and recent match outcomes
+- [Live streams listings](https://scorehub.hyper.co.ke/streams): Available stream listings alongside live match updates
 
 ## Team news hubs
 
-- [Arsenal news](https://livescoredashboard2.vercel.app/team/arsenal): Latest Arsenal headlines, transfers and storylines
-- [Chelsea news](https://livescoredashboard2.vercel.app/team/chelsea): Latest Chelsea headlines, transfers and storylines
-- [Liverpool news](https://livescoredashboard2.vercel.app/team/liverpool): Latest Liverpool headlines, transfers and storylines
-- [Manchester City news](https://livescoredashboard2.vercel.app/team/manchester-city): Latest Man City headlines, transfers and storylines
-- [Manchester United news](https://livescoredashboard2.vercel.app/team/manchester-united): Latest Man Utd headlines, transfers and storylines
-- [Tottenham Hotspur news](https://livescoredashboard2.vercel.app/team/tottenham-hotspur): Latest Spurs headlines, transfers and storylines
+- [Arsenal news](https://scorehub.hyper.co.ke/team/arsenal): Latest Arsenal headlines, transfers and storylines
+- [Chelsea news](https://scorehub.hyper.co.ke/team/chelsea): Latest Chelsea headlines, transfers and storylines
+- [Liverpool news](https://scorehub.hyper.co.ke/team/liverpool): Latest Liverpool headlines, transfers and storylines
+- [Manchester City news](https://scorehub.hyper.co.ke/team/manchester-city): Latest Man City headlines, transfers and storylines
+- [Manchester United news](https://scorehub.hyper.co.ke/team/manchester-united): Latest Man Utd headlines, transfers and storylines
+- [Tottenham Hotspur news](https://scorehub.hyper.co.ke/team/tottenham-hotspur): Latest Spurs headlines, transfers and storylines
 
 ## Scores landing pages
 
-- [Football live scores](https://livescoredashboard2.vercel.app/football-live-scores): Live football scores and fixtures by competition
-- [Premier League live scores](https://livescoredashboard2.vercel.app/premier-league-live-scores): Premier League scores, fixtures and results
-- [Premier League table](https://livescoredashboard2.vercel.app/premier-league-table): Current Premier League standings and team records
-- [NBA scores](https://livescoredashboard2.vercel.app/nba-scores): NBA games, schedules and results
-- [NFL scores](https://livescoredashboard2.vercel.app/nfl-scores): NFL games, schedules and results
-- [MLB scores](https://livescoredashboard2.vercel.app/mlb-scores): MLB games, schedules and results
-- [NHL scores](https://livescoredashboard2.vercel.app/nhl-scores): NHL games, schedules and results
-- [Tennis scores](https://livescoredashboard2.vercel.app/tennis-scores): ATP and WTA match scores
-- [Golf scores](https://livescoredashboard2.vercel.app/golf-scores): PGA and LPGA tournament coverage
-- [MMA scores](https://livescoredashboard2.vercel.app/mma-scores): UFC event coverage and results
-- [F1 scores](https://livescoredashboard2.vercel.app/f1-scores): Formula 1 race weekends and results
+- [Football live scores](https://scorehub.hyper.co.ke/football-live-scores): Live football scores and fixtures by competition
+- [Premier League live scores](https://scorehub.hyper.co.ke/premier-league-live-scores): Premier League scores, fixtures and results
+- [Premier League table](https://scorehub.hyper.co.ke/premier-league-table): Current Premier League standings and team records
+- [NBA scores](https://scorehub.hyper.co.ke/nba-scores): NBA games, schedules and results
+- [NFL scores](https://scorehub.hyper.co.ke/nfl-scores): NFL games, schedules and results
+- [MLB scores](https://scorehub.hyper.co.ke/mlb-scores): MLB games, schedules and results
+- [NHL scores](https://scorehub.hyper.co.ke/nhl-scores): NHL games, schedules and results
+- [Tennis scores](https://scorehub.hyper.co.ke/tennis-scores): ATP and WTA match scores
+- [Golf scores](https://scorehub.hyper.co.ke/golf-scores): PGA and LPGA tournament coverage
+- [MMA scores](https://scorehub.hyper.co.ke/mma-scores): UFC event coverage and results
+- [F1 scores](https://scorehub.hyper.co.ke/f1-scores): Formula 1 race weekends and results
 
 ## Machine-readable resources
 
-- [ai-catalog.json](https://livescoredashboard2.vercel.app/ai-catalog.json): Agentic Resource Discovery manifest describing ScoreHub's public resources
-- [Sitemap](https://livescoredashboard2.vercel.app/sitemap.xml): All indexable pages
-- [Trending matches API](https://livescoredashboard2.vercel.app/api/matches/trending): JSON feed of live, close and imminent matches across covered leagues
-- [Latest highlights API](https://livescoredashboard2.vercel.app/api/highlights/latest): JSON feed of the newest goal clips and recaps
+- [ai-catalog.json](https://scorehub.hyper.co.ke/ai-catalog.json): Agentic Resource Discovery manifest describing ScoreHub's public resources
+- [Sitemap](https://scorehub.hyper.co.ke/sitemap.xml): All indexable pages
+- [Trending matches API](https://scorehub.hyper.co.ke/api/matches/trending): JSON feed of live, close and imminent matches across covered leagues
+- [Latest highlights API](https://scorehub.hyper.co.ke/api/highlights/latest): JSON feed of the newest goal clips and recaps
 
 ## About and policies
 
-- [About ScoreHub](https://livescoredashboard2.vercel.app/about): What ScoreHub covers and how the data works
-- [Help center](https://livescoredashboard2.vercel.app/help): Product support and common questions
-- [Contact](https://livescoredashboard2.vercel.app/contact): Contact form for support and enquiries
-- [Privacy policy](https://livescoredashboard2.vercel.app/privacy): How ScoreHub handles personal data
-- [Terms of service](https://livescoredashboard2.vercel.app/terms): Terms of using ScoreHub
-- [Cookie policy](https://livescoredashboard2.vercel.app/cookies): Cookie usage and controls
-- [Accessibility statement](https://livescoredashboard2.vercel.app/accessibility): Accessibility commitments and known limitations
+- [About ScoreHub](https://scorehub.hyper.co.ke/about): What ScoreHub covers and how the data works
+- [Help center](https://scorehub.hyper.co.ke/help): Product support and common questions
+- [Contact](https://scorehub.hyper.co.ke/contact): Contact form for support and enquiries
+- [Privacy policy](https://scorehub.hyper.co.ke/privacy): How ScoreHub handles personal data
+- [Terms of service](https://scorehub.hyper.co.ke/terms): Terms of using ScoreHub
+- [Cookie policy](https://scorehub.hyper.co.ke/cookies): Cookie usage and controls
+- [Accessibility statement](https://scorehub.hyper.co.ke/accessibility): Accessibility commitments and known limitations

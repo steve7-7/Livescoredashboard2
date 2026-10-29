@@ -18,6 +18,7 @@ import { MemoryRouter } from 'react-router';
 import { fetchBasketballMatchesViaServer } from '@/app/services/basketballMatches';
 import type { LiveMatch } from '@/app/data/sportsData';
 import { SEO_PAGE_DEFINITIONS, getIndexableSeoPages } from '@/utils/seoPages';
+import { SITE_URL } from '@/utils/siteUrl';
 import { seoMetaData } from '@/utils/seoMeta';
 import { generateSitemap } from '@/utils/sitemapGenerator';
 import routesSource from '@/app/routes.tsx?raw';
@@ -151,7 +152,7 @@ describe('/college-basketball-scores definition (Phase 4.2, new URL)', () => {
     const meta = seoMetaData.collegeBasketballScores;
     expect(meta.title).toBe(page.title);
     expect(meta.description).toBe(page.description);
-    expect(meta.canonicalUrl).toBe('https://livescoredashboard2.vercel.app/college-basketball-scores');
+    expect(meta.canonicalUrl).toBe(`${SITE_URL}/college-basketball-scores`);
   });
 
   it('is reachable from the footer', () => {

@@ -2,14 +2,14 @@
   "specVersion": "1.0",
   "host": {
     "displayName": "ScoreHub",
-    "identifier": "livescoredashboard2.vercel.app"
+    "identifier": "scorehub.hyper.co.ke"
   },
   "entries": [
     {
-      "identifier": "urn:ai:livescoredashboard2.vercel.app:sites:scorehub",
+      "identifier": "urn:ai:scorehub.hyper.co.ke:sites:scorehub",
       "displayName": "ScoreHub live sports scores website",
       "type": "text/html",
-      "url": "https://livescoredashboard2.vercel.app/",
+      "url": "https://scorehub.hyper.co.ke/",
       "description": "Free live sports scores, fixtures, results, standings and sports news across football (soccer), basketball, baseball, ice hockey, tennis, golf, MMA and Formula 1. Scores update continuously from connected providers; no account is required to browse.",
       "capabilities": [
         "look up live scores for covered sports",
@@ -25,10 +25,10 @@
       ]
     },
     {
-      "identifier": "urn:ai:livescoredashboard2.vercel.app:api:trending-matches",
+      "identifier": "urn:ai:scorehub.hyper.co.ke:api:trending-matches",
       "displayName": "Trending matches API",
       "type": "application/json",
-      "url": "https://livescoredashboard2.vercel.app/api/matches/trending",
+      "url": "https://scorehub.hyper.co.ke/api/matches/trending",
       "description": "JSON feed of editorially selected live, close and imminent matches across the covered leagues (Premier League, La Liga, Bundesliga, Serie A, Ligue 1, Champions League, NBA, NFL, MLB, NHL and more). 'Trending' is a curated ranking of the most watchable games, not popularity metrics. Responses are cached briefly (30 seconds).",
       "capabilities": [
         "read a JSON list of notable live and upcoming matches",
@@ -41,10 +41,10 @@
       ]
     },
     {
-      "identifier": "urn:ai:livescoredashboard2.vercel.app:api:latest-highlights",
+      "identifier": "urn:ai:scorehub.hyper.co.ke:api:latest-highlights",
       "displayName": "Latest highlights API",
       "type": "application/json",
-      "url": "https://livescoredashboard2.vercel.app/api/highlights/latest",
+      "url": "https://scorehub.hyper.co.ke/api/highlights/latest",
       "description": "JSON feed of the newest football goal clips and full-time recaps aggregated from ESPN's public video feeds, with titles, thumbnails, durations and source links. Responses are cached for one hour.",
       "capabilities": [
         "read a JSON list of the newest match highlight videos",
@@ -57,10 +57,10 @@
       ]
     },
     {
-      "identifier": "urn:ai:livescoredashboard2.vercel.app:knowledge:sports-news",
+      "identifier": "urn:ai:scorehub.hyper.co.ke:knowledge:sports-news",
       "displayName": "ScoreHub sports news hub",
       "type": "text/html",
-      "url": "https://livescoredashboard2.vercel.app/sports-news",
+      "url": "https://scorehub.hyper.co.ke/sports-news",
       "description": "Multi-sport news hub aggregating ESPN headlines across soccer, NBA, NFL, MLB, NHL, tennis, golf, MMA and F1, filterable by sport, league and club, with per-club news pages for Arsenal, Chelsea, Liverpool, Manchester City, Manchester United and Tottenham Hotspur.",
       "capabilities": [
         "read the latest multi-sport news headlines",

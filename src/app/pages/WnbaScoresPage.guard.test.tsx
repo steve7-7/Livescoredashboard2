@@ -18,6 +18,7 @@ import { MemoryRouter } from 'react-router';
 import { fetchBasketballMatchesViaServer } from '@/app/services/basketballMatches';
 import type { LiveMatch } from '@/app/data/sportsData';
 import { SEO_PAGE_DEFINITIONS, getIndexableSeoPages } from '@/utils/seoPages';
+import { SITE_URL } from '@/utils/siteUrl';
 import { seoMetaData } from '@/utils/seoMeta';
 import { generateSitemap } from '@/utils/sitemapGenerator';
 import routesSource from '@/app/routes.tsx?raw';
@@ -146,7 +147,7 @@ describe('/wnba-scores definition (Phase 4.1, new URL)', () => {
     const meta = seoMetaData.wnbaScores;
     expect(meta.title).toBe(page.title);
     expect(meta.description).toBe(page.description);
-    expect(meta.canonicalUrl).toBe('https://livescoredashboard2.vercel.app/wnba-scores');
+    expect(meta.canonicalUrl).toBe(`${SITE_URL}/wnba-scores`);
   });
 
   it('is reachable from the footer', () => {
