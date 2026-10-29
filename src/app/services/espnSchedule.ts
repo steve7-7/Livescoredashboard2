@@ -73,11 +73,29 @@ function text(v: unknown): string {
   return typeof v === 'string' ? v : '';
 }
 
+/**
+ * A competitor's score, whatever shape this league returns it in.
+ *
+ * ESPN sends three: a plain number, a numeric string, and — for soccer, as of
+ * the schedule endpoint this module reads — an object carrying the value:
+ *
+ *   { "$ref": "...", "value": 2.0, "displayValue": "2", "winner": true }
+ *
+ * The object form used to fall through to `null`, which made `selectForm` skip
+ * every game as unplayed and left Last-5 form permanently empty for every
+ * soccer team, in the Match Centre as well as the prediction cards.
+ */
 function scoreOf(v: unknown): number | null {
   if (typeof v === 'number' && Number.isFinite(v)) return v;
   if (typeof v === 'string' && v.trim() !== '') {
     const n = parseInt(v, 10);
     return Number.isFinite(n) ? n : null;
+  }
+  if (v && typeof v === 'object') {
+    const obj = v as Record<string, unknown>;
+    const direct = scoreOf(obj.value);
+    if (direct !== null) return direct;
+    return scoreOf(obj.displayValue);
   }
   return null;
 }

@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { FadeIn, StaggerContainer, StaggerItem } from "@/components/goaledge/animations";
 import { MatchCountdown } from "@/components/goaledge/MatchCountdown";
+import { useTipLeagueTable } from "@/app/services/espnTipTable";
 
 export function TipDetailPanel({
   tip,
@@ -57,15 +58,22 @@ export function TipDetailPanel({
   const inSlip = betSlipIds.has(tip.id);
   const locked = tip.isPremium && !isPremium;
 
-  // Simulated xG data
-  const homeXg = (1.2 + Math.random() * 1.3).toFixed(2);
-  const awayXg = (0.5 + Math.random() * 1.2).toFixed(2);
-  const homePossession = 45 + Math.floor(Math.random() * 20);
-  const awayPossession = 100 - homePossession;
-  const homeShots = 8 + Math.floor(Math.random() * 8);
-  const awayShots = 5 + Math.floor(Math.random() * 6);
-  const homeCorners = 3 + Math.floor(Math.random() * 5);
-  const awayCorners = 2 + Math.floor(Math.random() * 4);
+  // Real recent-record numbers from ESPN (see `attachTipForm`). The panel used
+  // to invent these with `Math.random()` and label them "Expected Goals (xG)",
+  // possession, shots and corners. ESPN's schedule endpoint carries only
+  // results and goals, so those are the only figures shown; anything it cannot
+  // supply is omitted rather than fabricated.
+  const homeStats = tip.homeFormStats ?? null;
+  const awayStats = tip.awayFormStats ?? null;
+  const perGame = (total: number | undefined, played: number | undefined) =>
+    played && played > 0 ? ((total ?? 0) / played).toFixed(2) : null;
+  const homeGoalsPerGame = perGame(homeStats?.goalsFor, homeStats?.played);
+  const awayGoalsPerGame = perGame(awayStats?.goalsFor, awayStats?.played);
+  const homeConcededPerGame = perGame(homeStats?.goalsAgainst, homeStats?.played);
+  const awayConcededPerGame = perGame(awayStats?.goalsAgainst, awayStats?.played);
+  const hasRecord = Boolean(homeStats || awayStats);
+  // Real standings, fetched only when the Stats tab is opened.
+  const tableRows = useTipLeagueTable(tip.league, tip.homeTeam, tip.awayTeam, activeTab === "stats");
 
   // Related tips
   const relatedTips = allTips.filter(t => t.id !== tip.id && t.league === tip.league).slice(0, 3);
@@ -251,22 +259,27 @@ export function TipDetailPanel({
                     Head to Head
                   </h4>
                   <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/50">
-                    <p className="text-sm text-slate-600 dark:text-slate-300">{tip.headToHead}</p>
-                    {/* H2H visual */}
-                    <div className="mt-3 flex items-center justify-between rounded-lg bg-white p-3 dark:bg-slate-800">
-                      <div className="text-center">
-                        <p className="text-lg font-black text-emerald-600 dark:text-emerald-400">3</p>
-                        <p className="text-[10px] text-slate-400">Home Wins</p>
+                    <p className="text-sm text-slate-600 dark:text-slate-300">
+                      {tip.headToHead ?? "These sides have no completed meeting in ESPN's records."}
+                    </p>
+                    {/* Tally from the mutual games, not the fixed 3/2/1 this
+                        panel shipped with. */}
+                    {tip.headToHeadRecord && tip.headToHeadRecord.games > 0 ? (
+                      <div className="mt-3 flex items-center justify-between rounded-lg bg-white p-3 dark:bg-slate-800">
+                        <div className="text-center">
+                          <p className="text-lg font-black text-emerald-600 dark:text-emerald-400">{tip.headToHeadRecord.homeWins}</p>
+                          <p className="text-[10px] text-slate-400">Home Wins</p>
+                        </div>
+                        <div className="text-center">
+                          <p className="text-lg font-black text-slate-400">{tip.headToHeadRecord.draws}</p>
+                          <p className="text-[10px] text-slate-400">Draws</p>
+                        </div>
+                        <div className="text-center">
+                          <p className="text-lg font-black text-sky-500">{tip.headToHeadRecord.awayWins}</p>
+                          <p className="text-[10px] text-slate-400">Away Wins</p>
+                        </div>
                       </div>
-                      <div className="text-center">
-                        <p className="text-lg font-black text-slate-400">2</p>
-                        <p className="text-[10px] text-slate-400">Draws</p>
-                      </div>
-                      <div className="text-center">
-                        <p className="text-lg font-black text-sky-500">1</p>
-                        <p className="text-[10px] text-slate-400">Away Wins</p>
-                      </div>
-                    </div>
+                    ) : null}
                   </div>
                 </div>
 
@@ -298,77 +311,70 @@ export function TipDetailPanel({
             {/* STATS TAB */}
             {activeTab === "stats" && (
               <div className="space-y-6">
-                {/* xG Comparison */}
-                <div>
-                  <h4 className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
-                    <Target className="h-4 w-4 text-emerald-500" />
-                    Expected Goals (xG)
-                  </h4>
-                  <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-5 dark:border-slate-700 dark:bg-slate-800/50">
-                    <div className="flex items-center justify-between">
-                      <div className="text-center">
-                        <p className="text-3xl font-black text-emerald-600 dark:text-emerald-400">{homeXg}</p>
-                        <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">{tip.homeTeam}</p>
+                {/* Recent record — the figures ESPN actually supplies */}
+                {hasRecord ? (
+                  <div>
+                    <h4 className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+                      <Target className="h-4 w-4 text-emerald-500" />
+                      Recent Record
+                    </h4>
+                    <div className="mt-3 grid grid-cols-2 gap-3">
+                      {[
+                        { label: tip.homeTeam, stats: homeStats, tone: "text-emerald-600 dark:text-emerald-400" },
+                        { label: tip.awayTeam, stats: awayStats, tone: "text-sky-500" },
+                      ].map((side) => (
+                        <div key={side.label} className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+                          <p className="truncate text-xs font-semibold text-slate-700 dark:text-slate-200">{side.label}</p>
+                          {side.stats ? (
+                            <dl className="mt-3 space-y-1.5 text-[11px]">
+                              <div className="flex items-center justify-between">
+                                <dt className="text-slate-400">Last {side.stats.played}</dt>
+                                <dd className={`font-bold tabular-nums ${side.tone}`}>{side.stats.won}W {side.stats.drawn}D {side.stats.lost}L</dd>
+                              </div>
+                              <div className="flex items-center justify-between">
+                                <dt className="text-slate-400">Goals for</dt>
+                                <dd className="font-bold tabular-nums text-slate-700 dark:text-slate-200">{side.stats.goalsFor}</dd>
+                              </div>
+                              <div className="flex items-center justify-between">
+                                <dt className="text-slate-400">Goals against</dt>
+                                <dd className="font-bold tabular-nums text-slate-700 dark:text-slate-200">{side.stats.goalsAgainst}</dd>
+                              </div>
+                              <div className="flex items-center justify-between">
+                                <dt className="text-slate-400">Clean sheets</dt>
+                                <dd className="font-bold tabular-nums text-slate-700 dark:text-slate-200">{side.stats.cleanSheets}</dd>
+                              </div>
+                            </dl>
+                          ) : (
+                            <p className="mt-3 text-[11px] text-slate-400">No completed games in ESPN&apos;s records.</p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                    <div className="mt-3 grid grid-cols-2 gap-3">
+                      <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+                        <p className="text-xs font-medium text-slate-400">Goals / game</p>
+                        <div className="mt-2 flex items-center justify-between text-sm font-bold">
+                          <span className="text-emerald-600 dark:text-emerald-400">{homeGoalsPerGame ?? "—"}</span>
+                          <span className="text-sky-500">{awayGoalsPerGame ?? "—"}</span>
+                        </div>
                       </div>
-                      <div className="text-center text-sm font-bold text-slate-300 dark:text-slate-600">vs</div>
-                      <div className="text-center">
-                        <p className="text-3xl font-black text-sky-500">{awayXg}</p>
-                        <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">{tip.awayTeam}</p>
+                      <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+                        <p className="text-xs font-medium text-slate-400">Conceded / game</p>
+                        <div className="mt-2 flex items-center justify-between text-sm font-bold">
+                          <span className="text-emerald-600 dark:text-emerald-400">{homeConcededPerGame ?? "—"}</span>
+                          <span className="text-sky-500">{awayConcededPerGame ?? "—"}</span>
+                        </div>
                       </div>
                     </div>
-                    {/* Visual bar */}
-                    <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
-                      <div className="rounded-l-full bg-emerald-500 transition-all" style={{ width: `${(parseFloat(homeXg) / (parseFloat(homeXg) + parseFloat(awayXg))) * 100}%` }} />
-                      <div className="rounded-r-full bg-sky-500 transition-all" style={{ width: `${(parseFloat(awayXg) / (parseFloat(homeXg) + parseFloat(awayXg))) * 100}%` }} />
-                    </div>
-                    <p className="mt-2 text-center text-[11px] text-slate-400">Combined xG: {(parseFloat(homeXg) + parseFloat(awayXg)).toFixed(2)}</p>
+                    <p className="mt-2 text-[10px] text-slate-400">
+                      From ESPN team schedules. Possession, shots and corners are per-match data this board does not load, so they are not shown.
+                    </p>
                   </div>
-                </div>
-
-                {/* Possession & Shots */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-                    <p className="text-xs font-medium text-slate-400">Avg Possession</p>
-                    <div className="mt-3 flex items-center justify-between text-sm font-bold">
-                      <span className="text-emerald-600 dark:text-emerald-400">{homePossession}%</span>
-                      <span className="text-sky-500">{awayPossession}%</span>
-                    </div>
-                    <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                      <div className="rounded-l-full bg-emerald-500" style={{ width: `${homePossession}%` }} />
-                      <div className="rounded-r-full bg-sky-500" style={{ width: `${awayPossession}%` }} />
-                    </div>
-                  </div>
-                  <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-                    <p className="text-xs font-medium text-slate-400">Avg Shots/Game</p>
-                    <div className="mt-3 flex items-center justify-between text-sm font-bold">
-                      <span className="text-emerald-600 dark:text-emerald-400">{homeShots}</span>
-                      <span className="text-sky-500">{awayShots}</span>
-                    </div>
-                    <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                      <div className="rounded-l-full bg-emerald-500" style={{ width: `${(homeShots / (homeShots + awayShots)) * 100}%` }} />
-                      <div className="rounded-r-full bg-sky-500" style={{ width: `${(awayShots / (homeShots + awayShots)) * 100}%` }} />
-                    </div>
-                  </div>
-                  <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-                    <p className="text-xs font-medium text-slate-400">Avg Corners</p>
-                    <div className="mt-3 flex items-center justify-between text-sm font-bold">
-                      <span className="text-emerald-600 dark:text-emerald-400">{homeCorners}</span>
-                      <span className="text-sky-500">{awayCorners}</span>
-                    </div>
-                    <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                      <div className="rounded-l-full bg-emerald-500" style={{ width: `${(homeCorners / (homeCorners + awayCorners)) * 100}%` }} />
-                      <div className="rounded-r-full bg-sky-500" style={{ width: `${(awayCorners / (homeCorners + awayCorners)) * 100}%` }} />
-                    </div>
-                  </div>
-                  <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-                    <p className="text-xs font-medium text-slate-400">Clean Sheets</p>
-                    <div className="mt-3 flex items-center justify-between text-sm font-bold">
-                      <span className="text-emerald-600 dark:text-emerald-400">{(tip.homeForm ?? []).filter(r => r === "W").length}</span>
-                      <span className="text-sky-500">{(tip.awayForm ?? []).filter(r => r === "W").length}</span>
-                    </div>
-                    <p className="mt-2 text-[10px] text-slate-400">Last 5 matches</p>
-                  </div>
-                </div>
+                ) : (
+                  <p className="rounded-xl border border-dashed border-slate-200 p-4 text-xs text-slate-400 dark:border-slate-700">
+                    ESPN has no completed games for these teams, so there is no recent record to show.
+                  </p>
+                )}
 
                 {/* League Table Position */}
                 <div>
@@ -390,14 +396,12 @@ export function TipDetailPanel({
                         </tr>
                       </thead>
                       <tbody>
-                        {[
-                          { pos: 3, name: tip.homeTeam, p: 28, w: 17, d: 6, l: 5, pts: 57, highlight: true },
-                          { pos: 5, name: tip.awayTeam, p: 28, w: 13, d: 8, l: 7, pts: 47, highlight: false },
-                          { pos: 1, name: "Team Alpha", p: 28, w: 21, d: 4, l: 3, pts: 67, highlight: false },
-                          { pos: 2, name: "Team Beta", p: 28, w: 18, d: 6, l: 4, pts: 60, highlight: false },
-                          { pos: 4, name: "Team Gamma", p: 28, w: 15, d: 7, l: 6, pts: 52, highlight: false },
-                        ].sort((a, b) => a.pos - b.pos).map((row) => (
-                          <tr key={row.pos} className={`border-b border-slate-50 last:border-0 ${row.highlight ? "bg-emerald-50/50 dark:bg-emerald-950/10" : ""}`}>
+                        {/* Rows come from ESPN's standings for this league, with
+                            the two sides in the tip highlighted. The panel used to
+                            print fixed positions for the real teams plus invented
+                            "Team Alpha/Beta/Gamma" filler. */}
+                        {tableRows.map((row) => (
+                          <tr key={`${row.pos}-${row.name}`} className={`border-b border-slate-50 last:border-0 ${row.highlight ? "bg-emerald-50/50 dark:bg-emerald-950/10" : ""}`}>
                             <td className={`px-4 py-2.5 font-bold tabular-nums ${row.pos <= 3 ? "text-emerald-600 dark:text-emerald-400" : "text-slate-500"}`}>{row.pos}</td>
                             <td className="px-4 py-2.5 font-semibold text-slate-700 dark:text-slate-200">{row.name}</td>
                             <td className="px-3 py-2.5 text-center tabular-nums text-slate-400">{row.p}</td>
@@ -448,12 +452,35 @@ export function TipDetailPanel({
                     Key Factors
                   </h4>
                   <div className="mt-3 space-y-2">
+                    {/* Every row below is a figure ESPN supplied. The panel used
+                        to pair real labels with fixed strengths and xG values
+                        drawn from `Math.random()`. */}
                     {[
-                      { label: "Home Advantage", value: tip.homeTeam, strength: 85, positive: true },
-                      { label: "Recent Form", value: `${(tip.homeForm ?? []).filter(r => r === "W").length}/5 wins`, strength: 70, positive: true },
-                      { label: "Goal Scoring", value: `xG ${homeXg} per game`, strength: 75, positive: true },
-                      { label: "Defensive Record", value: `Concedes ${awayXg} xG`, strength: 60, positive: false },
-                    ].map((f) => (
+                      homeStats
+                        ? {
+                            label: "Recent Form",
+                            value: `${homeStats.won}W ${homeStats.drawn}D ${homeStats.lost}L in last ${homeStats.played}`,
+                            strength: Math.round((homeStats.won / homeStats.played) * 100),
+                            positive: homeStats.won >= homeStats.lost,
+                          }
+                        : null,
+                      homeGoalsPerGame
+                        ? {
+                            label: "Goal Scoring",
+                            value: `${homeGoalsPerGame} goals per game`,
+                            strength: Math.min(100, Math.round((Number(homeGoalsPerGame) / 3) * 100)),
+                            positive: true,
+                          }
+                        : null,
+                      awayConcededPerGame
+                        ? {
+                            label: "Opponent Defence",
+                            value: `${tip.awayTeam} concedes ${awayConcededPerGame} per game`,
+                            strength: Math.min(100, Math.round((Number(awayConcededPerGame) / 3) * 100)),
+                            positive: Number(awayConcededPerGame) >= 1,
+                          }
+                        : null,
+                    ].filter((f): f is { label: string; value: string; strength: number; positive: boolean } => f !== null).map((f) => (
                       <div key={f.label} className="flex items-center gap-3 rounded-xl border border-slate-100 bg-white p-3 dark:border-slate-800 dark:bg-slate-800/30">
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between">

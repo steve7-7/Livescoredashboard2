@@ -202,4 +202,63 @@ describe('fetchHeadToHead', () => {
     expect(h2h.games).toHaveLength(1);
     expect(h2h.homeWins).toBe(1);
   });
+
+  /**
+   * The live schedule endpoint sends `score` as an object, not a number:
+   *   { "$ref": "...", "value": 2.0, "displayValue": "2", "winner": true }
+   *
+   * Until this was handled, `selectForm` treated every soccer game as unplayed
+   * and Last-5 form never rendered anywhere in the app.
+   */
+  it('reads the object score shape the soccer schedule endpoint returns', async () => {
+    const ref = { sportPath: 'soccer', slug: 'eng.1', teamId: '359' };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        json({
+          events: [
+            {
+              id: '1',
+              date: '2026-10-24T14:00Z',
+              competitions: [
+                {
+                  status: { type: { state: 'post', completed: true } },
+                  competitors: [
+                    {
+                      homeAway: 'home',
+                      team: { displayName: 'Arsenal' },
+                      score: { $ref: 'http://x', value: 2.0, displayValue: '2', winner: true },
+                    },
+                    {
+                      homeAway: 'away',
+                      team: { displayName: 'Everton' },
+                      score: { $ref: 'http://x', value: 0.0, displayValue: '0' },
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        }),
+      ),
+    );
+
+    const games = await fetchTeamSchedule(ref);
+    expect(games).toHaveLength(1);
+    expect(games[0].homeScore).toBe(2);
+    expect(games[0].awayScore).toBe(0);
+
+    const form = selectForm(games, 'Arsenal', 5);
+    expect(form).toHaveLength(1);
+    expect(form[0].result).toBe('W');
+  });
+
+  it('still reads the plain string score shape', async () => {
+    const ref = { sportPath: 'soccer', slug: 'eng.1', teamId: '359' };
+    vi.stubGlobal('fetch', vi.fn(async () => json({ events: [event()] })));
+
+    const games = await fetchTeamSchedule(ref);
+    expect(games[0].homeScore).toBe(2);
+    expect(games[0].awayScore).toBe(1);
+  });
 });

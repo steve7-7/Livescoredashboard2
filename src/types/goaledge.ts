@@ -21,6 +21,26 @@ export type TipStatus = 'upcoming' | 'won' | 'lost' | 'void';
 /** One team's last-five form, newest last, as used by the form pills. */
 export type FormResult = 'W' | 'D' | 'L';
 
+/** Totals over the same finished games the form pills show. */
+export interface FormStats {
+  played: number;
+  won: number;
+  drawn: number;
+  lost: number;
+  goalsFor: number;
+  goalsAgainst: number;
+  cleanSheets: number;
+}
+
+/** Mutual record between the two sides in a tip. */
+export interface HeadToHeadRecord {
+  /** Games counted — the tally is always out of this number. */
+  games: number;
+  homeWins: number;
+  draws: number;
+  awayWins: number;
+}
+
 export interface Tip {
   id: string;
   homeTeam: string;
@@ -60,6 +80,15 @@ export interface Tip {
   analysis?: string | null;
   /** Free-text head-to-head summary shown in the detail panel. */
   headToHead?: string | null;
+  /**
+   * Mutual-record tally behind `headToHead`. Absent when ESPN has no completed
+   * meeting between the sides — the panel hides the block rather than printing
+   * a standing 3/2/1.
+   */
+  headToHeadRecord?: HeadToHeadRecord | null;
+  /** Totals over the same games the form pills show. */
+  homeFormStats?: FormStats | null;
+  awayFormStats?: FormStats | null;
 }
 
 /** One bookmaker's price for a tip's selection. */

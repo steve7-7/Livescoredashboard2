@@ -18,6 +18,7 @@
  */
 import type { ApiPrediction } from './footballApi';
 import { normalizeBetigoloResult, type BetigoloResult } from './betigoloApi';
+import type { TipFormPatch } from './espnTipForm';
 import type { PredictionAssets } from './espnPredictionAssets';
 import type { HistoryTip, PerformanceData } from '@/predictions/TipResults';
 import type { DailyPerformance } from '@/predictions/WeeklyPerformance';
@@ -91,8 +92,20 @@ export interface NormalizedPrediction {
   result?: unknown;
 }
 
-/** Build a `Tip` from one normalised prediction plus optionally-fetched artwork. */
-export function toTip(pred: NormalizedPrediction, assets?: PredictionAssets): Tip {
+/**
+ * Build a `Tip` from one normalised prediction, plus optionally-fetched
+ * artwork (ESPN crests) and form ({@link TipFormPatch}: recent results,
+ * head-to-head record and the totals behind the stat blocks).
+ *
+ * The form patch is a separate argument because it costs a team-schedule
+ * request per team while artwork comes from the league directory — the board
+ * applies them at their own pace so crests are not held up by form.
+ */
+export function toTip(
+  pred: NormalizedPrediction,
+  assets?: PredictionAssets,
+  form?: TipFormPatch,
+): Tip {
   return {
     id: pred.id,
     homeTeam: pred.homeTeam,
@@ -114,11 +127,15 @@ export function toTip(pred: NormalizedPrediction, assets?: PredictionAssets): Ti
     homeTeamCrest: assets?.homeLogo || pred.homeLogo,
     awayTeamCrest: assets?.awayLogo || pred.awayLogo,
     analysis: pred.rationale,
-    // No form guide and no head-to-head are available from this feed, so both
-    // stay undefined and the detail panel omits those blocks.
-    homeForm: undefined,
-    awayForm: undefined,
-    headToHead: undefined,
+    // This feed carries no form guide — ESPN's schedule endpoint does, and the
+    // board passes it in. An empty patch leaves these undefined and the panels
+    // omit the blocks rather than printing a default run.
+    homeForm: form?.homeForm.length ? form.homeForm : undefined,
+    awayForm: form?.awayForm.length ? form.awayForm : undefined,
+    homeFormStats: form?.homeFormStats ?? undefined,
+    awayFormStats: form?.awayFormStats ?? undefined,
+    headToHead: form?.headToHead ?? undefined,
+    headToHeadRecord: form?.headToHeadRecord ?? undefined,
   };
 }
 
