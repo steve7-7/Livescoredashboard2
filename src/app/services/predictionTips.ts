@@ -17,6 +17,7 @@
  *      dash when the inputs are missing rather than a plausible-looking number.
  */
 import type { ApiPrediction } from './footballApi';
+import { normalizeBetigoloResult, type BetigoloResult } from './betigoloApi';
 import type { PredictionAssets } from './espnPredictionAssets';
 import type { HistoryTip, PerformanceData } from '@/predictions/TipResults';
 import type { DailyPerformance } from '@/predictions/WeeklyPerformance';
@@ -136,7 +137,13 @@ export function isFormResult(value: string): value is FormResult {
 
 /* ────────────────────────────── derived stats ────────────────────────────── */
 
-function settledTips(tips: Tip[]): Tip[] {
+/** Rows carrying a settled verdict — the input both stat helpers work from. */
+export interface SettledRow {
+  status: TipStatus;
+  odds: string;
+}
+
+function settledTips<T extends { status: TipStatus }>(tips: readonly T[]): T[] {
   return tips.filter((t) => t.status === 'won' || t.status === 'lost' || t.status === 'void');
 }
 
@@ -206,7 +213,9 @@ export function toHistoryTips(tips: Tip[], createdAtOf: (tip: Tip) => string): H
  * returns the stake. That is the standard settlement, and it is the only
  * profit model this app can justify without inventing a stake history.
  */
-export function computePerformance(tips: Tip[]): NonNullable<PerformanceData['performance']> {
+export function computePerformance(
+  tips: readonly SettledRow[],
+): NonNullable<PerformanceData['performance']> {
   const settled = settledTips(tips);
   let totalStaked = 0;
   let totalReturns = 0;
@@ -290,4 +299,51 @@ export function computeWeek(tips: Tip[]): DailyPerformance[] {
   }
 
   return out;
+}
+
+/* ───────────────────────────── betigolo history ──────────────────────────── */
+
+/**
+ * Betigolo's settled tips, as rows for the results table.
+ *
+ * This is the second source behind "Recent tip results". The Betigolo tips feed
+ * carries results this app's own prediction feed does not: `tip_successful`,
+ * `tip_profit` and a final score per row, which is exactly what a track record
+ * needs.
+ *
+ * It reuses `normalizeBetigoloResult` rather than re-deriving the win/loss
+ * verdict, so the table and every other Betigolo surface in the app agree about
+ * the same fixture. That normalizer's branch chain is exhaustive — its last
+ * fallback assigns a verdict from the score — so every row it returns is already
+ * settled and none are dropped for being undecided.
+ */
+export function betigoloHistoryToHistoryTips(rows: readonly BetigoloResult[]): HistoryTip[] {
+  return rows.flatMap((row, index) => {
+    const n = normalizeBetigoloResult(row, index);
+
+    const status: 'won' | 'lost' = n.outcome === 'win' ? 'won' : 'lost';
+
+    // `createdAt` drives the period filter and the "3 days ago" label, so it has
+    // to be a real ISO instant. A row whose date will not parse is dropped
+    // rather than dated to *now*, which would park it at the top of the list.
+    const when = new Date(n.date);
+    if (Number.isNaN(when.getTime())) return [];
+
+    return [
+      {
+        id: n.id,
+        homeTeam: n.homeTeam,
+        awayTeam: n.awayTeam,
+        league: n.league,
+        prediction: n.prediction,
+        // The feed does not label its market; these are result picks.
+        predictionType: 'Match result',
+        odds: n.odds,
+        status,
+        analysis: null,
+        matchTime: toMatchTimeLabel(when.toISOString()),
+        createdAt: when.toISOString(),
+      },
+    ];
+  });
 }

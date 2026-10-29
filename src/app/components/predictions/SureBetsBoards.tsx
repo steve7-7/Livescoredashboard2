@@ -28,8 +28,10 @@ import {
   type ApiPrediction,
 } from '@/app/services/footballApi';
 import { fetchSupabaseApi } from '@/app/services/supabaseApi';
+import { getBetigoloHistory } from '@/app/services/betigoloApi';
 import { attachPredictionAssets } from '@/app/services/espnPredictionAssets';
 import {
+  betigoloHistoryToHistoryTips,
   computePerformance,
   computeStats,
   computeWeek,
@@ -39,6 +41,7 @@ import {
 } from '@/app/services/predictionTips';
 import type { ApiStatus, Tip } from '@/types/goaledge';
 import type { HistoryFilter } from '@/types/goaledge';
+import type { HistoryTip } from '@/predictions/TipResults';
 
 import { StatsTicker } from '@/predictions/StatsTicker';
 import { MatchOfTheDay } from '@/predictions/MatchOfTheDay';
@@ -62,6 +65,15 @@ const DAY_INDEX_TODAY = 0;
 
 export function SureBetsBoards({ isPremiumUser = false }: { isPremiumUser?: boolean }) {
   const [tips, setTips] = useState<Tip[]>([]);
+  /**
+   * Settled picks from the Betigolo tips feed.
+   *
+   * The second source behind "Recent tip results". Fetched separately from the
+   * prediction feed because it answers a different question — it carries the
+   * final score and `tip_successful` per row, which the prediction feed does
+   * not — and because it must be allowed to fail without emptying the board.
+   */
+  const [settledFromBetigolo, setSettledFromBetigolo] = useState<HistoryTip[]>([]);
   const [loading, setLoading] = useState(true);
   const [apiStatus, setApiStatus] = useState<ApiStatus>('loading');
   const [apiNote, setApiNote] = useState<string | null>(null);
@@ -143,6 +155,29 @@ export function SureBetsBoards({ isPremiumUser = false }: { isPremiumUser?: bool
     }
   }, []);
 
+  /**
+   * The Betigolo history endpoint, read on its own.
+   *
+   * `fallbackToDemo: false` is load-bearing: the shared helper answers an
+   * unreachable feed with six invented fixtures, and this list feeds a published
+   * win rate. An outage must leave the table short, never padded.
+   */
+  useEffect(() => {
+    let alive = true;
+    void getBetigoloHistory({ fallbackToDemo: false })
+      .then((result) => {
+        if (!alive) return;
+        const rows = result.data ?? [];
+        setSettledFromBetigolo(betigoloHistoryToHistoryTips(rows));
+      })
+      .catch(() => {
+        if (alive) setSettledFromBetigolo([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   useEffect(() => {
     void load();
   }, [load]);
@@ -170,13 +205,54 @@ export function SureBetsBoards({ isPremiumUser = false }: { isPremiumUser?: bool
 
   const stats = useMemo(() => computeStats(tips), [tips]);
   const week = useMemo(() => computeWeek(tips), [tips]);
-  const performance = useMemo(() => computePerformance(tips), [tips]);
-  const historyTips = useMemo(
-    // The feed has no separate creation timestamp; the kick-off is the only
-    // date it carries, so the history window is measured from that.
-    () => toHistoryTips(tips, (tip) => tip.matchTime),
-    [tips],
-  );
+  /**
+   * The results table's rows: this feed's settled picks plus Betigolo's,
+   * newest first.
+   *
+   * Both sources can describe the same fixture, so rows are de-duplicated on
+   * `home|away|matchday`. Betigolo wins a collision because it is the tips
+   * provider and carries an explicit `tip_successful` verdict, whereas this
+   * feed only implies one. Without the dedupe a shared match would be counted
+   * twice in the win rate below.
+   */
+  const historyTips = useMemo(() => {
+    // No separate creation timestamp exists in either feed; kick-off is the only
+    // date either carries, so the history window is measured from that.
+    const own = toHistoryTips(tips, (tip) => tip.matchTime);
+
+    const keyOf = (row: HistoryTip) => {
+      const day = row.createdAt.slice(0, 10);
+      return `${row.homeTeam}|${row.awayTeam}|${day}`.toLowerCase();
+    };
+
+    const merged = new Map<string, HistoryTip>();
+    for (const row of own) merged.set(keyOf(row), row);
+    for (const row of settledFromBetigolo) merged.set(keyOf(row), row);
+
+    return [...merged.values()].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
+  }, [tips, settledFromBetigolo]);
+
+  /**
+   * Money figures, computed from the merged rows rather than from `tips` alone,
+   * so the totals always describe exactly what the table lists.
+   */
+  const performance = useMemo(() => computePerformance(historyTips), [historyTips]);
+
+  /**
+   * Disclosure for the results section.
+   *
+   * Once Betigolo's settled picks are in the table, the win rate above it is a
+   * blend of two feeds rather than this app's record alone. Saying so costs one
+   * line and keeps the section honest.
+   */
+  const resultsSourceNote =
+    settledFromBetigolo.length > 0
+      ? `Includes ${settledFromBetigolo.length} settled ${
+          settledFromBetigolo.length === 1 ? 'result' : 'results'
+        } from the Betigolo tips feed.`
+      : undefined;
 
   /* ── handlers ───────────────────────────────────────────────────────── */
 
@@ -256,6 +332,7 @@ export function SureBetsBoards({ isPremiumUser = false }: { isPremiumUser?: bool
         tips={historyTips}
         performance={performance}
         loading={loading}
+        sourceNote={resultsSourceNote}
       />
 
       {selectedTip && (

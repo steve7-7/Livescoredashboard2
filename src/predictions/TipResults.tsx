@@ -10,7 +10,7 @@ import {
   TrendingUp,
   TrendingDown,
 } from "lucide-react";
-import type { HistoryFilter } from "@/types/goaledge";
+import type { HistoryFilter, TipStatus } from "@/types/goaledge";
 
 export interface HistoryTip {
   id: string;
@@ -20,7 +20,8 @@ export interface HistoryTip {
   prediction: string;
   predictionType: string;
   odds: string;
-  status: string;
+  /** Settled verdict — the type the filter buttons and the stat helpers share. */
+  status: TipStatus;
   analysis?: string | null;
   matchTime: string;
   createdAt: string;
@@ -65,6 +66,7 @@ export function TipResults({
   tips = [],
   performance = null,
   loading = false,
+  sourceNote,
 }: {
   historyFilter: HistoryFilter;
   historyPeriod: "week" | "month" | "all";
@@ -81,6 +83,12 @@ export function TipResults({
   tips?: HistoryTip[];
   performance?: PerformanceData["performance"] | null;
   loading?: boolean;
+  /**
+   * Optional one-line disclosure about where these rows came from.
+   *
+   * Omitted by default, so any other caller renders exactly as before.
+   */
+  sourceNote?: string;
 }) {
 
   const settled = useMemo(
@@ -155,6 +163,9 @@ export function TipResults({
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                 Transparency in every prediction — see our recent performance.
               </p>
+              {sourceNote && (
+                <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">{sourceNote}</p>
+              )}
             </div>
             <div className="flex items-center gap-4">
               <div className="text-right">
