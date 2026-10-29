@@ -160,10 +160,18 @@
 }
 
 /* Font families — classic sports editorial pairing:
-   Oswald (condensed display) for headlines, Inter for UI/body. */
+   Oswald (condensed display) for headlines, Geist for UI/body and numerics.
+
+   `--font-mono` is new: Tailwind's stock `font-mono` stack resolved to whatever
+   the OS shipped (SF Mono on macOS, Consolas on Windows, Roboto Mono on
+   Android), so the score, odds and stat columns — the densest data in the app —
+   changed typeface per device. Geist Mono makes them identical everywhere, and
+   it is monospaced by construction, so the existing `tabular-nums` keeps doing
+   the same job. */
 @theme {
-  --font-sans: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Geist", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "Oswald", "Arial Narrow", Impact, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 /* Editorial section headings: display face, uppercase, wide tracking */

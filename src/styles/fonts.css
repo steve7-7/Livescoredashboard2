@@ -1,8 +1,40 @@
-/* ScoreHub font loading — Inter (variable, UI/body) + Oswald (display/headlines).
-   Bundled locally via @fontsource so the app has no runtime font CDN dependency. */
+/* ScoreHub font loading — Geist (UI/body and numerics) + Oswald (display).
+   Bundled locally so the app has no runtime font CDN dependency.
 
-@import "@fontsource-variable/inter";
+   Geist is self-hosted from `src/fonts/` as one variable file per family
+   (wght 100–900, so every `font-semibold`/`font-bold` already in the app
+   resolves without a second download). The `-latin` files are subsets of the
+   upstream `Geist-Variable.woff2` / `GeistMono-Variable.woff2` sitting beside
+   them: Latin + Latin-Extended + the arrows and comparison operators the UI
+   prints, ~40 kB each instead of ~70 kB. `src/fonts/README.md` carries the
+   exact command that regenerates them and the glyph-parity check that has to
+   pass first.
+
+   Oswald keeps its @fontsource import: it is the condensed display face behind
+   every `font-display` headline and `section-title`, and Geist is not
+   condensed, so Geist cannot stand in for it. */
+
 @import "@fontsource/oswald/400.css";
 @import "@fontsource/oswald/500.css";
 @import "@fontsource/oswald/600.css";
 @import "@fontsource/oswald/700.css";
+
+/* `format('woff2')` is deliberate: woff2 is understood by every browser this
+   app supports, and the legacy `woff2-variations` keyword makes those same
+   browsers drop the source entirely. The variable axis range below is what
+   tells them the single file covers 100–900. */
+@font-face {
+  font-family: "Geist";
+  src: url("../fonts/Geist-Variable-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  src: url("../fonts/GeistMono-Variable-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
