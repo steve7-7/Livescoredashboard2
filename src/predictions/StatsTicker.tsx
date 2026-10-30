@@ -58,7 +58,7 @@ export function StatsTicker({
     <>
       {/* ==================== STATS TICKER ==================== */}
       <section className="border-y border-slate-200 bg-white py-8 sm:py-10 dark:border-slate-800 dark:bg-slate-900/60">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-6">
             {stats.map((stat) => (
               <div key={stat.label} className="stat-card-bg group relative text-center rounded-2xl p-5 transition-all hover:shadow-md hover:shadow-emerald-500/5">
@@ -80,8 +80,8 @@ export function StatsTicker({
 
       {/* ==================== LIVE ODDS FEED ==================== */}
       {oddsFeed.length > 0 && (
-        <div className="border-b border-slate-200 bg-white px-4 py-2.5 dark:border-slate-800 dark:bg-slate-900/80">
-          <div className="mx-auto max-w-6xl">
+        <div className="border-b border-slate-200 bg-white px-4 py-2.5 sm:px-6 lg:px-8 dark:border-slate-800 dark:bg-slate-900/80">
+          <div className="mx-auto max-w-7xl">
             <div className="flex items-center gap-2 overflow-x-auto scrollbar-none">
               <span className="shrink-0 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 <span className="relative flex h-1.5 w-1.5">

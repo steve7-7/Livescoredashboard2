@@ -149,8 +149,8 @@ export function TipResults({
   const roi = performance?.roi ?? 0;
 
   return (
-    <section id="tip-results" className="scroll-mt-16 border-y border-slate-200 bg-slate-50 px-4 py-16 sm:px-6 dark:border-slate-800 dark:bg-slate-900/30">
-      <div className="mx-auto max-w-6xl">
+    <section id="tip-results" className="scroll-mt-16 border-y border-slate-200 bg-slate-50 px-4 py-16 sm:px-6 lg:px-8 dark:border-slate-800 dark:bg-slate-900/30">
+      <div className="mx-auto max-w-7xl">
         <FadeIn>
           <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
@@ -249,21 +249,21 @@ export function TipResults({
                 ))
               )}
             </div>
-            <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">Avg {avgAccuracy}%</span>
+            <span className="shrink-0 text-xs font-bold text-emerald-600 dark:text-emerald-400">Avg {avgAccuracy}%</span>
           </div>
         </FadeIn>
 
         {/* Results summary bar */}
         <FadeIn delay={0.12}>
-          <div className="mb-4 flex items-center gap-3">
-            <div className="flex-1 h-3 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+          <div className="mb-4 flex flex-wrap items-center gap-3">
+            <div className="h-3 min-w-[8rem] flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
               <div className="result-bar-fill flex h-full">
                 <div className="bg-emerald-500" style={{ width: `${stats.wonPct}%` }} />
                 <div className="bg-amber-400" style={{ width: `${stats.voidPct}%` }} />
                 <div className="bg-red-400" style={{ width: `${stats.lostPct}%` }} />
               </div>
             </div>
-            <div className="flex items-center gap-3 text-xs font-medium">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium">
               <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-emerald-500" /> Won ({stats.won})</span>
               <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-amber-400" /> Void ({stats.voided})</span>
               <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-red-400" /> Lost ({stats.lost})</span>
@@ -295,7 +295,7 @@ export function TipResults({
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{r.homeTeam} vs {r.awayTeam}</p>
-                    <p className="text-xs text-slate-400">{r.league} · {r.prediction}</p>
+                    <p className="truncate text-xs text-slate-400">{r.league} · {r.prediction}</p>
                   </div>
                   <div className="shrink-0 text-right">
                     <span className="rounded-lg bg-slate-50 px-2 py-1 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">{r.odds}</span>

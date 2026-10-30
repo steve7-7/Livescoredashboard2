@@ -23,7 +23,7 @@ export function QuickPredict({
   onSetPredictResults: (v: Record<string, "won" | "lost" | null>) => void;
 }) {
   return (
-    <section className="relative mx-auto max-w-6xl overflow-hidden px-4 py-16 sm:px-6" data-section-predict>
+    <section className="relative mx-auto max-w-7xl overflow-hidden px-4 py-16 sm:px-6 lg:px-8" data-section-predict>
       <FadeIn>
         <div className="mb-8 text-center">
           <span className="section-badge mb-3 inline-flex items-center gap-1.5 rounded-full bg-purple-100 px-3 py-1 text-xs font-semibold text-purple-700 dark:bg-purple-900/30 dark:text-purple-400">
@@ -37,17 +37,17 @@ export function QuickPredict({
       <StaggerContainer className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {tips.slice(0, 3).map((tip) => (
           <StaggerItem key={tip.id}>
-            <div className="quick-predict-card overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="text-lg">{tip.flag}</span>
-                  <div>
-                    <p className="text-xs font-medium text-slate-400">{tip.league}</p>
-                    <p className="text-sm font-bold text-slate-900 dark:text-white">{tip.homeTeam} vs {tip.awayTeam}</p>
+            <div className="quick-predict-card flex h-full w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="shrink-0 text-lg">{tip.flag}</span>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-medium text-slate-400">{tip.league}</p>
+                    <p className="line-clamp-2 break-words text-sm font-bold text-slate-900 dark:text-white">{tip.homeTeam} vs {tip.awayTeam}</p>
                   </div>
                 </div>
                 {predictResults[tip.id] && (
-                  <span className={`rounded-lg px-2 py-0.5 text-xs font-bold ${predictResults[tip.id] === "won" ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400" : "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"}`}>
+                  <span className={`shrink-0 rounded-lg px-2 py-0.5 text-xs font-bold ${predictResults[tip.id] === "won" ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400" : "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"}`}>
                     {predictResults[tip.id] === "won" ? "✓ Correct" : "✗ Wrong"}
                   </span>
                 )}
@@ -58,7 +58,7 @@ export function QuickPredict({
                     key={pred}
                     disabled={predictSubmitted}
                     onClick={() => onSetQuickPredictions({ ...quickPredictions, [tip.id]: pred })}
-                    className={`rounded-xl border-2 py-3 text-center text-sm font-bold transition-all ${
+                    className={`min-w-0 rounded-xl border-2 px-1 py-3 text-center text-sm font-bold leading-tight break-words transition-all ${
                       quickPredictions[tip.id] === pred
                         ? "border-purple-500 bg-purple-50 text-purple-700 dark:border-purple-400 dark:bg-purple-950/20 dark:text-purple-400"
                         : predictSubmitted
@@ -75,7 +75,7 @@ export function QuickPredict({
         ))}
       </StaggerContainer>
 
-      <div className="mt-6 flex flex-col items-center gap-3">
+      <div className="mt-auto flex flex-col items-center gap-3 pt-6">
         {!predictSubmitted ? (
           <button
             disabled={Object.keys(quickPredictions).length < 3}

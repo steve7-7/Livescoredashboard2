@@ -36,12 +36,12 @@ export function MatchOfTheDay({
               {/* Match header */}
               <div className="relative bg-gradient-to-r from-emerald-600 to-teal-600 px-6 py-5 text-white">
                 <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHZpZXdCb3g9IjAgMCA0MCA0MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyMCIgY3k9IjIwIiByPSIxIiBmaWxsPSJyZ2JhKDI1NSwyNTUsMjU1LDAuMDUpIi8+PC9zdmc+')] opacity-50" aria-hidden="true" />
-                <div className="relative flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-sm text-emerald-100">
+                <div className="relative flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-emerald-100">
                     <span>🇮🇹 Serie A · Today 21:45</span>
                     <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold backdrop-blur-sm">LIVE ON TV</span>
                   </div>
-                  <div className="odds-boost-badge rounded-full px-3 py-1 text-[11px] font-extrabold text-white shadow-md">
+                  <div className="odds-boost-badge shrink-0 rounded-full px-3 py-1 text-[11px] font-extrabold text-white shadow-md">
                     🔥 Odds Boost Applied
                   </div>
                 </div>
@@ -52,7 +52,7 @@ export function MatchOfTheDay({
                 <div className="flex items-center justify-between">
                   <div className="flex-1 text-center">
                     <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-900 to-blue-700 text-2xl font-black text-white shadow-lg">IM</div>
-                    <p className="mt-3 text-lg font-bold text-slate-900 dark:text-white">Inter Milan</p>
+                    <p className="mt-3 break-words text-lg font-bold text-slate-900 dark:text-white">Inter Milan</p>
                     <p className="text-xs text-slate-400">2nd · 62 pts</p>
                     <div className="mt-2 flex justify-center gap-1">
                       {["W","W","D","W","W"].map((r, i) => (
@@ -68,7 +68,7 @@ export function MatchOfTheDay({
                   </div>
                   <div className="flex-1 text-center">
                     <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-slate-900 to-slate-700 text-2xl font-black text-white shadow-lg">JUV</div>
-                    <p className="mt-3 text-lg font-bold text-slate-900 dark:text-white">Juventus</p>
+                    <p className="mt-3 break-words text-lg font-bold text-slate-900 dark:text-white">Juventus</p>
                     <p className="text-xs text-slate-400">4th · 52 pts</p>
                     <div className="mt-2 flex justify-center gap-1">
                       {["D","W","L","W","D"].map((r, i) => (
@@ -97,8 +97,8 @@ export function MatchOfTheDay({
                 </div>
 
                 {/* Prediction */}
-                <div className="mt-6 flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-900/50 dark:bg-emerald-950/30">
-                  <div>
+                <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-900/50 dark:bg-emerald-950/30">
+                  <div className="min-w-0">
                     <p className="text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Our Prediction</p>
                     <p className="mt-0.5 text-base font-bold text-slate-900 dark:text-white">Double Chance: Home/Draw</p>
                     <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Inter dominant at home · Juventus struggling on road</p>
@@ -114,7 +114,7 @@ export function MatchOfTheDay({
                 </div>
 
                 {/* Action buttons */}
-                <div className="mt-4 flex gap-3">
+                <div className="mt-4 flex flex-wrap gap-3">
                   <button
                     onClick={() => {
                       const spotlightTip = tips.find(t => t.homeTeam === "Inter Milan" && t.awayTeam === "Juventus");

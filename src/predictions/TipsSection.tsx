@@ -79,7 +79,7 @@ export function TipsSection({
    */
   const oddsComparisons = oddsComparisonsProp ?? {};
   return (
-    <section id="tips" className="scroll-mt-16 relative overflow-hidden mx-auto max-w-6xl px-4 py-16 sm:px-6">
+    <section id="tips" className="scroll-mt-16 relative overflow-hidden mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
       <FadeIn>
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
