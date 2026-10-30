@@ -49,7 +49,15 @@ function isSettled(prediction: Prediction): boolean {
   return Boolean(prediction.result) || ['won', 'lost', 'win', 'loss', 'expired', 'finished'].includes(status);
 }
 
-function formatProfit(value: number): string {
+/**
+ * `null` means the feed published no price for that pick (see
+ * `normalizeBetigoloResult`), so there is no profit to state. The em dash is
+ * the same "not supplied" mark the rest of the app uses — and it is why this
+ * takes `number | null` rather than defaulting to zero, which would read as
+ * break-even.
+ */
+function formatProfit(value: number | null): string {
+  if (value == null) return '—';
   return `${value > 0 ? '+' : ''}${value.toFixed(2)}u`;
 }
 
@@ -261,10 +269,11 @@ export function PredictionsHero({
                       {recentHistory.homeTeam} {recentHistory.homeScore}–{recentHistory.awayScore} {recentHistory.awayTeam}
                     </p>
                     <p className="mt-0.5 truncate text-[11px] text-white/65" title={recentHistory.prediction}>
-                      {recentHistory.prediction} · {recentHistory.odds} odds
+                      {recentHistory.prediction}
+                      {recentHistory.priced ? ` · ${recentHistory.odds} odds` : ' · no published price'}
                     </p>
                   </div>
-                  <span className={`shrink-0 text-xs font-bold tabular-nums ${recentHistory.profitNum >= 0 ? 'text-emerald-300' : 'text-red-300'}`}>
+                  <span className={`shrink-0 text-xs font-bold tabular-nums ${recentHistory.profitNum == null ? 'text-white/60' : recentHistory.profitNum >= 0 ? 'text-emerald-300' : 'text-red-300'}`}>
                     {formatProfit(recentHistory.profitNum)}
                   </span>
                 </div>

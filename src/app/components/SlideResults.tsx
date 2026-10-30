@@ -22,7 +22,8 @@ interface ResultDisplay {
   odds: string;
   outcome: 'win' | 'loss' | 'push';
   profit: string;
-  profitNum: number;
+  /** `null` when the feed published no price — the row is then unpriced. */
+  profitNum: number | null;
   goalDiff: number;
   goalDiffStr: string;
   resultType: 'H' | 'D' | 'A';
@@ -135,7 +136,9 @@ export function SlideResults() {
             odds: n.odds,
             outcome: n.outcome,
             profit: n.profit,
-            profitNum: (n as any).profitNum ?? (n.outcome === 'win' ? parseFloat((parseFloat(n.odds) - 1).toFixed(2)) : -1),
+            // Kept as-is: `null` means the feed published no price, and the fallback
+            // that used to run here priced a loss at -1 on a bet that never existed.
+            profitNum: n.profitNum,
             goalDiff: (n as any).goalDiff ?? n.homeScore - n.awayScore,
             goalDiffStr: (n as any).goalDiffStr ?? String(n.homeScore - n.awayScore),
             resultType: (n as any).resultType ?? (n.homeScore > n.awayScore ? 'H' : n.awayScore > n.homeScore ? 'A' : 'D'),
@@ -565,9 +568,13 @@ export function SlideResults() {
                         >
                           <span className="font-bold">{r.profit}u</span>
                           <div className="text-[10px] opacity-70">
-                            {r.outcome === 'win'
-                              ? `+${((parseFloat(r.odds) - 1) * 1).toFixed(2)}u`
-                              : `-${r.profitNum >= 0 ? r.profitNum.toFixed(2) : '1.00'}u staked`}
+                            {/* Unpriced rows carry no stake, so there is no second
+                                line to print rather than a re-derived one. */}
+                            {r.profitNum == null
+                              ? 'no published price'
+                              : r.outcome === 'win'
+                                ? `+${r.profitNum.toFixed(2)}u`
+                                : `-${Math.abs(r.profitNum).toFixed(2)}u staked`}
                           </div>
                         </td>
                         <td className="px-4 py-3 text-center">

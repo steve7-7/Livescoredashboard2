@@ -26,6 +26,7 @@ import {
   getBetigoloHistory,
   isSettledBetigoloRow,
   normalizeBetigoloResult,
+  summarizeBetigoloHistory,
   type BetigoloResult,
 } from './betigoloApi';
 import { betigoloHistoryToHistoryTips } from './predictionTips';
@@ -346,5 +347,127 @@ describe('the live history payload', () => {
     expect(result.error).toBeNull();
     expect(result.data).toHaveLength(1);
     expect(betigoloHistoryToHistoryTips(result.data!)[0].status).toBe('lost');
+  });
+});
+
+// ── Unpriced rows ──────────────────────────────────────────────────────────
+//
+// A settled row whose feed payload carries no price used to be priced at a
+// hardcoded 1.80. That printed `Tip odds —` beside `+0.80u` on the history
+// card, and fed a stake the punter never placed into the published record.
+describe('rows with no published price', () => {
+  /** Settled (verdict present) but carrying no odds of any kind. */
+  const UNPRICED: BetigoloResult = {
+    home_team_name: 'Arsenal',
+    away_team_name: 'Chelsea',
+    home_score: 2,
+    away_score: 1,
+    prediction: 'Home Wins FT',
+    tip_successful: true,
+    league: 'Premier League',
+    country: 'England',
+    date: '2026-09-25',
+  } as BetigoloResult;
+
+  const PRICED: BetigoloResult = { ...UNPRICED, tip_odd: 2.5, date: '2026-09-26' } as BetigoloResult;
+
+  it('is flagged unpriced and shows no profit', () => {
+    const row = normalizeBetigoloResult(UNPRICED, 0);
+    expect(row.priced).toBe(false);
+    expect(row.profit).toBe('—');
+    expect(row.profitNum).toBeNull();
+    // The outcome itself is real, so it still counts as a win.
+    expect(row.outcome).toBe('win');
+  });
+
+  it('never invents a 1.80 price to compute a profit from', () => {
+    const row = normalizeBetigoloResult(UNPRICED, 0);
+    expect(row.profit).not.toContain('0.80');
+    expect(row.profitNum).not.toBe(0.8);
+  });
+
+  it('keeps a priced row priced', () => {
+    const row = normalizeBetigoloResult(PRICED, 0);
+    expect(row.priced).toBe(true);
+    expect(row.profitNum).toBeCloseTo(1.5, 2);
+  });
+
+  it('excludes unpriced rows from every money figure but keeps their outcome', () => {
+    const rows = [
+      normalizeBetigoloResult(PRICED, 0),
+      normalizeBetigoloResult(UNPRICED, 1),
+    ];
+    const summary = summarizeBetigoloHistory(rows);
+
+    expect(summary.wins).toBe(2);
+    expect(summary.losses).toBe(0);
+    expect(summary.settled).toBe(2);
+    expect(summary.unpriced).toBe(1);
+    // Only the priced row stakes a unit, and only it returns.
+    expect(summary.staked).toBe(1);
+    expect(summary.netProfit).toBeCloseTo(1.5, 2);
+    expect(summary.totalReturn).toBeCloseTo(2.5, 2);
+    // 1.5 profit on 1 staked unit, not on 2 rows.
+    expect(summary.roi).toBeCloseTo(150, 5);
+    // The unpriced row's odds never reach the average.
+    expect(summary.averageOdds).toBeCloseTo(2.5, 5);
+  });
+
+  it('reports zero money figures when nothing is priced', () => {
+    const summary = summarizeBetigoloHistory([normalizeBetigoloResult(UNPRICED, 0)]);
+    expect(summary.wins).toBe(1);
+    expect(summary.staked).toBe(0);
+    expect(summary.netProfit).toBe(0);
+    expect(summary.roi).toBe(0);
+    expect(summary.averageOdds).toBe(0);
+    expect(summary.totalReturn).toBe(0);
+  });
+});
+
+// ── Summary metrics ────────────────────────────────────────────────────────
+describe('summarizeBetigoloHistory', () => {
+  const win = (date: string, odds = 2) =>
+    normalizeBetigoloResult({
+      home_team_name: 'A', away_team_name: 'B', home_score: 1, away_score: 0,
+      prediction: 'Home Wins FT', tip_successful: true, tip_odd: odds,
+      league: 'L', country: 'C', date,
+    } as BetigoloResult, 0);
+  const loss = (date: string, odds = 3) =>
+    normalizeBetigoloResult({
+      home_team_name: 'A', away_team_name: 'B', home_score: 0, away_score: 1,
+      prediction: 'Home Wins FT', tip_successful: false, tip_odd: odds,
+      league: 'L', country: 'C', date,
+    } as BetigoloResult, 0);
+
+  it('derives win rate from decided rows', () => {
+    const summary = summarizeBetigoloHistory([win('2026-09-01'), win('2026-09-02'), loss('2026-09-03')]);
+    expect(summary.winRate).toBeCloseTo((2 / 3) * 100, 5);
+  });
+
+  it('derives ROI from net profit over units staked', () => {
+    // +1 on the 2.00 win, -1 on the loss → net 0 over 2 staked units.
+    const summary = summarizeBetigoloHistory([win('2026-09-01', 2), loss('2026-09-02')]);
+    expect(summary.netProfit).toBeCloseTo(0, 5);
+    expect(summary.roi).toBeCloseTo(0, 5);
+  });
+
+  it('is all zeros for an empty list', () => {
+    const summary = summarizeBetigoloHistory([]);
+    expect(summary).toMatchObject({ wins: 0, losses: 0, settled: 0, winRate: 0, roi: 0, streak: null });
+  });
+
+  it('counts the streak from date order, not feed order', () => {
+    // Deliberately shuffled: newest row is a loss on the 5th, then two wins.
+    const shuffled = [win('2026-09-01'), loss('2026-09-05'), win('2026-09-03')];
+    const summary = summarizeBetigoloHistory(shuffled);
+    expect(summary.streak).toEqual({ result: 'lost', length: 1 });
+
+    const winsOnTop = [win('2026-09-04'), win('2026-09-03'), loss('2026-09-01')];
+    expect(summarizeBetigoloHistory(winsOnTop).streak).toEqual({ result: 'won', length: 2 });
+  });
+
+  it('treats an unparseable date as oldest when ordering the streak', () => {
+    const summary = summarizeBetigoloHistory([loss('not-a-date'), win('2026-09-05')]);
+    expect(summary.streak).toEqual({ result: 'won', length: 1 });
   });
 });
