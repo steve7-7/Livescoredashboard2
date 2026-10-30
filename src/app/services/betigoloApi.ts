@@ -302,10 +302,18 @@ export function normalizeBetigoloResult(r: BetigoloResult, index: number) {
     outcome = homeScore >= awayScore ? 'win' : 'loss';
   }
 
-  const oddsNum = parseOddsNumber(odds) || 1.8;
-  const profit = outcome === 'win'
-    ? `+${(oddsNum - 1).toFixed(2)}`
-    : '-1.00';
+  // A row with no published price used to be priced at a made-up 1.80, which
+  // printed `Tip odds —` next to `+0.80u` and fed that figure into the win
+  // record. A price the feed did not publish is not a price: `priced` is false,
+  // the profit is `—` and the row is excluded from every money total (it still
+  // counts as a win or a loss, because the outcome itself is real).
+  const publishedOdds = parseOddsNumber(odds);
+  const priced = Number.isFinite(publishedOdds) && publishedOdds > 1;
+  const profit = !priced
+    ? '—'
+    : outcome === 'win'
+      ? `+${(publishedOdds - 1).toFixed(2)}`
+      : '-1.00';
 
   const country = r.country || r.country_name || r.nation || 'International';
   const league = r.league || r.competition || r.competitionName || 'Previous Matches';
@@ -318,9 +326,13 @@ export function normalizeBetigoloResult(r: BetigoloResult, index: number) {
   if (homeScore > awayScore) resultType = 'H';
   else if (awayScore > homeScore) resultType = 'A';
 
-  const profitNum = outcome === 'win'
-    ? parseFloat((oddsNum - 1).toFixed(2))
-    : -1.00;
+  // `null`, not `0`: zero would silently mean "no profit" and inflate ROI by
+  // padding the denominator. Every aggregate skips unpriced rows instead.
+  const profitNum = !priced
+    ? null
+    : outcome === 'win'
+      ? parseFloat((publishedOdds - 1).toFixed(2))
+      : -1.00;
 
   return {
     id: `betigolo-${r.id || index}`,
@@ -345,6 +357,11 @@ export function normalizeBetigoloResult(r: BetigoloResult, index: number) {
      */
     settled: isSettledBetigoloRow(r),
     profit,
+    /**
+     * False when the feed published no usable price: `profit` is then `—` and
+     * this row is excluded from ROI, net profit and total return.
+     */
+    priced,
     goalDiff,
     goalDiffStr,
     resultType,
@@ -360,21 +377,89 @@ export interface BetigoloHistorySummary {
   wins: number;
   losses: number;
   settled: number;
+  /** Wins / (wins + losses), 0–100. Void rows are not in the feed. */
+  winRate: number;
+  /**
+   * Return on investment over the *priced* rows only, 0–100. Unpriced rows are
+   * excluded from both the profit and the stake, so a price-less pick cannot
+   * dilute the record with a stake it never returned on.
+   */
+  roi: number;
   netProfit: number;
+  /** Mean published price across priced rows; 0 when none carry a price. */
   averageOdds: number;
+  /** Gross return over priced rows (profit + returned stake). */
   totalReturn: number;
+  /** Units staked on priced rows — the ROI denominator. */
+  staked: number;
+  /** Rows whose feed row carried no price; withheld from the money figures. */
+  unpriced: number;
+  /**
+   * Current run, most recent result first. Derived from `date` order, never
+   * from feed order: the API does not guarantee it is sorted, so reading the
+   * tail of the array could report the streak at some arbitrary position.
+   */
+  streak: { result: 'won' | 'lost'; length: number } | null;
 }
 
-/** One-unit flat-stake history metrics; gross return adds stake back to each row. */
+/** Newest first, by `date`. Unparseable dates sort last. */
+function newestFirst(rows: readonly NormalizedBetigoloResult[]): NormalizedBetigoloResult[] {
+  const when = (row: NormalizedBetigoloResult) => {
+    const ms = new Date(row.date).getTime();
+    return Number.isFinite(ms) ? ms : Number.NEGATIVE_INFINITY;
+  };
+  return [...rows].sort((a, b) => when(b) - when(a));
+}
+
+/** Leading run of identical outcomes in newest-first order. */
+function streakOf(
+  rows: readonly NormalizedBetigoloResult[],
+): { result: 'won' | 'lost'; length: number } | null {
+  if (rows.length === 0) return null;
+  const result = rows[0].outcome === 'win' ? 'won' : 'lost';
+  let length = 0;
+  for (const row of rows) {
+    if ((row.outcome === 'win' ? 'won' : 'lost') !== result) break;
+    length += 1;
+  }
+  return { result, length };
+}
+
+/**
+ * One-unit flat-stake history metrics.
+ *
+ * Two rules keep the record honest:
+ *
+ *   • **Unpriced rows are withheld from every money figure** (`netProfit`,
+ *     `totalReturn`, `roi`, `averageOdds`) but still counted in `wins` /
+ *     `losses`, because the outcome is real even when the price is missing.
+ *   • **`roi` divides by stakes actually placed** (`staked`), not by every row,
+ *     so a row with no price cannot inflate it.
+ */
 export function summarizeBetigoloHistory(rows: readonly NormalizedBetigoloResult[]): BetigoloHistorySummary {
+  const wins = rows.filter((row) => row.outcome === 'win').length;
+  const losses = rows.filter((row) => row.outcome === 'loss').length;
+  const decided = wins + losses;
+
+  const pricedRows = rows.filter((row) => row.profitNum != null);
+  const profitOf = (row: NormalizedBetigoloResult) => row.profitNum ?? 0;
+  const netProfit = pricedRows.reduce((total, row) => total + profitOf(row), 0);
+  const staked = pricedRows.length;
+  const prices = pricedRows
+    .map((row) => parseFloat(row.odds))
+    .filter((price) => Number.isFinite(price) && price > 1);
+
   return {
-    wins: rows.filter((row) => row.outcome === 'win').length,
-    losses: rows.filter((row) => row.outcome === 'loss').length,
+    wins,
+    losses,
     settled: rows.length,
-    netProfit: rows.reduce((total, row) => total + row.profitNum, 0),
-    averageOdds: rows.length
-      ? rows.reduce((total, row) => total + (parseFloat(row.odds) || 0), 0) / rows.length
-      : 0,
-    totalReturn: rows.reduce((total, row) => total + row.profitNum + 1, 0),
+    winRate: decided > 0 ? (wins / decided) * 100 : 0,
+    roi: staked > 0 ? (netProfit / staked) * 100 : 0,
+    netProfit,
+    averageOdds: prices.length ? prices.reduce((total, price) => total + price, 0) / prices.length : 0,
+    totalReturn: netProfit + staked,
+    staked,
+    unpriced: rows.length - pricedRows.length,
+    streak: streakOf(newestFirst(rows)),
   };
 }
