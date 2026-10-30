@@ -2,11 +2,12 @@
   "specVersion": "1.0",
   "host": {
     "displayName": "ScoreHub",
-    "identifier": "scorehub.hyper.co.ke"
+    "identifier": "scorehub.hyper.co.ke",
+    "documentationUrl": "https://scorehub.hyper.co.ke/llms.txt"
   },
   "entries": [
     {
-      "identifier": "urn:ai:scorehub.hyper.co.ke:sites:scorehub",
+      "identifier": "urn:air:scorehub.hyper.co.ke:sites:scorehub",
       "displayName": "ScoreHub live sports scores website",
       "type": "text/html",
       "url": "https://scorehub.hyper.co.ke/",
@@ -25,7 +26,7 @@
       ]
     },
     {
-      "identifier": "urn:ai:scorehub.hyper.co.ke:api:trending-matches",
+      "identifier": "urn:air:scorehub.hyper.co.ke:api:trending-matches",
       "displayName": "Trending matches API",
       "type": "application/json",
       "url": "https://scorehub.hyper.co.ke/api/matches/trending",
@@ -41,7 +42,7 @@
       ]
     },
     {
-      "identifier": "urn:ai:scorehub.hyper.co.ke:api:latest-highlights",
+      "identifier": "urn:air:scorehub.hyper.co.ke:api:latest-highlights",
       "displayName": "Latest highlights API",
       "type": "application/json",
       "url": "https://scorehub.hyper.co.ke/api/highlights/latest",
@@ -57,7 +58,7 @@
       ]
     },
     {
-      "identifier": "urn:ai:scorehub.hyper.co.ke:knowledge:sports-news",
+      "identifier": "urn:air:scorehub.hyper.co.ke:knowledge:sports-news",
       "displayName": "ScoreHub sports news hub",
       "type": "text/html",
       "url": "https://scorehub.hyper.co.ke/sports-news",
