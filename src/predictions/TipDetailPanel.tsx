@@ -91,14 +91,14 @@ export function TipDetailPanel({
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
 
       {/* Panel - slides from bottom on mobile, from right on desktop */}
-      <div className="tip-detail-panel relative flex w-full flex-col bg-white dark:bg-slate-900 sm:mx-auto sm:my-0 sm:max-w-2xl sm:rounded-l-2xl sm:shadow-2xl lg:max-w-3xl">
+      <div className="tip-detail-panel relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-white dark:bg-slate-900 sm:mx-auto sm:h-auto sm:max-h-full sm:max-w-2xl sm:rounded-l-2xl sm:shadow-2xl lg:max-w-3xl">
         {/* Drag handle for mobile */}
-        <div className="flex items-center justify-center pt-3 pb-1 sm:hidden">
+        <div className="flex shrink-0 items-center justify-center pt-3 pb-1 sm:hidden">
           <div className="h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-600" />
         </div>
 
         {/* Sticky Header */}
-        <div className="sticky top-0 z-10 border-b border-slate-200 bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-4 text-white sm:px-6 sm:py-5">
+        <div className="relative z-10 shrink-0 border-b border-slate-200 bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-4 text-white sm:px-6 sm:py-5">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
@@ -155,7 +155,7 @@ export function TipDetailPanel({
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto overscroll-contain">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {/* Premium Lock Overlay */}
           {locked && (
             <div className="relative">
@@ -605,12 +605,10 @@ export function TipDetailPanel({
             )}
           </div>
 
-          {/* Spacer for sticky footer */}
-          <div className="h-24 sm:h-20" />
         </div>
 
         {/* Sticky Bottom Bar */}
-        <div className="sticky bottom-0 z-10 border-t border-slate-200 bg-white/95 backdrop-blur-xl px-4 py-3 dark:border-slate-700 dark:bg-slate-900/95 sm:px-6">
+        <div className="relative z-10 shrink-0 border-t border-slate-200 bg-white/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl dark:border-slate-700 dark:bg-slate-900/95 sm:px-6">
           {locked ? (
             <button onClick={onUpgrade} className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-amber-500 to-amber-600 px-4 py-3.5 text-sm font-bold text-white shadow-sm shadow-amber-500/20 transition hover:from-amber-600 hover:to-amber-700">
               <Crown className="h-4 w-4" />
