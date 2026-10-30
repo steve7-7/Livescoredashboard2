@@ -127,6 +127,34 @@ describe('ported prediction components', () => {
     expect(board).toContain("@/styles/predictions.css");
   });
 
+  it('never hardcodes a fixture, a price boost or a broadcast badge', () => {
+    // MatchOfTheDay used to be a fixed mock: an Inter Milan vs Juventus card
+    // with invented points, xG, goals, clean sheets and an "Odds Boost 1.35 →
+    // 1.40", shown to every visitor with one upcoming tip. It is feed-driven
+    // now, and each fragment of that mock is banned so it cannot return.
+    //
+    // The patterns are split per component on purpose: a generic "club name"
+    // rule would flag legitimate copy elsewhere, and a rule this broad stops
+    // being read.
+    const banned: Array<{ name: string; re: RegExp; why: string }> = [
+      { name: 'Inter Milan', re: /Inter Milan/, why: 'the invented spotlight fixture' },
+      { name: 'Juventus', re: /Juventus/, why: 'the invented spotlight fixture' },
+      { name: 'pts tally', re: /\d+(?:st|nd|rd|th)? · \d+ pts/, why: 'league position this app never fetches' },
+      { name: 'xG stat', re: /xG \(Last 5\)/, why: 'expected goals, which no feed here publishes' },
+      { name: 'odds boost', re: /Odds Boost|BOOSTED|line-through/, why: 'a price boost programme that does not exist' },
+      { name: 'broadcast badge', re: /LIVE ON TV/, why: 'broadcast data the board never loads' },
+      { name: 'hardcoded stat pair', re: /home:\s*"\d+(?:\.\d+)?"/, why: 'a stat literal instead of the feed value' },
+      { name: 'hardcoded form run', re: /\["W",\s*"W",\s*"D"/, why: 'a form strip literal instead of the feed value' },
+    ];
+    const offenders: string[] = [];
+    for (const { body, name } of sources) {
+      for (const { re, why } of banned) {
+        if (re.test(body)) offenders.push(`${name}: ${why}`);
+      }
+    }
+    expect(offenders, 'these values must come from the tip, not a literal').toEqual([]);
+  });
+
   it('never invents a number to fill a data block', () => {
     // Three fabrications shipped in this folder and were removed by the ESPN
     // pass; each is pinned here so it cannot come back by accident.
