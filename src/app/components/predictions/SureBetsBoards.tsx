@@ -46,7 +46,7 @@ import type { HistoryFilter } from '@/types/goaledge';
 import type { HistoryTip } from '@/predictions/TipResults';
 
 import { StatsTicker } from '@/predictions/StatsTicker';
-import { MatchOfTheDay } from '@/predictions/MatchOfTheDay';
+import { featuredTip, MatchOfTheDay } from '@/predictions/MatchOfTheDay';
 import { WeeklyPerformance } from '@/predictions/WeeklyPerformance';
 import { QuickPredict } from '@/predictions/QuickPredict';
 import { TipsSection } from '@/predictions/TipsSection';
@@ -339,7 +339,14 @@ export function SureBetsBoards({ isPremiumUser = false }: { isPremiumUser?: bool
     <div className="surebets-ported">
       <StatsTicker values={stats} oddsFeed={[]} leagues={leagues.slice(1)} />
 
-      {upcoming.length > 0 && <MatchOfTheDay tips={upcoming} onAddToSlip={addToSlip} />}
+      {upcoming.length > 0 && (
+        <MatchOfTheDay
+          tips={upcoming}
+          onAddToSlip={addToSlip}
+          onView={setSelectedTip}
+          inSlip={betSlipIds.includes(featuredTip(upcoming)?.id ?? '')}
+        />
+      )}
 
       <WeeklyPerformance days={week} />
 

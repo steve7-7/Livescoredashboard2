@@ -575,15 +575,22 @@ export function SureBets() {
         </motion.div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        {/*
-         * The ported prediction board: twelve components from `src/predictions/`
-         * driven by this page's own feed (see SureBetsBoards). It owns its own
-         * data load, so it renders independently of the list below.
-         */}
-        <SureBetsBoards isPremiumUser={isPremium} />
+      {/*
+       * The ported prediction board: twelve components from `src/predictions/`,
+       * driven by this page's own feed (see SureBetsBoards). It owns its own
+       * data load, so it renders independently of the list below.
+       *
+       * Deliberately OUTSIDE `<main>`. Those twelve arrived as full-page
+       * sections: they draw their own bordered/greyed backgrounds and apply
+       * their own `px-4 sm:px-6 lg:px-8` on a `max-w-7xl` container. Nested in
+       * a padded `<main>` they were padded twice, capped narrower than the page
+       * header, and their background strips stopped short of the screen edges —
+       * which is why the tip-card grid never lined up with anything above it.
+       */}
+      <SureBetsBoards isPremiumUser={isPremium} />
 
-        <div className="mb-8 mt-12">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <div className="mb-8">
           <PredictionTrustPanel compact />
         </div>
         {!isPremium && (

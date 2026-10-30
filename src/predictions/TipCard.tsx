@@ -59,7 +59,7 @@ export function TipCard({
 
   return (
     <div
-      className="tip-card tip-card-glass group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-900/[0.03] transition-all duration-200 hover:-translate-y-1 hover:scale-[1.01] hover:border-emerald-300 hover:shadow-xl hover:shadow-emerald-900/[0.06] dark:border-slate-700 dark:bg-slate-900 dark:hover:border-emerald-500"
+      className="tip-card tip-card-glass group relative flex h-full w-full min-w-0 cursor-pointer flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-900/[0.03] transition-all duration-200 hover:-translate-y-1 hover:scale-[1.01] hover:border-emerald-300 hover:shadow-xl hover:shadow-emerald-900/[0.06] dark:border-slate-700 dark:bg-slate-900 dark:hover:border-emerald-500"
       onClick={onView}
     >
       {/* Header */}
@@ -70,7 +70,7 @@ export function TipCard({
             <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-200">
               {tip.league}
             </p>
-            <p className="text-xs text-slate-400 dark:text-slate-500">
+            <p className="truncate text-xs text-slate-400 dark:text-slate-500">
               {tip.country}
             </p>
             {/* ESPN form run. Hidden when ESPN has no completed games for this
@@ -109,7 +109,7 @@ export function TipCard({
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-sm dark:bg-slate-800">{tip.flag}</span>
           )}
           <div className="min-w-0 flex-1">
-            <p className="truncate text-base font-bold leading-snug text-slate-900 dark:text-slate-50">
+            <p className="line-clamp-2 break-words text-base font-bold leading-snug text-slate-900 dark:text-slate-50">
               {tip.homeTeam}{" "}
               <span className="mx-1 text-sm font-medium text-slate-300 dark:text-slate-600">
                 vs
@@ -139,7 +139,7 @@ export function TipCard({
           {tip.predictionType}
         </p>
         <div className="mt-1 flex items-center justify-between gap-2">
-          <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+          <p className="min-w-0 flex-1 break-words text-sm font-bold text-slate-900 dark:text-slate-100">
             {tip.prediction}
           </p>
           <span className={`shrink-0 rounded-lg bg-white px-2 py-1 text-sm font-bold ring-1 ring-slate-200 dark:bg-slate-700 dark:ring-slate-600 ${liveOddsData?.direction === "up" ? "text-emerald-600 odds-flash-up dark:text-emerald-400" : liveOddsData?.direction === "down" ? "text-red-500 odds-flash-down dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}>
@@ -154,7 +154,7 @@ export function TipCard({
       </div>
 
               {/* Odds Comparison */}
-              <div className="mt-2 flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                 <span className="text-[10px] font-medium text-slate-400">Best odds:</span>
                 {oddsComparison ? (
                   <>
@@ -217,7 +217,7 @@ export function TipCard({
 
       {/* Form Sparkline */}
       {tip.homeForm && tip.homeForm.length > 0 && (
-        <div className="mt-3 flex items-center gap-3">
+        <div className="mt-3 flex flex-wrap items-center gap-3">
           <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500">Form</span>
           <div className="flex items-center gap-1">
             {tip.homeForm.map((r, i) => (
@@ -288,8 +288,8 @@ export function TipCard({
 
       {/* Footer */}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-medium text-slate-400 dark:text-slate-500">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="min-w-0 truncate text-xs font-medium text-slate-400 dark:text-slate-500">
             by {tip.tipster}
           </span>
           {/* Tip voting */}
@@ -318,7 +318,7 @@ export function TipCard({
             </button>
           </span>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           <button
             onClick={(e) => { e.stopPropagation(); onToggleBookmark?.(); }}
             className={`touch-target flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium transition-all ${
