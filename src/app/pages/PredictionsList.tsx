@@ -240,6 +240,32 @@ export function PredictionsList() {
     allPredictions.length > 0
       ? Math.round(allPredictions.reduce((s, p) => s + (p.confidence || 0), 0) / allPredictions.length)
       : 0;
+  /**
+   * Whether the Sure Bets section will have anything to show.
+   *
+   * It reports back through `onPredictionsLoaded`, so the board can tell the
+   * difference between "this section is still loading" (show it — its own
+   * skeletons are the honest placeholder) and "this section is actually empty"
+   * (fall back to the board's empty state instead of a blank slot).
+   */
+  const sureBetsAvailable = sureBetPreviewLoading || sureBetPreview.length > 0;
+
+  /**
+   * The full Sure Bets section — heading, feed note, cards, loading skeletons.
+   *
+   * Rendered with this page's own cards so the premium lock, sharing and crest
+   * behaviour stay identical to the picks above it.
+   */
+  const sureBetsSection = (
+    <SureBetsSection
+      existing={livePredictions}
+      isPremium={isPremium}
+      onUpgrade={() => navigate('/premium')}
+      sharedMatchId={sharedMatchId}
+      onPredictionsLoaded={handleSureBetsLoaded}
+    />
+  );
+
   const avgOdds =
     allPredictions.length > 0
       ? (
@@ -580,6 +606,26 @@ export function PredictionsList() {
             />
           ))}
         </div>
+      ) : sureBetsAvailable ? (
+        <div className="space-y-4" data-testid="board-sure-bets">
+          {/*
+           * The board is empty for this date/filter, so the section below it
+           * carries the page: today's Sure Bets, with their own heading, feed
+           * note and cards. A "no matches found" panel in that space would be
+           * a dead end on a page that does have picks to offer — the empty
+           * state is only honest when both feeds are empty.
+           */}
+          {apiFailed && (
+            <p
+              role="status"
+              className="rounded-lg border border-border bg-surface px-3 py-2 text-xs text-text-secondary"
+            >
+              The live predictions feed is unreachable, so these are today&rsquo;s Sure Bets
+              instead. Fetch matches to retry the date query.
+            </p>
+          )}
+          {sureBetsSection}
+        </div>
       ) : (
         <Card>
           <CardContent className="p-12 text-center">
@@ -604,15 +650,11 @@ export function PredictionsList() {
           prediction provider is out of quota. */}
       <OddsMatchBoard />
 
-      {/* The Sure Bets feed, rendered with this page's own cards so the
-          premium lock, sharing and crest behaviour stay identical. */}
-      <SureBetsSection
-        existing={livePredictions}
-        isPremium={isPremium}
-        onUpgrade={() => navigate('/premium')}
-        sharedMatchId={sharedMatchId}
-        onPredictionsLoaded={handleSureBetsLoaded}
-      />
+      {/* The Sure Bets feed lives in ONE place on the page and moves with the
+          board: it fills the board slot when the date query comes back empty,
+          and sits below the odds board when there are picks above it. Two
+          copies would duplicate both the cards and the section heading. */}
+      {allPredictions.length > 0 ? sureBetsSection : null}
 
       <PredictionHistory onPredictionsLoaded={handleHistoryLoaded} />
       </div>
