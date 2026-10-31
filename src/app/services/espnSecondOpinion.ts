@@ -282,6 +282,38 @@ export async function fetchOpinionForEvent(ref: {
 }
 
 /**
+ * The ESPN event behind a fixture, or null when it cannot be named.
+ *
+ * This is the lookup half of `fetchEspnSecondOpinion` without the read that
+ * follows it: callers that need *prices* for the fixture (the per-book odds
+ * comparison) want the ids, not a win probability. Same league mapping, same
+ * scoreboard cache, same three-day window, so a card that asks for both does
+ * not hit the scoreboard twice.
+ *
+ * Never throws — an unknown league, an unparseable date or an ambiguous
+ * pairing all resolve to null, and the caller shows what it knows instead of
+ * comparing against the wrong match.
+ */
+export async function resolveEventRef(query: SecondOpinionQuery): Promise<CoreEventRef | null> {
+  try {
+    const leagueRef = guessLeagueRef(query.league);
+    if (!leagueRef || !PROXY_SPORTS.test(leagueRef.sportPath)) return null;
+    const kickoffMs = new Date(query.date).getTime();
+    if (!Number.isFinite(kickoffMs)) return null;
+    const event = await resolveEvent(leagueRef.sportPath, leagueRef.slug, kickoffMs, query.homeTeam, query.awayTeam);
+    if (!event) return null;
+    return {
+      sport: leagueRef.sportPath,
+      league: leagueRef.slug,
+      eventId: event.eventId,
+      competitionId: event.competitionId,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
  * ESPN's read on one provider fixture, or null when the league is unknown to
  * ESPN, the fixture isn't on the neighbouring boards, or ESPN publishes no
  * predictor/probabilities for it. Never throws.

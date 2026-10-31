@@ -89,6 +89,32 @@ export interface Tip {
   /** Totals over the same games the form pills show. */
   homeFormStats?: FormStats | null;
   awayFormStats?: FormStats | null;
+  /**
+   * ESPN coordinates for this fixture's odds, when the source knew them.
+   *
+   * Present means the comparison table can read per-book prices with no
+   * lookup; absent is not an error — the fixture is resolved from the league,
+   * the two sides and the kickoff first.
+   */
+  espnRef?: EspnFixtureRef | null;
+  /**
+   * Kickoff as an ISO 8601 instant.
+   *
+   * `matchTime` is the *display* label ("16 Jul, 01:08") and is lossy — no
+   * year, no zone — so anything that has to find the fixture upstream uses
+   * this instead and treats a missing value as "cannot resolve".
+   */
+  kickoffAt?: string | null;
+}
+
+/** A fixture ESPN publishes: board segment, league slug and the two ids. */
+export interface EspnFixtureRef {
+  /** e.g. `soccer`. */
+  sport: string;
+  /** e.g. `eng.1`. */
+  league: string;
+  eventId: string;
+  competitionId: string;
 }
 
 /** One bookmaker's price for a tip's selection. */

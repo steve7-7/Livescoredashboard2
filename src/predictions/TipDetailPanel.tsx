@@ -25,6 +25,7 @@ import {
 import { FadeIn, StaggerContainer, StaggerItem } from "@/components/goaledge/animations";
 import { MatchCountdown } from "@/components/goaledge/MatchCountdown";
 import { useTipLeagueTable } from "@/app/services/espnTipTable";
+import { BookmakerCompare } from "@/app/components/predictions/BookmakerCompare";
 
 export function TipDetailPanel({
   tip,
@@ -568,38 +569,25 @@ export function TipDetailPanel({
                   </div>
                 ))}
 
-                {/* Bookmaker Comparison */}
+                {/* Bookmaker comparison.
+                    This table used to invent four books by nudging our own price
+                    (`oddsNum - 0.05`, `+ 0.03`, …) and called the result a
+                    comparison. It now reads the same source the predictions
+                    page's compare dialog reads — ESPN's per-book quotes — and
+                    says so when there is nothing to compare. */}
                 <div>
                   <h4 className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white mt-2">
                     <BarChart3 className="h-4 w-4 text-emerald-500" />
                     Best Odds Across Bookmakers
                   </h4>
-                  <div className="mt-3 rounded-xl border border-slate-200 overflow-hidden dark:border-slate-700">
-                    <table className="w-full text-xs">
-                      <thead>
-                        <tr className="border-b border-slate-100 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/50">
-                          <th className="px-4 py-2.5 text-left font-semibold text-slate-400">Bookmaker</th>
-                          <th className="px-4 py-2.5 text-right font-semibold text-slate-400">Odds</th>
-                          <th className="px-4 py-2.5 text-right font-semibold text-slate-400">Payout</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {[
-                          { book: "1xBet", odds: tip.odds, best: true },
-                          { book: "BetKing", odds: (oddsNum - 0.05).toFixed(2), best: false },
-                          { book: "SportyBet", odds: (oddsNum + 0.03).toFixed(2), best: true },
-                          { book: "Betika", odds: (oddsNum + 0.1).toFixed(2), best: false },
-                          { book: "MozzartBet", odds: (oddsNum - 0.02).toFixed(2), best: false },
-                        ].sort((a, b) => parseFloat(b.odds) - parseFloat(a.odds)).map((row) => (
-                          <tr key={row.book} className={`border-b border-slate-50 last:border-0 ${row.best ? "bg-emerald-50/30 dark:bg-emerald-950/10" : ""}`}>
-                            <td className="px-4 py-2.5 font-medium text-slate-700 dark:text-slate-200">{row.book}</td>
-                            <td className="px-4 py-2.5 text-right tabular-nums font-bold text-emerald-600 dark:text-emerald-400">{row.odds}</td>
-                            <td className="px-4 py-2.5 text-right tabular-nums text-slate-500">Ksh {(parseFloat(stakeInput) * parseFloat(row.odds)).toFixed(0)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <BookmakerCompare
+                    homeTeam={tip.homeTeam}
+                    awayTeam={tip.awayTeam}
+                    league={tip.league}
+                    kickoffAt={tip.kickoffAt ?? null}
+                    reference={tip.espnRef ?? null}
+                    publishedOdds={tip.odds}
+                  />
                 </div>
               </div>
             )}

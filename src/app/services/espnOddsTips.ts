@@ -24,7 +24,8 @@
 //     analysis line says the chance is the quote with the margin removed, so a
 //     reader can tell a consensus price from a model forecast.
 
-import type { FormResult, Tip } from '@/types/goaledge';
+import type { EspnFixtureRef, FormResult, Tip } from '@/types/goaledge';
+import { boardRefFor } from './espnBoardQuotes';
 import type { EspnMatchOdds } from './espnOdds';
 import { fetchEspnOdds } from './espnOdds';
 import { confidenceLabelFor, toMatchTimeLabel } from './predictionTips';
@@ -150,6 +151,18 @@ function kickoffOf(row: Pick<EspnMatchOdds, 'kickoffAt'>): number | null {
  * level three-way market, or no usable kickoff (more than three hours past —
  * a fixture already under way is not a tip — or unparseable).
  */
+/** The row's ESPN coordinates as plain strings, or null when any is missing. */
+function fixtureRefOf(row: EspnMatchOdds): EspnFixtureRef | null {
+  const ref = boardRefFor(row);
+  if (!ref) return null;
+  return {
+    sport: String(ref.sport),
+    league: String(ref.league),
+    eventId: String(ref.eventId),
+    competitionId: String(ref.competitionId),
+  };
+}
+
 export function tipFromOddsRow(row: EspnMatchOdds, now: number = Date.now()): Tip | null {
   if (!row || typeof row !== 'object') return null;
   if (row.sport && row.sport !== 'soccer') return null;
@@ -221,6 +234,14 @@ export function tipFromOddsRow(row: EspnMatchOdds, now: number = Date.now()): Ti
       `draw ${Math.round(split.draw * 100)}%, away ${Math.round(split.away * 100)}%).` +
       `${formLine} The price is a real quote; the percentage is that quote normalised, not a forecast.`,
     headToHead: undefined,
+    // The board row carries the ids, so the detail panel's price comparison
+    // reads this exact fixture instead of scanning a scoreboard and fuzzy
+    // matching two club names — a wrong match would show another match's odds.
+    // `boardRefFor` returns nil unless all four are present, and types them
+    // `unknown` because the API validator downstream accepts anything; here
+    // they are strings by construction.
+    espnRef: fixtureRefOf(row),
+    kickoffAt: row.kickoffAt ?? null,
   };
 }
 

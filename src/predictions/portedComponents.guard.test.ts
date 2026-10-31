@@ -155,6 +155,25 @@ describe('ported prediction components', () => {
     expect(offenders, 'these values must come from the tip, not a literal').toEqual([]);
   });
 
+  it('takes per-book prices from ESPN instead of nudging our own price', () => {
+    // TipDetailPanel's "Best Odds Across Bookmakers" table listed five books and
+    // derived four of the prices from the tip's own number (`oddsNum - 0.05`,
+    // `+ 0.03`, `+ 0.1`, `- 0.02`). None of those brands exists in any feed this
+    // app reads, so the table answered "is this a good price?" with arithmetic
+    // dressed up as market data. It now renders `BookmakerCompare`, which reads
+    // ESPN's per-book quotes for the fixture and says so when there is nothing
+    // to compare.
+    const invented = /BetKing|SportyBet|MozzartBet|Betika/;
+    // Comments are stripped: a note explaining what was removed must not trip
+    // the rule that removed it.
+    const offenders = sources.filter(({ body }) => invented.test(stripComments(body))).map((s) => s.name);
+    expect(offenders, 'a bookmaker row must exist because ESPN priced it').toEqual([]);
+
+    // And the comparison is actually mounted, not just removed.
+    const panel = sources.find((s) => s.name === 'TipDetailPanel.tsx');
+    expect(panel?.body).toContain('<BookmakerCompare');
+  });
+
   it('never invents a number to fill a data block', () => {
     // Three fabrications shipped in this folder and were removed by the ESPN
     // pass; each is pinned here so it cannot come back by accident.
