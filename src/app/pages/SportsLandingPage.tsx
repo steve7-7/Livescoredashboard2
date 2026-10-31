@@ -8,6 +8,7 @@ import LeagueLeaders from '../components/sports/LeagueLeaders';
 import SectionJumpBar, { type JumpTarget } from '../components/sports/SectionJumpBar';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { useSportPageMatches, type LeagueTest } from '@/app/hooks/useSportPageMatches';
+import type { EspnMatchLeague } from '@/app/services/espnMatches';
 import { useSportFilter } from '@/app/hooks/useSportFilter';
 import type { Sport } from '../data/sportsData';
 import { premierLeagueStandings } from '../data/mockData';
@@ -28,6 +29,16 @@ const isNfl: LeagueTest = (league) => {
   const label = (league || '').trim().toLowerCase();
   return label === 'nfl' || label.includes('national football league');
 };
+
+/**
+ * The NFL's own board, for the surrounding-days read on `/nfl-scores`.
+ *
+ * Deliberately one league: the window costs one request per day, so it must
+ * never fan out over every league the app serves.
+ */
+const NFL_SLATE_LEAGUES: EspnMatchLeague[] = [
+  { slug: 'football/nfl', sport: 'football', label: 'NFL' },
+];
 
 /**
  * Basketball covers every ESPN basketball league the scoreboard proxy serves
@@ -133,6 +144,21 @@ interface LandingFilter {
    * document never changes (see BASKETBALL_PAGE_UPGRADE_ROADMAP.md §3).
    */
   enhance?: boolean;
+  /**
+   * Days either side of today to read as well, for competitions that play on
+   * fixed days (the NFL on Thursday, Sunday and Monday). Without it the board
+   * holds only the current slate, so mid-week "Finished" is empty and in the
+   * off-season everything is — leaving the page to render its own copy.
+   */
+  slateWindow?: { leagues: EspnMatchLeague[]; pastDays?: number; futureDays?: number };
+  /**
+   * Keep the match list on screen when a keyword matches nothing here.
+   *
+   * `/nfl-scores` exists to show NFL games; a search for a word that is not in
+   * this competition must not replace the whole board with empty-state copy.
+   * The list stays and a note explains the query found nothing in it.
+   */
+  keepMatchesOnSearch?: boolean;
 }
 
 /**
@@ -177,6 +203,11 @@ const LANDING_FILTERS: Record<string, LandingFilter> = {
     sport: 'football',
     leagueTest: isNfl,
     newsTitle: 'NFL News',
+    // Three days back for finals, three days ahead for the next kickoffs.
+    // Between them the page always has live, finished and upcoming games to
+    // show instead of falling back to its own description.
+    slateWindow: { leagues: NFL_SLATE_LEAGUES, pastDays: 3, futureDays: 3 },
+    keepMatchesOnSearch: true,
     // Search-landing treatment, matching the basketball page: the phone jump
     // bar, the feed-freshness line and — the important one — an honest empty
     // board. This page earns the most impressions on the site, which means a
@@ -203,6 +234,7 @@ function FilteredBrowser({
 }) {
   const { matches, source, updatedAt } = useSportPageMatches(filter.sport, filter.leagueTest, {
     honestEmpty: Boolean(filter.enhance),
+    slateWindow: filter.slateWindow,
   });
   const { searchQuery } = useSportFilter();
   return (
@@ -216,6 +248,7 @@ function FilteredBrowser({
       showEmptyNotice={Boolean(filter.enhance)}
       leagueChips={filter.chips}
       onChipChange={onChipChange}
+      keepListOnUnmatchedSearch={Boolean(filter.keepMatchesOnSearch)}
     />
   );
 }

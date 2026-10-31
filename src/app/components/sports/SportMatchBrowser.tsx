@@ -11,6 +11,7 @@ import { matchJoinKey } from '@/app/hooks/useSportPageMatches';
 import type { LeagueTest, SportPageSource } from '@/app/hooks/useSportPageMatches';
 import { formatPoint, formatLine } from '@/app/services/oddsFormat';
 import { Crest } from '@/app/components/ui/Crest';
+import { filterMatchesBySearch } from '@/app/utils/matchSearch';
 
 type BrowserTab = 'all' | 'live' | 'halftime' | 'final' | 'scheduled' | 'schedule';
 
@@ -569,6 +570,16 @@ export interface SportMatchBrowserProps {
   leagueChips?: LeagueChip[];
   /** Fires whenever the visitor picks a chip (or clears back to "All"). */
   onChipChange?: (chip: LeagueChip | null) => void;
+  /**
+   * Competition pages keep their list on screen when a search matches nothing.
+   *
+   * A dedicated page (`/nfl-scores`) exists to show that competition's games;
+   * letting one unlucky keyword replace the whole board with empty-state copy
+   * answers the wrong question. The list stays, and a note above it says the
+   * query found nothing there. Off by default: on a mixed sport board an
+   * unmatched query must still be able to say so.
+   */
+  keepListOnUnmatchedSearch?: boolean;
 }
 
 /**
@@ -590,6 +601,7 @@ export function SportMatchBrowser({
   showEmptyNotice = false,
   leagueChips,
   onChipChange,
+  keepListOnUnmatchedSearch = false,
 }: SportMatchBrowserProps) {
   const [tab, setTab] = useState<BrowserTab>('all');
   const { oddsByKey, bookmaker, isDemoOdds } = useMatchOdds(matches, source !== 'espn-live');
@@ -616,29 +628,33 @@ export function SportMatchBrowser({
     onChipChange(chip);
   }, [chipKey, chips, onChipChange]);
 
-  const filtered = useMemo(() => {
-    const scoped = activeChip ? matches.filter((m) => activeChip.test(m.league)) : matches;
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return scoped;
-    return scoped.filter(
-      (m) =>
-        m.homeTeam.toLowerCase().includes(q) ||
-        m.awayTeam.toLowerCase().includes(q) ||
-        m.league.toLowerCase().includes(q),
-    );
-  }, [matches, searchQuery, activeChip]);
+  const scopedMatches = useMemo(
+    () => (activeChip ? matches.filter((m) => activeChip.test(m.league)) : matches),
+    [matches, activeChip],
+  );
+
+  /**
+   * The search-narrowed list. `filterMatchesBySearch` also understands the
+   * competition's short name and the teams' abbreviations, so `nfl` finds
+   * "National Football League" rows instead of emptying the board.
+   */
+  const searchFiltered = useMemo(
+    () => filterMatchesBySearch(scopedMatches, searchQuery),
+    [scopedMatches, searchQuery],
+  );
+
+  /**
+   * A competition page keeps its own list when the keyword matches nothing:
+   * the page's job is to show that competition's games, so the fixture list
+   * stays and the note below explains why the query returned none of them.
+   */
+  const searchMissed = Boolean(searchQuery.trim()) && searchFiltered.length === 0 && scopedMatches.length > 0;
+  const keepList = keepListOnUnmatchedSearch && searchMissed;
+  const filtered = keepList ? scopedMatches : searchFiltered;
 
   /** Per-chip counts and the unscoped total, over the search-narrowed list. */
   const chipCounts = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    const searchScoped = q
-      ? matches.filter(
-          (m) =>
-            m.homeTeam.toLowerCase().includes(q) ||
-            m.awayTeam.toLowerCase().includes(q) ||
-            m.league.toLowerCase().includes(q),
-        )
-      : matches;
+    const searchScoped = filterMatchesBySearch(matches, searchQuery);
     const perChip = new Map<string, number>();
     for (const chip of chips) {
       perChip.set(chip.key, searchScoped.filter((m) => chip.test(m.league)).length);
@@ -854,6 +870,17 @@ export function SportMatchBrowser({
         </div>
       )}
 
+      {keepList && (
+        <p
+          role="status"
+          data-testid="search-missed-note"
+          className="rounded-lg border border-border bg-surface px-3 py-2 text-xs text-text-secondary"
+        >
+          No {SPORT_LABELS[sport]} matches for “{searchQuery.trim()}” — showing every{' '}
+          {SPORT_LABELS[sport]} match instead.
+        </p>
+      )}
+
       <div id={panelId} role="tabpanel" aria-labelledby={tabId(tab)} className="space-y-8">
         {isLoading ? (
           <div className="space-y-3">
@@ -905,7 +932,7 @@ export function SportMatchBrowser({
             <p className="font-medium text-foreground">No {activeLabel.toLowerCase()} matches</p>
             <p className="mt-1 text-sm text-text-tertiary">
               {searchQuery
-                ? 'Try a different search query'
+                ? `Nothing on this page matches “${searchQuery.trim()}”. Try a team or competition name.`
                 : 'Check another tab — coverage follows the competition calendar'}
             </p>
           </div>

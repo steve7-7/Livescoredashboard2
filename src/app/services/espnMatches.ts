@@ -1147,6 +1147,8 @@ export function clearEspnMatchesCache(): void {
   inFlight.clear();
   upcomingCache.clear();
   upcomingInFlight.clear();
+  slateWindowCache.clear();
+  slateWindowInFlight.clear();
 }
 
 /**
@@ -1173,6 +1175,111 @@ export interface FetchEspnUpcomingResult {
   leaguesServed: number;
   /** The YYYYMMDD days that were queried, earliest first. */
   daysQueried: string[];
+}
+
+/* ── surrounding slates ──────────────────────────────────────────────────────
+ *
+ * The board above asks ESPN for the *current* slate. For a league that plays on
+ * fixed days (the NFL on Thursday, Sunday and Monday) that is enough only in
+ * the middle of a week: on a Tuesday the current slate holds nothing but the
+ * next Sunday's fixtures, so "Finished" is empty, and between the Super Bowl
+ * and the draft it holds nothing at all. A competition landing page that is
+ * supposed to show live, finished AND upcoming games then has nothing to show.
+ *
+ * These reads fill the edges: a few days back for finals, a few days forward
+ * for fixtures. ESPN rejects date ranges (`dates=YYYYMMDD-YYYYMMDD` answers
+ * 400), so each day is one small single-day request, cached for ten minutes —
+ * yesterday's scores do not change, and tomorrow's kickoff time rarely does.
+ */
+
+export interface EspnSlateWindowOptions {
+  /** Leagues to read — the page's own, not every league the app serves. */
+  leagues: EspnMatchLeague[];
+  /** Days before today to read (finals). Defaults to 3. */
+  pastDays?: number;
+  /** Days after today to read (fixtures). Defaults to 3. */
+  futureDays?: number;
+  /** Skip the cache read (still writes the fresh result). */
+  force?: boolean;
+}
+
+export interface EspnSlateWindowResult {
+  /** Rows from the surrounding days, deduped, earliest kickoff first. */
+  matches: LiveMatch[];
+  /** The YYYYMMDD days that were queried, earliest first. */
+  daysQueried: string[];
+}
+
+interface SlateWindowCacheEntry {
+  data: EspnSlateWindowResult;
+  ts: number;
+}
+
+const slateWindowCache = new Map<string, SlateWindowCacheEntry>();
+const slateWindowInFlight = new Map<string, Promise<EspnSlateWindowResult>>();
+
+/** Ten minutes: long enough to be free, short enough for a late finish. */
+const SLATE_WINDOW_TTL_MS = 10 * 60_000;
+
+/**
+ * Rows from the days around today, for pages that must show finished matches
+ * *and* upcoming fixtures rather than only whatever is live now.
+ *
+ * Never throws: an unreachable day or league contributes no rows, and an
+ * empty window is a real answer the caller handles like any other empty feed.
+ */
+export async function fetchEspnSlateWindow(
+  opts: EspnSlateWindowOptions,
+): Promise<EspnSlateWindowResult> {
+  const past = Math.max(0, opts.pastDays ?? 3);
+  const future = Math.max(0, opts.futureDays ?? 3);
+  const offsets: number[] = [];
+  for (let day = past; day >= 1; day -= 1) offsets.push(-day);
+  for (let day = 1; day <= future; day += 1) offsets.push(day);
+  const days = offsets.map((offset) => localYyyyMmDd(offset));
+  const key = `window:${days.join(',')}:${opts.leagues.map((l) => l.slug).join(',')}`;
+
+  if (!opts.force) {
+    const hit = slateWindowCache.get(key);
+    if (hit && Date.now() - hit.ts < SLATE_WINDOW_TTL_MS) return hit.data;
+    const pending = slateWindowInFlight.get(key);
+    if (pending) return pending;
+  }
+
+  const run = (async (): Promise<EspnSlateWindowResult> => {
+    const perDayLeague = await Promise.all(
+      days.flatMap((date) =>
+        opts.leagues.map(async (league) => {
+          try {
+            return await fetchLeague(league, date);
+          } catch {
+            return [];
+          }
+        }),
+      ),
+    );
+
+    const seen = new Set<string>();
+    const rows: LiveMatch[] = [];
+    for (const match of perDayLeague.flat()) {
+      // Same identity rule as the main feed: row id joins the key because
+      // card/weekend rows (MMA, F1) share one event id.
+      const dedupeKey = `${match.espnEventId ?? ''}#${match.id}`;
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+      rows.push(match);
+    }
+    rows.sort(compareMatches);
+
+    const out: EspnSlateWindowResult = { matches: rows, daysQueried: days };
+    slateWindowCache.set(key, { data: out, ts: Date.now() });
+    return out;
+  })().finally(() => {
+    slateWindowInFlight.delete(key);
+  });
+
+  slateWindowInFlight.set(key, run);
+  return run;
 }
 
 interface UpcomingCacheEntry {

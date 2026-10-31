@@ -121,6 +121,39 @@ const FIXTURES: LiveMatch[] = [
   }),
 ];
 
+/**
+ * NFL rows carry ESPN's formal league label, which is the whole point of the
+ * search cases below: nobody types "National Football League".
+ */
+const NFL_ROWS: LiveMatch[] = [
+  match({
+    id: 7101,
+    sport: 'football',
+    league: 'National Football League',
+    homeTeam: 'Kansas City Chiefs',
+    awayTeam: 'Buffalo Bills',
+    homeScore: 24,
+    awayScore: 21,
+    time: 'Q3 8:42',
+    status: 'live',
+    kickoffAt,
+    homeAbbr: 'KC',
+    awayAbbr: 'BUF',
+  }),
+  match({
+    id: 7102,
+    sport: 'football',
+    league: 'College Football',
+    homeTeam: 'Georgia Bulldogs',
+    awayTeam: 'Alabama Crimson Tide',
+    time: '8:00 PM',
+    status: 'scheduled',
+    kickoffAt,
+    homeAbbr: 'UGA',
+    awayAbbr: 'ALA',
+  }),
+];
+
 function renderBrowser(matches: LiveMatch[] = FIXTURES, props: Record<string, unknown> = {}) {
   return render(
     <MemoryRouter>
@@ -320,6 +353,47 @@ describe('SportMatchBrowser match rows', () => {
   it('marks demo odds as illustrative, never as live prices', () => {
     renderBrowser();
     expect(screen.getByText(/illustrative demo values/i)).toBeDefined();
+  });
+
+  it('finds a competition by the word a visitor types, not the feed’s label', () => {
+    // The board publishes ESPN's formal league name. Typing `nfl` used to
+    // empty the list and leave the page showing only its empty-state copy.
+    renderBrowser(NFL_ROWS, { sport: 'football', searchQuery: 'nfl' });
+    expect(
+      screen.getByRole('link', { name: /View match centre for Kansas City Chiefs versus Buffalo Bills/i }),
+    ).toBeDefined();
+    expect(
+      screen.queryByRole('link', { name: /View match centre for Georgia Bulldogs/i }),
+    ).toBeNull();
+  });
+
+  it('finds a team by the abbreviation the feed carries', () => {
+    renderBrowser(NFL_ROWS, { sport: 'football', searchQuery: 'buf' });
+    expect(
+      screen.getByRole('link', { name: /View match centre for Kansas City Chiefs versus Buffalo Bills/i }),
+    ).toBeDefined();
+  });
+
+  it('keeps a competition page’s list when the keyword matches nothing there', () => {
+    renderBrowser(NFL_ROWS, {
+      sport: 'football',
+      searchQuery: 'lakers',
+      keepListOnUnmatchedSearch: true,
+    });
+    // The games stay on the page…
+    expect(
+      screen.getByRole('link', { name: /View match centre for Kansas City Chiefs versus Buffalo Bills/i }),
+    ).toBeDefined();
+    // …and a note says why the search found none of them.
+    const note = screen.getByTestId('search-missed-note');
+    expect(note.textContent).toContain('lakers');
+    expect(note.textContent).toContain('showing every Football match');
+  });
+
+  it('still explains an unmatched search on a board that does not keep its list', () => {
+    renderBrowser(FIXTURES, { searchQuery: 'lakers' });
+    expect(screen.queryByRole('link', { name: /View match centre/i })).toBeNull();
+    expect(screen.getByText(/Nothing on this page matches/i).textContent).toContain('lakers');
   });
 
   it('narrows rows with the global search query', () => {
