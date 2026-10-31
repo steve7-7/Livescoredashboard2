@@ -13,7 +13,7 @@
 //     cannot play, no invented score.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { BroadcastMatchPage } from './BroadcastMatchPage';
 import { clearSportSrcCache } from '../services/sportSrcStreams';
@@ -156,7 +156,10 @@ describe('BroadcastMatchPage — cold deep link', () => {
 
     await screen.findByRole('heading', { name: /river plate vs racing club/i });
 
-    expect(document.title).toContain('River Plate vs Racing Club');
+    // The title is set by an effect keyed on the resolved fixture, so it lands
+    // one flush after the heading paints — waiting keeps this honest on a slow
+    // runner without weakening what is asserted.
+    await waitFor(() => expect(document.title).toContain('River Plate vs Racing Club'));
   });
 
   it('keeps the source from the URL — a V1 id is fetched with its category', async () => {
