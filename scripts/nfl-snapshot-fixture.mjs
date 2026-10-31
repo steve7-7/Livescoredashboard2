@@ -27,7 +27,11 @@ const side = (homeAway, name, score) => ({
   team: { shortDisplayName: name, displayName: name },
 });
 
-const event = ({ away, home, awayScore, homeScore, state, label, date }) => ({
+const event = ({ id, away, home, awayScore, homeScore, state, label, date }) => ({
+  // ESPN event ids are what the `SportsEvent` `@id`s key on, so the fixture
+  // carries them too — the markup has to be stable between the build and the
+  // hydrated page.
+  id,
   date,
   competitions: [
     {
@@ -80,6 +84,7 @@ const payload = {
   events: [
     // A final, oldest of the two.
     event({
+      id: '401873001',
       away: 'Philadelphia Eagles',
       home: 'Dallas Cowboys',
       awayScore: '21',
@@ -90,6 +95,7 @@ const payload = {
     }),
     // A final, newer — must sort first.
     event({
+      id: '401873002',
       away: 'Seattle Seahawks',
       home: 'Kansas City Chiefs',
       awayScore: '20',
@@ -98,8 +104,9 @@ const payload = {
       label: 'Final',
       date: '2026-10-27T00:15:00Z',
     }),
-    // In progress: counted, never scored.
+    // In progress: listed under the build stamp, with the clock it showed then.
     event({
+      id: '401873003',
       away: 'Detroit Lions',
       home: 'Green Bay Packers',
       awayScore: '13',
@@ -110,6 +117,7 @@ const payload = {
     }),
     // Two still to come — the later first in the payload, so sorting is proven.
     event({
+      id: '401873004',
       away: 'Notre Dame Fighting Irish',
       home: 'Navy Midshipmen',
       state: 'pre',
@@ -117,6 +125,7 @@ const payload = {
       date: '2026-10-31T16:00:00Z',
     }),
     event({
+      id: '401873005',
       away: 'New York Giants',
       home: 'Washington Commanders',
       state: 'pre',

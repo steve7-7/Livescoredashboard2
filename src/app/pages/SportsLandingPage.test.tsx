@@ -257,6 +257,50 @@ describe('SportsLandingPage match cards', () => {
     });
   });
 
+  it('describes the rendered NFL slate in the client-side JSON-LD graph', async () => {
+    // The prerendered document carries a build-time snapshot, but React
+    // replaces that list the moment it mounts — markup left from the build
+    // would describe games that are no longer on the page. The page re-emits
+    // it from the rows it actually renders, and `setPageMeta` rebuilds the
+    // whole graph, so this asserts the client graph really holds the node.
+    fetchEspnMock.mockResolvedValue({
+      matches: [
+        live({ id: 9005, sport: 'football', league: 'National Football League', homeTeam: 'Kansas City Chiefs', awayTeam: 'Buffalo Bills' }),
+        live({ id: 9007, sport: 'football', league: 'National Football League', homeTeam: 'Dallas Cowboys', awayTeam: 'Philadelphia Eagles', status: 'final', time: 'Final', homeScore: 24, awayScore: 17 }),
+      ],
+      leaguesServed: 1,
+    });
+    renderAt('/nfl-scores');
+
+    await waitFor(() => {
+      const script = document.getElementById('scorehub-seo-jsonld');
+      const graph = JSON.parse(script?.textContent ?? '{}')['@graph'] ?? [];
+      const slate = graph.find((node: Record<string, unknown>) => node['@type'] === 'ItemList');
+      expect(slate, 'ItemList node missing from the JSON-LD graph').toBeTruthy();
+      const games = (slate.itemListElement as { item: Record<string, unknown> }[]).map(
+        (entry) => entry.item,
+      );
+      expect(games.map((game) => game['@type'])).toEqual(['SportsEvent', 'SportsEvent']);
+      expect(games.map((game) => game.name)).toContain(
+        'Buffalo Bills at Kansas City Chiefs',
+      );
+      // A finished game is not advertised as scheduled.
+      const eagles = games.find((game) => String(game.name).includes('Eagles'))!;
+      expect(eagles.eventStatus).toBeUndefined();
+      const chiefs = games.find((game) => String(game.name).includes('Chiefs'))!;
+      expect(chiefs.eventStatus).toBe('https://schema.org/EventScheduled');
+    });
+  });
+
+  it('leaves other landing pages without slate markup', async () => {
+    fetchEspnMock.mockResolvedValue({ matches: [], leaguesServed: 0 });
+    renderAt('/nba-scores');
+
+    await waitFor(() => expect(document.getElementById('scorehub-seo-jsonld')).toBeTruthy());
+    const graph = JSON.parse(document.getElementById('scorehub-seo-jsonld')!.textContent!)['@graph'];
+    expect(graph.some((node: Record<string, unknown>) => node['@type'] === 'ItemList')).toBe(false);
+  });
+
   it('keeps the NFL list on screen when a keyword matches nothing there', async () => {
     fetchEspnMock.mockResolvedValue({
       matches: [

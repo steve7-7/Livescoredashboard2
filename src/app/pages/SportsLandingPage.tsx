@@ -13,7 +13,9 @@ import { useSportFilter } from '@/app/hooks/useSportFilter';
 import type { Sport } from '../data/sportsData';
 import { premierLeagueStandings } from '../data/mockData';
 import { getSeoPageDefinition, type SeoPageDefinition } from '@/utils/seoPages';
-import { setPageMeta } from '@/utils/seoMeta';
+import { setPageMeta, seoMetaData, type PageMetaOverrides } from '@/utils/seoMeta';
+import { SITE_URL } from '@/utils/siteUrl';
+import { nflSlateStructuredData, slateGameFromMatch } from '@/utils/nflStructuredData';
 
 /** Module-level predicates stay referentially stable for the matches hook. */
 const isPremierLeague: LeagueTest = (league) => league.toLowerCase().includes('premier league');
@@ -159,6 +161,15 @@ interface LandingFilter {
    * The list stays and a note explains the query found nothing in it.
    */
   keepMatchesOnSearch?: boolean;
+  /**
+   * Emit schema.org `SportsEvent` markup for the games this board renders.
+   *
+   * The build writes the same node from its snapshot; the page rebuilds it from
+   * live rows once they arrive, using the same builder and the same `@id`s, so
+   * the markup describes what is on screen and survives hydration instead of
+   * being deleted by `setPageMeta`.
+   */
+  slateStructuredData?: boolean;
 }
 
 /**
@@ -208,6 +219,7 @@ const LANDING_FILTERS: Record<string, LandingFilter> = {
     // show instead of falling back to its own description.
     slateWindow: { leagues: NFL_SLATE_LEAGUES, pastDays: 3, futureDays: 3 },
     keepMatchesOnSearch: true,
+    slateStructuredData: true,
     // Search-landing treatment, matching the basketball page: the phone jump
     // bar, the feed-freshness line and — the important one — an honest empty
     // board. This page earns the most impressions on the site, which means a
@@ -227,9 +239,15 @@ const FAQ_SECTION_ID = 'landing-faq';
 
 function FilteredBrowser({
   filter,
+  pageKey,
+  onSlateChange,
   onChipChange,
 }: {
   filter: LandingFilter;
+  /** SEO key of the page this board belongs to (for `setPageMeta`). */
+  pageKey?: string;
+  /** Reports the markup for the games this board renders, or null for none. */
+  onSlateChange?: (slate: Record<string, unknown> | null) => void;
   onChipChange?: (chip: LeagueChip | null) => void;
 }) {
   const { matches, source, updatedAt } = useSportPageMatches(filter.sport, filter.leagueTest, {
@@ -237,6 +255,31 @@ function FilteredBrowser({
     slateWindow: filter.slateWindow,
   });
   const { searchQuery } = useSportFilter();
+
+  /**
+   * Keep the slate markup in step with the slate on screen.
+   *
+   * The board inside `#root` is replaced the moment React renders, so markup
+   * written only at build time would describe a list that no longer exists.
+   * The page re-emits it from the games actually rendered — and re-emits it
+   * empty when there are none, rather than leaving a stale list behind. The
+   * report goes up rather than straight into the head so it is written by the
+   * same effect as the rest of the page's meta: `setPageMeta` rebuilds the
+   * graph from scratch, and two writers would delete each other's nodes.
+   */
+  useEffect(() => {
+    if (!onSlateChange) return;
+    if (!filter.slateStructuredData || !pageKey) return;
+    const meta = seoMetaData[pageKey];
+    if (!meta?.canonicalUrl) return;
+    onSlateChange(
+      nflSlateStructuredData(matches.map(slateGameFromMatch), {
+        canonicalUrl: meta.canonicalUrl || `${SITE_URL}/nfl-scores`,
+        name: 'NFL games',
+      }),
+    );
+  }, [filter.slateStructuredData, pageKey, matches, onSlateChange]);
+
   return (
     <SportMatchBrowser
       sport={filter.sport}
@@ -265,7 +308,16 @@ function jumpTargets(page: SeoPageDefinition): JumpTarget[] {
   return targets;
 }
 
-function DataSnapshot({ page }: { page: SeoPageDefinition }) {
+function DataSnapshot({
+  page,
+  onSlateChange,
+  onChipChange,
+}: {
+  page: SeoPageDefinition;
+  onSlateChange?: (slate: Record<string, unknown> | null) => void;
+  /** Selected league chip (basketball), or null when cleared. */
+  onChipChange?: (chip: LeagueChip | null) => void;
+}) {
   const filter = LANDING_FILTERS[page.key];
 
   if (page.key === 'premierLeagueTable') {
@@ -334,28 +386,6 @@ function DataSnapshot({ page }: { page: SeoPageDefinition }) {
 
   if (!filter) return null;
 
-  // Selected basketball chip drives dynamic SEO. The handler lives here rather
-  // than inside FilteredBrowser so a single chip change can update page title,
-  // description and keywords via setPageMeta — re-using the same client-side
-  // head updater that the route-level useEffect calls on mount.
-  const handleBasketballChip = useCallback(
-    (chip: LeagueChip | null) => {
-      if (page.key !== 'nbaScores') return;
-      const override = chip ? BASKETBALL_CHIP_SEO[chip.key] : undefined;
-      setPageMeta(
-        page.key as Parameters<typeof setPageMeta>[0],
-        override
-          ? {
-              title: override.title,
-              description: override.description,
-              keywords: override.keywords,
-            }
-          : {},
-      );
-    },
-    [page.key],
-  );
-
   return (
     <div className="space-y-10">
       {/* Jump chips are phone-only and purely additive; the enhanced (search
@@ -366,7 +396,9 @@ function DataSnapshot({ page }: { page: SeoPageDefinition }) {
       <ErrorBoundary compact label={`${filter.sport} scores`}>
         <FilteredBrowser
           filter={filter}
-          onChipChange={page.key === 'nbaScores' ? handleBasketballChip : undefined}
+          pageKey={page.key}
+          onSlateChange={onSlateChange}
+          onChipChange={onChipChange}
         />
       </ErrorBoundary>
       {page.key === 'nbaScores' && (
@@ -394,9 +426,40 @@ export function SportsLandingPage() {
   // jump bar. Every other page keeps exactly the DOM it had.
   const enhanced = Boolean(page && LANDING_FILTERS[page.key]?.enhance);
 
+  // Everything that edits the head goes through one effect: `setPageMeta`
+  // rewrites the whole JSON-LD graph, so a second writer would drop the first
+  // writer's nodes — which is exactly how build-time markup used to vanish on
+  // hydration.
+  const [slate, setSlate] = useState<Record<string, unknown> | null>(null);
+  const [chipOverride, setChipOverride] = useState<PageMetaOverrides | null>(null);
+
+  // Selected basketball chip drives dynamic SEO. It is state rather than an
+  // immediate `setPageMeta` call so the head is written in one place: a chip
+  // change and a slate change must not fight over the JSON-LD graph.
+  const handleBasketballChip = useCallback(
+    (chip: LeagueChip | null) => {
+      if (!page || page.key !== 'nbaScores') return;
+      const override = chip ? BASKETBALL_CHIP_SEO[chip.key] : undefined;
+      setChipOverride(
+        override
+          ? {
+              title: override.title,
+              description: override.description,
+              keywords: override.keywords,
+            }
+          : null,
+      );
+    },
+    [page],
+  );
+
   useEffect(() => {
-    if (page) setPageMeta(page.key as Parameters<typeof setPageMeta>[0]);
-  }, [page]);
+    if (!page) return;
+    setPageMeta(page.key as Parameters<typeof setPageMeta>[0], {
+      ...(chipOverride ?? {}),
+      ...(slate ? { structuredData: slate } : {}),
+    });
+  }, [page, chipOverride, slate]);
 
   if (!page) return null;
 
@@ -419,7 +482,11 @@ export function SportsLandingPage() {
           </div>
         </header>
 
-        <DataSnapshot page={page} />
+        <DataSnapshot
+          page={page}
+          onSlateChange={setSlate}
+          onChipChange={page.key === 'nbaScores' ? handleBasketballChip : undefined}
+        />
 
         <section
           id={enhanced ? EXPLORE_SECTION_ID : undefined}

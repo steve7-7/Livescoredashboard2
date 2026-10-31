@@ -295,23 +295,97 @@ if (hasSnapshot) {
     ) || /every game on this slate has finished/.test(decoded),
     'the week summary line must state the slate plainly',
   );
-  // A running game is counted, never scored: the block is stamped with the
-  // build instant and a quarter-by-quarter line would read as a live board.
-  check(
-    !/\(Q[1-4] \d/.test(decoded),
-    'snapshot printed a live quarter clock — games in progress must only be counted',
-  );
+  // Games in progress are now listed, because "nfl" in a search box asks for
+  // live scores and a bare count gives a crawler nothing to quote. What makes
+  // that honest is the label, so the label is the check: if a quarter clock is
+  // printed at all it must sit under "In progress when this page was built",
+  // above the results list — never mixed in with finals.
+  const liveHeading = decoded.indexOf('In progress when this page was built');
+  if (/\(Q[1-4] \d/.test(decoded)) {
+    const clock = decoded.search(/\(Q[1-4] \d/);
+    const resultsHeading = decoded.indexOf('Most recent results');
+    check(
+      liveHeading >= 0 && liveHeading < clock,
+      'a quarter clock was printed without the "in progress when this page was built" heading above it',
+    );
+    check(
+      resultsHeading < 0 || clock < resultsHeading,
+      'a quarter clock leaked into the results list — live scores must stay in their own block',
+    );
+  }
+  // The heading may only appear when there is a game to put under it.
+  if (liveHeading >= 0) {
+    check(
+      /In progress when this page was built/.test(decoded),
+      'the live heading is present but unnamed',
+    );
+  }
   check(
     decoded.includes('<h3>Most recent results</h3>') ||
       decoded.includes('<h3>Still to play</h3>') ||
       decoded.includes('<h3>On bye</h3>'),
     'snapshot rendered without any content',
   );
+  // ── Slate structured data ────────────────────────────────────────────────
+  // The page now carries the games themselves in the graph, not just prose
+  // about them. Two things must hold: the node exists where the hydrated page
+  // will rebuild it (same `@id`, same canonical), and every game it names is a
+  // game the document actually prints — markup that describes something a
+  // visitor cannot see is the failure mode `seoSocial.test.ts` exists for.
+  check(
+    typeof jsonLdRaw === 'string',
+    'JSON-LD script is missing — the slate cannot be read',
+  );
+  try {
+    const graph = JSON.parse(String(jsonLdRaw).replace(/\\u003c/g, '<'))['@graph'] ?? [];
+    const slate = graph.find((node) => node['@type'] === 'ItemList');
+    if (!slate) {
+      failures.push('JSON-LD @graph lost its NFL ItemList (the slate the page prints)');
+    } else {
+      check(
+        slate['@id'] === `${canonical}#slate`,
+        `ItemList @id must be ${canonical}#slate — got ${JSON.stringify(slate['@id'])}`,
+      );
+      const entries = slate.itemListElement ?? [];
+      check(
+        slate.numberOfItems === entries.length,
+        `ItemList numberOfItems (${slate.numberOfItems}) disagrees with its ${entries.length} entries`,
+      );
+      check(entries.length > 0, 'the NFL ItemList is present but empty');
+      for (const entry of entries) {
+        const item = entry?.item ?? {};
+        check(
+          item['@type'] === 'SportsEvent',
+          `ItemList entry ${entry?.position} is ${JSON.stringify(item['@type'])}, not a SportsEvent`,
+        );
+        check(
+          typeof item['@id'] === 'string' && item['@id'].startsWith(canonical),
+          `SportsEvent @id must be anchored to the canonical — got ${JSON.stringify(item['@id'])}`,
+        );
+        check(
+          typeof item.name === 'string' && item.name.length > 0,
+          `SportsEvent ${entry?.position} has no name`,
+        );
+        for (const team of [item.homeTeam?.name, item.awayTeam?.name]) {
+          check(
+            typeof team === 'string' && decoded.includes(team),
+            `SportsEvent names ${JSON.stringify(team)}, which the page never prints`,
+          );
+        }
+      }
+    }
+  } catch {
+    failures.push('JSON-LD block is not valid JSON');
+  }
 } else {
   // Nothing may point at a block that is not there.
   check(
     !html.includes('seo-nfl-snapshot-heading'),
     'a reference to the NFL snapshot heading survived without the section',
+  );
+  check(
+    !html.includes('#slate'),
+    'slate markup survived without the snapshot that produced it',
   );
 }
 
