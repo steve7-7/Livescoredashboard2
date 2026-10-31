@@ -29,3 +29,53 @@ describe('native image loading', () => {
     expect(screen.getByRole('img').getAttribute('decoding')).toBe('sync');
   });
 });
+
+describe('crest stability', () => {
+  it('refuses a remote-initials placeholder and draws the badge instead', () => {
+    const { container } = render(
+      <Crest src="https://ui-avatars.com/api/?name=Arsenal" alt="Arsenal" fallback="ARS" />,
+    );
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(container.querySelector('img[src*="ui-avatars"]')).toBeNull();
+    expect(screen.getByText('ARS')).toBeTruthy();
+  });
+
+  it('keeps the last loaded crest when the prop momentarily disappears', () => {
+    const { rerender, container } = render(<Crest src="/arsenal.png" alt="Arsenal" />);
+    const img = screen.getByRole('img');
+    fireEvent.load(img);
+
+    // A polling refresh sends a row without artwork for one render.
+    rerender(<Crest src={undefined} alt="Arsenal" />);
+    const kept = container.querySelector('img');
+    expect(kept?.getAttribute('src')).toBe('/arsenal.png');
+  });
+
+  it('upgrades to a better crest when one arrives', () => {
+    const { rerender, container } = render(<Crest src="/arsenal-small.png" alt="Arsenal" />);
+    fireEvent.load(screen.getByRole('img'));
+
+    rerender(<Crest src="/arsenal.png" alt="Arsenal" />);
+    expect(container.querySelector('img')?.getAttribute('src')).toBe('/arsenal.png');
+  });
+
+  it('never carries a crest across to a different badge', () => {
+    const { rerender, container } = render(<Crest src="/arsenal.png" alt="Arsenal" />);
+    fireEvent.load(screen.getByRole('img'));
+
+    // Same slot recycled for another fixture: Chelsea has no crest yet, so the
+    // Arsenal badge must not linger.
+    rerender(<Crest src={undefined} alt="Chelsea" fallback="CHE" />);
+    expect(container.querySelector('img')).toBeNull();
+    expect(screen.getByText('CHE')).toBeTruthy();
+  });
+
+  it('falls back to initials after a failed load, not to the placeholder', () => {
+    const { container } = render(
+      <Crest src="/broken.png" alt="Arsenal" fallback="ARS" bgColor="#e20520" />,
+    );
+    fireEvent.error(screen.getByRole('img'));
+    expect(container.querySelector('img')).toBeNull();
+    expect(screen.getByText('ARS')).toBeTruthy();
+  });
+});

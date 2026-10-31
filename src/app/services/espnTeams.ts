@@ -8,6 +8,7 @@
 
 import type { EspnLeagueRef } from './espnLeagueMeta';
 import { espnApiUrl } from './espnProxy';
+import { pickCrest, rememberCrest } from './teamCrest';
 
 export interface EspnTeamEntry {
   id: string;
@@ -43,18 +44,35 @@ function aliasKeys(name: string): string[] {
 
 const teamsCache = new Map<string, Promise<EspnTeamEntry[]>>();
 
+/**
+ * How long a failed directory read is remembered.
+ *
+ * Successes are cached for the session (squads barely change), but a failure
+ * must not be: caching `[]` meant one bad moment left every crest in the app
+ * as initials until a full reload — and a reload during the same outage
+ * re-failed. Thirty seconds is long enough to collapse a burst of callers and
+ * short enough that the next page view retries.
+ */
+const FAILURE_TTL_MS = 30_000;
+const failedAt = new Map<string, number>();
+
 export function clearTeamsCache(): void {
   teamsCache.clear();
+  failedAt.clear();
 }
 
 export function fetchLeagueTeams(sportPath: string, slug: string): Promise<EspnTeamEntry[]> {
   const key = `${sportPath}/${slug}`;
   const cached = teamsCache.get(key);
   if (cached) return cached;
+  const recentFailure = failedAt.get(key);
+  if (recentFailure !== undefined && Date.now() - recentFailure < FAILURE_TTL_MS) {
+    return Promise.resolve([]);
+  }
   const pending = (async (): Promise<EspnTeamEntry[]> => {
     try {
       const res = await fetch(espnApiUrl(`site/v2/sports/${key}/teams`));
-      if (!res.ok) return [];
+      if (!res.ok) throw new Error(`ESPN responded ${res.status}`);
       const data = (await res.json()) as {
         sports?: Array<{ leagues?: Array<{ teams?: Array<{ team?: Record<string, unknown> }> }> }>;
       };
@@ -64,20 +82,25 @@ export function fetchLeagueTeams(sportPath: string, slug: string): Promise<EspnT
         if (!team || typeof team !== 'object') continue;
         const name = text(team.displayName) || text(team.name);
         if (!name) continue;
-        const logos = Array.isArray(team.logos) ? team.logos : [];
-        const logo = logos.length > 0 ? text((logos[0] as Record<string, unknown>)?.href) : text(team.logo);
+        // One deterministic url per club, remembered so the next pass — or the
+        // next session — keeps the same crest even if ESPN is unreachable.
+        const logo = pickCrest(team.logos, team.logo);
+        if (logo) rememberCrest(name, logo);
         const color = text(team.color);
         out.push({
           id: text(team.id),
           name,
           shortName: text(team.shortDisplayName) || text(team.nickname) || name,
           abbr: text(team.abbreviation),
-          logo: logo || undefined,
+          logo,
           color: color ? `#${color.replace(/^#/, '')}` : undefined,
         });
       }
       return out;
     } catch {
+      // Not cached: the next caller retries (see FAILURE_TTL_MS).
+      teamsCache.delete(key);
+      failedAt.set(key, Date.now());
       return [];
     }
   })();

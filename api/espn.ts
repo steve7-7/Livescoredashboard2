@@ -124,8 +124,25 @@ const PARAM_PATTERNS: Record<string, RegExp> = {
 };
 
 const MAX_PATH_LENGTH = 160;
-const FETCH_TIMEOUT_MS = 8_000;
+/**
+ * Upstream attempt budget.
+ *
+ * A single 8s attempt meant one dropped connection surfaced as a hard failure.
+ * The budget is spent across at most two attempts, and the second only runs
+ * while there is time left to be useful — so worst-case latency stays inside a
+ * serverless function's limit instead of doubling it.
+ */
+const FETCH_TIMEOUT_MS = 6_000;
+const RETRY_MIN_BUDGET_MS = 2_000;
+const TOTAL_BUDGET_MS = 9_000;
 const CACHE_TTL_MS = 30_000;
+/**
+ * How long a successful body is kept for the stale-while-error path.
+ *
+ * Ten minutes: long enough to cover an ESPN blip, short enough that a stale
+ * answer is still recognisably "today's" data.
+ */
+const STALE_TTL_MS = 10 * 60_000;
 /** Bounded so per-event summary requests can't grow the map without limit. */
 const MAX_CACHE_ENTRIES = 250;
 
@@ -134,6 +151,8 @@ interface CacheEntry {
   ts: number;
 }
 const cache = new Map<string, CacheEntry>();
+/** Last good body per url, served when a later upstream attempt fails. */
+const lastGood = new Map<string, CacheEntry>();
 
 interface RequestLike {
   method?: string;
@@ -197,13 +216,67 @@ function readCache(url: string): unknown | undefined {
   return hit.body;
 }
 
-function writeCache(url: string, body: unknown): void {
-  if (cache.size >= MAX_CACHE_ENTRIES) {
+function trim(map: Map<string, CacheEntry>): void {
+  while (map.size >= MAX_CACHE_ENTRIES) {
     // Cheap eviction: drop the oldest inserted key (Map preserves order).
-    const oldest = cache.keys().next();
-    if (!oldest.done) cache.delete(oldest.value);
+    const oldest = map.keys().next();
+    if (oldest.done) return;
+    map.delete(oldest.value);
   }
-  cache.set(url, { body, ts: Date.now() });
+}
+
+function writeCache(url: string, body: unknown): void {
+  const entry: CacheEntry = { body, ts: Date.now() };
+  trim(cache);
+  cache.set(url, entry);
+  trim(lastGood);
+  lastGood.set(url, entry);
+}
+
+/**
+ * The last body ESPN returned for this url, if it is recent enough to stand in
+ * for a failed attempt. Returns undefined when there is nothing worth serving.
+ */
+function readStale(url: string): unknown | undefined {
+  const hit = lastGood.get(url);
+  if (!hit) return undefined;
+  if (Date.now() - hit.ts > STALE_TTL_MS) {
+    lastGood.delete(url);
+    return undefined;
+  }
+  return hit.body;
+}
+
+/** One upstream attempt with its own abort signal. */
+async function fetchOnce(url: string, timeoutMs: number): Promise<Response> {
+  return fetch(url, {
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+}
+
+/**
+ * Fetch upstream, retrying once if the first attempt fails fast.
+ *
+ * 4xx is returned to the caller untouched (a missing resource is an answer,
+ * and the schedule mirror relies on seeing it). Network errors and 5xx are
+ * retried once inside the budget; a timeout is not retried unless time is
+ * left, because a second slow attempt only doubles the wait.
+ */
+async function fetchUpstream(url: string): Promise<Response> {
+  const started = Date.now();
+  try {
+    const first = await fetchOnce(url, FETCH_TIMEOUT_MS);
+    if (first.status < 500) return first;
+    const elapsed = Date.now() - started;
+    const remaining = TOTAL_BUDGET_MS - elapsed;
+    if (remaining < RETRY_MIN_BUDGET_MS) return first;
+    return await fetchOnce(url, Math.min(FETCH_TIMEOUT_MS, remaining));
+  } catch (error) {
+    const remaining = TOTAL_BUDGET_MS - (Date.now() - started);
+    if (remaining < RETRY_MIN_BUDGET_MS) throw error;
+    return await fetchOnce(url, Math.min(FETCH_TIMEOUT_MS, remaining));
+  }
 }
 
 export default async function espnApi(req: RequestLike, res: ResponseLike) {
@@ -226,10 +299,7 @@ export default async function espnApi(req: RequestLike, res: ResponseLike) {
   }
 
   try {
-    const upstream = await fetch(url, {
-      headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    });
+    const upstream = await fetchUpstream(url);
 
     // 4xx is passed through rather than swallowed: callers distinguish "this
     // league has no such resource" from "the network broke", and the schedule
@@ -249,6 +319,17 @@ export default async function espnApi(req: RequestLike, res: ResponseLike) {
       .status(200)
       .json(body);
   } catch {
+    // Stale-while-error: a body ESPN already gave us beats a 503, which every
+    // caller renders as "nothing here". The header marks it so a caller that
+    // cares about freshness can tell the difference.
+    const stale = readStale(url);
+    if (stale !== undefined) {
+      return res
+        .setHeader('X-ESPN-Stale', '1')
+        .setHeader('Cache-Control', 'public, s-maxage=10, stale-while-revalidate=60')
+        .status(200)
+        .json(stale);
+    }
     return res.setHeader('Cache-Control', 'no-store').status(503).json({
       error: 'ESPN is temporarily unavailable. Try again shortly.',
     });
