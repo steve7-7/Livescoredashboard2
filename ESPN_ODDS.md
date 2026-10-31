@@ -260,10 +260,74 @@ direction), finished fixtures, post-kickoff fixtures, fixtures more than 7
 days out, or anything ESPN has no read for. The strip labels its source
 (*ESPN Predictor* vs *ESPN win probability*).
 
-Coverage caveat: this lights up where ESPN publishes predictor or
-probability data. The parsers are verified against documented shapes with
-hand-built fixtures, but soccer predictor coverage should be confirmed
-against live ESPN — where there is no read, cards render exactly as before.
+Coverage caveat — **now answered for soccer (probed 2026-10-31)**: ESPN
+publishes no model for the sport. Both core endpoints return `400` with
+`Predictor is not supported for sport: soccer, league: eng.1` and
+`Probabilities are not supported for sport: soccer, league: eng.1`. So the
+strip never resolves on a football fixture, and `draw` in `espnSecondOpinion`
+is unreachable there. Derive soccer chances from `odds[]` instead (next
+section) rather than reading those endpoints.
+
+---
+
+## No-vig chances and line movement
+
+The match-centre panel (`OddsPanel`) shows the price **and** what the price
+claims, using the same two feeds everything else uses — no extra request.
+
+| Element | Field chain | Rule |
+| --- | --- | --- |
+| Fair 1 / X / 2 | `homeOdds` · `drawOdds` · `awayOdds` | `marketVig()` in `utils/oddsValue.ts`: implied = `1/decimal`, divided by their sum |
+| Book margin | same | `(sum − 1) × 100`, one decimal — reported, never hidden |
+| Fair over/under | `total.overOdds` · `total.underOdds` | same renormalisation across the two legs |
+| Opening line | `odds.over_under_open` → `EspnTotal.openLine` | shown as `Line opened 3.5 → now 2.5` |
+| Price drift | `odds.over_odds_open` → `EspnTotal.openOverOdds` | `Over 2.25 → 1.60`, only when the decimals differ |
+
+Three honesty rules hold the strip together:
+
+- **No-vig is a renormalisation, not a model.** It removes this book's margin
+  proportionally from prices it published; it is not a forecast, and a second
+  book would give a slightly different answer.
+- **No snapshot, no movement.** Without an opening line or price the panel
+  renders nothing — a zero drift would be a claim the feed never made.
+- **One side is not a market.** `marketVig()` returns `null` below two priced
+  sides, so a lone moneyline shows no percentages.
+
+### What the opening snapshot looks like
+
+Verified live on the scoreboard the aggregator reads (soccer `eng.1`, event
+`401879246`, 2026-11-01). `open` sits **inside each leg**, next to `close`:
+
+```jsonc
+"odds": [{
+  "provider": { "id": "100", "name": "DraftKings" },
+  "overUnder": 2.5,
+  "drawOdds": { "moneyLine": 245 },
+  "total": {
+    "over":  { "open": { "line": "o2.5", "odds": "-145" }, "close": { "line": "o2.5", "odds": "-115" } },
+    "under": { "open": { "line": "u2.5", "odds": "+105" }, "close": { "line": "u2.5", "odds": "-105" } }
+  },
+  "moneyline": { "home": { "open": { "odds": "+220" }, "close": { "odds": "+190" } } }
+}]
+```
+
+`mapOdds` reads this shape **and** the core shape's single `open` block
+(`{ over: { decimal }, under: { decimal }, total: { alternateDisplayValue } }`),
+because `/api/matches/odds` serves the first and the detail endpoints serve
+the second. Where a book publishes no snapshot, all three fields stay `null`.
+
+### Markets ESPN does not publish for soccer
+
+- **Correct score** exists as a prop type — `284`, "Correct Score", inside
+  `…/competitions/{id}/odds/100/propBets` — but each item carries only
+  `{ team, type, current.over.decimal, open.over.decimal }`. There is **no
+  scoreline label** anywhere in the payload (`/markets` and `/propBets/types`
+  both 404), so the app does not render it: a price with no score attached
+  cannot be shown honestly.
+- **Draw probability** is published nowhere for soccer; it is derived from
+  `drawOdds.moneyLine` by the strip above.
+
+---
 
 ## Odds board: prices as cards
 

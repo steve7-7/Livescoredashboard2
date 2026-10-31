@@ -42,6 +42,13 @@ export interface OddsPointMarkets {
     underOdds: number | null;
     overAmerican?: string | null;
     underAmerican?: string | null;
+    /**
+     * Opening snapshot, when the feed published one. Used only to report
+     * movement ("opened 3.5 → now 2.5"); absent fields render nothing.
+     */
+    openLine?: number | null;
+    openOverOdds?: number | null;
+    openUnderOdds?: number | null;
   } | null;
 }
 

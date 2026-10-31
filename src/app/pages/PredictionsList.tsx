@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { PredictionCard } from '../components/predictions/PredictionCard';
 import PredictionHistory from '../components/sports/PredictionHistory';
 import { PredictionFilters, PredictionFilterOptions } from '../components/PredictionFilters';
@@ -23,6 +23,18 @@ import { PredictionStatsStrip } from '../components/predictions/PredictionStatsS
 import { PredictionCardSkeleton } from '../components/predictions/PredictionCardSkeleton';
 import WonPredictionsTicker from '../components/predictions/WonPredictionsTicker';
 import PredictionsHero from '../components/predictions/PredictionsHero';
+
+/**
+ * The tips card board (`src/predictions/`) — its card section only.
+ *
+ * Lazy on purpose: those components are their own theme, their own stylesheet
+ * and a second data path, and nothing above the fold needs them. Loaded on
+ * demand, the route's first chunk keeps its budget and the section fills in a
+ * moment later.
+ */
+const TipsBoard = lazy(() =>
+  import('../components/predictions/SureBetsBoards').then((m) => ({ default: m.SureBetsBoards })),
+);
 
 type PredictionT = Prediction & {
   source?: 'mock' | 'live-api';
@@ -655,6 +667,14 @@ export function PredictionsList() {
           a jackpot slip is. Built from the odds feed, so it appears whenever
           the site has prices and never invents a leg. */}
       <JackpotBoard />
+
+      {/* The ported tips card, wired to this page: it loads its own feed
+          (`sureBetsPredictions`, falling back to the football feed) and renders
+          the card section alone. The ticker, spotlight, daily game and results
+          table stay on /sure-bets, where the whole board lives. */}
+      <Suspense fallback={null}>
+        <TipsBoard sections={['tips']} />
+      </Suspense>
 
       {/* The Sure Bets feed lives in ONE place on the page and moves with the
           board: it fills the board slot when the date query comes back empty,

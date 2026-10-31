@@ -15,6 +15,7 @@ import {
 import { fuzzyFindOdds } from '@/app/services/teamMatch';
 import type { EspnMatchOdds } from '@/app/services/espnOdds';
 import { formatPoint, formatLine } from '@/app/services/oddsFormat';
+import { marketVig, priceMove } from '@/app/utils/oddsValue';
 
 interface OddsPanelProps {
   /** If provided, filters the odds feed to this exact match. */
@@ -185,12 +186,37 @@ export function OddsPanel({ matchId, homeTeam, awayTeam, sport, title, limit }: 
   );
 }
 
+/**
+ * Line movement, read from the opening snapshot and nothing else.
+ *
+ * "Line opened 3.5 → now 2.5" is a fact the book published; when no opening
+ * line was published this returns null rather than inventing a direction. The
+ * over-price drift is appended only when the two decimals actually differ, so
+ * rounding noise never becomes a caption.
+ */
+function totalMovement(total: NonNullable<OddsPointMarkets['total']>): string | null {
+  const parts: string[] = [];
+  if (total.openLine != null && total.line != null && Math.abs(total.openLine - total.line) >= 0.01) {
+    parts.push(`Line opened ${formatLine(total.openLine)} → now ${formatLine(total.line)}`);
+  }
+  const drift = priceMove(total.openOverOdds, total.overOdds);
+  if (drift && drift.direction !== 'flat' && total.openOverOdds != null && total.overOdds != null) {
+    parts.push(`Over ${total.openOverOdds.toFixed(2)} → ${total.overOdds.toFixed(2)}`);
+  }
+  return parts.length ? parts.join(' · ') : null;
+}
+
 function OddsRow({ match }: { match: MatchOdds }) {
   const fav = favouriteLabel(match);
   const homeP = impliedProbability(match.homeOdds);
   const drawP = impliedProbability(match.drawOdds);
   const awayP = impliedProbability(match.awayOdds);
   const detail = asPointMarkets(match);
+  // No-vig chances: the prices above with the book's margin divided out.
+  const vig = marketVig({ home: match.homeOdds, draw: match.drawOdds, away: match.awayOdds });
+  const total = detail?.total ?? null;
+  const totalVig = total ? marketVig({ home: total.overOdds, draw: null, away: total.underOdds }) : null;
+  const totalNote = total ? totalMovement(total) : null;
   // Flag-only freemium marker from the ESPN feed: shown, never enforced here.
   const isPremium = (match as Partial<EspnMatchOdds>).isPremium === true;
 
@@ -223,6 +249,28 @@ function OddsRow({ match }: { match: MatchOdds }) {
         <OddsButton label="Away" teamName={match.awayTeam} odds={match.awayOdds} pct={awayP} active={fav === 'away'} american={detail?.american?.away} />
       </div>
 
+      {/* The prices above each carry the bookmaker's margin. This row divides
+          it back out, so the three chances are comparable with each other and
+          with another book — arithmetic on published prices, never a forecast. */}
+      {vig && (
+        <div
+          className="mt-2 rounded-lg border border-white/5 bg-white/5 px-2.5 py-2"
+          title="These are the same prices with the bookmaker's margin removed — a renormalisation of what this book published, not a prediction."
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-accent">Fair chance · no vig</span>
+            <span className="text-[10px] font-semibold tabular-nums text-white/60">
+              Book margin {vig.overround.toFixed(1)}%
+            </span>
+          </div>
+          <div className={`mt-1 grid gap-2 text-center ${match.drawOdds != null ? 'grid-cols-3' : 'grid-cols-2'}`}>
+            <FairCell label="1" name="Home" value={vig.implied.home} />
+            {match.drawOdds != null && <FairCell label="X" name="Draw" value={vig.implied.draw} />}
+            <FairCell label="2" name="Away" value={vig.implied.away} />
+          </div>
+        </div>
+      )}
+
       {/* Spread and totals only exist when the feed carries point markets;
           the three-way grid above renders regardless. */}
       {detail && (detail.spread || detail.total) && (
@@ -247,6 +295,8 @@ function OddsRow({ match }: { match: MatchOdds }) {
               awayOdds={detail.total.underOdds}
               homeName="Over"
               awayName="Under"
+              fair={totalVig ? { home: totalVig.implied.home, away: totalVig.implied.away } : null}
+              note={totalNote}
             />
           )}
         </div>
@@ -266,6 +316,8 @@ function MarketStrip({
   awayOdds,
   homeName,
   awayName,
+  fair,
+  note,
 }: {
   label: string;
   home: string;
@@ -274,6 +326,10 @@ function MarketStrip({
   awayOdds: number | null;
   homeName: string;
   awayName: string;
+  /** No-vig chances for the two sides, when both are priced. */
+  fair?: { home: number | null; away: number | null } | null;
+  /** Line/price movement the feed published, e.g. "Line opened 3.5 → now 2.5". */
+  note?: string | null;
 }) {
   return (
     <div className="rounded-lg border border-white/5 bg-white/5 p-2.5">
@@ -282,12 +338,29 @@ function MarketStrip({
         <div className="text-center">
           <div className="truncate text-[10px] text-white/70" title={homeName}>{home || homeName}</div>
           <div className="text-sm font-black tabular-nums text-white">{formatOdds(homeOdds)}</div>
+          {fair?.home != null && (
+            <div className="text-[10px] font-semibold tabular-nums text-white/60">{fair.home.toFixed(1)}% fair</div>
+          )}
         </div>
         <div className="text-center">
           <div className="truncate text-[10px] text-white/70" title={awayName}>{away || awayName}</div>
           <div className="text-sm font-black tabular-nums text-white">{formatOdds(awayOdds)}</div>
+          {fair?.away != null && (
+            <div className="text-[10px] font-semibold tabular-nums text-white/60">{fair.away.toFixed(1)}% fair</div>
+          )}
         </div>
       </div>
+      {note && <p className="mt-1.5 text-center text-[10px] leading-snug text-white/50">{note}</p>}
+    </div>
+  );
+}
+
+/** One no-vig chance. The label is the market's own shorthand, not a pick. */
+function FairCell({ label, name, value }: { label: string; name: string; value: number | null }) {
+  return (
+    <div className="min-w-0" title={`${name} — price with the margin removed`}>
+      <div className="text-[10px] font-bold uppercase tracking-wider text-white/60">{label}</div>
+      <div className="text-sm font-black tabular-nums text-white">{value != null ? `${value.toFixed(1)}%` : '—'}</div>
     </div>
   );
 }

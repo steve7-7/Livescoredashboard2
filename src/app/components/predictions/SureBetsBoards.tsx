@@ -63,6 +63,11 @@ interface SureBetsResponse {
   pagination?: { no_of_docs_total?: number };
 }
 
+/** The blocks this board can render. `/sure-bets` shows all of them. */
+export type BoardSection = 'stats' | 'spotlight' | 'weekly' | 'quick' | 'tips' | 'results';
+
+const ALL_SECTIONS: BoardSection[] = ['stats', 'spotlight', 'weekly', 'quick', 'tips', 'results'];
+
 const DAY_INDEX_TODAY = 0;
 
 /** Distinct league names in a tip list — used to describe ESPN's coverage. */
@@ -70,7 +75,23 @@ function countLeagues(tips: Tip[]): number {
   return new Set(tips.map((tip) => tip.league).filter(Boolean)).size;
 }
 
-export function SureBetsBoards({ isPremiumUser = false }: { isPremiumUser?: boolean }) {
+export function SureBetsBoards({
+  isPremiumUser = false,
+  sections = ALL_SECTIONS,
+}: {
+  isPremiumUser?: boolean;
+  /**
+   * Which blocks to render.
+   *
+   * `/sure-bets` takes the default (the whole board). `/predictions` mounts
+   * `['tips']` — the page wants the card section, not a second copy of the
+   * ticker, the spotlight, the daily game and the results table.
+   */
+  sections?: BoardSection[];
+}) {
+  const shows = (name: BoardSection) => sections.includes(name);
+  /** The results table is the only reader of the settled-history fetch. */
+  const showResults = shows('results');
   const [tips, setTips] = useState<Tip[]>([]);
   /** Bumped on every reload so a slow ESPN form pass cannot patch a newer list. */
   const loadToken = useRef(0);
@@ -224,6 +245,8 @@ export function SureBetsBoards({ isPremiumUser = false }: { isPremiumUser?: bool
    * win rate. An outage must leave the table short, never padded.
    */
   useEffect(() => {
+    // Tips-only mounts must not pay for a fetch nothing renders.
+    if (!showResults) return;
     let alive = true;
     void getBetigoloHistory({ fallbackToDemo: false })
       .then((result) => {
@@ -237,7 +260,7 @@ export function SureBetsBoards({ isPremiumUser = false }: { isPremiumUser?: bool
     return () => {
       alive = false;
     };
-  }, []);
+  }, [showResults]);
 
   useEffect(() => {
     void load();
@@ -337,9 +360,9 @@ export function SureBetsBoards({ isPremiumUser = false }: { isPremiumUser?: bool
 
   return (
     <div className="surebets-ported">
-      <StatsTicker values={stats} oddsFeed={[]} leagues={leagues.slice(1)} />
+      {shows('stats') && <StatsTicker values={stats} oddsFeed={[]} leagues={leagues.slice(1)} />}
 
-      {upcoming.length > 0 && (
+      {shows('spotlight') && upcoming.length > 0 && (
         <MatchOfTheDay
           tips={upcoming}
           onAddToSlip={addToSlip}
@@ -348,9 +371,9 @@ export function SureBetsBoards({ isPremiumUser = false }: { isPremiumUser?: bool
         />
       )}
 
-      <WeeklyPerformance days={week} />
+      {shows('weekly') && <WeeklyPerformance days={week} />}
 
-      {tips.length > 0 && (
+      {shows('quick') && tips.length > 0 && (
         <QuickPredict
           tips={upcoming}
           quickPredictions={quickPredictions}
@@ -362,6 +385,7 @@ export function SureBetsBoards({ isPremiumUser = false }: { isPremiumUser?: bool
         />
       )}
 
+      {shows('tips') && (
       <TipsSection
         loading={loading}
         apiStatus={apiStatus}
@@ -391,7 +415,9 @@ export function SureBetsBoards({ isPremiumUser = false }: { isPremiumUser?: bool
         onSeeAll={() => setSearchOpen(true)}
         onSetCompareTip={setCompareTip}
       />
+      )}
 
+      {showResults && (
       <TipResults
         historyFilter={historyFilter}
         historyPeriod={historyPeriod}
@@ -402,6 +428,7 @@ export function SureBetsBoards({ isPremiumUser = false }: { isPremiumUser?: bool
         loading={loading}
         sourceNote={resultsSourceNote}
       />
+      )}
 
       {selectedTip && (
         <TipDetailPanel

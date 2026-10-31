@@ -266,8 +266,10 @@ Still traps:
 - `pointSpread` appears inside `open`/`close`/`current` as
   `{ alternateDisplayValue: "-2.5", american: "-2.5" }` — that `american` field holds the
   *handicap*, not a price. It is the single most misleading key in the payload.
-- `propBets` is a `$ref`, not inline data. It is not verified here and not allowlisted in
-  this app; see §7.
+- `propBets` is a `$ref`, not inline data. **Verified 2026-10-31** on `soccer/eng.1` event
+  `401879248`: `…/odds/100/propBets` resolves the whole market list (863 items, `pageSize`
+  25, `pageCount` 35) — goalscorer, card, corner, total-band and correct-score types. It is
+  still not allowlisted in this app and no surface reads it; see §7.
 
 ### 5.3 Provider ids 🧩
 
@@ -326,6 +328,10 @@ verified against NFL articles the same day.
 - Same figure appears in the summary payload's `predictor` block for many sports.
 - **Coverage:** strong for NFL and college football (it is ESPN's BPI), thinner or absent
   elsewhere. Absent is normal, not an error — fall back to §6.2 or show nothing.
+- **Soccer: absent.** Probed 2026-10-31 on `eng.1` — this endpoint and §6.2 both answer
+  `400 Predictor is not supported for sport: soccer, league: eng.1`. Do not build a soccer
+  "win probability" from them; de-vig `odds[]` instead (see `ESPN_ODDS.md` → *No-vig
+  chances and line movement*).
 
 ### 6.2 Win probabilities ✅ — a per-play time series, not a single number
 
@@ -475,8 +481,10 @@ Worth writing down, because it stops people building on sand:
 - **No live in-play odds** on the public board. ESPN's `odds` blocks are pre-match
   (`status.type.state === "pre"`). The aggregator filters to pre-match for exactly this
   reason: a "live odds" panel built on this feed is either stale or wrong.
-- **No player props** in either odds shape. `propBets` is a `$ref` to a deeper resource,
-  unverified and not something this app calls.
+- **Props are behind a `$ref`, never inline.** `propBets` does resolve (verified
+  2026-10-31: 863 items for one EPL fixture), but only via an extra call per provider, and
+  no surface here reads it. Correct score is type `284` and carries **no scoreline label**,
+  so it cannot be rendered from this feed.
 - **No historical odds archive.** You get `open`, `close` and `current` for the current
   fixture — not a timestamped history. If you want line movement over time, you must record
   it yourself.
@@ -497,7 +505,7 @@ Worth writing down, because it stops people building on sand:
 | Live win-probability chart | `probabilities` series + pagination | ⚠️ Possible; needs 7 pages, and the series is per play, so cache hard |
 | Championship / award board | `futures` | ✅ Data verified; needs athlete hydration and caching |
 | ATS / O-U records table | `ats`, `odds-records` | ⚠️ Unverified shape — fetch before designing |
-| Player props | `propBets` | ❌ Not on the public board |
+| Player props | `propBets` (`$ref`) | ✅ Reachable, 1 call per book; correct score is unlabelled |
 | In-play odds | — | ❌ Does not exist publicly |
 | Analysis teaser (headline, standfirst, byline, link) | site `news` | ✅ Shipped — every headline on the site |
 | "More on this story" links | content `related[]` | ✅ Available, unused |

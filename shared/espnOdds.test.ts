@@ -203,6 +203,56 @@ describe('mapOdds', () => {
     expect(odds.under_odds).toBe(1.952);
   });
 
+  it('reports the opening total line and payouts from the site board', () => {
+    // Live shape, soccer eng.1 event 401879246 (Liverpool vs Arsenal,
+    // 2026-11-01): every leg carries both an `open` and a `close` snapshot.
+    const odds = mapOdds({
+      odds: [
+        scoreboardEntry({
+          details: 'ARS +140',
+          overUnder: 2.5,
+          total: {
+            over: { open: { line: 'o2.5', odds: '-145' }, close: { line: 'o2.5', odds: '-115' } },
+            under: { open: { line: 'u2.5', odds: '+105' }, close: { line: 'u2.5', odds: '-105' } },
+          },
+        }),
+      ],
+    });
+    expect(odds.over_under).toBe(2.5);
+    expect(odds.over_odds).toBe(1.87);
+    expect(odds.under_odds).toBe(1.952);
+    // Movement is only ever the published snapshot, never a re-derivation.
+    expect(odds.over_under_open).toBe(2.5);
+    expect(odds.over_odds_open).toBe(1.69);
+    expect(odds.under_odds_open).toBe(2.05);
+  });
+
+  it('reads the same movement out of the core snapshot block', () => {
+    const odds = mapOdds({
+      odds: [
+        entry({
+          overUnder: 2.5,
+          open: {
+            over: { value: 2.25, decimal: 2.25 },
+            under: { value: 1.6, decimal: 1.6 },
+            total: { alternateDisplayValue: '3.5', american: '3.5' },
+          },
+        }),
+      ],
+    });
+    expect(odds.over_under).toBe(2.5);
+    expect(odds.over_under_open).toBe(3.5);
+    expect(odds.over_odds_open).toBe(2.25);
+    expect(odds.under_odds_open).toBe(1.6);
+  });
+
+  it('leaves the opening snapshot null when the book published none', () => {
+    const odds = mapOdds({ odds: [entry()] });
+    expect(odds.over_under_open).toBeNull();
+    expect(odds.over_odds_open).toBeNull();
+    expect(odds.under_odds_open).toBeNull();
+  });
+
   it('falls back to the close lines when the bare spread/total are absent', () => {
     const odds = mapOdds({
       odds: [scoreboardEntry({ spread: null, overUnder: null, details: 'Game' })],
