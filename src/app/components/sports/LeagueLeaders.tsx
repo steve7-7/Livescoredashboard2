@@ -6,6 +6,15 @@ function initials(name: string): string {
   return ((parts[0]?.[0] || '?') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
 }
 
+/** Heading fallback per league, so the section never says "NBA" while WNBA
+ *  leaders load — and never before the first byte of the response arrives. */
+const LEAGUE_NAMES: Record<string, string> = {
+  nba: 'NBA',
+  wnba: 'WNBA',
+  'mens-college-basketball': 'NCAA Men',
+  'womens-college-basketball': 'NCAA Women',
+};
+
 interface LeagueLeadersProps {
   league?: string;
   limit?: number;
@@ -18,6 +27,9 @@ interface LeagueLeadersProps {
  */
 export default function LeagueLeaders({ league = 'nba', limit = 8, id }: LeagueLeadersProps) {
   const { data, loading, error, stat, setStat } = useLeagueLeaders(league, limit);
+  // The API names the league once it answers; until then the page's own league
+  // does, so the heading is right during the fetch on every basketball page.
+  const leagueName = data?.name || LEAGUE_NAMES[league] || 'NBA';
 
   return (
     <section id={id} aria-labelledby="league-leaders-heading" className="space-y-4">
@@ -25,7 +37,7 @@ export default function LeagueLeaders({ league = 'nba', limit = 8, id }: LeagueL
         <p className="section-title text-xs text-accent">Stat leaders</p>
         <h2 id="league-leaders-heading" className="mt-1 flex items-center gap-2 text-2xl font-semibold text-foreground">
           <Trophy className="h-5 w-5 text-accent" />
-          {data?.name || 'NBA'} League Leaders
+          {leagueName} League Leaders
         </h2>
         <p className="mt-2 text-sm text-text-secondary">
           Top performers across key statistical categories, live from ESPN.

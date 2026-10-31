@@ -64,10 +64,14 @@ export const seoMetaData: Record<string, SEOMeta> = {
     twitterCard: 'summary_large_image',
   },
   predictions: {
-    title: 'Sports Predictions & Match Analysis | ScoreHub',
+    // Stays byte-identical to `SEO_PAGE_DEFINITIONS['/predictions']`: Google
+    // indexes the prerendered document but visitors get this head after
+    // hydration, and a mismatch is two different descriptions for one page.
+    title: 'Football Predictions & Jackpot Tips | Kenya, Nigeria',
     description:
-      'Review ScoreHub sports predictions with confidence, odds, match context, published results and a transparent analysis approach.',
-    keywords: 'sports predictions, football predictions, match analysis, football picks, prediction results',
+      'Football predictions and jackpot slips for Kenya, Nigeria, Tanzania and Ghana: 1X2 prices, confidence and published results. No outcome is guaranteed.',
+    keywords:
+      'football predictions Kenya, jackpot predictions, jackpot tips today, mega jackpot predictions, football predictions Nigeria, football predictions Tanzania, football predictions Ghana, 1X2 predictions, weekend jackpot, football picks today',
     ogType: 'website',
     canonicalUrl: `${DOMAIN}/predictions`,
     twitterCard: 'summary_large_image',
@@ -100,10 +104,11 @@ export const seoMetaData: Record<string, SEOMeta> = {
     twitterCard: 'summary_large_image',
   },
   sureBets: {
-    title: 'Sports Picks & Betting Analysis | ScoreHub',
+    title: 'Sure Bets & Jackpot Analysis | Kenya, Nigeria, Ghana',
     description:
-      'Explore ScoreHub sports picks with odds, probability context, completed results and clear responsible betting information. No result is guaranteed.',
-    keywords: 'sports picks, betting analysis, football tips, match odds, responsible betting',
+      'Sure bets and jackpot analysis for Kenya, Nigeria, Tanzania and Ghana — 1X2 prices, probability context and published results. No result is guaranteed.',
+    keywords:
+      'sure bets Kenya, sure bets Nigeria, jackpot analysis, jackpot slip, football betting tips Tanzania, football tips Ghana, 1X2 odds, mega jackpot analysis, responsible betting',
     ogType: 'website',
     canonicalUrl: `${DOMAIN}/sure-bets`,
     twitterCard: 'summary_large_image',

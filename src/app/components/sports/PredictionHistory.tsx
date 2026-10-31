@@ -31,6 +31,11 @@ import {
   summarizeBetigoloHistory,
   type NormalizedBetigoloResult,
 } from '@/app/services/betigoloApi';
+import {
+  attachPredictionAssets,
+  type PredictionAssets,
+} from '@/app/services/espnPredictionAssets';
+import { flagForCountry } from '@/app/services/leagueMeta';
 
 type HistoryPrediction = NormalizedBetigoloResult;
 
@@ -81,6 +86,76 @@ const getTeamCode = (team: string) => team
   .join('')
   .slice(0, 3)
   .toUpperCase();
+
+/**
+ * A placeholders-only URL is not a crest.
+ *
+ * `normalizeBetigoloResult` gives every row a `ui-avatars.com` initials image
+ * so older cards always had *something* to paint. Painting that here would put
+ * a second, remotely-rendered set of initials next to the local one — and a
+ * third-party request per row — so the local badge stays and only a real club
+ * crest replaces it.
+ */
+const isRealCrest = (url: string | undefined | null): url is string =>
+  typeof url === 'string' && url.length > 0 && !url.includes('ui-avatars.com');
+
+/**
+ * Club crest with the initials badge as its fallback.
+ *
+ * The feed knows the club's name before anything knows its crest, and the ESPN
+ * directory does not cover every competition the history table lists — so the
+ * badge is the base state and the crest replaces it when one resolves. An
+ * unavailable crest file falls back rather than leaving a hole.
+ */
+function TeamCrest({ name, src }: { name: string; src?: string | null }) {
+  const [failed, setFailed] = useState(false);
+  if (isRealCrest(src) && !failed) {
+    // Decorative: the club's name is printed beside it, so a spoken alt would
+    // announce every fixture twice.
+    return (
+      <img
+        src={src}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        className="h-8 w-8 flex-shrink-0 object-contain"
+        onError={() => setFailed(true)}
+      />
+    );
+  }
+  return (
+    <div
+      className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-[10px] font-black text-white"
+      aria-hidden="true"
+    >
+      {getTeamCode(name)}
+    </div>
+  );
+}
+
+/**
+ * The country's flag, or nothing.
+ *
+ * A row that names a country gets that country's flag; a row whose label is
+ * not a country ("Europe", "International") falls back to the flag of the
+ * league it belongs to, and a row with neither draws no slot at all — an empty
+ * frame would read as a missing badge rather than "no flag".
+ */
+function CountryFlag({ country, leagueFlag }: { country: string; leagueFlag?: string | null }) {
+  const [failed, setFailed] = useState(false);
+  const src = flagForCountry(country) ?? leagueFlag ?? undefined;
+  if (!src || failed) return null;
+  return (
+    <img
+      src={src}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      className="h-3 w-4 flex-shrink-0 rounded-[2px] object-cover"
+      onError={() => setFailed(true)}
+    />
+  );
+}
 
 const formatMatchDate = (date: string) => {
   const matchDate = new Date(date);
@@ -169,6 +244,47 @@ const PredictionHistory: React.FC<PredictionHistoryProps> = ({ onPredictionsLoad
     (selectedOutcome === 'won' ? prediction.outcome === 'win' : prediction.outcome === 'loss')
   );
   const visiblePredictions = filteredPredictions.slice(0, visibleCount);
+
+  /**
+   * Club crests for the rows on screen.
+   *
+   * The history feed carries club *names*, never artwork, so crests are
+   * resolved against ESPN's league directory — already cached per session
+   * because the prediction cards ask the same question. Only the visible slice
+   * is asked about: a "Load more" that would fan out over ten leagues at once
+   * is the difference between two requests and twenty. Rows the directory does
+   * not know simply keep their initials badge.
+   */
+  const [artwork, setArtwork] = useState<Record<string, PredictionAssets>>({});
+  useEffect(() => {
+    const pending = visiblePredictions.filter((prediction) => !(prediction.id in artwork));
+    if (pending.length === 0) return;
+    let alive = true;
+    void attachPredictionAssets(pending)
+      .then((rows) => {
+        if (!alive) return;
+        setArtwork((current) => {
+          const next = { ...current };
+          rows.forEach((row, index) => {
+            const source = pending[index];
+            if (!source) return;
+            next[source.id] = {
+              homeLogo: row.homeLogo,
+              awayLogo: row.awayLogo,
+              leagueFlag: row.leagueFlag,
+              leagueLogo: row.leagueLogo,
+            };
+          });
+          return next;
+        });
+      })
+      // Artwork is decoration on a page about settled results: a directory that
+      // does not answer must never take the record down with it.
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [visiblePredictions, artwork]);
 
   // The chips carry counts for the country/league scope, so the numbers on them
   // do not change as you switch between outcomes.
@@ -354,6 +470,7 @@ const PredictionHistory: React.FC<PredictionHistoryProps> = ({ onPredictionsLoad
               const isWin = prediction.outcome === 'win';
               const expanded = expandedId === prediction.id;
               const detailId = `history-detail-${prediction.id}`;
+              const art = artwork[prediction.id];
 
               return (
                 <div
@@ -378,7 +495,12 @@ const PredictionHistory: React.FC<PredictionHistoryProps> = ({ onPredictionsLoad
                   >
                     <div className="min-w-0 flex-1">
                       <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <p className="text-xs uppercase tracking-wider text-accent-success">
+                        <p className="flex items-center gap-1.5 text-xs uppercase tracking-wider text-accent-success">
+                          {/* The country the row states comes first, so the flag
+                              always matches the label beside it; the league's
+                              own flag covers labels that are not countries
+                              ("Europe", "International"). */}
+                          <CountryFlag country={prediction.country} leagueFlag={art?.leagueFlag} />
                           {prediction.country} • {prediction.league}
                         </p>
                         <span className="inline-flex items-center gap-1 text-xs text-white/60">
@@ -388,9 +510,7 @@ const PredictionHistory: React.FC<PredictionHistoryProps> = ({ onPredictionsLoad
                       </div>
                       <div className="flex flex-wrap items-center gap-2 sm:gap-4">
                         <div className="flex min-w-0 items-center gap-2">
-                          <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-[10px] font-black text-white">
-                            {getTeamCode(prediction.homeTeam)}
-                          </div>
+                          <TeamCrest name={prediction.homeTeam} src={art?.homeLogo} />
                           <p className="truncate text-sm font-semibold text-white">{prediction.homeTeam}</p>
                         </div>
 
@@ -399,9 +519,7 @@ const PredictionHistory: React.FC<PredictionHistoryProps> = ({ onPredictionsLoad
                         </span>
 
                         <div className="flex min-w-0 items-center gap-2">
-                          <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-[10px] font-black text-white">
-                            {getTeamCode(prediction.awayTeam)}
-                          </div>
+                          <TeamCrest name={prediction.awayTeam} src={art?.awayLogo} />
                           <p className="truncate text-sm font-semibold text-white">{prediction.awayTeam}</p>
                         </div>
                       </div>
@@ -468,7 +586,10 @@ const PredictionHistory: React.FC<PredictionHistoryProps> = ({ onPredictionsLoad
                       <div className="grid gap-3 text-sm sm:grid-cols-2">
                         <div className="flex justify-between gap-4">
                           <span className="text-white/60">Country</span>
-                          <span className="text-right font-medium text-white">{prediction.country}</span>
+                          <span className="flex items-center gap-1.5 text-right font-medium text-white">
+                            <CountryFlag country={prediction.country} leagueFlag={art?.leagueFlag} />
+                            {prediction.country}
+                          </span>
                         </div>
                         <div className="flex justify-between gap-4">
                           <span className="text-white/60">League</span>

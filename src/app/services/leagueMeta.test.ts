@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { flagUrl, getLeagueMeta } from './leagueMeta';
+import { flagForCountry, flagUrl, getLeagueMeta } from './leagueMeta';
 
 describe('getLeagueMeta', () => {
   it('maps English leagues to England', () => {
@@ -52,5 +52,29 @@ describe('flagUrl', () => {
   it('builds flagcdn URLs', () => {
     expect(flagUrl('gb-eng')).toBe('https://flagcdn.com/w40/gb-eng.png');
     expect(flagUrl('us', 80)).toBe('https://flagcdn.com/w80/us.png');
+  });
+});
+
+describe('flagForCountry', () => {
+  it('maps the country labels the prediction feeds publish', () => {
+    expect(flagForCountry('Spain')).toBe('https://flagcdn.com/w20/es.png');
+    expect(flagForCountry('  italy  ')).toBe('https://flagcdn.com/w20/it.png');
+    expect(flagForCountry('USA')).toBe('https://flagcdn.com/w20/us.png');
+    // Football rows name the Home Nations individually; `Intl.DisplayNames`
+    // knows only the United Kingdom.
+    expect(flagForCountry('England')).toBe('https://flagcdn.com/w20/gb-eng.png');
+    expect(flagForCountry('Scotland')).toBe('https://flagcdn.com/w20/gb-sct.png');
+  });
+
+  it('returns nothing for labels that are not a country', () => {
+    // These are competition scopes, not places — the caller falls back to the
+    // league's own flag rather than badging them with something invented.
+    expect(flagForCountry('International')).toBeUndefined();
+    expect(flagForCountry('Europe')).toBeUndefined();
+    expect(flagForCountry('')).toBeUndefined();
+  });
+
+  it('takes a width, matching flagUrl', () => {
+    expect(flagForCountry('Spain', 40)).toBe(flagUrl('es'));
   });
 });

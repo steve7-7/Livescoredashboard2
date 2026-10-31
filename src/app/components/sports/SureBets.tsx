@@ -10,6 +10,7 @@ import { guessLeagueRef } from '@/app/services/espnLeagueMeta';
 import { Crest } from '@/app/components/ui/Crest';
 import PredictionTrustPanel from '@/app/components/PredictionTrustPanel';
 import { SureBetsBoards } from '@/app/components/predictions/SureBetsBoards';
+import JackpotBoard from '@/app/components/predictions/JackpotBoard';
 
 const CACHE_DURATION = {
   LEAGUES: 24,
@@ -592,6 +593,12 @@ export function SureBets() {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="mb-8">
           <PredictionTrustPanel compact />
+        </div>
+        {/* The jackpot slate, the same section the predictions page carries:
+            thirteen priced football fixtures numbered the way a jackpot slip
+            is. Feed-driven, so it appears only when the site has prices. */}
+        <div className="mb-8">
+          <JackpotBoard />
         </div>
         {!isPremium && (
           <section className="relative mb-8 overflow-hidden rounded-2xl border border-cyan-400/20 bg-gradient-to-r from-cyan-500/10 via-slate-900 to-amber-500/10 p-5 shadow-lg shadow-cyan-500/5 sm:p-6">

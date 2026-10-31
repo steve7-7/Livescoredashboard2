@@ -72,12 +72,32 @@ export const SEO_FAQS: Record<string, SeoFaq[]> = {
           answer:
             'Where available, ScoreHub shows the fixture, competition, market, odds, confidence, rationale and eventual outcome so visitors can assess the pick in context.',
         },
+        {
+          question: 'Can I use ScoreHub for jackpot predictions in Kenya, Nigeria, Tanzania or Ghana?',
+          answer:
+            'Yes. The predictions page carries a numbered jackpot slate: thirteen upcoming football fixtures in kickoff order, each with a published 1X2 price and the shortest price highlighted. It is ScoreHub’s own slip built from our odds feed, not any bookmaker’s official jackpot list, and no leg is guaranteed.',
+        },
+        {
+          question: 'Where do the jackpot prices on this page come from?',
+          answer:
+            'Every price in the slate comes from the odds feed that supplies the rest of the page. A fixture without a published home, draw and away price is left off the slip rather than given an estimate, which is why the slate can be shorter than thirteen legs on a quiet day.',
+        },
       ],
   '/sure-bets':   [
         {
           question: 'Does ScoreHub promise a winning bet?',
           answer:
             'No. ScoreHub does not promise a winning bet, guaranteed return or risk-free result. Sports outcomes are uncertain and users should never stake money they cannot afford to lose.',
+        },
+        {
+          question: 'Where can I find jackpot picks for Kenya, Nigeria, Tanzania and Ghana?',
+          answer:
+            'The jackpot slate on this page lists thirteen upcoming football fixtures in kickoff order, each with the 1X2 prices a jackpot slip asks for and the market favourite highlighted. It is built from published prices and is not a bookmaker’s official jackpot list.',
+        },
+        {
+          question: 'Is a sure bet the same as a jackpot leg?',
+          answer:
+            'No. A sure bet is a single match selection, while a jackpot requires calling every match on the slip — one wrong leg ends it. That is why the slate shows every price rather than a single pick, and why no result is guaranteed either way.',
         },
       ],
   '/football-live-scores':   [
