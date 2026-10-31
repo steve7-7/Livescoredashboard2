@@ -33,6 +33,9 @@ function row(overrides: Partial<EspnOddsRow> = {}): EspnOddsRow {
       over_under: 44.5,
       over_odds: 1.909,
       under_odds: 1.909,
+      over_under_open: null,
+      over_odds_open: null,
+      under_odds_open: null,
       spread: -3.5,
       spread_home_odds: 1.909,
       spread_away_odds: 1.909,
@@ -97,7 +100,39 @@ describe('espnRowToMatchOdds', () => {
       underOdds: 1.909,
       overAmerican: '-110',
       underAmerican: '-110',
+      // No snapshot on this fixture, so movement stays absent rather than
+      // being back-filled from the current price.
+      openLine: null,
+      openOverOdds: null,
+      openUnderOdds: null,
     });
+  });
+
+  it('carries the opening snapshot through for line movement', () => {
+    const mapped = espnRowToMatchOdds(
+      row({
+        odds: {
+          home: 3.5,
+          draw: 3.4,
+          away: 1.87,
+          over_under: 2.5,
+          over_odds: 1.87,
+          under_odds: 1.95,
+          over_under_open: 3.5,
+          over_odds_open: 1.69,
+          under_odds_open: 2.05,
+          spread: null,
+          spread_home_odds: null,
+          spread_away_odds: null,
+          provider: 'ESPN',
+          provider_id: '100',
+        },
+      }),
+    );
+    expect(mapped?.total?.line).toBe(2.5);
+    expect(mapped?.total?.openLine).toBe(3.5);
+    expect(mapped?.total?.openOverOdds).toBe(1.69);
+    expect(mapped?.total?.openUnderOdds).toBe(2.05);
   });
 
   it('omits spread and total when the board carries moneyline only', () => {
@@ -110,6 +145,9 @@ describe('espnRowToMatchOdds', () => {
           over_under: null,
           over_odds: null,
           under_odds: null,
+          over_under_open: null,
+          over_odds_open: null,
+          under_odds_open: null,
           spread: null,
           spread_home_odds: null,
           spread_away_odds: null,
@@ -133,6 +171,9 @@ describe('espnRowToMatchOdds', () => {
           over_under: 2.5,
           over_odds: 1.95,
           under_odds: 1.87,
+          over_under_open: null,
+          over_odds_open: null,
+          under_odds_open: null,
           spread: null,
           spread_home_odds: null,
           spread_away_odds: null,

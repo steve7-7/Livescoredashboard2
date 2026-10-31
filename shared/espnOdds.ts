@@ -230,6 +230,15 @@ export interface MappedOdds {
   over_under: number | null;
   over_odds: number | null;
   under_odds: number | null;
+  /**
+   * Opening over/under line and payouts, when the book published a snapshot.
+   * Null when it did not — movement is never inferred from a current price.
+   * The site board nests these inside each leg (`total.over.open`); the core
+   * shape keeps them in one `open` block. Both are read below.
+   */
+  over_under_open: number | null;
+  over_odds_open: number | null;
+  under_odds_open: number | null;
   /** Home-side handicap (negative means home is favoured). */
   spread: number | null;
   spread_home_odds: number | null;
@@ -297,6 +306,47 @@ function marketLine(leg: unknown, maxAbs: number): number | null {
   // Scoreboard lines arrive as "o51.5"/"u51.5"; the core shape is bare.
   const cleaned = typeof raw === 'string' ? raw.replace(/^[ou]\s*/i, '') : raw;
   return lineValue(cleaned, maxAbs);
+}
+
+/**
+ * One leg's opening snapshot — the site board's
+ * `total.over.open = { line: "o3.5", odds: "+125" }`.
+ *
+ * Read separately from `marketClose` because the opening line and the opening
+ * price can come from different legs (a book may publish only one side's
+ * open), and a card that showed "opened 3.5" next to a current 2.5 without an
+ * opening price is still telling the truth.
+ */
+function openLeg(leg: unknown): Record<string, unknown> | null {
+  if (!isRecord(leg)) return null;
+  return isRecord(leg.open) ? leg.open : null;
+}
+
+function openPrice(leg: unknown): number | null {
+  const open = openLeg(leg);
+  return open ? priceToDecimal(open.odds) : null;
+}
+
+function openLine(leg: unknown, maxAbs: number): number | null {
+  const open = openLeg(leg);
+  if (!open) return null;
+  const raw = open.line;
+  const cleaned = typeof raw === 'string' ? raw.replace(/^[ou]\s*/i, '') : raw;
+  return lineValue(cleaned, maxAbs);
+}
+
+/**
+ * Core-shape opening total, e.g. `{ alternateDisplayValue: "3.5" }` — an
+ * object rather than the site board's bare string, so `lineValue` cannot read
+ * it directly.
+ */
+function openTotalLine(node: unknown, maxAbs: number): number | null {
+  if (!isRecord(node)) return null;
+  return (
+    lineValue(node.value, maxAbs) ??
+    lineValue(node.alternateDisplayValue, maxAbs) ??
+    lineValue(node.american, maxAbs)
+  );
 }
 
 function lineValue(value: unknown, maxAbs: number): number | null {
@@ -386,6 +436,9 @@ export function mapOdds(comp: unknown): MappedOdds {
     over_under: null,
     over_odds: null,
     under_odds: null,
+    over_under_open: null,
+    over_odds_open: null,
+    under_odds_open: null,
     spread: null,
     spread_home_odds: null,
     spread_away_odds: null,
@@ -474,6 +527,21 @@ export function mapOdds(comp: unknown): MappedOdds {
       out.over_odds ??= marketPrice(total.over);
       out.under_odds ??= marketPrice(total.under);
       out.over_under ??= marketLine(total.over, 1000) ?? marketLine(total.under, 1000);
+
+      // Opening snapshot, site-board shape. `open` sits inside each leg, so
+      // the line and the payout are read from the leg that carries them.
+      out.over_under_open ??= openLine(total.over, 1000) ?? openLine(total.under, 1000);
+      out.over_odds_open ??= openPrice(total.over);
+      out.under_odds_open ??= openPrice(total.under);
+    }
+
+    // Opening snapshot, core shape: one `open` block per book with
+    // `{ over: { decimal }, under: { decimal }, total: { … } }`.
+    const snapshot = isRecord(entry.open) ? entry.open : null;
+    if (snapshot) {
+      out.over_under_open ??= openTotalLine(snapshot.total, 1000);
+      out.over_odds_open ??= blockPrice(snapshot.over);
+      out.under_odds_open ??= blockPrice(snapshot.under);
     }
   }
 

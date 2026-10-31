@@ -214,3 +214,67 @@ describe('failure handling', () => {
     await waitFor(() => expect(fetchOddsMock).toHaveBeenCalledTimes(2));
   });
 });
+
+describe('fair market', () => {
+  it('shows no-vig chances and the book margin for a three-way market', async () => {
+    // 2.10 / 3.40 / 3.10 implied = 47.6 + 29.4 + 32.3 = 109.3%, i.e. a 9.3%
+    // margin. Dividing it out gives 43.6 / 26.9 / 29.5.
+    stubOdds(ok([drawRow]));
+    render(<OddsPanel homeTeam="Arsenal" awayTeam="Chelsea" />);
+
+    expect(await screen.findByText('Fair chance · no vig')).toBeTruthy();
+    expect(screen.getByText('Book margin 9.3%')).toBeTruthy();
+    expect(screen.getByText('43.6%')).toBeTruthy();
+    expect(screen.getByText('26.9%')).toBeTruthy();
+    expect(screen.getByText('29.5%')).toBeTruthy();
+  });
+
+  it('splits an over/under market into fair chances', async () => {
+    stubOdds(ok([espnRow]));
+    render(<OddsPanel homeTeam="Seattle Seahawks" awayTeam="New England Patriots" />);
+
+    await screen.findByText('O 44.5');
+    // 1.909 both ways is a 4.8% margin, so each side is 50.0% once removed.
+    expect(screen.getAllByText('50.0% fair')).toHaveLength(2);
+    // The 1X2 strip above measures its own market: 1.50 / 2.60 = 105.1%.
+    expect(screen.getByText('Book margin 5.1%')).toBeTruthy();
+  });
+
+  it('reports line movement from the published opening snapshot', async () => {
+    const moved: EspnMatchOdds = {
+      ...espnRow,
+      total: {
+        line: 2.5,
+        overOdds: 1.6,
+        underOdds: 2.35,
+        overAmerican: '-165',
+        underAmerican: '+135',
+        openLine: 3.5,
+        openOverOdds: 2.25,
+        openUnderOdds: 1.6,
+      },
+    };
+    stubOdds(ok([moved]));
+    render(<OddsPanel homeTeam="Seattle Seahawks" awayTeam="New England Patriots" />);
+
+    expect(await screen.findByText(/Line opened 3\.5 → now 2\.5/)).toBeTruthy();
+    expect(screen.getByText(/Over 2\.25 → 1\.60/)).toBeTruthy();
+  });
+
+  it('says nothing about movement when no opening snapshot was published', async () => {
+    stubOdds(ok([espnRow]));
+    render(<OddsPanel homeTeam="Seattle Seahawks" awayTeam="New England Patriots" />);
+
+    await screen.findByText('O 44.5');
+    expect(screen.queryByText(/Line opened/)).toBeNull();
+    expect(screen.queryByText(/→ now/)).toBeNull();
+  });
+
+  it('skips the fair strip when only one side is priced', async () => {
+    stubOdds(ok([{ ...drawRow, drawOdds: null, awayOdds: null }]));
+    render(<OddsPanel homeTeam="Arsenal" awayTeam="Chelsea" />);
+
+    expect(await screen.findByText('2.10')).toBeTruthy();
+    expect(screen.queryByText('Fair chance · no vig')).toBeNull();
+  });
+});

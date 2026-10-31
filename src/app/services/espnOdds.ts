@@ -39,6 +39,13 @@ export interface EspnTotal {
   underOdds: number | null;
   overAmerican: string | null;
   underAmerican: string | null;
+  /**
+   * Opening line and payouts, when ESPN published a snapshot — the only
+   * honest source of line movement. Null everywhere they were not published.
+   */
+  openLine?: number | null;
+  openOverOdds?: number | null;
+  openUnderOdds?: number | null;
 }
 
 /**
@@ -164,6 +171,11 @@ export function espnRowToMatchOdds(row: EspnOddsRow): EspnMatchOdds | null {
   const totalLine = lineOrNull(odds.over_under);
   const overOdds = decimalOrNull(odds.over_odds);
   const underOdds = decimalOrNull(odds.under_odds);
+  // Opening snapshot — carried through so the panel can show movement
+  // instead of recomputing it from the current price.
+  const totalOpenLine = lineOrNull(odds.over_under_open);
+  const overOpenOdds = decimalOrNull(odds.over_odds_open);
+  const underOpenOdds = decimalOrNull(odds.under_odds_open);
 
   if (homeOdds == null && awayOdds == null && spreadLine == null && totalLine == null) return null;
 
@@ -186,6 +198,9 @@ export function espnRowToMatchOdds(row: EspnOddsRow): EspnMatchOdds | null {
           underOdds,
           overAmerican: decimalToAmerican(overOdds),
           underAmerican: decimalToAmerican(underOdds),
+          openLine: totalOpenLine,
+          openOverOdds: overOpenOdds,
+          openUnderOdds: underOpenOdds,
         };
 
   return {
