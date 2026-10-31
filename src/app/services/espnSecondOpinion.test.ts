@@ -4,6 +4,7 @@ import {
   compareOpinion,
   favoriteOf,
   fetchEspnSecondOpinion,
+  resolveEventRef,
   resolvePickOutcome,
 } from './espnSecondOpinion';
 
@@ -273,5 +274,66 @@ describe('favoriteOf / compareOpinion', () => {
     expect(compareOpinion({ favorite: 'away' }, 'home')).toBe(false);
     expect(compareOpinion({ favorite: 'home' }, null)).toBeNull();
     expect(compareOpinion({ favorite: null }, 'home')).toBeNull();
+  });
+});
+
+describe('resolveEventRef', () => {
+  it('names the exact fixture from the scoreboard', async () => {
+    stubUpstream({ boards: { 20261020: [boardEvent('Arsenal', 'Chelsea', '704624')] } });
+
+    await expect(
+      resolveEventRef({
+        homeTeam: 'Arsenal',
+        awayTeam: 'Chelsea',
+        league: 'Premier League',
+        date: KICKOFF,
+      }),
+    ).resolves.toEqual({
+      sport: 'soccer',
+      league: 'eng.1',
+      eventId: '704624',
+      competitionId: '704624',
+    });
+  });
+
+  it('returns nothing for a league ESPN does not carry', async () => {
+    const { fetchMock } = stubUpstream({ boards: {} });
+    await expect(
+      resolveEventRef({
+        homeTeam: 'Arsenal',
+        awayTeam: 'Chelsea',
+        league: 'Imaginary Super League',
+        date: KICKOFF,
+      }),
+    ).resolves.toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses an ambiguous pairing rather than picking a fixture', async () => {
+    // Two legs of the same pairing share a board (postponed + rescheduled).
+    stubUpstream({
+      boards: { 20261020: [boardEvent('Arsenal', 'Chelsea', '1'), boardEvent('Arsenal', 'Chelsea', '2')] },
+    });
+
+    await expect(
+      resolveEventRef({
+        homeTeam: 'Arsenal',
+        awayTeam: 'Chelsea',
+        league: 'Premier League',
+        date: KICKOFF,
+      }),
+    ).resolves.toBeNull();
+  });
+
+  it('returns nothing for an unparseable kickoff', async () => {
+    stubUpstream({ boards: { 20261020: [boardEvent('Arsenal', 'Chelsea')] } });
+    await expect(
+      resolveEventRef({
+        homeTeam: 'Arsenal',
+        awayTeam: 'Chelsea',
+        league: 'Premier League',
+        date: 'not a date',
+      }),
+    ).resolves.toBeNull();
   });
 });

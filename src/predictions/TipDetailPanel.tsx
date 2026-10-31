@@ -25,6 +25,8 @@ import {
 import { FadeIn, StaggerContainer, StaggerItem } from "@/components/goaledge/animations";
 import { MatchCountdown } from "@/components/goaledge/MatchCountdown";
 import { useTipLeagueTable } from "@/app/services/espnTipTable";
+import { BookmakerCompare } from "@/app/components/predictions/BookmakerCompare";
+import { resolvePickOutcome } from "@/app/services/espnSecondOpinion";
 
 export function TipDetailPanel({
   tip,
@@ -77,13 +79,6 @@ export function TipDetailPanel({
 
   // Related tips
   const relatedTips = allTips.filter(t => t.id !== tip.id && t.league === tip.league).slice(0, 3);
-
-  // Market tabs
-  const markets = [
-    { label: "1X2", home: tip.odds, draw: (oddsNum * 2.5).toFixed(2), away: (oddsNum * 3).toFixed(2) },
-    { label: "Over/Under 2.5", home: (oddsNum * 0.8).toFixed(2), draw: "—", away: (oddsNum * 1.1).toFixed(2) },
-    { label: "BTTS", home: (oddsNum * 0.9).toFixed(2), draw: "—", away: (oddsNum * 0.85).toFixed(2) },
-  ];
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col">
@@ -536,70 +531,37 @@ export function TipDetailPanel({
                     <TrendingUp className="h-4 w-4 text-emerald-500" />
                     Betting Markets
                   </h4>
-                  <p className="mt-1 text-xs text-slate-400">Compare odds across different markets</p>
+                  <p className="mt-1 text-xs text-slate-400">Prices ESPN publishes for this fixture, across markets and books</p>
                 </div>
 
-                {markets.map((market) => (
-                  <div key={market.label} className="rounded-xl border border-slate-200 overflow-hidden dark:border-slate-700">
-                    <div className="border-b border-slate-100 bg-slate-50 px-4 py-3 dark:border-slate-700 dark:bg-slate-800/50">
-                      <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">{market.label}</p>
-                    </div>
-                    <div className="grid grid-cols-3 divide-x divide-slate-100 dark:divide-slate-700">
-                      {[
-                        { label: tip.homeTeam, odds: market.home },
-                        { label: market.label === "1X2" ? "Draw" : "Under / No", odds: market.draw },
-                        { label: tip.awayTeam, odds: market.away },
-                      ].map((opt, i) => (
-                        <button
-                          key={opt.label}
-                          onClick={() => {
-                            if (opt.odds === "—") return;
-                            onCopy();
-                          }}
-                          className={`flex flex-col items-center gap-1 py-4 px-2 transition hover:bg-emerald-50 dark:hover:bg-emerald-950/20 ${i === 0 ? "text-left" : i === 2 ? "text-right" : ""}`}
-                        >
-                          <span className="text-[10px] font-medium text-slate-400 truncate w-full text-center">{opt.label}</span>
-                          <span className={`text-base font-bold tabular-nums ${opt.odds === "—" ? "text-slate-300 dark:text-slate-600" : "text-emerald-600 dark:text-emerald-400"}`}>
-                            {opt.odds}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-
-                {/* Bookmaker Comparison */}
+                {/* Both blocks below are read from one source — ESPN's per-book
+                    quotes — so they cannot disagree with each other. What this
+                    replaced: a 1X2 / Over-Under / BTTS table whose prices were
+                    multiplied out of our own (`oddsNum * 2.5`, `* 0.8`, `* 1.1`)
+                    and a bookmaker table whose five brands were invented around
+                    the same number. Neither is derived any more: a market
+                    appears only when a book priced it, and BTTS is absent
+                    because no feed here publishes it. */}
                 <div>
                   <h4 className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white mt-2">
                     <BarChart3 className="h-4 w-4 text-emerald-500" />
                     Best Odds Across Bookmakers
                   </h4>
-                  <div className="mt-3 rounded-xl border border-slate-200 overflow-hidden dark:border-slate-700">
-                    <table className="w-full text-xs">
-                      <thead>
-                        <tr className="border-b border-slate-100 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/50">
-                          <th className="px-4 py-2.5 text-left font-semibold text-slate-400">Bookmaker</th>
-                          <th className="px-4 py-2.5 text-right font-semibold text-slate-400">Odds</th>
-                          <th className="px-4 py-2.5 text-right font-semibold text-slate-400">Payout</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {[
-                          { book: "1xBet", odds: tip.odds, best: true },
-                          { book: "BetKing", odds: (oddsNum - 0.05).toFixed(2), best: false },
-                          { book: "SportyBet", odds: (oddsNum + 0.03).toFixed(2), best: true },
-                          { book: "Betika", odds: (oddsNum + 0.1).toFixed(2), best: false },
-                          { book: "MozzartBet", odds: (oddsNum - 0.02).toFixed(2), best: false },
-                        ].sort((a, b) => parseFloat(b.odds) - parseFloat(a.odds)).map((row) => (
-                          <tr key={row.book} className={`border-b border-slate-50 last:border-0 ${row.best ? "bg-emerald-50/30 dark:bg-emerald-950/10" : ""}`}>
-                            <td className="px-4 py-2.5 font-medium text-slate-700 dark:text-slate-200">{row.book}</td>
-                            <td className="px-4 py-2.5 text-right tabular-nums font-bold text-emerald-600 dark:text-emerald-400">{row.odds}</td>
-                            <td className="px-4 py-2.5 text-right tabular-nums text-slate-500">Ksh {(parseFloat(stakeInput) * parseFloat(row.odds)).toFixed(0)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <BookmakerCompare
+                    homeTeam={tip.homeTeam}
+                    awayTeam={tip.awayTeam}
+                    league={tip.league}
+                    kickoffAt={tip.kickoffAt ?? null}
+                    reference={tip.espnRef ?? null}
+                    publishedOdds={tip.odds}
+                    selection={resolvePickOutcome(
+                      tip.predictionType,
+                      tip.prediction,
+                      tip.homeTeam,
+                      tip.awayTeam,
+                    )}
+                    stake={parseFloat(stakeInput) || 0}
+                  />
                 </div>
               </div>
             )}

@@ -136,6 +136,10 @@ export function toTip(
     awayFormStats: form?.awayFormStats ?? undefined,
     headToHead: form?.headToHead ?? undefined,
     headToHeadRecord: form?.headToHeadRecord ?? undefined,
+    // `matchTime` is the display label and drops the year and the zone, so the
+    // fixture resolver gets the instant the feed actually published. A feed
+    // date that will not parse is stored as null rather than as a lie.
+    kickoffAt: Number.isNaN(new Date(pred.date).getTime()) ? null : pred.date,
   };
 }
 

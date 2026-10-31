@@ -144,6 +144,26 @@ describe('tipFromOddsRow', () => {
     expect(tip.awayForm).toEqual(['L', 'L', 'D', 'W', 'W']);
   });
 
+  it('carries the ESPN ids and the kickoff instant for the price comparison', () => {
+    // The detail panel's compare table reads per-book prices for *this* fixture.
+    // With the ids in hand it never has to scan a scoreboard and fuzzy-match two
+    // club names — which could attach another match's odds to this tip.
+    const tip = tipFromOddsRow(row(), NOW)!;
+    expect(tip.espnRef).toEqual({
+      sport: 'soccer',
+      league: 'ksa.1',
+      eventId: '401900878',
+      competitionId: '401900878',
+    });
+    // `matchTime` is the display label; the resolver needs the real instant.
+    expect(tip.kickoffAt).toBe('2026-11-01T15:00:00Z');
+  });
+
+  it('leaves the ref empty when the row cannot name the fixture', () => {
+    const tip = tipFromOddsRow(row({ competitionId: null, leaguePath: '' } as Partial<EspnMatchOdds>), NOW)!;
+    expect(tip.espnRef).toBeNull();
+  });
+
   it('drops form letters the app does not render', () => {
     const tip = tipFromOddsRow(row({ homeForm: ['W', 'X', 'D'] as unknown as string[] }), NOW)!;
     expect(tip.homeForm).toEqual(['W', 'D']);
