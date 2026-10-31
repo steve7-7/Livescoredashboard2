@@ -117,6 +117,19 @@ const BASKETBALL_CHIP_SEO: Record<string, ChipSeo> = {
     keywords: 'FIBA World Cup scores, Olympic basketball, FIBA scores, international basketball, national-team basketball',
   },
 };
+/**
+ * Which leaders table a selected chip asks for.
+ *
+ * Only the four leagues with a leaders feed are mapped; the rest (G League,
+ * Summer League, NBL, FIBA) leave the page's default table in place rather
+ * than blanking the section.
+ */
+const CHIP_LEADERS: Record<string, string> = {
+  nba: 'nba',
+  wnba: 'wnba',
+  ncaam: 'mens-college-basketball',
+  ncaaw: 'womens-college-basketball',
+};
 const BASKETBALL_CHIPS: LeagueChip[] = [
   { key: 'nba', label: 'NBA', test: isNbaOnly },
   { key: 'g-league', label: 'G League', test: isGLg },
@@ -139,6 +152,12 @@ interface LandingFilter {
   newsLeagueTest?: LeagueTest;
   /** Competition chips inside the sport (basketball: NBA / WNBA / College). */
   chips?: LeagueChip[];
+  /**
+   * Basketball league key for the stat-leaders table, so every basketball
+   * landing page carries the same section. When the visitor picks a chip the
+   * table follows the competition it selected (see `CHIP_LEADERS`).
+   */
+  leaders?: string;
   /**
    * Primary search landing surface: list an empty board honestly instead of
    * seeding scores, show the feed freshness, and add the mobile section jump
@@ -188,13 +207,23 @@ const LANDING_FILTERS: Record<string, LandingFilter> = {
     // college stories (they have their own chips above the list).
     newsLeagueTest: isNbaOnly,
     chips: BASKETBALL_CHIPS,
+    leaders: 'nba',
     enhance: true,
   },
+  // The two league pages are the same page as `/nba-scores` with a narrower
+  // board: same jump bar, same competition chips, same stat-leaders table and
+  // the same news section, so a visitor moving between NBA, WNBA and college
+  // coverage is not moving between three different layouts. What differs is
+  // scope — `leagueTest` keeps each page to its own competition (the chips
+  // self-filter to the competitions actually on the board) and `leaders` picks
+  // the table's default league.
   wnbaScores: {
     sport: 'basketball',
     leagueTest: isWnba,
     newsTitle: 'WNBA News',
     newsLeagueTest: isWnba,
+    chips: BASKETBALL_CHIPS,
+    leaders: 'wnba',
     enhance: true,
   },
   collegeBasketballScores: {
@@ -202,6 +231,8 @@ const LANDING_FILTERS: Record<string, LandingFilter> = {
     leagueTest: isCollegeBasketball,
     newsTitle: 'College Basketball News',
     newsLeagueTest: isCollegeBasketball,
+    chips: BASKETBALL_CHIPS,
+    leaders: 'mens-college-basketball',
     enhance: true,
   },
   mlbScores: { sport: 'baseball', newsTitle: 'MLB News' },
@@ -301,7 +332,9 @@ function jumpTargets(page: SeoPageDefinition): JumpTarget[] {
   const targets: JumpTarget[] = [
     { id: MATCHES_SECTION_ID, label: 'Matches' },
   ];
-  if (page.key === 'nbaScores') targets.push({ id: LEADERS_SECTION_ID, label: 'Leaders' });
+  if (LANDING_FILTERS[page.key]?.leaders) {
+    targets.push({ id: LEADERS_SECTION_ID, label: 'Leaders' });
+  }
   targets.push({ id: NEWS_SECTION_ID, label: 'News' });
   if (page.faqs?.length) targets.push({ id: FAQ_SECTION_ID, label: 'FAQs' });
   targets.push({ id: EXPLORE_SECTION_ID, label: 'More' });
@@ -319,6 +352,20 @@ function DataSnapshot({
   onChipChange?: (chip: LeagueChip | null) => void;
 }) {
   const filter = LANDING_FILTERS[page.key];
+
+  /**
+   * The stat-leaders table follows the selected competition, so it answers the
+   * same question the list above it does. Null means "no chip picked": the
+   * page's own league applies, which is what every basketball page opens on.
+   */
+  const [leadersLeague, setLeadersLeague] = useState<string | null>(null);
+  const handleChipChange = useCallback(
+    (chip: LeagueChip | null) => {
+      setLeadersLeague(chip ? CHIP_LEADERS[chip.key] ?? null : null);
+      onChipChange?.(chip);
+    },
+    [onChipChange],
+  );
 
   if (page.key === 'premierLeagueTable') {
     return (
@@ -398,12 +445,16 @@ function DataSnapshot({
           filter={filter}
           pageKey={page.key}
           onSlateChange={onSlateChange}
-          onChipChange={onChipChange}
+          onChipChange={handleChipChange}
         />
       </ErrorBoundary>
-      {page.key === 'nbaScores' && (
-        <ErrorBoundary compact label="NBA league leaders">
-          <LeagueLeaders league="nba" limit={8} id={LEADERS_SECTION_ID} />
+      {filter.leaders && (
+        <ErrorBoundary compact label={`${filter.sport} league leaders`}>
+          <LeagueLeaders
+            league={leadersLeague ?? filter.leaders}
+            limit={8}
+            id={LEADERS_SECTION_ID}
+          />
         </ErrorBoundary>
       )}
       <ErrorBoundary compact label={`${filter.sport} news`}>
