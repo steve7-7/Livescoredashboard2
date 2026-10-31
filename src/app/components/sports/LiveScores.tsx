@@ -1,3 +1,4 @@
+import { filterMatchesBySearch } from '@/app/utils/matchSearch';
 import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import { Check, ChevronDown, ChevronsUpDown, Filter, ArrowUpDown, Radio, Star } from 'lucide-react';
 import { LiveMatch, Sport } from '@/app/data/sportsData';
@@ -428,14 +429,10 @@ const LiveScores: React.FC<LiveScoresProps> = ({
     }
 
     if (searchQuery) {
-      const query = searchQuery.toLowerCase();
-      result = result.filter(
-        (match) =>
-          match.homeTeam.toLowerCase().includes(query) ||
-          match.awayTeam.toLowerCase().includes(query) ||
-          match.league.toLowerCase().includes(query) ||
-          match.sport.toLowerCase().includes(query)
-      );
+      // Competition short names and team abbreviations count as matches: the
+      // feed publishes "National Football League", so a plain substring test
+      // never found it when a visitor typed `nfl`.
+      result = filterMatchesBySearch(result, searchQuery);
     }
 
     if (statusFilter !== 'all') {

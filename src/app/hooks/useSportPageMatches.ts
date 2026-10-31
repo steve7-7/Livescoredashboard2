@@ -6,7 +6,7 @@ import {
   type Sport,
   type UpcomingMatch,
 } from '@/app/data/sportsData';
-import { fetchEspnMatches } from '@/app/services/espnMatches';
+import { fetchEspnMatches, fetchEspnSlateWindow, type EspnMatchLeague } from '@/app/services/espnMatches';
 import { fetchBasketballMatchesViaServer } from '@/app/services/basketballMatches';
 import { fetchStreamListingMatches, mergeStreamListingMatches } from '@/app/services/streamMatches';
 
@@ -102,6 +102,23 @@ export interface SportPageMatchesOptions {
    * the clearly labelled demo list.
    */
   honestEmpty?: boolean;
+  /**
+   * Read the days around today as well, for competition pages that have to
+   * show live, finished *and* upcoming games at any hour.
+   *
+   * The board itself answers with the current slate. That is empty of finals
+   * on a Tuesday and empty of everything in the off-season, which left the NFL
+   * page with nothing to render but its own empty-state copy. These reads add
+   * the last few days (finals) and the next few (fixtures); they are cached for
+   * ten minutes inside `fetchEspnSlateWindow`, so the 60 s poll costs one
+   * board read, not one per day.
+   */
+  slateWindow?: {
+    /** The page's own leagues — never the whole app's list. */
+    leagues: EspnMatchLeague[];
+    pastDays?: number;
+    futureDays?: number;
+  };
 }
 
 interface FeedState {
@@ -132,7 +149,7 @@ export function useSportPageMatches(
   leagueTest?: LeagueTest,
   options: SportPageMatchesOptions = {},
 ): SportPageMatches {
-  const { honestEmpty = false } = options;
+  const { honestEmpty = false, slateWindow } = options;
   const [feed, setFeed] = useState<FeedState | null>(null);
 
   useEffect(() => {
@@ -155,6 +172,27 @@ export function useSportPageMatches(
           // slates) must show their real next events instead of falling through
           // to demo seeds the moment nothing is live *right now*.
           espn = await fetchEspnMatches({ scheduledHorizonDays: 30 });
+          if (slateWindow) {
+            // Surrounding days, merged by identity. A row that the current
+            // slate already carries (Sunday's game on a Saturday board) keeps
+            // the board's copy — the fresher of the two.
+            //
+            // Caught separately: the window is a supplement, so a day that
+            // fails must not throw away the board that succeeded — doing that
+            // would drop the whole page onto the demo fallback.
+            try {
+              const windowRows = (await fetchEspnSlateWindow(slateWindow)).matches;
+              const seen = new Set(
+                espn.matches.map((m) => `${m.espnEventId ?? ''}#${m.id}`),
+              );
+              const extra = windowRows.filter((m) => !seen.has(`${m.espnEventId ?? ''}#${m.id}`));
+              if (extra.length > 0) {
+                espn = { ...espn, matches: [...espn.matches, ...extra] };
+              }
+            } catch {
+              // Keep the current slate.
+            }
+          }
         }
       } catch {
         if (!cancelled) {

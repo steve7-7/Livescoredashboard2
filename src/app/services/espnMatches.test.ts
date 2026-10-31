@@ -8,6 +8,7 @@ import {
   espnEventToUpcomingMatch,
   espnEventToUpcomingMatches,
   fetchEspnMatches,
+  fetchEspnSlateWindow,
   fetchEspnUpcomingMatches,
   type EspnMatchLeague,
 } from './espnMatches';
@@ -81,6 +82,16 @@ function stubFetch(handler: (url: string) => { body: string; status?: number }) 
       new Response(body, { status, headers: { 'Content-Type': 'application/json' } }),
     );
   });
+}
+
+/** Local-time YYYYMMDD, matching how the service stamps a day. */
+function dayStamp(offsetDays: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}${m}${day}`;
 }
 
 beforeEach(() => {
@@ -1267,5 +1278,100 @@ describe('fetchEspnMatches — fair-share windows and resilient fan-out', () => 
     expect(calls).toBe(1);
     expect(board.matches.map((m) => m.status)).toEqual(['live']);
     expect(page.matches.map((m) => m.status)).toEqual(['live', 'scheduled']);
+  });
+});
+
+describe('fetchEspnSlateWindow', () => {
+  const NFL: EspnMatchLeague = { slug: 'football/nfl', sport: 'football', label: 'NFL' };
+  const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString();
+
+  const finalOn = (id: string, daysAgo: number, home: string, away: string) => ({
+    id,
+    date: inDays(-daysAgo),
+    competitions: [
+      {
+        status: { type: { state: 'post', detail: 'Final', shortDetail: 'Final' } },
+        venue: { fullName: `${home} Stadium` },
+        competitors: [competitor('home', '24', home), competitor('away', '21', away)],
+      },
+    ],
+  });
+
+  const fixtureOn = (id: string, daysOut: number, home: string, away: string) => ({
+    id,
+    date: inDays(daysOut),
+    competitions: [
+      {
+        status: { type: { state: 'pre', detail: 'Scheduled', shortDetail: 'Scheduled' } },
+        venue: { fullName: `${home} Stadium` },
+        competitors: [competitor('home', '0', home), competitor('away', '0', away)],
+      },
+    ],
+  });
+
+  it('reads the days either side of today, not the whole league list', async () => {
+    const calls: string[] = [];
+    stubFetch((url) => {
+      calls.push(url);
+      return { body: scoreboard([]) };
+    });
+
+    const res = await fetchEspnSlateWindow({ leagues: [NFL], pastDays: 2, futureDays: 1 });
+
+    // Past 2 + future 1, today excluded (the current slate already covers it).
+    expect(res.daysQueried).toHaveLength(3);
+    expect(calls.every((url) => url.includes('football%2Fnfl') || url.includes('football/nfl'))).toBe(true);
+    expect(calls.every((url) => /dates=\d{8}/.test(url))).toBe(true);
+  });
+
+  it('brings back a finished game from a past day and a fixture from a future one', async () => {
+    stubFetch((url) => {
+      if (url.includes('dates=' + dayStamp(-1))) {
+        return { body: scoreboard([finalOn('8101', 1, 'Kansas City Chiefs', 'Buffalo Bills')], 'National Football League') };
+      }
+      if (url.includes('dates=' + dayStamp(1))) {
+        return { body: scoreboard([fixtureOn('8102', 1, 'Dallas Cowboys', 'Philadelphia Eagles')], 'National Football League') };
+      }
+      return { body: scoreboard([]) };
+    });
+
+    const res = await fetchEspnSlateWindow({ leagues: [NFL], pastDays: 1, futureDays: 1 });
+    const rendered = res.matches.map((m) => `${m.homeTeam}|${m.status}`);
+    expect(rendered).toContain('Kansas City Chiefs|final');
+    expect(rendered).toContain('Dallas Cowboys|scheduled');
+  });
+
+  it('dedupes a row echoed by two days', async () => {
+    const echoed = finalOn('8103', 1, 'Kansas City Chiefs', 'Buffalo Bills');
+    stubFetch(() => ({ body: scoreboard([echoed], 'National Football League') }));
+
+    const res = await fetchEspnSlateWindow({ leagues: [NFL], pastDays: 2, futureDays: 1 });
+    expect(res.matches.filter((m) => m.espnEventId === '8103')).toHaveLength(1);
+  });
+
+  it('survives a day that fails outright', async () => {
+    stubFetch((url) => {
+      if (url.includes('dates=' + dayStamp(-1))) return { body: 'nope', status: 500 };
+      if (url.includes('dates=' + dayStamp(1))) {
+        return { body: scoreboard([fixtureOn('8104', 1, 'Dallas Cowboys', 'Philadelphia Eagles')], 'National Football League') };
+      }
+      return { body: scoreboard([]) };
+    });
+
+    const res = await fetchEspnSlateWindow({ leagues: [NFL], pastDays: 1, futureDays: 1 });
+    expect(res.matches.map((m) => m.espnEventId)).toEqual(['8104']);
+  });
+
+  it('reads nothing when the window is zero days wide', async () => {
+    const calls: string[] = [];
+    stubFetch((url) => {
+      calls.push(url);
+      return { body: scoreboard([]) };
+    });
+
+    const res = await fetchEspnSlateWindow({ leagues: [NFL], pastDays: 0, futureDays: 0 });
+    expect(res.daysQueried).toEqual([]);
+    expect(res.matches).toEqual([]);
+    expect(calls).toEqual([]);
   });
 });

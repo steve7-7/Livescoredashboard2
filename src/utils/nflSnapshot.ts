@@ -20,22 +20,40 @@
  *      all, never a seed or a placeholder.
  *   2. **Never presented as live.** The block is stamped with the instant it
  *      was taken and says the live board replaces it. Games still running are
- *      counted, not scored — a build-time section showing "Q3 8:42" would read
- *      as a live scoreboard, which it is not.
+ *      listed — because "nfl" in a search box asks for live scores, and a bare
+ *      count gives a crawler nothing to quote — but only under a heading that
+ *      dates them: "In progress when this page was built", with the quarter
+ *      and clock the feed showed at that moment. The stamp is what makes a
+ *      frozen score honest; presenting it as a live board is what would not be.
  *   3. **Never load-bearing.** A failure here can only remove the block;
  *      `fetchNflSnapshot` resolves to `null` instead of throwing.
  *
  * One board request, unlike the NBA block's two: ESPN's default NFL board is
- * already the current week, which is exactly the slate this page is about.
+ * already the current week, which is exactly the slate this page is about. A
+ * second is spent only when that week has no finals yet — early in a week the
+ * results list would otherwise be an empty heading — and it reads the previous
+ * week's board, which the feed keeps addressable.
  */
 import { escapeHtml } from './escapeHtml';
+import type { SlateGame } from './nflStructuredData';
 import { snapshotStamp } from './prerenderStamp';
+
+/** Where a game stood when the snapshot was taken. */
+export type NflSnapshotGameState = 'final' | 'live' | 'scheduled';
 
 export interface NflSnapshotGame {
   /** "Chicago Bears 24, New England Patriots 17" — away first, as boards read. */
   scoreline: string;
-  /** "Final", or a kick-off label like "Sun, 1:00 PM ET". */
+  /** "Final", a kick-off label ("Sun, 1:00 PM ET") or a clock ("Q3 8:42"). */
   status: string;
+  /** ESPN event id, when the board carried one — the structured-data key. */
+  id: string | null;
+  awayTeam: string;
+  homeTeam: string;
+  /** ISO kick-off instant, or null when the board omitted it. */
+  startDate: string | null;
+  /** The state *at capture*. A `live` row is not a live feed. */
+  state: NflSnapshotGameState;
 }
 
 export interface NflSnapshot {
@@ -51,12 +69,28 @@ export interface NflSnapshot {
    * board did not say which week it was showing.
    */
   weekLabel: string | null;
-  /** Completed games, newest first, capped by MAX_GAMES. */
+  /**
+   * Completed games, newest first, capped by MAX_GAMES.
+   *
+   * When the current week has not had a final yet (early in the week, or the
+   * opener still to play) these come from the previous week, and `resultsWeek`
+   * says so — a results list is the one thing this page is searched for, so
+   * an empty one on a Tuesday is a worse answer than last week's finals.
+   */
   results: NflSnapshotGame[];
+  /** `resultsLabel` of the week the results came from, when it is not this one. */
+  resultsWeek: string | null;
+  /**
+   * Games in progress when the snapshot was taken.
+   *
+   * Listed with the score they had at that instant, and stamped: the section
+   * says when it was built. Search is the reason they are here — "nfl" is asked
+   * for live scores far more than for last week's — and the stamp is what keeps
+   * a frozen score from reading as a live one.
+   */
+  live: NflSnapshotGame[];
   /** Games yet to kick off, soonest first, capped by MAX_GAMES. */
   schedule: NflSnapshotGame[];
-  /** Games that were in progress when the snapshot was taken. Counted only. */
-  inProgress: number;
   /** Clubs on a bye this week, by short name ("Bills"). */
   byes: string[];
 }
@@ -138,9 +172,9 @@ function sideNames(comp: Record<string, unknown>) {
 type ParsedGame =
   | { state: 'post'; game: NflSnapshotGame; kickoff: string }
   | { state: 'pre'; game: NflSnapshotGame; kickoff: string }
-  | { state: 'in'; kickoff: string };
+  | { state: 'in'; game: NflSnapshotGame; kickoff: string };
 
-/** One board event → a final, a fixture, an in-progress marker, or nothing. */
+/** One board event → a final, a fixture, a game in progress, or nothing. */
 function gameOf(event: unknown): ParsedGame | null {
   if (!isRecord(event)) return null;
   const comp = Array.isArray(event.competitions) ? event.competitions[0] : null;
@@ -154,6 +188,15 @@ function gameOf(event: unknown): ParsedGame | null {
   const type = isRecord(status.type) ? status.type : {};
   const state = text(type.state);
 
+  // Every row carries the same identity, whatever its state: the structured
+  // data keys on the event id, and the `@id` must not change between builds.
+  const base = {
+    id: text(event.id) || null,
+    awayTeam: sides.awayName,
+    homeTeam: sides.homeName,
+    startDate: kickoff || null,
+  };
+
   if (state === 'post') {
     const awayScore = text(sides.away.score);
     const homeScore = text(sides.home.score);
@@ -163,6 +206,8 @@ function gameOf(event: unknown): ParsedGame | null {
       state: 'post',
       kickoff,
       game: {
+        ...base,
+        state: 'final',
         scoreline: `${sides.awayName} ${awayScore}, ${sides.homeName} ${homeScore}`,
         status: text(type.shortDetail) || text(type.detail) || 'Final',
       },
@@ -175,13 +220,34 @@ function gameOf(event: unknown): ParsedGame | null {
       state: 'pre',
       kickoff,
       game: {
+        ...base,
+        state: 'scheduled',
         scoreline: `${sides.awayName} at ${sides.homeName}`,
         status: label ?? (text(type.shortDetail) || 'Kick-off TBC'),
       },
     };
   }
 
-  if (state === 'in') return { state: 'in', kickoff };
+  if (state === 'in') {
+    const awayScore = text(sides.away.score);
+    const homeScore = text(sides.home.score);
+    const clock = text(type.shortDetail) || text(type.detail) || 'In progress';
+    // The score as it stood at capture. Without one the row still belongs —
+    // the game is on — so it reads as a pairing with its clock.
+    const scored = awayScore && homeScore;
+    return {
+      state: 'in',
+      kickoff,
+      game: {
+        ...base,
+        state: 'live',
+        scoreline: scored
+          ? `${sides.awayName} ${awayScore}, ${sides.homeName} ${homeScore}`
+          : `${sides.awayName} at ${sides.homeName}`,
+        status: clock,
+      },
+    };
+  }
 
   return null;
 }
@@ -259,6 +325,38 @@ const kickoffMs = (iso: string): number => {
 };
 
 /**
+ * One scoreboard read, with its own budget.
+ *
+ * `week`/`seasonType` select an archived slate (ESPN keeps every week of the
+ * season addressable) and are omitted for the current one. Resolves null on
+ * any failure: the snapshot degrades, it never fails a build.
+ */
+async function readBoard(
+  fetchImpl: FetchLike,
+  endpoint: string,
+  timeoutMs: number,
+  opts: { week?: number; seasonType?: number | null } = {},
+): Promise<unknown> {
+  const url = new URL(endpoint);
+  if (opts.week != null) {
+    url.searchParams.set('week', String(opts.week));
+    if (opts.seasonType != null) url.searchParams.set('seasontype', String(opts.seasonType));
+  }
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetchImpl(url.toString(), { signal: controller.signal });
+    return response.ok ? await response.json() : null;
+  } catch {
+    // Timeout, DNS failure, bad JSON: "nothing" is always an acceptable
+    // answer for a block that is decoration on someone else's page.
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/**
  * The current week's slate: finals, the games still to come, and how many were
  * running when the build looked. Resolves to `null` — never throws — when the
  * board yields nothing usable.
@@ -268,30 +366,24 @@ export async function fetchNflSnapshot(options: NflSnapshotOptions = {}): Promis
   if (!fetchImpl) return null;
 
   const now = options.now ?? new Date();
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 
-  try {
-    let payload: unknown = null;
-    try {
-      const response = await fetchImpl(options.endpoint ?? NFL_SCOREBOARD_URL, {
-        signal: controller.signal,
-      });
-      payload = response.ok ? await response.json() : null;
-    } catch {
-      // Timeout, DNS failure, bad JSON: "nothing" is always an acceptable
-      // answer for a block that is decoration on someone else's page.
-      payload = null;
-    }
+  {
+    const payload = await readBoard(
+      fetchImpl,
+      options.endpoint ?? NFL_SCOREBOARD_URL,
+      timeoutMs,
+    );
 
     const board = parseNflBoard(payload);
     if (board.games.length === 0) return null;
 
-    const finals = board.games
-      .filter((game): game is Extract<ParsedGame, { state: 'post' }> => game.state === 'post')
-      .sort((a, b) => kickoffMs(b.kickoff) - kickoffMs(a.kickoff))
-      .slice(0, MAX_GAMES)
-      .map((game) => game.game);
+    const finalsOf = (games: ParsedGame[]) =>
+      games
+        .filter((game): game is Extract<ParsedGame, { state: 'post' }> => game.state === 'post')
+        .sort((a, b) => kickoffMs(b.kickoff) - kickoffMs(a.kickoff))
+        .slice(0, MAX_GAMES)
+        .map((game) => game.game);
 
     const fixtures = board.games
       .filter((game): game is Extract<ParsedGame, { state: 'pre' }> => game.state === 'pre')
@@ -299,21 +391,64 @@ export async function fetchNflSnapshot(options: NflSnapshotOptions = {}): Promis
       .slice(0, MAX_GAMES)
       .map((game) => game.game);
 
-    const inProgress = board.games.filter((game) => game.state === 'in').length;
+    const live = board.games
+      .filter((game): game is Extract<ParsedGame, { state: 'in' }> => game.state === 'in')
+      .sort((a, b) => kickoffMs(a.kickoff) - kickoffMs(b.kickoff))
+      .slice(0, MAX_GAMES)
+      .map((game) => game.game);
+
+    let results = finalsOf(board.games);
+    let resultsWeek: string | null = null;
+
+    // Early in a week nothing has finished yet, and "Most recent results" would
+    // be an empty heading on the page people search for results. One extra
+    // request reads the previous week's board instead of leaving it blank.
+    if (results.length === 0 && board.week !== null && board.week > 1) {
+      const previous = await readBoard(
+        fetchImpl,
+        options.endpoint ?? NFL_SCOREBOARD_URL,
+        timeoutMs,
+        { week: board.week - 1, seasonType: board.seasonType },
+      );
+      if (previous) {
+        const previousBoard = parseNflBoard(previous);
+        const previousFinals = finalsOf(previousBoard.games);
+        if (previousFinals.length > 0) {
+          results = previousFinals;
+          resultsWeek = previousBoard.weekLabel;
+        }
+      }
+    }
 
     return {
       builtAt: now.toISOString(),
       season: board.season,
       week: board.week,
       weekLabel: board.weekLabel,
-      results: finals,
+      results,
+      resultsWeek,
+      live,
       schedule: fixtures,
-      inProgress,
       byes: board.byes,
     };
-  } finally {
-    clearTimeout(timeout);
   }
+}
+
+/**
+ * The whole snapshot as one slate, in the order the section renders it.
+ *
+ * The build hands this straight to `nflSlateStructuredData`, so the markup and
+ * the visible list are built from the same rows — there is no second list to
+ * drift.
+ */
+export function nflSnapshotSlate(snapshot: NflSnapshot): SlateGame[] {
+  return [...snapshot.live, ...snapshot.results, ...snapshot.schedule].map((game) => ({
+    id: game.id,
+    homeTeam: game.homeTeam,
+    awayTeam: game.awayTeam,
+    startDate: game.startDate,
+    state: game.state,
+  }));
 }
 
 /** "Week 8" — the heading subject, or a neutral phrase when the feed was vague. */
@@ -337,22 +472,29 @@ export function renderNflSnapshotSection(snapshot: NflSnapshot): string {
           .join('')}</ul>`
       : '';
 
-  const running =
-    snapshot.inProgress > 0
-      ? `<p>${snapshot.inProgress} game${
-          snapshot.inProgress === 1 ? ' was' : 's were'
-        } in progress when this page was built.</p>`
-      : '';
+  // Live games are listed, not just counted: the page is searched for live
+  // scores, and a crawler that only sees a number has nothing to quote. The
+  // heading and the section note are what keep this honest — the score is the
+  // one ESPN published when the build ran, with the clock it showed then.
+  const liveHeading = snapshot.live.length
+    ? `In progress when this page was built${
+        snapshot.live.length === 1 ? '' : ` (${snapshot.live.length})`
+      }`
+    : '';
+
+  const resultsHeading = snapshot.resultsWeek
+    ? `Latest results (${snapshot.resultsWeek})`
+    : 'Most recent results';
 
   const byes = snapshot.byes.length
     ? `<h3>On bye</h3>
         <p>${escapeHtml(snapshot.byes.join(', '))}</p>`
     : '';
 
-  const body = `${list('Most recent results', snapshot.results)}${list(
-    'Still to play',
-    snapshot.schedule,
-  )}${running}${byes}`;
+  const body = `${list(liveHeading, snapshot.live)}${list(
+    resultsHeading,
+    snapshot.results,
+  )}${list('Still to play', snapshot.schedule)}${byes}`;
 
   // A snapshot with nothing but a heading would be noise; the builder returns
   // null when the board is empty, and this guards the hand-built case.
@@ -376,19 +518,24 @@ export function renderNflScheduleLine(snapshot: NflSnapshot): string {
   const first = snapshot.schedule[0];
   const pending = snapshot.schedule.length;
 
+  const running = snapshot.live.length;
+  const lead = running > 0 ? snapshot.live[0] : null;
+
   let line: string;
-  if (pending > 0 && snapshot.inProgress > 0) {
-    line = `${week}${snapshot.inProgress} game${
-      snapshot.inProgress === 1 ? '' : 's'
-    } under way and ${pending} still to play, starting ${first.scoreline} (${first.status}).`;
+  if (pending > 0 && running > 0) {
+    line = `${week}${running} game${
+      running === 1 ? '' : 's'
+    } under way — ${lead!.scoreline} ${lead!.status} — and ${pending} still to play, starting ${
+      first.scoreline
+    } (${first.status}).`;
   } else if (pending > 0) {
     line = `${week}${pending} game${pending === 1 ? '' : 's'} still to play, starting ${
       first.scoreline
     } (${first.status}).`;
-  } else if (snapshot.inProgress > 0) {
-    line = `${week}${snapshot.inProgress} game${
-      snapshot.inProgress === 1 ? ' is' : 's are'
-    } under way.`;
+  } else if (running > 0) {
+    line = `${week}${running} game${running === 1 ? ' is' : 's are'} under way: ${
+      lead!.scoreline
+    } ${lead!.status}.`;
   } else {
     line = `${week}every game on this slate has finished.`;
   }

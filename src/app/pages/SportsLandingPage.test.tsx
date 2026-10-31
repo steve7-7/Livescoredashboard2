@@ -2,7 +2,7 @@ import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { fetchEspnMatches } from '@/app/services/espnMatches';
+import { fetchEspnMatches, fetchEspnSlateWindow } from '@/app/services/espnMatches';
 import { fetchBasketballMatchesViaServer } from '@/app/services/basketballMatches';
 import { fetchEspnNews } from '@/app/services/espnNews';
 import { LiveMatch } from '@/app/data/sportsData';
@@ -10,6 +10,9 @@ import { SportsLandingPage } from './SportsLandingPage';
 
 vi.mock('@/app/services/espnMatches', () => ({
   fetchEspnMatches: vi.fn(),
+  // The NFL page reads the surrounding days too; empty by default so every
+  // other case keeps exactly the rows its own mock returned.
+  fetchEspnSlateWindow: vi.fn(async () => ({ matches: [], daysQueried: [] })),
 }));
 
 // The stream-listing supplement is a separate quota-limited product; keep the
@@ -55,6 +58,7 @@ vi.mock('@/app/services/basketballMatches', () => ({
 }));
 const fetchBasketballMock = vi.mocked(fetchBasketballMatchesViaServer);
 const fetchEspnMock = vi.mocked(fetchEspnMatches);
+const fetchSlateWindowMock = vi.mocked(fetchEspnSlateWindow);
 const fetchNewsMock = vi.mocked(fetchEspnNews);
 
 function live(overrides: Partial<LiveMatch> = {}): LiveMatch {
@@ -88,6 +92,9 @@ function renderAt(path: string) {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  // clearAllMocks keeps implementations, so a case that filled the slate
+  // window would otherwise leak its rows into every case after it.
+  fetchSlateWindowMock.mockResolvedValue({ matches: [], daysQueried: [] });
 });
 
 describe('SportsLandingPage match cards', () => {
@@ -193,6 +200,169 @@ describe('SportsLandingPage match cards', () => {
       });
       expect(card.getAttribute('href')).toBe('/match/9005');
     });
+    expect(
+      screen.queryByRole('link', { name: /Georgia Bulldogs versus Alabama Crimson Tide/i }),
+    ).toBeNull();
+  });
+
+  it('reads the surrounding days so the NFL page has finals and fixtures, not just today', async () => {
+    // The board answers with the *current* slate. Around a Tuesday that holds
+    // nothing but the next Sunday's games, so Finished is empty and the page
+    // has less to show than it claims. The window fills both edges.
+    fetchEspnMock.mockResolvedValue({ matches: [], leaguesServed: 3 });
+    fetchSlateWindowMock.mockResolvedValue({
+      matches: [
+        live({
+          id: 9201,
+          sport: 'football',
+          league: 'National Football League',
+          homeTeam: 'Kansas City Chiefs',
+          awayTeam: 'Buffalo Bills',
+          status: 'final',
+          homeScore: 24,
+          awayScore: 21,
+          time: 'FT',
+        }),
+        live({
+          id: 9202,
+          sport: 'football',
+          league: 'National Football League',
+          homeTeam: 'Dallas Cowboys',
+          awayTeam: 'Philadelphia Eagles',
+          status: 'scheduled',
+          homeScore: 0,
+          awayScore: 0,
+          time: '4:25 PM',
+          kickoffAt: '2026-11-01T21:25:00.000Z',
+        }),
+      ],
+      daysQueried: ['20261028', '20261101'],
+    });
+
+    renderAt('/nfl-scores');
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('link', { name: /View match centre for Kansas City Chiefs versus Buffalo Bills/i }),
+      ).toBeTruthy(),
+    );
+    expect(
+      screen.getByRole('link', { name: /View match centre for Dallas Cowboys versus Philadelphia Eagles/i }),
+    ).toBeTruthy();
+    // One league, and only its own days — never a fan-out over every league.
+    expect(fetchSlateWindowMock).toHaveBeenCalledWith({
+      leagues: [{ slug: 'football/nfl', sport: 'football', label: 'NFL' }],
+      pastDays: 3,
+      futureDays: 3,
+    });
+  });
+
+  it('describes the rendered NFL slate in the client-side JSON-LD graph', async () => {
+    // The prerendered document carries a build-time snapshot, but React
+    // replaces that list the moment it mounts — markup left from the build
+    // would describe games that are no longer on the page. The page re-emits
+    // it from the rows it actually renders, and `setPageMeta` rebuilds the
+    // whole graph, so this asserts the client graph really holds the node.
+    fetchEspnMock.mockResolvedValue({
+      matches: [
+        live({ id: 9005, sport: 'football', league: 'National Football League', homeTeam: 'Kansas City Chiefs', awayTeam: 'Buffalo Bills' }),
+        live({ id: 9007, sport: 'football', league: 'National Football League', homeTeam: 'Dallas Cowboys', awayTeam: 'Philadelphia Eagles', status: 'final', time: 'Final', homeScore: 24, awayScore: 17 }),
+      ],
+      leaguesServed: 1,
+    });
+    renderAt('/nfl-scores');
+
+    await waitFor(() => {
+      const script = document.getElementById('scorehub-seo-jsonld');
+      const graph = JSON.parse(script?.textContent ?? '{}')['@graph'] ?? [];
+      const slate = graph.find((node: Record<string, unknown>) => node['@type'] === 'ItemList');
+      expect(slate, 'ItemList node missing from the JSON-LD graph').toBeTruthy();
+      const games = (slate.itemListElement as { item: Record<string, unknown> }[]).map(
+        (entry) => entry.item,
+      );
+      expect(games.map((game) => game['@type'])).toEqual(['SportsEvent', 'SportsEvent']);
+      expect(games.map((game) => game.name)).toContain(
+        'Buffalo Bills at Kansas City Chiefs',
+      );
+      // A finished game is not advertised as scheduled.
+      const eagles = games.find((game) => String(game.name).includes('Eagles'))!;
+      expect(eagles.eventStatus).toBeUndefined();
+      const chiefs = games.find((game) => String(game.name).includes('Chiefs'))!;
+      expect(chiefs.eventStatus).toBe('https://schema.org/EventScheduled');
+    });
+  });
+
+  it('leaves other landing pages without slate markup', async () => {
+    fetchEspnMock.mockResolvedValue({ matches: [], leaguesServed: 0 });
+    renderAt('/nba-scores');
+
+    await waitFor(() => expect(document.getElementById('scorehub-seo-jsonld')).toBeTruthy());
+    const graph = JSON.parse(document.getElementById('scorehub-seo-jsonld')!.textContent!)['@graph'];
+    expect(graph.some((node: Record<string, unknown>) => node['@type'] === 'ItemList')).toBe(false);
+  });
+
+  it('keeps the NFL list on screen when a keyword matches nothing there', async () => {
+    fetchEspnMock.mockResolvedValue({
+      matches: [
+        live({
+          id: 9301,
+          sport: 'football',
+          league: 'National Football League',
+          homeTeam: 'Kansas City Chiefs',
+          awayTeam: 'Buffalo Bills',
+        }),
+      ],
+      leaguesServed: 1,
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/nfl-scores?q=lakers']}>
+        <SportsLandingPage />
+      </MemoryRouter>,
+    );
+
+    // The fixture stays: the page exists to show NFL games.
+    await waitFor(() =>
+      expect(
+        screen.getByRole('link', { name: /View match centre for Kansas City Chiefs versus Buffalo Bills/i }),
+      ).toBeTruthy(),
+    );
+    const note = screen.getByTestId('search-missed-note');
+    expect(note.textContent).toContain('lakers');
+  });
+
+  it('finds the NFL from the word a visitor searches, not the feed label', async () => {
+    fetchEspnMock.mockResolvedValue({
+      matches: [
+        live({
+          id: 9401,
+          sport: 'football',
+          league: 'National Football League',
+          homeTeam: 'Kansas City Chiefs',
+          awayTeam: 'Buffalo Bills',
+        }),
+        live({
+          id: 9402,
+          sport: 'football',
+          league: 'College Football',
+          homeTeam: 'Georgia Bulldogs',
+          awayTeam: 'Alabama Crimson Tide',
+        }),
+      ],
+      leaguesServed: 2,
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/nfl-scores?q=nfl']}>
+        <SportsLandingPage />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('link', { name: /View match centre for Kansas City Chiefs versus Buffalo Bills/i }),
+      ).toBeTruthy(),
+    );
     expect(
       screen.queryByRole('link', { name: /Georgia Bulldogs versus Alabama Crimson Tide/i }),
     ).toBeNull();

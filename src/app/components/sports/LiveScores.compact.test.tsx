@@ -150,6 +150,31 @@ describe('LiveScores — compact mobile board', () => {
     ).toBeNull();
   });
 
+  it('finds a competition by the name visitors type, not the feed’s formal label', () => {
+    // The dashboard narrows by substring over the published strings, so `nfl`
+    // never matched "National Football League" and the board announced
+    // "No matches found" while NFL games were in the feed.
+    const rows: LiveMatch[] = [
+      makeHomepageMatch({
+        id: 501,
+        sport: 'football',
+        league: 'National Football League',
+        homeTeam: 'Kansas City Chiefs',
+        awayTeam: 'Buffalo Bills',
+        homeAbbr: 'KC',
+        awayAbbr: 'BUF',
+      }),
+      makeHomepageMatch({ id: 502, homeTeam: 'Home Nine', awayTeam: 'Away Nine' }),
+    ];
+    render(
+      <MemoryRouter>
+        <LiveScores matches={rows} activeSport="all" searchQuery="nfl" onMatchClick={vi.fn()} />
+      </MemoryRouter>
+    );
+    expect(screen.getByTestId('board-compact-list').textContent).toContain('Kansas City Chiefs');
+    expect(screen.getByTestId('board-compact-list').textContent).not.toContain('Home Nine');
+  });
+
   it('rows open the match modal and keep favoriting one tap away', () => {
     const { onMatchClick } = renderBoard();
     const firstRow = screen.getByTestId('board-compact-list').querySelector('[role="button"]')!;

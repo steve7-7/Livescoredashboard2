@@ -17,6 +17,8 @@ import { SEO_PAGE_DEFINITIONS, type SeoPageDefinition } from './src/utils/seoPag
 import { breadcrumbLabel } from './src/utils/seoLabels'
 import { ALL_CLUB_HUBS } from './src/app/data/teamHubs'
 import type { NbaSnapshot } from './src/utils/nbaSnapshot'
+import { nflSnapshotSlate } from './src/utils/nflSnapshot'
+import { nflSlateStructuredData } from './src/utils/nflStructuredData'
 import type { NflSnapshot } from './src/utils/nflSnapshot'
 import type { TeamSnapshotMap } from './src/utils/teamSnapshot'
 import latestHighlights from './api/highlights/latest'
@@ -61,7 +63,17 @@ function sitemapGenerator(siteUrl: string) {
 const escapeJsonForHtml = (value: unknown) =>
   JSON.stringify(value).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026')
 
-function createSeoJsonLd(page: SeoPageDefinition, siteUrl: string) {
+function createSeoJsonLd(
+  page: SeoPageDefinition,
+  siteUrl: string,
+  /**
+   * Extra nodes describing the page's own data (the NFL slate). They describe
+   * the list `renderSeoFallback` puts in the document, and the page rebuilds
+   * the same node from the games it renders once it hydrates — the two are the
+   * same builder, so the markup never contradicts the page.
+   */
+  extras: Record<string, unknown>[] = [],
+) {
   const canonical = `${siteUrl}${page.path}`
   const parts = page.path.split('/').filter(Boolean)
   const breadcrumbItems = [
@@ -126,6 +138,7 @@ function createSeoJsonLd(page: SeoPageDefinition, siteUrl: string) {
             },
           ]
         : []),
+      ...extras,
     ],
   }
 }
@@ -242,6 +255,15 @@ function renderPrerenderedDocument(
   // A square crest centre-cropped into a 1.91:1 slot loses its edges, so the
   // card type follows the image's shape rather than being fixed.
   const twitterCard = page.ogImageShape === 'mark' ? 'summary' : 'summary_large_image'
+  const canonicalUrl = `${siteUrl}${page.path}`
+  const slate =
+    page.path === '/nfl-scores' && nflSnapshot
+      ? nflSlateStructuredData(nflSnapshotSlate(nflSnapshot), {
+          canonicalUrl,
+          name: nflSnapshot.weekLabel ? `NFL ${nflSnapshot.weekLabel} games` : 'NFL games',
+        })
+      : null
+
   const headTags = `
     <title>${escapeHtml(page.title)}</title>
     <meta name="description" content="${escapeHtml(page.description)}" />
@@ -258,7 +280,9 @@ function renderPrerenderedDocument(
     <meta name="twitter:title" content="${escapeHtml(page.title)}" />
     <meta name="twitter:description" content="${escapeHtml(page.description)}" />
     <meta name="twitter:image" content="${escapeHtml(ogImage)}" />
-    <script id="scorehub-seo-jsonld" type="application/ld+json">${escapeJsonForHtml(createSeoJsonLd(page, siteUrl))}</script>`
+    <script id="scorehub-seo-jsonld" type="application/ld+json">${escapeJsonForHtml(
+      createSeoJsonLd(page, siteUrl, slate ? [slate] : []),
+    )}</script>`
 
   const cleanTemplate = template
     .replace(/<title>[\s\S]*?<\/title>/i, '')
