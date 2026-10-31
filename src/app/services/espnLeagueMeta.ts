@@ -362,14 +362,23 @@ function text(value: unknown): string {
 
 const metaCache = new Map<string, Promise<EspnLeagueMeta | null>>();
 
+/** A miss is remembered briefly, never for the session — see `espnTeams`. */
+const FAILURE_TTL_MS = 30_000;
+const failedAt = new Map<string, number>();
+
 export function clearLeagueMetaCache(): void {
   metaCache.clear();
+  failedAt.clear();
 }
 
 export function fetchLeagueMeta(ref: EspnLeagueRef): Promise<EspnLeagueMeta | null> {
   const key = `${ref.sportPath}/${ref.slug}`;
   const cached = metaCache.get(key);
   if (cached) return cached;
+  const recentFailure = failedAt.get(key);
+  if (recentFailure !== undefined && Date.now() - recentFailure < FAILURE_TTL_MS) {
+    return Promise.resolve(null);
+  }
   const pending = (async (): Promise<EspnLeagueMeta | null> => {
     try {
       // Core-API league object (the shape without `/leagues/` 404s upstream),
@@ -377,7 +386,7 @@ export function fetchLeagueMeta(ref: EspnLeagueRef): Promise<EspnLeagueMeta | nu
       const res = await fetch(
         espnApiUrl(`v2/sports/${ref.sportPath}/leagues/${ref.slug}`, { lang: 'en' }, 'core'),
       );
-      if (!res.ok) return null;
+      if (!res.ok) throw new Error(`ESPN responded ${res.status}`);
       const data = (await res.json()) as {
         displayName?: unknown;
         name?: unknown;
@@ -386,7 +395,11 @@ export function fetchLeagueMeta(ref: EspnLeagueRef): Promise<EspnLeagueMeta | nu
         logos?: Array<{ href?: unknown }>;
       };
       const seasonYear = data?.season?.year;
-      if (typeof seasonYear !== 'number') return null;
+      if (typeof seasonYear !== 'number') {
+        // A shape we cannot read is a failure, not an empty league: retry it
+        // rather than pinning "no metadata" for the session.
+        throw new Error('ESPN league meta missing season');
+      }
       const flag = text(data?.country?.flag?.href);
       const logo = text(data?.logos?.[0]?.href);
       return {
@@ -396,6 +409,8 @@ export function fetchLeagueMeta(ref: EspnLeagueRef): Promise<EspnLeagueMeta | nu
         leagueLogoUrl: logo ? toHttps(logo) : undefined,
       };
     } catch {
+      metaCache.delete(key);
+      failedAt.set(key, Date.now());
       return null;
     }
   })();

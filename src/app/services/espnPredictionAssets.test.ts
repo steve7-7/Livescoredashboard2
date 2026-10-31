@@ -2,9 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { clearLeagueMetaCache } from './espnLeagueMeta';
 import { clearTeamsCache } from './espnTeams';
 import { attachPredictionAssets } from './espnPredictionAssets';
+import { clearCrestMemory } from './teamCrest';
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  clearCrestMemory();
+  localStorage.clear();
   clearLeagueMetaCache();
   clearTeamsCache();
 });
@@ -96,15 +99,32 @@ describe('attachPredictionAssets', () => {
     expect(enriched.leagueFlag).toBe('https://flagcdn.com/w20/fr.png');
   });
 
-  it('keeps placeholders when the league or teams are unknown', async () => {
+  it('prefers a known club crest even when the league cannot be resolved', async () => {
     stubEspn();
     const [enriched] = await attachPredictionAssets([
       { ...PRED, league: 'Gibraltar Premier Division' },
     ]);
-    expect(enriched.homeLogo).toBe(PRED.homeLogo);
-    expect(enriched.awayLogo).toBe(PRED.awayLogo);
+    // No ESPN directory for this league, but the static registry still knows
+    // both clubs — a real crest beats a remote-initials placeholder.
+    expect(enriched.homeLogo).not.toBe(PRED.homeLogo);
+    expect(enriched.homeLogo).not.toContain('ui-avatars');
+    expect(enriched.awayLogo).not.toContain('ui-avatars');
     expect(enriched.leagueLogo).toBeUndefined();
     expect(enriched.leagueFlag).toBeUndefined();
+  });
+
+  it('keeps the placeholder for a club nothing knows', async () => {
+    stubEspn();
+    const unknown = {
+      homeTeam: 'Gibraltar United XI',
+      awayTeam: 'Europa Point FC',
+      league: 'Gibraltar Premier Division',
+      homeLogo: 'https://ui-avatars.com/?name=Gibraltar+United+XI',
+      awayLogo: 'https://ui-avatars.com/?name=Europa+Point+FC',
+    };
+    const [enriched] = await attachPredictionAssets([unknown]);
+    expect(enriched.homeLogo).toBe(unknown.homeLogo);
+    expect(enriched.awayLogo).toBe(unknown.awayLogo);
   });
 
   it('does not mutate the input predictions', async () => {
@@ -112,5 +132,37 @@ describe('attachPredictionAssets', () => {
     const input = { ...PRED };
     await attachPredictionAssets([input]);
     expect(input.homeLogo).toBe(PRED.homeLogo);
+  });
+});
+
+describe('crest stability across an ESPN failure', () => {
+  it('keeps the crest resolved earlier when a later pass fails', async () => {
+    // First pass: ESPN answers, so the cards get real crests and the urls are
+    // remembered.
+    stubEspn();
+    const [first] = await attachPredictionAssets([{ ...PRED }]);
+    expect(first.homeLogo).toBe('https://a.espncdn.com/arsenal.png');
+
+    // ESPN goes away. Without the memory this pass would repaint the card with
+    // its ui-avatars initials — the "crests are unstable" report.
+    clearTeamsCache();
+    clearLeagueMetaCache();
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('ENETUNREACH')));
+
+    const [second] = await attachPredictionAssets([{ ...PRED }]);
+    expect(second.homeLogo).toBe('https://a.espncdn.com/arsenal.png');
+    expect(second.awayLogo).toBe('https://a.espncdn.com/chelsea.png');
+  });
+
+  it('uses the static registry when ESPN was never reachable', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('ENETUNREACH')));
+    clearTeamsCache();
+    clearLeagueMetaCache();
+
+    const [enriched] = await attachPredictionAssets([{ ...PRED }]);
+    // Arsenal and Chelsea are both team hubs, so their crests need no request.
+    expect(enriched.homeLogo).toMatch(/a\.espncdn\.com/);
+    expect(enriched.homeLogo).not.toContain('ui-avatars');
+    expect(enriched.awayLogo).not.toContain('ui-avatars');
   });
 });

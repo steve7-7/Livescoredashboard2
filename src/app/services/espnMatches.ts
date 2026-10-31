@@ -36,6 +36,7 @@
 // summary panel can pull commentary/boxscore stats directly without the fuzzy
 // scoreboard resolve.
 
+import { bestCrestFor, pickCrest, rememberCrest } from './teamCrest';
 import { LiveMatch, MatchStatus, Sport, UpcomingMatch } from '@/app/data/sportsData';
 import { publishedEspnBroadcast } from '@/app/services/espnBroadcast';
 import { formatKickoffTime } from '@/app/services/matchTime';
@@ -400,13 +401,19 @@ function hashId(s: string): number {
   return Math.abs(h);
 }
 
-/** Best-effort club logo URL from an ESPN team object (`logos[]` or `logo`). */
-function teamLogoOf(team: Record<string, unknown>): string | undefined {
-  const logos = asArray(team.logos) as Array<Record<string, unknown>>;
-  const first = logos[0];
-  if (first && typeof first.href === 'string' && first.href) return first.href;
-  if (typeof team.logo === 'string' && team.logo) return team.logo;
-  return undefined;
+/**
+ * Club logo URL from an ESPN team object (`logos[]` or `logo`).
+ *
+ * Delegates to `pickCrest` rather than reading `logos[0]`: the scoreboard, the
+ * teams directory and the summary each order a club's variants differently, so
+ * first-wins painted the same team with a different file on every surface.
+ * Resolved urls are remembered per club name, which is what keeps a crest on
+ * screen through a later ESPN failure.
+ */
+function teamLogoOf(team: Record<string, unknown>, name?: string): string | undefined {
+  const logo = pickCrest(team.logos, team.logo);
+  if (logo && name) rememberCrest(name, logo);
+  return logo;
 }
 
 interface SideInfo {
@@ -465,7 +472,7 @@ function readSide(raw: Record<string, unknown>, fallbackName: string): SideInfo 
       'N/A',
     score: Number.isFinite(parsed) ? parsed : 0,
     color: colorValue ? `#${colorValue}` : '#64748B',
-    logo: team ? teamLogoOf(team) : flag || undefined,
+    logo: team ? teamLogoOf(team, name) : flag || undefined,
     record: recordSummary || undefined,
     periods: readLinescores(raw),
     form: readForm(raw),
@@ -734,8 +741,11 @@ function buildLiveMatch(
     awayColor: away.color,
     homeAbbr: home.abbr,
     awayAbbr: away.abbr,
-    homeLogo: home.logo,
-    awayLogo: away.logo,
+    // `bestCrestFor` keeps a remembered or registry crest when this board
+    // omitted the artwork, so a crest never blinks out because one feed was
+    // thin.
+    homeLogo: bestCrestFor(home.name, home.logo),
+    awayLogo: bestCrestFor(away.name, away.logo),
     leagueLogo,
     espnEventId: view.espnEventId ?? undefined,
     espnLeagueSlug: league.slug,
@@ -866,8 +876,11 @@ function buildUpcomingMatch(
     broadcast: publishedEspnBroadcast(compRaw),
     homeAbbr: home.abbr,
     awayAbbr: away.abbr,
-    homeLogo: home.logo,
-    awayLogo: away.logo,
+    // `bestCrestFor` keeps a remembered or registry crest when this board
+    // omitted the artwork, so a crest never blinks out because one feed was
+    // thin.
+    homeLogo: bestCrestFor(home.name, home.logo),
+    awayLogo: bestCrestFor(away.name, away.logo),
     leagueLogo,
     homeColor: home.color,
     awayColor: away.color,

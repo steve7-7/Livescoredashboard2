@@ -324,6 +324,74 @@ describe('espn proxy', () => {
     });
   });
 
+  describe('resilience', () => {
+    it('serves the last good body when a later attempt fails', async () => {
+      // The exact "ESPN failure" a visitor sees: one transient upstream error
+      // used to turn every scoreboard into an empty state. A body ESPN already
+      // returned is a better answer than a 503, and the header says so.
+      const payload = { articles: [{ headline: 'Knicks hold on' }] };
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(new Response(JSON.stringify(payload)))
+        .mockRejectedValueOnce(new Error('ENETUNREACH'))
+        .mockRejectedValueOnce(new Error('ENETUNREACH'));
+      vi.stubGlobal('fetch', fetchMock);
+      const espnApi = await loadHandler();
+      const query = { path: 'site/v2/sports/basketball/nba/news' };
+
+      await espnApi({ method: 'GET', query }, response());
+
+      // Blow past the fresh-cache window so the handler goes upstream again.
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(Date.now() + 31_000));
+      const second = response();
+      await espnApi({ method: 'GET', query }, second);
+      vi.useRealTimers();
+
+      expect(second.status).toHaveBeenCalledWith(200);
+      expect(second.setHeader).toHaveBeenCalledWith('X-ESPN-Stale', '1');
+      expect(second.json).toHaveBeenCalledWith(payload);
+    });
+
+    it('still answers 503 when there is nothing to fall back to', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('ENETUNREACH')));
+      const espnApi = await loadHandler();
+
+      const res = response();
+      await espnApi({ method: 'GET', query: { path: 'site/v2/sports/soccer/esp.1/news' } }, res);
+
+      expect(res.status).toHaveBeenCalledWith(503);
+      expect(res.setHeader).not.toHaveBeenCalledWith('X-ESPN-Stale', '1');
+    });
+
+    it('retries a 5xx once before giving up', async () => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(new Response('boom', { status: 502 }))
+        .mockResolvedValueOnce(new Response('{\"articles\":[]}'));
+      vi.stubGlobal('fetch', fetchMock);
+      const espnApi = await loadHandler();
+
+      const res = response();
+      await espnApi({ method: 'GET', query: { path: 'site/v2/sports/soccer/eng.1/news' } }, res);
+
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(res.status).toHaveBeenCalledWith(200);
+    });
+
+    it('never retries a 4xx — a missing resource is an answer', async () => {
+      const fetchMock = vi.fn().mockResolvedValue(new Response('nope', { status: 404 }));
+      vi.stubGlobal('fetch', fetchMock);
+      const espnApi = await loadHandler();
+
+      const res = response();
+      await espnApi({ method: 'GET', query: { path: 'site/v2/sports/soccer/eng.1/news' } }, res);
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(res.status).toHaveBeenCalledWith(404);
+    });
+  });
+
   describe('caching', () => {
     it('collapses repeat reads of the same resource into one upstream call', async () => {
       const fetchMock = vi.fn().mockResolvedValue(new Response('{"articles":[]}'));

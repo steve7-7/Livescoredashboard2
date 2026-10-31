@@ -4,6 +4,11 @@
       <meta charset="UTF-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1.0" />
       <link rel="preconnect" href="https://d64gsuwffb70l.cloudfront.net" crossorigin />
+      <!-- Club crests are served from ESPN's CDN on every scoreboard row. The
+           handshake is worth paying once up front: it is the single host the
+           page opens the most image connections to, and a slow DNS/TLS setup
+           there is what makes crests appear to pop in late. -->
+      <link rel="preconnect" href="https://a.espncdn.com" crossorigin />
       <link rel="preload" as="image" href="https://d64gsuwffb70l.cloudfront.net/69a9d92741a5bbac0cda4aca_1772738952946_74c79b62.png" />
       <title>Live Sports Scores, Fixtures & Results | ScoreHub</title>
       <meta name="description" content="Follow live football, basketball, baseball and tennis scores, fixtures, results, standings and match updates on ScoreHub." />

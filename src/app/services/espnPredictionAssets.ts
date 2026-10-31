@@ -4,11 +4,15 @@
 // does not cover fall back to the flag ESPN's league meta carries.
 // Predictions are grouped by their guessed league so each league's directory
 // is fetched once (and cached), then names resolve against the combined index.
-// Anything unmapped keeps its existing placeholder artwork — enrichment only
-// ever ADDS urls.
+// Enrichment only ever ADDS urls: a club ESPN cannot resolve keeps whatever it
+// already had. What it will not do is *downgrade* — a crest remembered from an
+// earlier pass, or one the static registry knows, outranks the provider's
+// ui-avatars placeholder, so an ESPN outage cannot repaint the board with
+// initials.
 
 import { fetchLeagueMeta, guessLeagueRef, type EspnLeagueRef } from './espnLeagueMeta';
 import { buildTeamIndex, fetchLeagueTeams, lookupTeam } from './espnTeams';
+import { bestCrestFor } from './teamCrest';
 import { flagUrl, getLeagueMeta } from './leagueMeta';
 
 export interface Predictable {
@@ -58,9 +62,13 @@ export async function attachPredictionAssets<T extends Predictable>(preds: T[]):
       for (const { pred, index: i } of items) {
         const home = lookupTeam(index, pred.homeTeam);
         const away = lookupTeam(index, pred.awayTeam);
+        // `bestCrestFor` falls back to a crest remembered from an earlier pass
+        // (or the static registry) before the provider's initials placeholder,
+        // so an ESPN outage keeps the artwork already on screen instead of
+        // repainting every card with ui-avatars initials.
         patches.set(i, {
-          homeLogo: home?.logo || pred.homeLogo,
-          awayLogo: away?.logo || pred.awayLogo,
+          homeLogo: bestCrestFor(pred.homeTeam, home?.logo, pred.homeLogo) as string,
+          awayLogo: bestCrestFor(pred.awayTeam, away?.logo, pred.awayLogo) as string,
           leagueLogo: meta?.leagueLogoUrl,
           // flagcdn first (static, always consistent look); ESPN's own flag is
           // the fallback for leagues the country table does not cover.
@@ -75,7 +83,12 @@ export async function attachPredictionAssets<T extends Predictable>(preds: T[]):
     if (!patch) {
       // League not in the ESPN directory: no crests, but the flagcdn table is
       // independent of it — still badge the country when the name is known.
-      return { ...pred, homeLogo: pred.homeLogo, awayLogo: pred.awayLogo, leagueFlag: flagcdnFlagForLeague(pred.league) };
+      return {
+        ...pred,
+        homeLogo: bestCrestFor(pred.homeTeam, pred.homeLogo) as string,
+        awayLogo: bestCrestFor(pred.awayTeam, pred.awayLogo) as string,
+        leagueFlag: flagcdnFlagForLeague(pred.league),
+      };
     }
     return { ...pred, ...patch };
   });

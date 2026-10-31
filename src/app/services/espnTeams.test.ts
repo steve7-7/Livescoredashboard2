@@ -81,16 +81,34 @@ describe('fetchLeagueTeams', () => {
     ]);
   });
 
-  it('resolves [] on failure and caches successes', async () => {
+  it('caches successes for the session', async () => {
     const fetchMock = vi.fn(async () => json(teamsPayload([teamEntry()])));
     vi.stubGlobal('fetch', fetchMock);
     await fetchLeagueTeams('soccer', 'eng.1');
     await fetchLeagueTeams('soccer', 'eng.1');
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 
-    clearTeamsCache();
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('x', { status: 404 })));
+  it('resolves [] on failure without pinning it for the session', async () => {
+    // A cached `[]` used to survive every later call, so one bad moment left
+    // the whole app on initials badges until a reload — and a reload during the
+    // same outage re-failed. The failure is now remembered for 30s (to collapse
+    // a burst), then retried.
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-01T00:00:00Z'));
+    const failing = vi.fn(async () => new Response('x', { status: 404 }));
+    vi.stubGlobal('fetch', failing);
+
     expect(await fetchLeagueTeams('soccer', 'nope.9')).toEqual([]);
+    expect(await fetchLeagueTeams('soccer', 'nope.9')).toEqual([]);
+    // Both calls inside the backoff window — one upstream attempt.
+    expect(failing).toHaveBeenCalledTimes(1);
+
+    vi.setSystemTime(new Date('2026-11-01T00:00:31Z'));
+    expect(await fetchLeagueTeams('soccer', 'nope.9')).toEqual([]);
+    expect(failing).toHaveBeenCalledTimes(2);
+
+    vi.useRealTimers();
   });
 });
 

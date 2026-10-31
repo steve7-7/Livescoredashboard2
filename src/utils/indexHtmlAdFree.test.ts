@@ -29,6 +29,9 @@ import indexHtml from '../../index.html?raw';
 const ALLOWED_ORIGINS = [
   // The app's own image host (preconnect + preload of the share card).
   'd64gsuwffb70l.cloudfront.net',
+  // ESPN's crest CDN — preconnected because every scoreboard row loads a badge
+  // from it (see the comment in index.html).
+  'a.espncdn.com',
   // Canonical / Open Graph / Twitter URLs — this site.
   'scorehub.hyper.co.ke',
   // GA4 — gated per-host by the inline snippet, see analyticsGating.test.ts.
