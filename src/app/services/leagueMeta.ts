@@ -11,6 +11,8 @@
 // ("Austrian Bundesliga" must beat "Bundesliga", "Saudi Pro League" must beat
 // anything matching "Pro League", etc.).
 
+import { WORLD_COUNTRIES } from '@/app/data/worldCountries';
+
 export interface LeagueMeta {
   /** Display label, e.g. "England" or "USA & Canada". Null when unknown. */
   country: string | null;
@@ -129,6 +131,57 @@ const LEAGUE_RULES: LeagueRule[] = [
 ];
 
 const UNKNOWN: LeagueMeta = { country: null, flagCodes: [] };
+
+/**
+ * Country label → flagcdn code.
+ *
+ * The prediction feeds publish a *country* on each settled row ("England",
+ * "Spain", "International") as well as a league, so a row can badge its own
+ * country without a network call. Names come from `Intl.DisplayNames`, which
+ * modernizes a few spellings the feeds still use in their older form, and it
+ * has no entry at all for the Home Nations — hence the explicit aliases.
+ */
+const COUNTRY_NAME_CODES: Record<string, string> = {
+  ...Object.fromEntries(WORLD_COUNTRIES.map((country) => [country.name.toLowerCase(), country.flagCode])),
+  // `Intl.DisplayNames` lists the United Kingdom as one region; football rows
+  // carry the four Home Nations individually.
+  england: 'gb-eng',
+  scotland: 'gb-sct',
+  wales: 'gb-wls',
+  'northern ireland': 'gb-nir',
+  uk: 'gb',
+  'great britain': 'gb',
+  // CLDR spellings that differ from what providers publish.
+  'czech republic': 'cz',
+  turkey: 'tr',
+  'ivory coast': 'ci',
+  'cape verde': 'cv',
+  'south korea': 'kr',
+  'north korea': 'kp',
+  usa: 'us',
+  uae: 'ae',
+  russia: 'ru',
+  moldova: 'md',
+  'vatican city': 'va',
+  'swaziland': 'sz',
+  'burma': 'mm',
+  'east timor': 'tl',
+  'brunei': 'bn',
+  'laos': 'la',
+  'vietnam': 'vn',
+  'syria': 'sy',
+};
+
+/**
+ * flagcdn URL for a country label, or undefined when the label is not a
+ * country ("International", "Europe", "World"). Widths: 20/40/80/160.
+ */
+export function flagForCountry(country: string, width: 20 | 40 | 80 | 160 = 20): string | undefined {
+  const key = (country || '').trim().toLowerCase();
+  if (!key) return undefined;
+  const code = COUNTRY_NAME_CODES[key];
+  return code ? flagUrl(code, width) : undefined;
+}
 
 export function getLeagueMeta(league: string): LeagueMeta {
   for (const rule of LEAGUE_RULES) {
