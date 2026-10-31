@@ -18,6 +18,7 @@ export { isFinishedPrediction, isPendingPrediction };
 import PredictionTrustPanel from '../components/PredictionTrustPanel';
 import SureBetsSection from '../components/predictions/SureBetsSection';
 import OddsMatchBoard from '../components/predictions/OddsMatchBoard';
+import JackpotBoard from '../components/predictions/JackpotBoard';
 import { PredictionStatsStrip } from '../components/predictions/PredictionStatsStrip';
 import { PredictionCardSkeleton } from '../components/predictions/PredictionCardSkeleton';
 import WonPredictionsTicker from '../components/predictions/WonPredictionsTicker';
@@ -649,6 +650,11 @@ export function PredictionsList() {
           so the page still lists real matches with real odds when the
           prediction provider is out of quota. */}
       <OddsMatchBoard />
+
+      {/* The jackpot slate: thirteen priced football fixtures, numbered the way
+          a jackpot slip is. Built from the odds feed, so it appears whenever
+          the site has prices and never invents a leg. */}
+      <JackpotBoard />
 
       {/* The Sure Bets feed lives in ONE place on the page and moves with the
           board: it fills the board slot when the date query comes back empty,

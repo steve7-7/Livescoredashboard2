@@ -344,17 +344,25 @@ const PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
     ],
     faqs: SEO_FAQS['/broadcasts'],
   },
+  // Copy written for the markets that actually search for this page: Kenya,
+  // Nigeria, Tanzania and Ghana, where "jackpot predictions" is the query that
+  // finds a prediction site. The words are in the title, description and
+  // keywords because those are what the SERP prints — and the page has to be
+  // able to back them up, which is why the jackpot slate (a numbered, priced
+  // slip built from the odds feed) ships with this page rather than being
+  // promised in copy alone.
   '/predictions': {
     key: 'predictions',
     path: '/predictions',
-    title: 'Sports Predictions & Match Analysis | ScoreHub',
+    title: 'Football Predictions & Jackpot Tips | Kenya, Nigeria',
     description:
-      'Review ScoreHub sports predictions with confidence, odds, match context, published results and a transparent analysis approach.',
+      'Football predictions and jackpot slips for Kenya, Nigeria, Tanzania and Ghana: 1X2 prices, confidence and published results. No outcome is guaranteed.',
     heading: 'Sports Predictions & Analysis',
     eyebrow: 'Evidence-led match insights',
     intro:
-      'Compare upcoming and completed picks with the match details, confidence and outcome information needed to make your own informed decision.',
-    keywords: 'sports predictions, football predictions, match analysis, football picks, prediction results',
+      'Compare upcoming and completed picks across the competitions football followers in Kenya, Nigeria, Tanzania and Ghana bet on — with a numbered jackpot slate, the 1X2 prices behind every leg, confidence and results you can check afterwards.',
+    keywords:
+      'football predictions Kenya, jackpot predictions, jackpot tips today, mega jackpot predictions, football predictions Nigeria, football predictions Tanzania, football predictions Ghana, 1X2 predictions, weekend jackpot, football picks today',
     links: [
       {
         href: '/sure-bets',
@@ -403,17 +411,23 @@ const PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
       },
     ],
   },
+  // Same market focus as `/predictions`, different intent: this page is where
+  // "sure bets" and "jackpot analysis" searches land, so the copy names both
+  // and the jackpot slate ships on the page. The responsible-betting line stays
+  // in the description: these are the markets where a promise would do the most
+  // damage.
   '/sure-bets': {
     key: 'sureBets',
     path: '/sure-bets',
-    title: 'Sports Picks & Betting Analysis | ScoreHub',
+    title: 'Sure Bets & Jackpot Analysis | Kenya, Nigeria, Ghana',
     description:
-      'Explore ScoreHub sports picks with odds, probability context, completed results and clear responsible betting information. No result is guaranteed.',
+      'Sure bets and jackpot analysis for Kenya, Nigeria, Tanzania and Ghana — 1X2 prices, probability context and published results. No result is guaranteed.',
     heading: 'Sports Picks & Betting Analysis',
     eyebrow: 'Research, not guarantees',
     intro:
-      'Review high-confidence match analysis alongside published outcomes and the limitations of sports forecasting. Every pick remains uncertain.',
-    keywords: 'sports picks, betting analysis, football tips, match odds, responsible betting',
+      'Review high-confidence match analysis alongside a numbered jackpot slate, the published 1X2 prices behind it and the outcomes that followed. Every pick remains uncertain, and no slip is guaranteed.',
+    keywords:
+      'sure bets Kenya, sure bets Nigeria, jackpot analysis, jackpot slip, football betting tips Tanzania, football tips Ghana, 1X2 odds, mega jackpot analysis, responsible betting',
     links: [
       {
         href: '/predictions',
