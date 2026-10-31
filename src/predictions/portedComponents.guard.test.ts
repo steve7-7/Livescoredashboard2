@@ -174,6 +174,16 @@ describe('ported prediction components', () => {
     expect(panel?.body).toContain('<BookmakerCompare');
   });
 
+  it('never multiplies a price to invent a market', () => {
+    // The other half of the same defect: a 1X2 / Over-Under / BTTS table whose
+    // prices were `oddsNum * 2.5`, `* 0.8`, `* 1.1`, `* 0.9`, `* 0.85` — three
+    // markets conjured from one quote. A market exists here only when a feed
+    // prices it; the multiplication is pinned out.
+    const scaled = /\bodd?s?(?:Num)?\s*\*\s*\d|\d\s*\*\s*odd?s?(?:Num)?\b/;
+    const offenders = sources.filter(({ body }) => scaled.test(stripComments(body))).map((s) => s.name);
+    expect(offenders, 'a market price must come from a feed, never from our own quote × n').toEqual([]);
+  });
+
   it('never invents a number to fill a data block', () => {
     // Three fabrications shipped in this folder and were removed by the ESPN
     // pass; each is pinned here so it cannot come back by accident.

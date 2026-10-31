@@ -116,7 +116,7 @@ describe('BookmakerCompare', () => {
 
     await waitFor(() => expect(screen.getByText(/Only one book publishes prices/i)).toBeTruthy());
     // The single real price is still shown rather than hidden with the table.
-    expect(screen.getByText('Bet365')).toBeTruthy();
+    expect(within(screen.getByRole('table')).getByText('Bet365')).toBeTruthy();
   });
 
   it('reports an unreadable comparison and still states the price the tip cites', async () => {
@@ -140,5 +140,120 @@ describe('BookmakerCompare', () => {
     for (const invented of ['BetKing', 'SportyBet', 'Betika', 'MozzartBet', '1xBet']) {
       expect(screen.queryByText(invented)).toBeNull();
     }
+  });
+
+  it('shows the market at its best published price, naming the book', async () => {
+    fetchBoardQuotes.mockResolvedValue([
+      quote({ provider: 'Bet365', home: 2.1, draw: 3.4, away: 3.1 }),
+      quote({ provider: 'Pinnacle', providerId: '3000', home: 2.25, draw: 3.6, away: 3.05 }),
+    ]);
+
+    renderPanel({ reference: REF });
+
+    const markets = await waitFor(() => {
+      const found = screen.getByTestId('markets-priced');
+      expect(found).toBeTruthy();
+      return found;
+    });
+
+    // Best of the two books, per side — not our own cited price. Pinnacle names
+    // both the home and the draw tile, so read the tiles rather than the text.
+    const tiles = within(markets).getAllByText('Pinnacle');
+    expect(tiles).toHaveLength(2);
+    expect(within(markets).getByText('2.25')).toBeTruthy();
+    expect(within(markets).getByText('3.60')).toBeTruthy();
+    expect(within(markets).getByText('3.10')).toBeTruthy();
+  });
+
+  it('posts the totals at the line the board publishes, never a fixed 2.5', async () => {
+    fetchBoardQuotes.mockResolvedValue([
+      quote({ provider: 'Bet365', totalLine: 3.5, over: 1.95, under: 1.87 }),
+      quote({ provider: 'Pinnacle', providerId: '3000', totalLine: 3.5, over: 2.02, under: 1.8 }),
+    ]);
+
+    renderPanel({ reference: REF });
+
+    const markets = await waitFor(() => {
+      const found = screen.getByTestId('markets-priced');
+      expect(found).toBeTruthy();
+      return found;
+    });
+
+    expect(within(markets).getByText('Over 3.5')).toBeTruthy();
+    expect(within(markets).getByText('Under 3.5')).toBeTruthy();
+    expect(within(markets).queryByText('Over 2.5')).toBeNull();
+    // 2.02 over / 1.87 under are the best at that line.
+    expect(within(markets).getByText('2.02')).toBeTruthy();
+    expect(within(markets).getByText('1.87')).toBeTruthy();
+  });
+
+  it('takes the line most books post when they disagree', async () => {
+    fetchBoardQuotes.mockResolvedValue([
+      quote({ provider: 'A', providerId: '1', totalLine: 2.5, over: 1.9, under: 1.9 }),
+      quote({ provider: 'B', providerId: '2', totalLine: 2.5, over: 1.95, under: 1.85 }),
+      quote({ provider: 'C', providerId: '3', totalLine: 3.5, over: 2.4, under: 1.55 }),
+    ]);
+
+    renderPanel({ reference: REF });
+
+    const markets = await waitFor(() => {
+      const found = screen.getByTestId('markets-priced');
+      expect(found).toBeTruthy();
+      return found;
+    });
+
+    expect(within(markets).getByText('Over 2.5')).toBeTruthy();
+    // The 3.5 price is real but belongs to a different line, so it is not shown here.
+    expect(within(markets).queryByText('2.40')).toBeNull();
+  });
+
+  it('omits the totals block when no book posts a line', async () => {
+    fetchBoardQuotes.mockResolvedValue([quote({ provider: 'Bet365', home: 2.1, draw: 3.4, away: 3.1 })]);
+
+    renderPanel({ reference: REF });
+
+    const markets = await waitFor(() => {
+      const found = screen.getByTestId('markets-priced');
+      expect(found).toBeTruthy();
+      return found;
+    });
+    expect(within(markets).queryByText(/Over|Under/)).toBeNull();
+  });
+
+  it('never prints a BTTS market, because no feed publishes one', async () => {
+    fetchBoardQuotes.mockResolvedValue([
+      quote({ provider: 'Bet365', home: 2.1, draw: 3.4, away: 3.1, totalLine: 2.5, over: 1.9, under: 1.9 }),
+    ]);
+
+    renderPanel({ reference: REF });
+
+    await waitFor(() => expect(screen.getByTestId('markets-priced')).toBeTruthy());
+    expect(screen.queryByText(/BTTS|Both teams to score/i)).toBeNull();
+  });
+
+  it('prices the payout for the side the tip backs, at each book', async () => {
+    fetchBoardQuotes.mockResolvedValue([
+      quote({ provider: 'Bet365', home: 2.1, draw: 3.4, away: 3.1 }),
+      quote({ provider: 'Pinnacle', providerId: '3000', home: 2.25, draw: 3.6, away: 3.05 }),
+    ]);
+
+    renderPanel({ reference: REF, selection: 'home', stake: 100 });
+
+    await waitFor(() => expect(screen.getByTestId('bookmaker-compare')).toBeTruthy());
+    // 100 × 2.10 = 210, 100 × 2.25 = 225 — the payout for the backed side only.
+    expect(screen.getByText('Ksh 210')).toBeTruthy();
+    expect(screen.getByText('Ksh 225')).toBeTruthy();
+    // The wording pins what the figure means.
+    expect(screen.getByText(/returned amount, stake included, not profit/i)).toBeTruthy();
+  });
+
+  it('hides the payout column when the tip backs no single side', async () => {
+    fetchBoardQuotes.mockResolvedValue([quote({ provider: 'Bet365', home: 2.1, draw: 3.4, away: 3.1 })]);
+
+    renderPanel({ reference: REF, selection: null, stake: 100 });
+
+    await waitFor(() => expect(screen.getByTestId('bookmaker-compare')).toBeTruthy());
+    expect(screen.queryByText(/^Payout$/)).toBeNull();
+    expect(screen.queryByText(/^Ksh /)).toBeNull();
   });
 });
