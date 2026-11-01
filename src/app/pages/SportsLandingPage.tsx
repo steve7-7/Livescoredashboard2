@@ -5,10 +5,12 @@ import { PageContainer } from '../components/ui/PageContainer';
 import SportMatchBrowser, { type LeagueChip } from '../components/sports/SportMatchBrowser';
 import SportNewsSection from '../components/sports/SportNewsSection';
 import LeagueLeaders from '../components/sports/LeagueLeaders';
+import LeagueTableSection, { type TableKind } from '../components/sports/LeagueTableSection';
 import SectionJumpBar, { type JumpTarget } from '../components/sports/SectionJumpBar';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { useSportPageMatches, type LeagueTest } from '@/app/hooks/useSportPageMatches';
 import type { EspnMatchLeague } from '@/app/services/espnMatches';
+import type { EspnLeagueRef } from '@/app/services/espnLeagueMeta';
 import { useSportFilter } from '@/app/hooks/useSportFilter';
 import type { Sport } from '../data/sportsData';
 import { premierLeagueStandings } from '../data/mockData';
@@ -130,6 +132,22 @@ const CHIP_LEADERS: Record<string, string> = {
   ncaam: 'mens-college-basketball',
   ncaaw: 'womens-college-basketball',
 };
+
+/** The competitions whose standings the app has a real table for. */
+const NBA_REF: EspnLeagueRef = { sportPath: 'basketball', slug: 'nba', label: 'NBA' };
+const WNBA_REF: EspnLeagueRef = { sportPath: 'basketball', slug: 'wnba', label: 'WNBA' };
+const NFL_REF: EspnLeagueRef = { sportPath: 'football', slug: 'nfl', label: 'NFL' };
+
+/**
+ * Which table a selected chip asks for — the same rule the leaders table
+ * follows, so the two sections below the board agree with each other: mapped
+ * chips swap the competition, unmapped ones leave the page's own league in
+ * place rather than blanking a section the jump bar still points at.
+ */
+const CHIP_STANDINGS: Record<string, { league: EspnLeagueRef; kind: TableKind; title: string }> = {
+  nba: { league: NBA_REF, kind: 'basketball', title: 'NBA standings' },
+  wnba: { league: WNBA_REF, kind: 'basketball', title: 'WNBA standings' },
+};
 const BASKETBALL_CHIPS: LeagueChip[] = [
   { key: 'nba', label: 'NBA', test: isNbaOnly },
   { key: 'g-league', label: 'G League', test: isGLg },
@@ -152,6 +170,17 @@ interface LandingFilter {
   newsLeagueTest?: LeagueTest;
   /** Competition chips inside the sport (basketball: NBA / WNBA / College). */
   chips?: LeagueChip[];
+  /**
+   * The competition's own table, shown beneath its board.
+   *
+   * The landing pages describe a competition — "every team's record across the
+   * full schedule" — but the record lived on `/matches`, which is a navigation
+   * away from the page a search visit lands on. Only the competitions whose
+   * feed actually publishes a table get one; college basketball is left out on
+   * purpose, because ESPN splits it into roughly thirty conference tables of
+   * 350+ teams and a picker that long is worse than no picker.
+   */
+  standings?: { league: EspnLeagueRef; kind: TableKind; title: string };
   /**
    * Basketball league key for the stat-leaders table, so every basketball
    * landing page carries the same section. When the visitor picks a chip the
@@ -208,6 +237,7 @@ const LANDING_FILTERS: Record<string, LandingFilter> = {
     newsLeagueTest: isNbaOnly,
     chips: BASKETBALL_CHIPS,
     leaders: 'nba',
+    standings: { league: NBA_REF, kind: 'basketball', title: 'NBA standings' },
     enhance: true,
   },
   // The two league pages are the same page as `/nba-scores` with a narrower
@@ -224,6 +254,7 @@ const LANDING_FILTERS: Record<string, LandingFilter> = {
     newsLeagueTest: isWnba,
     chips: BASKETBALL_CHIPS,
     leaders: 'wnba',
+    standings: { league: WNBA_REF, kind: 'basketball', title: 'WNBA standings' },
     enhance: true,
   },
   collegeBasketballScores: {
@@ -251,6 +282,11 @@ const LANDING_FILTERS: Record<string, LandingFilter> = {
     slateWindow: { leagues: NFL_SLATE_LEAGUES, pastDays: 3, futureDays: 3 },
     keepMatchesOnSearch: true,
     slateStructuredData: true,
+    standings: { league: NFL_REF, kind: 'football', title: 'NFL standings' },
+    // The league leaders table: passing, rushing and receiving yards, from the
+    // same `/api/leaders` function the basketball pages use. The football stats
+    // are volume totals, which is how the NFL's own leaderboards read.
+    leaders: 'nfl',
     // Search-landing treatment, matching the basketball page: the phone jump
     // bar, the feed-freshness line and — the important one — an honest empty
     // board. This page earns the most impressions on the site, which means a
@@ -264,6 +300,7 @@ const LANDING_FILTERS: Record<string, LandingFilter> = {
 /** Anchor ids the mobile jump bar targets (only rendered on enhanced pages). */
 const MATCHES_SECTION_ID = 'landing-matches';
 const NEWS_SECTION_ID = 'landing-news';
+const STANDINGS_SECTION_ID = 'landing-standings';
 const LEADERS_SECTION_ID = 'landing-leaders';
 const EXPLORE_SECTION_ID = 'landing-links';
 const FAQ_SECTION_ID = 'landing-faq';
@@ -332,6 +369,9 @@ function jumpTargets(page: SeoPageDefinition): JumpTarget[] {
   const targets: JumpTarget[] = [
     { id: MATCHES_SECTION_ID, label: 'Matches' },
   ];
+  if (LANDING_FILTERS[page.key]?.standings) {
+    targets.push({ id: STANDINGS_SECTION_ID, label: 'Standings' });
+  }
   if (LANDING_FILTERS[page.key]?.leaders) {
     targets.push({ id: LEADERS_SECTION_ID, label: 'Leaders' });
   }
@@ -359,13 +399,27 @@ function DataSnapshot({
    * page's own league applies, which is what every basketball page opens on.
    */
   const [leadersLeague, setLeadersLeague] = useState<string | null>(null);
+  const [chipKey, setChipKey] = useState<string | null>(null);
   const handleChipChange = useCallback(
     (chip: LeagueChip | null) => {
       setLeadersLeague(chip ? CHIP_LEADERS[chip.key] ?? null : null);
+      setChipKey(chip?.key ?? null);
       onChipChange?.(chip);
     },
     [onChipChange],
   );
+
+  /**
+   * The table under the board answers the same question the board does: pick
+   * the WNBA chip on the NBA page and the standings follow. A chip with no
+   * table of its own (G League, Summer League, college) leaves the page's own
+   * league in place, exactly as the leaders table does — the heading names the
+   * competition either way, so the section is never mislabelled, and the jump
+   * bar's Standings target is never dead.
+   */
+  const standings = filter?.standings
+    ? (chipKey ? CHIP_STANDINGS[chipKey] ?? filter.standings : filter.standings)
+    : undefined;
 
   if (page.key === 'premierLeagueTable') {
     return (
@@ -448,6 +502,16 @@ function DataSnapshot({
           onChipChange={handleChipChange}
         />
       </ErrorBoundary>
+      {standings && (
+        <ErrorBoundary compact label={`${filter.sport} standings`}>
+          <LeagueTableSection
+            league={standings.league}
+            kind={standings.kind}
+            title={standings.title}
+            id={filter.enhance ? STANDINGS_SECTION_ID : undefined}
+          />
+        </ErrorBoundary>
+      )}
       {filter.leaders && (
         <ErrorBoundary compact label={`${filter.sport} league leaders`}>
           <LeagueLeaders

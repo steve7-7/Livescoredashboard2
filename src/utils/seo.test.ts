@@ -195,7 +195,9 @@ describe('seo entry graph', () => {
 
   it('answers FAQ lookups from the extracted copy', () => {
     expect(faqsForPath('/nba-scores')).toHaveLength(5);
-    expect(faqsForPath('/nfl-scores')).toHaveLength(5);
+    // Six since the AFC/NFC table landed under the board on this page: the
+    // added answer is the one that can now point at a table.
+    expect(faqsForPath('/nfl-scores')).toHaveLength(6);
     expect(faqsForPath('/team/arsenal')).toBeUndefined();
     expect(faqsForPath('/not-a-page')).toBeUndefined();
   });

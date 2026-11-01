@@ -24,6 +24,13 @@ export interface StandingRow {
   ga: number;
   gd: number;
   points: number;
+  /**
+   * Win percentage (0–1) when the league publishes one, and games behind the
+   * leader. Both are optional because only the North American boards carry
+   * them: football and basketball rank by record, soccer ranks by points.
+   */
+  pct?: number;
+  gb?: number;
   zone?: string;
   zoneColor?: string;
 }
@@ -145,6 +152,8 @@ export function parseTable(data: unknown, fallbackLabel: string): LeagueTable | 
       ga: stats.get('pointsagainst') ?? 0,
       gd: stats.get('pointdifferential') ?? 0,
       points: stats.get('points') ?? 0,
+      pct: stats.has('winpercent') ? stats.get('winpercent') : undefined,
+      gb: stats.has('gamesbehind') ? stats.get('gamesbehind') : undefined,
       zone: text(entry?.note?.description) || undefined,
       zoneColor: text(entry?.note?.color) || undefined,
     });
@@ -162,25 +171,68 @@ export function parseTable(data: unknown, fallbackLabel: string): LeagueTable | 
 }
 
 const TABLE_TTL_MS = 15 * 60 * 1000;
-const tableCache = new Map<string, { at: number; table: LeagueTable | null }>();
+
+/**
+ * How long a failed read is remembered.
+ *
+ * A table is cached for 15 minutes, but a *failure* must not be: caching `null`
+ * meant one dropped request left the page saying "table unavailable" until a
+ * reload, and a reload during the same outage re-failed and re-cached. The same
+ * mistake was fixed in `espnTeams`/`espnLeagueMeta`; this is the third copy.
+ * Thirty seconds is long enough to collapse a burst of callers, short enough
+ * that the next attempt is genuinely a new one.
+ */
+const FAILURE_TTL_MS = 30_000;
+
+const tableCache = new Map<string, { at: number; table: LeagueTable }>();
+const groupCache = new Map<string, { at: number; groups: ConferenceGroup[] }>();
+/** key → when the last attempt failed. Never holds a result, only a timestamp. */
+const failedAt = new Map<string, number>();
 
 export function clearStandingsCache(): void {
   tableCache.clear();
+  groupCache.clear();
+  failedAt.clear();
+}
+
+/** True while a recent failure still applies; forgets the mark once it expires. */
+function recentFailure(key: string): boolean {
+  const at = failedAt.get(key);
+  if (at === undefined) return false;
+  if (Date.now() - at >= FAILURE_TTL_MS) {
+    failedAt.delete(key);
+    return false;
+  }
+  return true;
+}
+
+/** One attempt at a standings payload, shared by both readers. */
+async function readStandingsPayload(key: string, force = false): Promise<unknown | null> {
+  // `force` is the visitor asking again ("Try again"): the 30s backoff exists to
+  // collapse a burst of callers, not to refuse a deliberate retry.
+  if (!force && recentFailure(key)) return null;
+  try {
+    const res = await fetch(espnApiUrl(`v2/sports/${key}/standings`));
+    if (!res.ok) throw new Error(`standings ${key}: HTTP ${res.status}`);
+    return await res.json();
+  } catch {
+    // Remember the failure briefly so a burst of callers does not hammer a
+    // struggling upstream — but never remember it as an answer.
+    failedAt.set(key, Date.now());
+    return null;
+  }
 }
 
 export async function fetchLeagueTable(ref: EspnLeagueRef): Promise<LeagueTable | null> {
   const key = `${ref.sportPath}/${ref.slug}`;
   const cached = tableCache.get(key);
   if (cached && Date.now() - cached.at < TABLE_TTL_MS) return cached.table;
-  try {
-    const res = await fetch(espnApiUrl(`v2/sports/${key}/standings`));
-    if (!res.ok) return null;
-    const table = parseTable(await res.json(), ref.label);
-    tableCache.set(key, { at: Date.now(), table });
-    return table;
-  } catch {
-    return null;
-  }
+  const payload = await readStandingsPayload(key);
+  if (payload === null) return null;
+  const table = parseTable(payload, ref.label);
+  if (!table) return null;
+  tableCache.set(key, { at: Date.now(), table });
+  return table;
 }
 
 /** Conference-split leagues (roadmap 2.3). Kept apart from TABLE_LEAGUES so the
@@ -215,23 +267,122 @@ export function parseConferenceTables(data: unknown, fallbackLabel: string): Con
   return groups.length >= 2 ? { groups } : null;
 }
 
-const conferenceCache = new Map<string, { at: number; tables: ConferenceTables | null }>();
+const conferenceCache = new Map<string, { at: number; tables: ConferenceTables }>();
 
 export function clearConferenceCache(): void {
   conferenceCache.clear();
+  failedAt.clear();
 }
 
 export async function fetchConferenceTables(ref: EspnLeagueRef): Promise<ConferenceTables | null> {
   const key = `${ref.sportPath}/${ref.slug}`;
   const cached = conferenceCache.get(key);
   if (cached && Date.now() - cached.at < TABLE_TTL_MS) return cached.tables;
-  try {
-    const res = await fetch(espnApiUrl(`v2/sports/${key}/standings`));
-    if (!res.ok) return null;
-    const tables = parseConferenceTables(await res.json(), ref.label);
-    conferenceCache.set(key, { at: Date.now(), tables });
-    return tables;
-  } catch {
-    return null;
+  const payload = await readStandingsPayload(key);
+  if (payload === null) return null;
+  const tables = parseConferenceTables(payload, ref.label);
+  if (!tables) return null;
+  conferenceCache.set(key, { at: Date.now(), tables });
+  return tables;
+}
+
+/* ── League tables in whatever shape the league publishes ─────────────────── */
+
+/** Conference name from the payload, falling back to the league's own label. */
+function groupName(group: RawGroup, fallback: string): string {
+  return text(group?.name) || text(group?.abbreviation) || fallback;
+}
+
+/**
+ * Order rows the way a record table orders them — win percentage, then wins,
+ * then point differential — and renumber the ranks.
+ *
+ * Only used when a league publishes divisions *and* no conference table, so
+ * the ranks a division hands out (1–4, four times over) cannot leak into one
+ * list as four rows ranked first. The order itself is computed from the
+ * records the feed sent; nothing is invented.
+ */
+export function rankByRecord(rows: StandingRow[]): StandingRow[] {
+  const pct = (row: StandingRow) => row.pct ?? winPct(row);
+  return [...rows]
+    .sort(
+      (a, b) =>
+        pct(b) - pct(a) ||
+        b.won - a.won ||
+        b.gd - a.gd ||
+        a.team.localeCompare(b.team),
+    )
+    .map((row, index) => ({ ...row, rank: index + 1 }));
+}
+
+/** Win percentage from a record, for leagues that do not publish one. */
+export function winPct(row: Pick<StandingRow, 'won' | 'lost' | 'drawn'>): number {
+  const played = row.won + row.lost + row.drawn;
+  return played > 0 ? row.won / played : 0;
+}
+
+/**
+ * A league's table in whatever shape it actually has.
+ *
+ *   • conferences — the NBA and NFL split their board (Eastern/Western,
+ *     AFC/NFC) and the feed names the groups, so they come from the payload;
+ *   • a single table — the WNBA, and any league whose payload is one list
+ *     under the root;
+ *   • divisions only — when a conference carries no table of its own but its
+ *     divisions do, the divisions are merged into one list per conference.
+ *
+ * Returns null when there is no table to read, so the caller can say so
+ * instead of rendering an empty frame.
+ */
+export function parseGroups(data: unknown, fallbackLabel: string): ConferenceGroup[] | null {
+  const root = data as (RawGroup & { children?: RawGroup[] }) | null;
+  const children = Array.isArray(root?.children) ? root.children : [];
+
+  const groups: ConferenceGroup[] = [];
+  for (const child of children) {
+    // A conference with its own table answers directly (the NBA, and most
+    // soccer group stages). `parseTable` is handed only this child's
+    // `standings`, because its group-stage fallback would otherwise reach into
+    // a division and report one division as the whole conference.
+    const own = child?.standings ? parseTable({ standings: child.standings }, fallbackLabel) : null;
+    if (own) {
+      groups.push({ name: groupName(child, fallbackLabel), table: own });
+      continue;
+    }
+
+    // A conference with no table but divisions that have one (the NFL).
+    const divisions = (child as RawGroup & { children?: RawGroup[] }).children;
+    if (!Array.isArray(divisions) || divisions.length === 0) continue;
+    const rows: StandingRow[] = [];
+    for (const division of divisions) {
+      const table = parseTable(division, fallbackLabel);
+      if (table) rows.push(...table.rows);
+    }
+    if (rows.length === 0) continue;
+    groups.push({
+      name: groupName(child, fallbackLabel),
+      table: { seasonLabel: fallbackLabel, rows: rankByRecord(rows) },
+    });
   }
+
+  if (groups.length >= 2) return groups;
+
+  // One table: the WNBA, a single-division league, or a root-level payload.
+  const single = parseTable(data, fallbackLabel);
+  return single ? [{ name: fallbackLabel, table: single }] : null;
+}
+
+export async function fetchLeagueGroups(
+  ref: EspnLeagueRef,
+  options: { force?: boolean } = {},
+): Promise<ConferenceGroup[] | null> {
+  const key = `${ref.sportPath}/${ref.slug}`;
+  const cached = groupCache.get(key);
+  if (cached && Date.now() - cached.at < TABLE_TTL_MS) return cached.groups;
+  const payload = await readStandingsPayload(key, options.force);
+  if (payload === null) return null;
+  const groups = parseGroups(payload, ref.label);
+  if (!groups) return null;
+  groupCache.set(key, { at: Date.now(), groups });
+  return groups;
 }

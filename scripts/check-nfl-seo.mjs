@@ -237,6 +237,10 @@ const FAQ_QUESTIONS = [
   'Does “football” on ScoreHub mean the NFL?',
   'Can I watch NFL games on ScoreHub?',
   'Where can I find last week’s NFL results?',
+  // Added with the AFC/NFC table that now renders under the board — the answer
+  // says the table is on this page, so it only holds while that section exists
+  // (`SportsLandingPage.standings.test.tsx` is what keeps it true).
+  'Where can I see the NFL standings?',
 ];
 
 check(

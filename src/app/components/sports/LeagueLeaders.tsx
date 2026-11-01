@@ -1,5 +1,10 @@
-import { Loader2, Trophy } from 'lucide-react';
-import { useLeagueLeaders, LEADER_STATS, type LeaderStat } from '@/app/hooks/useLeagueLeaders';
+import { Trophy } from 'lucide-react';
+import {
+  useLeagueLeaders,
+  statOptionsFor,
+  isFootballLeague,
+  type LeaderStat,
+} from '@/app/hooks/useLeagueLeaders';
 
 function initials(name: string): string {
   const parts = (name || '?').trim().split(/\s+/);
@@ -13,6 +18,7 @@ const LEAGUE_NAMES: Record<string, string> = {
   wnba: 'WNBA',
   'mens-college-basketball': 'NCAA Men',
   'womens-college-basketball': 'NCAA Women',
+  nfl: 'NFL',
 };
 
 interface LeagueLeadersProps {
@@ -22,14 +28,34 @@ interface LeagueLeadersProps {
 }
 
 /**
- * Stat leaders for a basketball league — points, rebounds, assists, etc.
- * Shown on the NBA landing page below the match cards.
+ * Stat leaders for a league — points and rebounds for basketball, passing,
+ * rushing and receiving yards for football.
+ *
+ * The tabs follow the sport, and shrink to the ones the payload actually
+ * carried, so a tap can never land on an empty table on a week when ESPN has
+ * not published a category yet.
  */
 export default function LeagueLeaders({ league = 'nba', limit = 8, id }: LeagueLeadersProps) {
-  const { data, loading, error, stat, setStat } = useLeagueLeaders(league, limit);
+  const { data, loading, error, stat, setStat, options } = useLeagueLeaders(league, limit);
   // The API names the league once it answers; until then the page's own league
   // does, so the heading is right during the fetch on every basketball page.
   const leagueName = data?.name || LEAGUE_NAMES[league] || 'NBA';
+  const football = isFootballLeague(league);
+
+  /**
+   * Tabs to offer. The server's `available` list wins when it has one and the
+   * current tab is in it; otherwise every stat for the sport is offered and the
+   * table answers for itself.
+   */
+  const tabs = (() => {
+    const available = data?.available;
+    if (!available || available.length === 0) return options;
+    if (!available.includes(stat)) return options;
+    return options.filter((option) => available.includes(option.key));
+  })();
+
+  const statMeta = statOptionsFor(league).find((option) => option.key === stat);
+  const statLabel = data?.label || statMeta?.label || stat;
 
   return (
     <section id={id} aria-labelledby="league-leaders-heading" className="space-y-4">
@@ -40,13 +66,15 @@ export default function LeagueLeaders({ league = 'nba', limit = 8, id }: LeagueL
           {leagueName} League Leaders
         </h2>
         <p className="mt-2 text-sm text-text-secondary">
-          Top performers across key statistical categories, live from ESPN.
+          {football
+            ? 'Season leaders by volume — passing, rushing and receiving yards — live from ESPN.'
+            : 'Top performers across key statistical categories, live from ESPN.'}
         </p>
       </div>
 
       {/* Stat tabs */}
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Stat categories">
-        {LEADER_STATS.map((s) => (
+        {tabs.map((s) => (
           <button
             key={s.key}
             role="tab"
@@ -77,14 +105,14 @@ export default function LeagueLeaders({ league = 'nba', limit = 8, id }: LeagueL
         <div className="overflow-x-auto rounded-xl border border-border bg-card">
           <table className="w-full min-w-[520px] text-left text-sm">
             <caption className="sr-only">
-              {data.name} {data.label || LEADER_STATS.find((s) => s.key === stat)?.label} leaders
+              {data.name} {data.label || statLabel} leaders
             </caption>
             <thead className="border-b border-border bg-surface text-xs uppercase tracking-wider text-muted-foreground">
               <tr>
                 <th className="px-4 py-3">Rank</th>
                 <th className="px-4 py-3">Player</th>
                 <th className="px-4 py-3">Team</th>
-                <th className="px-4 py-3 text-center">{data.label || LEADER_STATS.find((s) => s.key === stat)?.label}</th>
+                <th className="px-4 py-3 text-center">{data.label || statLabel}</th>
               </tr>
             </thead>
             <tbody>
