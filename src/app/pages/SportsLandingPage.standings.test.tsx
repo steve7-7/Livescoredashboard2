@@ -1,4 +1,5 @@
-// The league table on the search landing pages.
+// The league sections on the search landing pages: the table under the board
+// and, on the NFL page, the stat leaders rail beside it.
 //
 // `/nfl-scores` promises "every team's record across the full schedule" and
 // `/nba-scores` sells NBA coverage; until now neither page showed a record —
@@ -69,6 +70,43 @@ vi.mock('@/app/services/espnStandings', async () => {
 
 const standingsMock = vi.mocked(fetchLeagueGroups);
 const basketballMock = vi.mocked(fetchBasketballMatchesViaServer);
+
+/**
+ * The leaders table reads `/api/leaders`. Stubbed here so these cases stay
+ * offline and fast; the endpoint has its own suite (`api/leaders/index.test.ts`)
+ * and the component has its own (`LeagueLeaders.test.tsx`).
+ */
+function stubLeaders(players: Array<{ name: string; display: string }> = [{ name: 'Jordan Love', display: '2246' }]) {
+  const calls: string[] = [];
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+    const url = String(input);
+    calls.push(url);
+    if (!url.includes('/api/leaders')) {
+      return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    const stat = new URL(url, 'https://scorehub.test').searchParams.get('stat') ?? 'passingYards';
+    return new Response(
+      JSON.stringify({
+        league: 'nfl',
+        name: 'NFL',
+        sport: 'football',
+        stat,
+        label: 'YDS',
+        players: players.map((player) => ({
+          name: player.name,
+          headshot: null,
+          position: 'QB',
+          team: 'Green Bay Packers',
+          team_logo: null,
+          display: player.display,
+        })),
+        available: ['passingYards', 'rushingYards'],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  });
+  return calls;
+}
 
 function row(team: string, abbr: string, overrides: Record<string, unknown> = {}) {
   return {
@@ -152,10 +190,12 @@ function renderAt(path: string) {
 beforeEach(() => {
   standingsMock.mockReset();
   basketballMock.mockResolvedValue({ matches: [basketball()], leaguesServed: 1 });
+  stubLeaders();
 });
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
 
@@ -190,6 +230,22 @@ describe('NFL standings on /nfl-scores', () => {
     expect(
       screen.getByRole('navigation', { name: 'Jump to section' }).textContent,
     ).toContain('Standings');
+  });
+
+  it('carries the passing/rushing stat leaders under the table', async () => {
+    standingsMock.mockResolvedValue(NFL_TABLE);
+    const calls = stubLeaders();
+    renderAt('/nfl-scores');
+
+    expect(await screen.findByRole('heading', { name: 'NFL League Leaders' })).toBeTruthy();
+    expect(await screen.findByText('Jordan Love')).toBeTruthy();
+    // It is a jump target on the enhanced page, and the query names the NFL.
+    expect(screen.getByRole('navigation', { name: 'Jump to section' }).textContent).toContain('Leaders');
+    expect(document.getElementById('landing-leaders')).toBeTruthy();
+    expect(calls.some((url) => url.includes('league=nfl'))).toBe(true);
+    // The football tabs are offered, not the basketball ones.
+    expect(screen.getByRole('tab', { name: 'Pass yds' })).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: 'PPG' })).toBeNull();
   });
 
   it('says the table is unavailable rather than seeding one', async () => {

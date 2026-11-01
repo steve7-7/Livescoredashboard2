@@ -160,6 +160,11 @@ export const SEO_FAQS: Record<string, SeoFaq[]> = {
           answer:
             'Completed games stay on the board after the final whistle and are listed on the NFL results page. The match center filters every competition by live, upcoming and finished, so an earlier week can be reviewed in one place.',
         },
+        {
+          question: 'Where can I see the NFL standings?',
+          answer:
+            'The AFC and NFC tables sit directly below the game board on this page, ordered by record: wins, losses, ties, win percentage and points for and against, read from the league’s own standings. They update as games finish, and if the table cannot be read the page says so rather than showing a placeholder.',
+        },
       ],
   '/sports-news':   [
         {

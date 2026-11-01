@@ -283,6 +283,10 @@ const LANDING_FILTERS: Record<string, LandingFilter> = {
     keepMatchesOnSearch: true,
     slateStructuredData: true,
     standings: { league: NFL_REF, kind: 'football', title: 'NFL standings' },
+    // The league leaders table: passing, rushing and receiving yards, from the
+    // same `/api/leaders` function the basketball pages use. The football stats
+    // are volume totals, which is how the NFL's own leaderboards read.
+    leaders: 'nfl',
     // Search-landing treatment, matching the basketball page: the phone jump
     // bar, the feed-freshness line and — the important one — an honest empty
     // board. This page earns the most impressions on the site, which means a
