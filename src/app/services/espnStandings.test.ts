@@ -5,6 +5,8 @@ import {
   parseTable,
   parseConferenceTables,
   fetchConferenceTables,
+  fetchLeagueGroups,
+  parseGroups,
 } from './espnStandings';
 
 afterEach(() => {
@@ -297,5 +299,167 @@ describe('fetchConferenceTables (roadmap 2.3)', () => {
   it('resolves null on HTTP failure', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('x', { status: 503 })));
     expect(await fetchConferenceTables({ sportPath: 'basketball', slug: 'nba-unavailable', label: 'NBA' })).toBeNull();
+  });
+});
+
+describe('parseGroups — a league table in whatever shape it publishes', () => {
+  const entry = (team: string, stats: Array<{ name: string; value: number }>) => ({
+    team: { displayName: team, shortDisplayName: team, abbreviation: team.slice(0, 3).toUpperCase() },
+    stats,
+  });
+  const record = (wins: number, losses: number, extra: Array<{ name: string; value: number }> = []) => [
+    { name: 'wins', value: wins },
+    { name: 'losses', value: losses },
+    ...extra,
+  ];
+
+  it('reads conferences when the feed splits the league (NBA)', () => {
+    const groups = parseGroups(
+      {
+        children: [
+          {
+            name: 'Eastern Conference',
+            standings: { seasonDisplayName: '2026-27', entries: [entry('Boston Celtics', record(7, 1))] },
+          },
+          {
+            name: 'Western Conference',
+            standings: { seasonDisplayName: '2026-27', entries: [entry('Denver Nuggets', record(6, 2))] },
+          },
+        ],
+      },
+      'NBA',
+    );
+    expect(groups?.map((group) => group.name)).toEqual(['Eastern Conference', 'Western Conference']);
+  });
+
+  it('merges a conference’s divisions when it has no table of its own (NFL)', () => {
+    // The NFL shape: AFC/NFC hold divisions, and only the divisions carry a
+    // table. Two 4-team divisions must not both start at rank 1.
+    const division = (team: string, wins: number, losses: number) => ({
+      standings: { entries: [entry(team, record(wins, losses))] },
+    });
+    const groups = parseGroups(
+      {
+        children: [
+          {
+            name: 'AFC',
+            children: [
+              { name: 'AFC East', ...division('Buffalo Bills', 7, 2) },
+              { name: 'AFC West', ...division('Kansas City Chiefs', 8, 1) },
+            ],
+          },
+          {
+            name: 'NFC',
+            children: [
+              { name: 'NFC East', ...division('Philadelphia Eagles', 6, 3) },
+              { name: 'NFC North', ...division('Detroit Lions', 7, 2) },
+            ],
+          },
+        ],
+      },
+      'NFL',
+    );
+
+    expect(groups?.map((group) => group.name)).toEqual(['AFC', 'NFC']);
+    const afc = groups![0].table.rows;
+    // Best record first, and one continuous rank across the merged divisions.
+    expect(afc.map((row) => row.team)).toEqual(['Kansas City Chiefs', 'Buffalo Bills']);
+    expect(afc.map((row) => row.rank)).toEqual([1, 2]);
+  });
+
+  it('falls back to one table when the league has no conferences (WNBA)', () => {
+    const groups = parseGroups(
+      { children: [{ standings: { entries: [entry('Las Vegas Aces', record(9, 1))] } }] },
+      'WNBA',
+    );
+    expect(groups).toEqual([
+      expect.objectContaining({
+        name: 'WNBA',
+        table: expect.objectContaining({ rows: [expect.objectContaining({ team: 'Las Vegas Aces' })] }),
+      }),
+    ]);
+  });
+
+  it('returns null when there is no table to read', () => {
+    expect(parseGroups({}, 'NFL')).toBeNull();
+    expect(parseGroups(null, 'NFL')).toBeNull();
+    expect(parseGroups({ children: [{ standings: { entries: [] } }] }, 'NFL')).toBeNull();
+  });
+
+  it('carries win percentage and games behind off the payload', () => {
+    const groups = parseGroups(
+      {
+        children: [
+          { name: 'East', standings: { entries: [entry('Boston Celtics', record(7, 1, [{ name: 'winPercent', value: 0.875 }, { name: 'gamesBehind', value: 0 }]))] } },
+          { name: 'West', standings: { entries: [entry('Denver Nuggets', record(6, 2))] } },
+        ],
+      },
+      'NBA',
+    );
+    expect(groups![0].table.rows[0].pct).toBe(0.875);
+    expect(groups![0].table.rows[0].gb).toBe(0);
+    // Absent in the feed → absent on the row, so the table can drop the column.
+    expect(groups![1].table.rows[0].pct).toBeUndefined();
+  });
+});
+
+describe('fetchLeagueGroups', () => {
+  const ref = { sportPath: 'football', slug: 'nfl', label: 'NFL' };
+
+  it('caches a table it managed to read', async () => {
+    const fetchMock = vi.fn(async () => json({ children: [{ standings: { entries: [{ team: { displayName: 'Kansas City Chiefs' }, stats: [{ name: 'wins', value: 7 }] }] } }] }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const first = await fetchLeagueGroups(ref);
+    const second = await fetchLeagueGroups(ref);
+    expect(first?.[0].table.rows[0].team).toBe('Kansas City Chiefs');
+    expect(second).toBe(first);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('never caches a failure as an answer', async () => {
+    // The bug this guards: `null` memoised for the session left the page saying
+    // "table unavailable" long after ESPN recovered.
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-01T00:00:00Z'));
+
+    const failing = vi.fn(async () => new Response('boom', { status: 503 }));
+    vi.stubGlobal('fetch', failing);
+
+    expect(await fetchLeagueGroups({ sportPath: 'football', slug: 'nfl', label: 'NFL' })).toBeNull();
+    // Inside the 30s backoff a burst still gets one upstream attempt.
+    expect(await fetchLeagueGroups({ sportPath: 'football', slug: 'nfl', label: 'NFL' })).toBeNull();
+    expect(failing).toHaveBeenCalledTimes(1);
+
+    // After the backoff, the next read really tries again — and succeeds.
+    vi.setSystemTime(new Date('2026-11-01T00:00:31Z'));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        json({ children: [{ standings: { entries: [{ team: { displayName: 'Detroit Lions' }, stats: [{ name: 'wins', value: 8 }] }] } }] }),
+      ),
+    );
+    const recovered = await fetchLeagueGroups({ sportPath: 'football', slug: 'nfl', label: 'NFL' });
+    expect(recovered?.[0].table.rows[0].team).toBe('Detroit Lions');
+
+    vi.useRealTimers();
+  });
+
+  it('honours a deliberate retry inside the backoff window', async () => {
+    // "Try again" is a visitor asking now. The 30s backoff collapses a burst of
+    // background callers; it must not refuse that click and leave the section
+    // looking broken for half a minute.
+    const failing = vi.fn(async () => new Response('boom', { status: 503 }));
+    vi.stubGlobal('fetch', failing);
+    expect(await fetchLeagueGroups(ref)).toBeNull();
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        json({ children: [{ standings: { entries: [{ team: { displayName: 'Buffalo Bills' }, stats: [{ name: 'wins', value: 7 }] }] } }] }),
+      ),
+    );
+    const retried = await fetchLeagueGroups(ref, { force: true });
+    expect(retried?.[0].table.rows[0].team).toBe('Buffalo Bills');
   });
 });
