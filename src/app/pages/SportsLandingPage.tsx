@@ -1,10 +1,16 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { ArrowRight, BarChart3, CalendarDays, ShieldCheck } from 'lucide-react';
 import { PageContainer } from '../components/ui/PageContainer';
-import SportMatchBrowser, { type LeagueChip } from '../components/sports/SportMatchBrowser';
+import SportMatchBrowser, {
+  visibleLeagueChips,
+  type LeagueChip,
+} from '../components/sports/SportMatchBrowser';
+import LeagueDirectory from '../components/sports/LeagueDirectory';
+import PlayerSpotlight from '../components/sports/PlayerSpotlight';
 import SportNewsSection from '../components/sports/SportNewsSection';
 import LeagueLeaders from '../components/sports/LeagueLeaders';
+import { LEAGUE_NAMES } from '../hooks/useLeagueLeaders';
 import LeagueTableSection, { type TableKind } from '../components/sports/LeagueTableSection';
 import SectionJumpBar, { type JumpTarget } from '../components/sports/SectionJumpBar';
 import { ErrorBoundary } from '../components/ErrorBoundary';
@@ -148,6 +154,16 @@ const CHIP_STANDINGS: Record<string, { league: EspnLeagueRef; kind: TableKind; t
   nba: { league: NBA_REF, kind: 'basketball', title: 'NBA standings' },
   wnba: { league: WNBA_REF, kind: 'basketball', title: 'WNBA standings' },
 };
+
+/**
+ * The reverse of `CHIP_LEADERS`: which chip a page opens on, so the directory can
+ * mark the page's own competition before anything has been selected. Derived
+ * rather than written out a second time, so the two can never disagree.
+ */
+const CHIP_LEADERS_HOME: Record<string, string> = Object.fromEntries(
+  Object.entries(CHIP_LEADERS).map(([chipKey, league]) => [league, chipKey]),
+);
+
 const BASKETBALL_CHIPS: LeagueChip[] = [
   { key: 'nba', label: 'NBA', test: isNbaOnly },
   { key: 'g-league', label: 'G League', test: isGLg },
@@ -181,6 +197,15 @@ interface LandingFilter {
    * 350+ teams and a picker that long is worse than no picker.
    */
   standings?: { league: EspnLeagueRef; kind: TableKind; title: string };
+  /**
+   * Render the three-column league layout: competition directory on the left,
+   * the board in the middle, a player rail on the right.
+   *
+   * Layout only. Every section keeps its data, its headings and its place in
+   * the document order; what changes is how the top of the page is arranged.
+   * Pages without the flag render exactly the markup they rendered before.
+   */
+  leagueRail?: boolean;
   /**
    * Basketball league key for the stat-leaders table, so every basketball
    * landing page carries the same section. When the visitor picks a chip the
@@ -238,6 +263,7 @@ const LANDING_FILTERS: Record<string, LandingFilter> = {
     chips: BASKETBALL_CHIPS,
     leaders: 'nba',
     standings: { league: NBA_REF, kind: 'basketball', title: 'NBA standings' },
+    leagueRail: true,
     enhance: true,
   },
   // The two league pages are the same page as `/nba-scores` with a narrower
@@ -255,6 +281,7 @@ const LANDING_FILTERS: Record<string, LandingFilter> = {
     chips: BASKETBALL_CHIPS,
     leaders: 'wnba',
     standings: { league: WNBA_REF, kind: 'basketball', title: 'WNBA standings' },
+    leagueRail: true,
     enhance: true,
   },
   collegeBasketballScores: {
@@ -325,6 +352,26 @@ function FilteredBrowser({
   const { searchQuery } = useSportFilter();
 
   /**
+   * Selected competition, owned here rather than inside the browser.
+   *
+   * The basketball pages render the competition list twice — as the chips above
+   * the board and as the directory in the left rail — so one of them has to own
+   * the value. Both then move together, and the browser's `onChipChange` still
+   * reports upward, which is what keeps the leaders table and the standings
+   * following the same competition.
+   */
+  const [chipKey, setChipKey] = useState<string | null>(null);
+  const railChips = useMemo(
+    () => visibleLeagueChips(filter.chips, matches),
+    [filter.chips, matches],
+  );
+  const railLeague = (chipKey ? CHIP_LEADERS[chipKey] : undefined) ?? filter.leaders ?? null;
+  // The directory can only describe competitions that are on the board. With an
+  // empty feed it has nothing to say, so the column is dropped rather than left
+  // standing empty beside the board.
+  const hasDirectory = railChips.length > 0;
+
+  /**
    * Keep the slate markup in step with the slate on screen.
    *
    * The board inside `#root` is replaced the moment React renders, so markup
@@ -348,7 +395,7 @@ function FilteredBrowser({
     );
   }, [filter.slateStructuredData, pageKey, matches, onSlateChange]);
 
-  return (
+  const browser = (
     <SportMatchBrowser
       sport={filter.sport}
       matches={matches}
@@ -360,7 +407,57 @@ function FilteredBrowser({
       leagueChips={filter.chips}
       onChipChange={onChipChange}
       keepListOnUnmatchedSearch={Boolean(filter.keepMatchesOnSearch)}
+      chipKey={filter.leagueRail ? chipKey : undefined}
+      onChipSelect={filter.leagueRail ? setChipKey : undefined}
     />
+  );
+
+  if (!filter.leagueRail) return browser;
+
+  return (
+    <div
+      data-testid="league-layout"
+      className={
+        hasDirectory
+          ? 'grid gap-6 lg:grid-cols-[212px_minmax(0,1fr)] xl:grid-cols-[212px_minmax(0,1fr)_236px]'
+          : 'grid gap-6 xl:grid-cols-[minmax(0,1fr)_236px]'
+      }
+    >
+      {/* Left: the competition directory. A column from lg up; below that the
+          same element becomes a strip above the board (its own responsive
+          classes), so the page has one navigation landmark, not two. */}
+      {hasDirectory && (
+        <div className="min-w-0">
+          <div className="lg:sticky lg:top-4">
+            <LeagueDirectory
+              chips={railChips}
+              matches={matches}
+              chipKey={chipKey}
+              onSelect={setChipKey}
+              homeKey={CHIP_LEADERS_HOME[filter.leaders ?? ''] ?? undefined}
+            />
+          </div>
+        </div>
+      )}
+
+      <div className="min-w-0 space-y-3">
+        {browser}
+      </div>
+
+      {/* Right: the player rail, from the same leaders request as the table
+          below. Kept to the widest breakpoint so the board stays the widest
+          thing on a laptop. */}
+      {railLeague && (
+        <div className="hidden xl:block">
+          <div className="sticky top-4">
+            <PlayerSpotlight
+              league={railLeague}
+              leagueLabel={LEAGUE_NAMES[railLeague] ?? 'League'}
+            />
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
