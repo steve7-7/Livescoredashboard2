@@ -56,13 +56,63 @@ export const FOOTBALL_LEADER_STATS: { key: LeaderStat; label: string; full: stri
 /** Football leagues this app shows leaders for. */
 const FOOTBALL_LEAGUES = new Set(['nfl']);
 
-const LEAGUE_NAMES: Record<string, string> = {
+export const LEAGUE_NAMES: Record<string, string> = {
   nba: 'NBA',
   wnba: 'WNBA',
   'mens-college-basketball': 'NCAA Men',
   'womens-college-basketball': 'NCAA Women',
   nfl: 'NFL',
 };
+
+/**
+ * Shared, short-lived results.
+ *
+ * Two surfaces on the same page ask for the same table — the leaders section
+ * and the player rail beside the board — and they must not spend two requests
+ * to draw the same players. One minute is long enough to cover both mounts and
+ * a stat-tab bounce, short enough that a live leaderboard is never stale.
+ */
+const CACHE_TTL_MS = 60_000;
+const cache = new Map<string, { at: number; data: LeadersData }>();
+const inFlight = new Map<string, Promise<LeadersData>>();
+
+/** Test hook: forget everything remembered (no production caller needs it). */
+export function clearLeadersCache(): void {
+  cache.clear();
+  inFlight.clear();
+}
+
+function readCache(key: string): LeadersData | undefined {
+  const hit = cache.get(key);
+  if (!hit) return undefined;
+  if (Date.now() - hit.at > CACHE_TTL_MS) {
+    cache.delete(key);
+    return undefined;
+  }
+  return hit.data;
+}
+
+/** One request per key at a time, however many components ask for it. */
+function loadLeaders(url: string, key: string): Promise<LeadersData> {
+  const running = inFlight.get(key);
+  if (running) return running;
+  const request = (async () => {
+    const res = await fetch(url, { signal: AbortSignal.timeout(12000) });
+    if (!res.ok) throw new Error(`Leaders API error (${res.status})`);
+    const json = (await res.json()) as LeadersData;
+    cache.set(key, { at: Date.now(), data: json });
+    return json;
+  })();
+  inFlight.set(key, request);
+  request
+    .catch(() => {
+      /* the caller renders the error state; nothing is cached */
+    })
+    .finally(() => {
+      if (inFlight.get(key) === request) inFlight.delete(key);
+    });
+  return request;
+}
 
 export function isFootballLeague(league: string): boolean {
   return FOOTBALL_LEAGUES.has(league);
@@ -80,9 +130,7 @@ export function statOptionsFor(league: string): { key: LeaderStat; label: string
 export function useLeagueLeaders(league: string, limit = 8) {
   const options = useMemo(() => statOptionsFor(league), [league]);
   const [requested, setRequested] = useState<LeaderStat>(options[0].key);
-  const [data, setData] = useState<LeadersData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(true);
 
   /**
    * The tab actually shown.
@@ -95,27 +143,56 @@ export function useLeagueLeaders(league: string, limit = 8) {
    */
   const stat = options.some((option) => option.key === requested) ? requested : options[0].key;
 
-  const fetchLeaders = useCallback(async (selectedStat: LeaderStat) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const key = LEAGUE_NAMES[league] ? league : 'nba';
-      const res = await fetch(`/api/leaders?league=${encodeURIComponent(key)}&stat=${encodeURIComponent(selectedStat)}&limit=${limit}`, {
-        signal: AbortSignal.timeout(12000),
-      });
-      if (!res.ok) throw new Error(`Leaders API error (${res.status})`);
-      const json: LeadersData = await res.json();
-      setData(json);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load leaders');
-    } finally {
-      setLoading(false);
-    }
-  }, [league, limit]);
+  const leagueKey = LEAGUE_NAMES[league] ? league : 'nba';
+  const cacheKey = `${leagueKey}:${stat}:${limit}`;
+
+  /**
+   * The answer we are holding, tagged with the question it answers.
+   *
+   * A rail that switched from the NBA to the WNBA still had the NBA's payload in
+   * state for a render or two; tagging it means the surface never prints last
+   * league's players under this league's heading. A tag that does not match the
+   * current question reads as "nothing yet", not as stale data.
+   */
+  const [result, setResult] = useState<{ key: string; data?: LeadersData; error?: string } | null>(
+    null,
+  );
+
+  const fetchLeaders = useCallback(
+    async (key: string, selectedStat: LeaderStat) => {
+      const requestedKey = `${key}:${selectedStat}:${limit}`;
+      const remembered = readCache(requestedKey);
+      if (remembered) {
+        setResult({ key: requestedKey, data: remembered });
+        setPending(false);
+        return;
+      }
+      setPending(true);
+      try {
+        const url = `/api/leaders?league=${encodeURIComponent(key)}&stat=${encodeURIComponent(selectedStat)}&limit=${limit}`;
+        setResult({ key: requestedKey, data: await loadLeaders(url, requestedKey) });
+      } catch (err) {
+        setResult({
+          key: requestedKey,
+          error: err instanceof Error ? err.message : 'Failed to load leaders',
+        });
+      } finally {
+        setPending(false);
+      }
+    },
+    [limit],
+  );
 
   useEffect(() => {
-    fetchLeaders(stat);
-  }, [fetchLeaders, stat]);
+    fetchLeaders(leagueKey, stat);
+  }, [fetchLeaders, leagueKey, stat]);
+
+  const current = result?.key === cacheKey ? result : null;
+  const data = current?.data ?? null;
+  const error = current?.error ?? null;
+  // With no answer for the current question and no failure, the honest state is
+  // "loading" — not the empty state, which would claim the league has no players.
+  const loading = error === null && (pending || data === null);
 
   return { data, loading, error, stat, setStat: setRequested, options };
 }

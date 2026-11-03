@@ -21,6 +21,7 @@ import { fetchEspnMatches, fetchEspnSlateWindow } from '@/app/services/espnMatch
 import { fetchBasketballMatchesViaServer } from '@/app/services/basketballMatches';
 import { fetchLeagueGroups, type ConferenceGroup } from '@/app/services/espnStandings';
 import type { LiveMatch } from '@/app/data/sportsData';
+import { clearLeadersCache } from '@/app/hooks/useLeagueLeaders';
 import { SportsLandingPage } from './SportsLandingPage';
 
 vi.mock('@/app/services/espnMatches', () => ({
@@ -196,6 +197,9 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  // The leaders hook shares one short-lived cache between callers, so a case
+  // must never inherit the previous case's payload.
+  clearLeadersCache();
   vi.clearAllMocks();
 });
 

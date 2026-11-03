@@ -139,6 +139,18 @@ function groupBy<T>(items: T[], keyOf: (item: T) => string): [string, T[]][] {
   return Array.from(groups.entries());
 }
 
+/**
+ * The competitions a chip list can actually offer.
+ *
+ * Only competitions present in the board get a chip — a chip that can only
+ * lead to an empty view is worse than no chip. Exported because the basketball
+ * pages render the same list a second time, in the left rail, and the two must
+ * never disagree about what is on the board.
+ */
+export function visibleLeagueChips(chips: LeagueChip[] | undefined, matches: LiveMatch[]): LeagueChip[] {
+  return (chips ?? []).filter((chip) => matches.some((match) => chip.test(match.league)));
+}
+
 function initialsOf(league: string): string {
   const initials = league
     .split(/\s+/)
@@ -571,6 +583,17 @@ export interface SportMatchBrowserProps {
   /** Fires whenever the visitor picks a chip (or clears back to "All"). */
   onChipChange?: (chip: LeagueChip | null) => void;
   /**
+   * Selected competition, when the page owns it.
+   *
+   * The basketball landing pages put the same competition list in a left rail,
+   * so two controls now drive one filter. Passing the value in keeps the rail
+   * and the chips in step; left undefined, the browser keeps its own state and
+   * behaves exactly as before.
+   */
+  chipKey?: string | null;
+  /** Fires when a chip inside the browser is picked (controlled mode). */
+  onChipSelect?: (key: string | null) => void;
+  /**
    * Competition pages keep their list on screen when a search matches nothing.
    *
    * A dedicated page (`/nfl-scores`) exists to show that competition's games;
@@ -601,6 +624,8 @@ export function SportMatchBrowser({
   showEmptyNotice = false,
   leagueChips,
   onChipChange,
+  chipKey: controlledChipKey,
+  onChipSelect,
   keepListOnUnmatchedSearch = false,
 }: SportMatchBrowserProps) {
   const [tab, setTab] = useState<BrowserTab>('all');
@@ -610,14 +635,19 @@ export function SportMatchBrowser({
   const panelId = `${uid}-panel`;
   const tabId = (key: BrowserTab) => `${uid}-tab-${key}`;
 
-  const [chipKey, setChipKey] = useState<string | null>(null);
+  const [ownChipKey, setOwnChipKey] = useState<string | null>(null);
+  // Controlled when the page passes a key (the basketball rail), local otherwise
+  // — every other landing page keeps exactly the behaviour it had.
+  const controlled = controlledChipKey !== undefined;
+  const chipKey = controlled ? controlledChipKey : ownChipKey;
+  const setChipKey = (key: string | null) => {
+    if (!controlled) setOwnChipKey(key);
+    onChipSelect?.(key);
+  };
 
-  // Only competitions present in the feed get a chip (plus the active one, so
-  // a selection can never vanish out from under the visitor mid-refresh).
-  const chips = useMemo(
-    () => (leagueChips ?? []).filter((chip) => matches.some((m) => chip.test(m.league))),
-    [leagueChips, matches],
-  );
+  // Only competitions present in the feed get a chip; a chip that could only
+  // lead to an empty board is worse than no chip at all.
+  const chips = useMemo(() => visibleLeagueChips(leagueChips, matches), [leagueChips, matches]);
   const activeChip = chips.find((chip) => chip.key === chipKey) ?? null;
 
   // Notify the parent whenever the active chip changes so it can swap page

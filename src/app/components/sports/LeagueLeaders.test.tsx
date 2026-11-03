@@ -7,7 +7,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import LeagueLeaders from './LeagueLeaders';
-import { FOOTBALL_LEADER_STATS, LEADER_STATS, statOptionsFor } from '@/app/hooks/useLeagueLeaders';
+import {
+  FOOTBALL_LEADER_STATS,
+  LEADER_STATS,
+  clearLeadersCache,
+  statOptionsFor,
+} from '@/app/hooks/useLeagueLeaders';
 
 function payload(overrides: Record<string, unknown> = {}) {
   return {
@@ -47,6 +52,10 @@ function stubLeaders(reply: (url: string) => unknown) {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  // The hook shares one short-lived cache between callers (the player rail and
+  // the leaders table ask for the same table), so a case must not inherit the
+  // previous case's payload.
+  clearLeadersCache();
 });
 
 describe('stat lists', () => {
