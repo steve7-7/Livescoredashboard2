@@ -235,6 +235,26 @@ describe('basketball landing layout', () => {
     expect(within(spotlight()!).queryByText('Luka Doncic')).toBeNull();
   });
 
+  it('moves the directory when the chip strip is used instead', async () => {
+    // The selection is shared, so it works in both directions: picking a
+    // competition from the strip above the board lights up the same entry in
+    // the directory and moves the player rail with it.
+    renderAt('/nba-scores');
+
+    const nav = await findDirectory();
+    const strip = within(screen.getByTestId('league-layout'))
+      .getAllByRole('button', { name: /^WNBA/ })
+      .filter((button) => !nav.contains(button));
+    expect(strip).toHaveLength(1);
+
+    fireEvent.click(strip[0]);
+
+    await waitFor(() =>
+      expect(within(nav).getByRole('button', { name: /^WNBA/ }).getAttribute('aria-pressed')).toBe('true'),
+    );
+    expect(await within(spotlight()!).findByText('A’ja Wilson')).toBeTruthy();
+  });
+
   it('carries the same three-column layout on /wnba-scores', async () => {
     renderAt('/wnba-scores');
 
