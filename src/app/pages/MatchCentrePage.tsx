@@ -28,6 +28,7 @@ import { OddsPanel } from '@/app/components/OddsPanel';
 import { MatchScoreHeader } from '@/app/components/match/MatchScoreHeader';
 import { MatchShareSection } from '@/app/components/share/MatchShareSection';
 import { MatchOverviewFacts } from '@/app/components/match/MatchOverviewFacts';
+import { MatchHeadToHead } from '@/app/components/match/MatchHeadToHead';
 import { MatchStatsPanel } from '@/app/components/match/MatchStatsPanel';
 import { MatchLineupsPanel } from '@/app/components/match/MatchLineupsPanel';
 import { MatchFormPanel } from '@/app/components/match/MatchFormPanel';
@@ -348,6 +349,20 @@ export function MatchCentrePage() {
       <div id="match-section-panel" role="tabpanel" aria-labelledby={`match-tab-${tab}`} tabIndex={0} className="mt-4 min-w-0">
         {tab === 'overview' && (
           <div className="min-w-0 space-y-4">
+            {/* The three bands a match page is expected to open with:
+                probability, form duel, key players. They read the same
+                scoreboard and schedule payloads as the tabs below, so a
+                section can never disagree with the header it sits under. */}
+            <MatchHeadToHead
+              match={match}
+              probability={data.probability}
+              probabilityState={data.probabilityState}
+              formHome={data.formHome}
+              formAway={data.formAway}
+              formState={data.formState}
+              h2h={data.h2h}
+              demo={demo}
+            />
             {beforeKickoff && <BeforeKickoff match={match} demo={demo} onOpenTab={(next) => {
               setTab(next);
               tabRefs.current[TABS.findIndex((item) => item.id === next)]?.focus();

@@ -7,6 +7,7 @@ import { resolveTeamEntries } from '@/app/services/espnTeams';
 import { fetchLeagueTable } from '@/app/services/espnStandings';
 import { fetchMatchDetailExtra } from '@/app/services/matchDetail';
 import { fetchMatchStatistics } from '@/app/services/matchStatistics';
+import { fetchEspnSecondOpinion } from '@/app/services/espnSecondOpinion';
 import { useMatchCentreData } from './useMatchCentreData';
 
 vi.mock('./useEspnSummary', () => ({
@@ -35,12 +36,19 @@ vi.mock('@/app/services/matchStatistics', () => ({
   fetchMatchStatistics: vi.fn(),
 }));
 
+// The win-probability fallback reads ESPN's predictor over the proxy. Stubbed
+// by default to "ESPN publishes nothing", so no case reaches the network.
+vi.mock('@/app/services/espnSecondOpinion', () => ({
+  fetchEspnSecondOpinion: vi.fn(async () => null),
+}));
+
 const useEspnSummaryMock = vi.mocked(useEspnSummary);
 const fetchTeamScheduleMock = vi.mocked(fetchTeamSchedule);
 const resolveTeamEntriesMock = vi.mocked(resolveTeamEntries);
 const fetchLeagueTableMock = vi.mocked(fetchLeagueTable);
 const fetchMatchDetailExtraMock = vi.mocked(fetchMatchDetailExtra);
 const fetchMatchStatisticsMock = vi.mocked(fetchMatchStatistics);
+const fetchSecondOpinionMock = vi.mocked(fetchEspnSecondOpinion);
 
 function match(overrides: Partial<LiveMatch> = {}): LiveMatch {
   return {
@@ -86,6 +94,7 @@ function beforeEachSetup() {
   fetchLeagueTableMock.mockResolvedValue(null);
   fetchMatchDetailExtraMock.mockResolvedValue(null);
   fetchMatchStatisticsMock.mockResolvedValue({ success: false, statistics: {} });
+  fetchSecondOpinionMock.mockResolvedValue(null);
 }
 
 afterEach(() => {
@@ -185,6 +194,74 @@ describe('useMatchCentreData', () => {
       ['Arsenal', 'Chelsea'],
       [expect.objectContaining({ slug: 'eng.1' })],
     );
+  });
+
+  it('publishes the provider model when the detail feed carries one', async () => {
+    fetchMatchDetailExtraMock.mockResolvedValue({
+      venue: 'Emirates Stadium',
+      probabilities: { home: 52, draw: 24, away: 24, model: 'prematch' },
+    });
+
+    const { result } = renderHook(() => useMatchCentreData(match()));
+
+    await waitFor(() => expect(result.current.probabilityState).toBe('ready'));
+    expect(result.current.probability).toEqual({
+      home: 52,
+      draw: 24,
+      away: 24,
+      source: 'provider',
+      model: 'prematch',
+    });
+    // The provider answered, so ESPN is never asked.
+    expect(fetchSecondOpinionMock).not.toHaveBeenCalled();
+  });
+
+  it('falls back to ESPN for a fixture the provider cannot price', async () => {
+    const kickoffAt = '2026-10-06T19:45:00.000Z';
+    fetchSecondOpinionMock.mockResolvedValue({
+      home: 41.2,
+      draw: 20.2,
+      away: 38.6,
+      favorite: 'home',
+      source: 'predictor',
+      eventId: '740000',
+    });
+
+    const { result } = renderHook(() =>
+      useMatchCentreData(match({ id: 77, espnEventId: '740000', kickoffAt })),
+    );
+
+    await waitFor(() => expect(result.current.probabilityState).toBe('ready'));
+    expect(result.current.probability).toEqual({
+      home: 41.2,
+      draw: 20.2,
+      away: 38.6,
+      source: 'predictor',
+    });
+    expect(fetchSecondOpinionMock).toHaveBeenCalledWith({
+      homeTeam: 'Arsenal',
+      awayTeam: 'Chelsea',
+      league: 'Premier League',
+      date: kickoffAt,
+    });
+  });
+
+  it('leaves the probability empty rather than inventing a split', async () => {
+    const { result } = renderHook(() =>
+      useMatchCentreData(match({ id: 78, espnEventId: '740001', kickoffAt: '2026-10-06T19:45:00.000Z' })),
+    );
+
+    await waitFor(() => expect(result.current.probabilityState).toBe('unavailable'));
+    expect(result.current.probability).toBeNull();
+  });
+
+  it('does not ask ESPN for a fixture with no kickoff instant to match', async () => {
+    const { result } = renderHook(() =>
+      useMatchCentreData(match({ id: 79, espnEventId: '740002', kickoffAt: undefined })),
+    );
+
+    await waitFor(() => expect(result.current.probabilityState).toBe('unavailable'));
+    expect(fetchSecondOpinionMock).not.toHaveBeenCalled();
   });
 
   it('loads the league table for a recognized competition', async () => {

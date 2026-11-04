@@ -56,6 +56,8 @@ const EMPTY_DATA: MatchCentreData = {
   formAway: [],
   formState: 'unavailable',
   h2h: null,
+  probability: null,
+  probabilityState: 'unavailable',
   table: null,
   tableRef: null,
   tableState: 'unavailable',
@@ -352,6 +354,33 @@ describe('MatchCentrePage', () => {
     await waitFor(() => {
       expect(screen.getByText('Lineups unavailable')).toBeDefined();
     });
+  });
+
+  it('opens the overview with the head-to-head band, and only there', () => {
+    mockRealFeed();
+    const formGame = (id: string, result: 'W' | 'D' | 'L', gf: number, ga: number) => ({
+      id, date: '2026-09-12T14:00:00Z', completed: true,
+      homeTeam: 'Manchester City', awayTeam: 'Someone', homeScore: gf, awayScore: ga,
+      result, goalsFor: gf, goalsAgainst: ga, opponent: 'Someone', homeAway: 'H' as const,
+    });
+    useCentreDataMock.mockReturnValue({
+      ...EMPTY_DATA,
+      probability: { home: 52, draw: 24, away: 24, source: 'predictor' },
+      probabilityState: 'ready',
+      formHome: [formGame('h1', 'W', 3, 1), formGame('h2', 'D', 1, 1)],
+      formAway: [formGame('a1', 'L', 0, 2), formGame('a2', 'W', 2, 1)],
+      formState: 'ready',
+      h2h: { games: [], homeWins: 4, draws: 1, awayWins: 2 },
+    });
+
+    renderAt('/match/3');
+
+    expect(screen.getByRole('region', { name: 'Win probability' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Recent form comparison' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Head-to-head record' })).toBeTruthy();
+    // The band belongs to the overview — the deep-dive tabs keep their own panels.
+    fireEvent.click(screen.getByRole('tab', { name: 'Stats' }));
+    expect(screen.queryByRole('region', { name: 'Win probability' })).toBeNull();
   });
 
   it('renders ESPN scorers, venue and stats on the overview when the summary loads', () => {

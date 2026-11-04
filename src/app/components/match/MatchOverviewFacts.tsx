@@ -5,6 +5,7 @@
 import { MapPin, Target, Trophy, Tv2 } from 'lucide-react';
 import type { EspnScorerEntry, EspnSummary } from '@/app/services/espnSummary';
 import type { MatchDetailExtra } from '@/app/services/matchDetail';
+import { Crest } from '@/app/components/ui/Crest';
 
 interface FactsMatch {
   homeTeam: string;
@@ -100,15 +101,29 @@ export function MatchOverviewFacts({ match, summary, detail, demo = false,
           <h2 id="overview-team-leaders" className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
             <Trophy aria-hidden="true" className="h-4 w-4 shrink-0 text-accent" /> Team top scorers <span className="text-xs font-normal text-muted-foreground">(season)</span>
           </h2>
-          {hasLeaders ? <div className="grid min-w-0 grid-cols-2 gap-3 text-sm">
+          {hasLeaders ? <div className="grid min-w-0 gap-2 sm:grid-cols-2">
             {([
-              { team: match.homeTeam, abbr: summary?.home.abbreviation, leader: homeLeader, color: match.homeColor, side: 'home' },
-              { team: match.awayTeam, abbr: summary?.away.abbreviation, leader: awayLeader, color: match.awayColor, side: 'away' },
-            ] as const).map(({ team, abbr, leader, color, side }) => <div key={side} className="min-w-0">
-              <p className="mb-1 break-words text-xs font-semibold" style={{ color }}>{abbr || team}</p>
-              {leader ? <p className="break-words text-foreground">{leader.name}{' '}
-                <span className="font-mono text-xs text-muted-foreground">{leader.goals} goals</span>
-              </p> : <p className="text-xs text-muted-foreground">Not available</p>}
+              { team: match.homeTeam, abbr: summary?.home.abbreviation, leader: homeLeader, color: match.homeColor, logo: summary?.home.logo, side: 'home' },
+              { team: match.awayTeam, abbr: summary?.away.abbreviation, leader: awayLeader, color: match.awayColor, logo: summary?.away.logo, side: 'away' },
+            ] as const).map(({ team, abbr, leader, color, logo, side }) => <div key={side}
+              className="min-w-0 overflow-hidden rounded-lg border border-border/60 bg-surface">
+              <p className="flex items-center gap-1.5 border-b border-border/60 px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wide"
+                style={{ color }}>
+                <Crest src={logo} alt={team} fallback={(abbr || team).slice(0, 3)} bgColor={color} size={12} />
+                <span className="truncate">{abbr || team}</span>
+              </p>
+              {leader ? <div className="flex items-center gap-2.5 px-2.5 py-2">
+                {/* Portrait block from the reference card — initials stand in
+                    for a headshot this feed never publishes. */}
+                <span aria-hidden="true"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent/15 text-[11px] font-black text-accent">
+                  {leader.name.trim().split(/\s+/).filter(Boolean).map((part) => part[0]).slice(0, 2).join('').toUpperCase()}
+                </span>
+                <div className="min-w-0">
+                  <p className="break-words text-sm font-semibold leading-tight text-foreground">{leader.name}</p>
+                  <p className="font-mono text-[11px] font-bold text-accent-success">{leader.goals} goals</p>
+                </div>
+              </div> : <p className="px-2.5 py-2 text-xs text-muted-foreground">Not available</p>}
             </div>)}
           </div> : <p className="text-sm text-muted-foreground">
             {demo ? 'Season leaders are unavailable for demo fixtures.'

@@ -30,12 +30,30 @@ import { resolveTeamEntries } from '../services/espnTeams';
 import { guessLeagueRef, type EspnLeagueRef } from '../services/espnLeagueMeta';
 import { fetchLeagueTable, type LeagueTable } from '../services/espnStandings';
 import { fetchMatchDetailExtra, type MatchDetailExtra } from '../services/matchDetail';
+import { fetchEspnSecondOpinion } from '../services/espnSecondOpinion';
 import {
   fetchMatchStatistics,
   type MatchStatistics,
 } from '../services/matchStatistics';
 
 export type CentreSectionState = 'idle' | 'loading' | 'ready' | 'unavailable';
+
+/**
+ * Where a win probability came from. The label is part of the payload, not a
+ * detail the view decides: "ESPN Matchup Predictor" and a bookmaker-derived
+ * model are different claims and must never be shown as the same one.
+ */
+export type ProbabilitySource = 'provider' | 'predictor' | 'probabilities';
+
+export interface MatchProbability {
+  /** Percentages, not shares — the panel prints them as `%`. */
+  home: number;
+  draw: number | null;
+  away: number;
+  source: ProbabilitySource;
+  /** The model the payload named, when it named one (e.g. `prematch`). */
+  model?: string;
+}
 
 export interface MatchCentreData {
   summary: EspnSummary | null;
@@ -50,6 +68,9 @@ export interface MatchCentreData {
   formAway: TeamFormGame[];
   formState: CentreSectionState;
   h2h: HeadToHeadResult | null;
+  /** Win probability for this fixture, from whichever model published one. */
+  probability: MatchProbability | null;
+  probabilityState: CentreSectionState;
   table: LeagueTable | null;
   tableRef: EspnLeagueRef | null;
   tableState: CentreSectionState;
@@ -68,6 +89,8 @@ const INITIAL: MatchCentreData = {
   formAway: [],
   formState: 'idle',
   h2h: null,
+  probability: null,
+  probabilityState: 'idle',
   table: null,
   tableRef: null,
   tableState: 'idle',
@@ -118,6 +141,8 @@ export function useMatchCentreData(match: LiveMatch | null | undefined): MatchCe
   const [formAway, setFormAway] = useState<TeamFormGame[]>([]);
   const [formState, setFormState] = useState<CentreSectionState>('idle');
   const [h2h, setH2h] = useState<HeadToHeadResult | null>(null);
+  const [probability, setProbability] = useState<MatchProbability | null>(null);
+  const [probabilityState, setProbabilityState] = useState<CentreSectionState>('idle');
   const [table, setTable] = useState<LeagueTable | null>(null);
   const [tableRef, setTableRef] = useState<EspnLeagueRef | null>(null);
   const [tableState, setTableState] = useState<CentreSectionState>('idle');
@@ -232,6 +257,86 @@ export function useMatchCentreData(match: LiveMatch | null | undefined): MatchCe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [matchId, summaryState]);
 
+  /**
+   * Win probability.
+   *
+   * Two publishers, one slot. The provider's detail feed carries a model for
+   * provider-sourced fixtures; ESPN publishes a Matchup Predictor (and, for
+   * live games, a win-probability series) for everyone else. The provider wins
+   * when it answers because it covers the same fixture the page is showing,
+   * and ESPN is only asked once the provider has definitively not answered —
+   * never while its request is still open, and never for a fixture with no
+   * kickoff instant to match against ESPN's boards.
+   *
+   * A missing probability stays missing: `unavailable` renders an explicit
+   * line, not a 33/33/33 split.
+   */
+  const providerProbability = detail?.probabilities;
+  useEffect(() => {
+    if (!match) {
+      setProbability(null);
+      setProbabilityState('idle');
+      return;
+    }
+    if (providerProbability) {
+      setProbability({
+        home: providerProbability.home,
+        draw: providerProbability.draw ?? null,
+        away: providerProbability.away,
+        source: 'provider',
+        ...(providerProbability.model ? { model: providerProbability.model } : {}),
+      });
+      setProbabilityState('ready');
+      return;
+    }
+    if (detailState === 'idle' || detailState === 'loading') {
+      // The provider may still answer with its own model — do not pre-empt it.
+      setProbabilityState('loading');
+      return;
+    }
+    if (!match.kickoffAt) {
+      setProbability(null);
+      setProbabilityState('unavailable');
+      return;
+    }
+    let cancelled = false;
+    setProbabilityState('loading');
+    void fetchEspnSecondOpinion({
+      homeTeam: match.homeTeam,
+      awayTeam: match.awayTeam,
+      league: match.league,
+      date: match.kickoffAt,
+    }).then((opinion) => {
+      if (cancelled) return;
+      // A half-read — a favourite with no numbers, or numbers that leave both
+      // sides at zero — is not a probability. Say so instead of drawing arcs.
+      const usable = opinion
+        && opinion.home != null
+        && opinion.away != null
+        && opinion.home + opinion.away + (opinion.draw ?? 0) > 0;
+      if (!usable || !opinion) {
+        setProbability(null);
+        setProbabilityState('unavailable');
+        return;
+      }
+      setProbability({
+        home: opinion.home as number,
+        draw: opinion.draw ?? null,
+        away: opinion.away as number,
+        source: opinion.source,
+      });
+      setProbabilityState('ready');
+    }).catch(() => {
+      if (cancelled) return;
+      setProbability(null);
+      setProbabilityState('unavailable');
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [matchId, detailState, providerProbability?.home, providerProbability?.away, providerProbability?.draw]);
+
   // League table for the match's competition.
   useEffect(() => {
     if (!match) {
@@ -276,6 +381,8 @@ export function useMatchCentreData(match: LiveMatch | null | undefined): MatchCe
     formAway,
     formState,
     h2h,
+    probability,
+    probabilityState,
     table,
     tableRef,
     tableState,
