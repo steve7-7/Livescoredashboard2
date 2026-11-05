@@ -32,4 +32,9 @@ ScoreHub — a Vite 6 + React 18 + TypeScript frontend that talks to a remote Su
 - The `core` host (`sports.core.api.espn.com`) serves league metadata, stat leaders and athlete names; its allowlist lives in `CORE_API_PATHS` in `api/espn.ts`. League metadata requires `/v2/sports/{sport}/leagues/{slug}` — the path without `/leagues/` returns 404.
 - Basketball stat leaders (NBA/WNBA/NCAA) come from `/api/leaders?league=…&stat=…&limit=…` (`api/leaders/index.ts`), which reads ESPN's v3 leaders API server-side. When adding an API handler, mount it in `localApiRoutes` in `vite.config.ts` so dev matches the Vercel deployment.
 - Prediction requests share in-flight calls and honour provider 429 cooldowns (see `fetchSupabaseApi`); an exhausted external quota still requires provider-side recovery.
-- For transport changes, run `api/espn.test.ts` plus the affected service tests, then open `/nba-scores` and verify both the match feed and the leaders-tab switching in a real browser. A successful `curl` alone does not prove browser CORS behaviour.
+- For transport changes, run `tests/api/espn.test.ts` plus the affected service tests, then open `/nba-scores` and verify both the match feed and the leaders-tab switching in a real browser. A successful `curl` alone does not prove browser CORS behaviour.
+
+## Vercel function packaging
+- Keep executable API entrypoints only in `api/`. Vercel can count colocated `.test.ts` files as Serverless Functions, exhausting the Hobby plan's 12-function limit.
+- API tests live in `tests/api/` and are included in both Vitest discovery and `tsconfig.node.json`.
+- Run `npm run check:vercel` before deployment. Production builds and CI run this guard automatically. Do not remove endpoint coverage or upgrade billing to work around deploying test files.

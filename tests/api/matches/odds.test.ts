@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import oddsApi, { BATCH_SIZE, clearOddsCache, FREE_MATCHES, MAX_MATCHES } from './odds';
-import { dayStamp } from '../../shared/espnOdds';
+import oddsApi, { BATCH_SIZE, clearOddsCache, FREE_MATCHES, MAX_MATCHES } from '../../../api/matches/odds';
+import { dayStamp } from '../../../shared/espnOdds';
 
 function response() {
   return {

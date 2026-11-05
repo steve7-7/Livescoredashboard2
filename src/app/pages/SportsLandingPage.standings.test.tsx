@@ -74,7 +74,7 @@ const basketballMock = vi.mocked(fetchBasketballMatchesViaServer);
 
 /**
  * The leaders table reads `/api/leaders`. Stubbed here so these cases stay
- * offline and fast; the endpoint has its own suite (`api/leaders/index.test.ts`)
+ * offline and fast; the endpoint has its own suite (`tests/api/leaders/index.test.ts`)
  * and the component has its own (`LeagueLeaders.test.tsx`).
  */
 function stubLeaders(players: Array<{ name: string; display: string }> = [{ name: 'Jordan Love', display: '2246' }]) {

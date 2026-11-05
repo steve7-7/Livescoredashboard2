@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
-import handler from './sport-match-page';
+import handler from '../../api/sport-match-page';
 vi.mock('node:fs',async()=>{const actual=await vi.importActual<typeof import('node:fs')>('node:fs');const read=vi.fn();return {...actual,readFileSync:read,default:{...actual,readFileSync:read}};});
 const shell='<html><head><title>Home title</title><meta name="description" content="Home copy"><meta name="robots" content="index, follow"><meta name="keywords" content="home keywords"><link rel="canonical" href="https://old.test/"><script type="application/ld+json">{"home":true}</script></head><body><div id="root"></div><script type="module" src="/assets/app.js"></script></body></html>';
 const payload={header:{id:'401999',competitions:[{competitors:[{homeAway:'home',team:{id:'1',displayName:'Boston Celtics'},score:'91'},{homeAway:'away',team:{id:'2',displayName:'New York Knicks'},score:'90'}],status:{type:{detail:'Final'}},venue:{fullName:'Real arena'}}]}};
