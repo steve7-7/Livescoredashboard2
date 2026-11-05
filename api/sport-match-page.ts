@@ -1,0 +1,81 @@
+import {readFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {SITE_URL} from '../src/utils/siteUrl';
+import {MATCH_LEAGUES,MATCH_COMPETITIONS,buildMatchSeo,escapeMatchHtml,matchHead,matchIdentity,httpsOrigin,type MatchSeo} from '../src/nba-nfl/seo/matchSeo';
+interface RequestLike {method?:string;query?:Record<string,string|string[]|undefined>;headers?:Record<string,string|string[]|undefined>;}
+interface ResponseLike {status(code:number):ResponseLike;setHeader(name:string,value:string):ResponseLike;send(body:string):unknown;end():unknown;}
+const list=(value:unknown):any[]=>Array.isArray(value)?value:[];
+const param=(req:RequestLike,key:string)=>typeof req.query?.[key]==='string'?req.query[key] as string:'';
+function origin(){return httpsOrigin(process.env.VITE_SITE_URL||SITE_URL);}
+export function matchDocument(shell:string,seo:MatchSeo,body:string){
+ // Remove the shared shell's home metadata only in this response, never on disk.
+ const clean=shell.replace(/<title\b[^>]*>[\s\S]*?<\/title>/gi,'')
+ .replace(/<meta\b[^>]*>/gi,tag=>/\b(?:name|property)\s*=\s*["'](?:description|robots|keywords|og:[^"']+|twitter:[^"']+)["']/i.test(tag)?'':tag)
+ .replace(/<link\b[^>]*\brel\s*=\s*["']canonical["'][^>]*>/gi,'')
+ .replace(/<script\b[^>]*\btype\s*=\s*["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>/gi,'');
+ return clean.replace('</head>',`${matchHead(seo)}\n</head>`).replace(/<div\s+id=["']root["']\s*>\s*<\/div>/,()=>`<div id="root">${body}</div>`);
+}
+function snapshot(seo:MatchSeo,payload:any){
+ const e=escapeMatchHtml;
+ const competition=payload?.header?.competitions?.[0];
+ const teams=list(competition?.competitors);
+ const home=teams.find(team=>team.homeAway==='home'),away=teams.find(team=>team.homeAway==='away');
+ const crumb=seo.breadcrumbs.map((item,index)=>index===seo.breadcrumbs.length-1?`<span aria-current="page">${e(item.name)}</span>`:`<a href="${e(item.url)}">${e(item.name)}</a>`).join(' / ');
+ const stats=list(payload?.boxscore?.teams);
+ const hStats=list(stats.find(team=>String(team.team?.id)===String(home?.team?.id))?.statistics);
+ const aStats=list(stats.find(team=>String(team.team?.id)===String(away?.team?.id))?.statistics);
+ const comparisons=hStats.flatMap(left=>{const right=aStats.find(stat=>stat.name===left.name);return left.name&&right&&left.displayValue!=null&&right.displayValue!=null?[`<tr><td>${e(left.displayValue)}</td><th scope="row">${e(left.label??left.displayName??left.name)}</th><td>${e(right.displayValue)}</td></tr>`]:[];});
+ return `<main class="sh-root"><nav aria-label="Breadcrumb">${crumb}</nav><h1>${e(seo.breadcrumbs.at(-1)?.name)} · Match details</h1>${seo.indexable?`<p>${e(competition?.status?.type?.shortDetail??competition?.status?.type?.detail??'')}</p><h2>${e(home?.team?.displayName)} ${e(home?.score??'—')} – ${e(away?.score??'—')} ${e(away?.team?.displayName)}</h2>${competition?.venue?.fullName?`<p>${e(competition.venue.fullName)}</p>`:''}${comparisons.length?`<section><h2>Team comparison</h2><table><tbody>${comparisons.join('')}</tbody></table></section>`:''}`:'<p>Verified ESPN match information is currently unavailable.</p>'}<a href="${e(seo.breadcrumbs[1].url)}">Back to ${e(seo.breadcrumbs[1].name)}</a></main>`;
+}
+async function matchSitemap(res:ResponseLike,head:boolean){
+ const base=origin();
+ const results=await Promise.allSettled(Object.entries(MATCH_LEAGUES).map(async([league,config])=>{
+  const response=await fetch(`https://site.api.espn.com/apis/site/v2/sports/${config.path}/scoreboard`,{signal:AbortSignal.timeout(8_000),headers:{Accept:'application/json'}});
+  if(!response.ok)throw Error('Scoreboard unavailable');
+  const data:any=await response.json();
+  return list(data.events).filter(event=>matchIdentity(config.scope,league,String(event.id))&&list(event.competitions?.[0]?.competitors).length===2).map(event=>`${base}/${config.scope}/match/${league}/${event.id}`);
+ }));
+ if(!results.some(result=>result.status==='fulfilled'))return res.setHeader('Retry-After','300').status(503).send('Match sitemap temporarily unavailable');
+ const urls=[...new Set(results.flatMap(result=>result.status==='fulfilled'?result.value:[]))];
+ const xml=`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(url=>`<url><loc>${escapeMatchHtml(url)}</loc></url>`).join('')}</urlset>`;
+ res.setHeader('Content-Type','application/xml; charset=utf-8').setHeader('Cache-Control','public, s-maxage=900, stale-while-revalidate=300').status(200);
+ return head?res.end():res.send(xml);
+}
+export default async function sportMatchPage(req:RequestLike,res:ResponseLike){
+ const head=req.method==='HEAD';
+ if(req.method!=='GET'&&!head)return res.setHeader('Allow','GET, HEAD').status(405).end();
+ if(param(req,'mode')==='sitemap')return matchSitemap(res,head);
+ const scope=param(req,'scope'),eventId=param(req,'eventId');
+ const suppliedLeague=param(req,'league');
+ const competitionId=param(req,'competition');
+ if(!suppliedLeague&&competitionId&&!Object.hasOwn(MATCH_COMPETITIONS,competitionId))return res.setHeader('X-Robots-Tag','noindex, follow').status(404).send('Match not found');
+ const league=suppliedLeague||MATCH_COMPETITIONS[param(req,'competition')]||(scope==='nfl'?'nfl':'nba');
+ res.setHeader('Content-Type','text/html; charset=utf-8');
+ if(!matchIdentity(scope,league,eventId))return res.setHeader('X-Robots-Tag','noindex, follow').status(404).send('Match not found');
+ const initial=buildMatchSeo({origin:origin(),scope,league,eventId});
+ if(!suppliedLeague||req.headers?.['x-forwarded-proto']==='http'){
+  const context=param(req,'from')==='center'?'?from=center':'';
+  return res.setHeader('Location',`${initial.canonical}${context}`).setHeader('Cache-Control','public, max-age=3600').status(308).end();
+ }
+ let shell:string;
+ try{shell=readFileSync(resolve(process.cwd(),'dist/index.html'),'utf8');}
+ catch{return res.setHeader('X-Robots-Tag','noindex, follow').setHeader('Retry-After','60').status(503).send('Match page temporarily unavailable');}
+ let payload:any=null,status=503;
+ try{
+  const response=await fetch(`https://site.api.espn.com/apis/site/v2/sports/${MATCH_LEAGUES[league].path}/summary?event=${eventId}`,{signal:AbortSignal.timeout(8_000),headers:{Accept:'application/json'}});
+  if(response.status===404||response.status===400)status=404;
+  else{
+   if(!response.ok)throw Error('Summary unavailable');
+   payload=await response.json();
+   const comp=payload?.header?.competitions?.[0];
+   const teams=list(comp?.competitors);
+   const home=teams.find(team=>team.homeAway==='home'),away=teams.find(team=>team.homeAway==='away');
+   status=String(payload?.header?.id??comp?.id)===eventId&&home?.team?.displayName&&away?.team?.displayName?200:404;
+  }
+ }catch{status=503;}
+ const comp=payload?.header?.competitions?.[0],teams=list(comp?.competitors);
+ const seo=buildMatchSeo({origin:origin(),scope,league,eventId,home:status===200?teams.find(team=>team.homeAway==='home')?.team?.displayName:undefined,away:status===200?teams.find(team=>team.homeAway==='away')?.team?.displayName:undefined,verified:status===200});
+ res.setHeader('X-Robots-Tag',seo.robots).setHeader('Cache-Control',status===200?'public, s-maxage=60, stale-while-revalidate=120':'no-store').status(status);
+ if(status===503)res.setHeader('Retry-After','60');
+ return head?res.end():res.send(matchDocument(shell,seo,snapshot(seo,payload)));
+}

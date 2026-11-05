@@ -21,6 +21,8 @@ function renderFooter() {
         <Route path="/premier-league-live-scores" element={<div>premier-league-page</div>} />
         <Route path="/tennis-scores" element={<div>tennis-page</div>} />
         <Route path="/nfl-scores" element={<div>nfl-page</div>} />
+        <Route path="/basketball-center" element={<div>basketball-center-page</div>} />
+        <Route path="/nfl-center" element={<div>nfl-center-page</div>} />
       </Routes>
     </MemoryRouter>
   );
@@ -67,6 +69,23 @@ describe('Footer sports links', () => {
     renderFooter();
     fireEvent.click(screen.getByRole('button', { name: 'Premier League' }));
     expect(screen.queryByText('premier-league-page')).toBeTruthy();
+  });
+
+  it('opens the two imported sport centres, and does not confuse them with the scoreboards', () => {
+    // The Sports column lists "Basketball" (the /nba-scores board) and
+    // "Basketball Center" (the imported hub) side by side. They are different
+    // pages, so each button has to reach its own route.
+    renderFooter();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Basketball Center' }));
+    expect(screen.getByText('basketball-center-page')).toBeTruthy();
+  });
+
+  it('opens the NFL Centre from the footer', () => {
+    renderFooter();
+
+    fireEvent.click(screen.getByRole('button', { name: 'NFL Center' }));
+    expect(screen.getByText('nfl-center-page')).toBeTruthy();
   });
 
   it('routes the golf, MMA and F1 sport links to their scoreboards', () => {

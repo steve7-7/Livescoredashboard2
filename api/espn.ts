@@ -58,6 +58,10 @@ const COMPETITION_ID = '\\d{1,15}';
  * replayed against the core origin (or the other way round).
  */
 const SITE_API_PATHS: RegExp[] = [
+  // Sport hub leaders and individual team/player profiles (fixed read-only shapes).
+  new RegExp(`^(?:common|site)/v3/sports/(?:${SPORTS})/(?:${LEAGUE})/leaders$`),
+  new RegExp(`^common/v3/sports/(?:${SPORTS})/(?:${LEAGUE})/athletes/${TEAM_ID}$`),
+  new RegExp(`^site/v2/sports/(?:${SPORTS})/(?:${LEAGUE})/teams/${TEAM_ID}(?:/roster)?$`),
   new RegExp(`^site/v2/sports/(?:${SPORTS})/(?:${LEAGUE})/news$`),
   new RegExp(`^site/v2/sports/(?:${SPORTS})/(?:${LEAGUE})/teams$`),
   new RegExp(`^site/v2/sports/(?:${SPORTS})/(?:${LEAGUE})/teams/${TEAM_ID}/schedule$`),
@@ -113,6 +117,7 @@ export function isEspnProxyPathAllowed(path: unknown, host: unknown): boolean {
 
 /** Query parameters that may be forwarded upstream, with their value format. */
 const PARAM_PATTERNS: Record<string, RegExp> = {
+  week: /^\d{1,2}$/,
   limit: /^\d{1,3}$/,
   event: /^\d{1,15}$/,
   region: /^[a-z]{2}$/,

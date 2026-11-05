@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink, useLocation } from 'react-router';
-import { Radio, Target, Crown, Settings, BarChart3, Zap, Trophy, Tv, Newspaper, Film, ArrowRightLeft, FileText, RadioTower } from 'lucide-react';
+import { Radio, Target, Crown, Settings, BarChart3, Zap, Trophy, Tv, Newspaper, Film, ArrowRightLeft, FileText, RadioTower, LayoutDashboard } from 'lucide-react';
 
 interface Tab {
   path: string;
@@ -12,6 +12,14 @@ interface Tab {
 const TABS: Tab[] = [
   { path: '/', label: 'Live Scores', icon: <Radio className="w-4 h-4" />, end: true },
   { path: '/matches', label: 'Match Center', icon: <Target className="w-4 h-4" /> },
+  // The two sport centres imported from `src/nba-nfl`. They sit beside Match
+  // Center because they answer the same question for one sport — a directory
+  // plus a filtered board — and both are `noindex` while they publish
+  // demonstration scorelines (see seoMeta.ts), so this tab is a way in, not a
+  // crawl surface. `end` is set: `/basketball-center` must not leave this tab
+  // lit on any other route.
+  { path: '/basketball-center', label: 'Basketball Center', icon: <LayoutDashboard className="w-4 h-4" />, end: true },
+  { path: '/nfl-center', label: 'NFL Center', icon: <LayoutDashboard className="w-4 h-4" />, end: true },
   { path: '/streams', label: 'Live Streams', icon: <Tv className="w-4 h-4" /> },
   { path: '/broadcasts', label: 'Broadcasts', icon: <RadioTower className="w-4 h-4" /> },
   { path: '/highlights', label: 'Highlights', icon: <Film className="w-4 h-4" /> },

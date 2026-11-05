@@ -2,6 +2,26 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
+      "source": "/basketball/match/:league/:eventId",
+      "destination": "/api/sport-match-page?scope=basketball&league=:league&eventId=:eventId"
+    },
+    {
+      "source": "/basketball/match/:eventId",
+      "destination": "/api/sport-match-page?scope=basketball&eventId=:eventId"
+    },
+    {
+      "source": "/nfl/match/:league/:eventId",
+      "destination": "/api/sport-match-page?scope=nfl&league=:league&eventId=:eventId"
+    },
+    {
+      "source": "/nfl/match/:eventId",
+      "destination": "/api/sport-match-page?scope=nfl&eventId=:eventId"
+    },
+    {
+      "source": "/sport-match-sitemap.xml",
+      "destination": "/api/sport-match-page?mode=sitemap"
+    },
+    {
       "source": "/matches",
       "destination": "/matches/index.html"
     },
@@ -164,5 +184,10 @@
         }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/sport-match-page.ts": {
+      "includeFiles": "dist/index.html"
+    }
+  }
 }

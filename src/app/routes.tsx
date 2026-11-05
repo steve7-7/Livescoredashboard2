@@ -24,6 +24,13 @@ const SportsNewsPage = lazy(() => import("./pages/SportsNewsPage"));
 const TeamNewsPage = lazy(() => import("./pages/TeamNewsPage").then((m) => ({ default: m.TeamNewsPage })));
 const TeamsIndexPage = lazy(() => import("./pages/TeamsIndexPage").then((m) => ({ default: m.TeamsIndexPage })));
 const TransfersPage = lazy(() => import("./pages/TransfersPage"));
+// The two sport-centre layouts that arrived in `src/nba-nfl`. Lazy, and in
+// their own chunk: they carry a second stylesheet and two bundled families
+// (DM Sans, Space Grotesk) that no other route should pay for.
+const SportHub = lazy(() => import("../nba-nfl/pages/Hub"));
+const SportCenterPage = lazy(() =>
+  import("./pages/SportCenterPage").then((m) => ({ default: m.SportCenterPage })),
+);
 
 /**
  * Single source of truth for routes. Every tab is a real URL:
@@ -252,6 +259,24 @@ export const router = createBrowserRouter([
       // club's tagged stories from the shared news feeds.
       { path: "team/:teamSlug", element: <LazyPage><TeamNewsPage /></LazyPage> },
       { path: "transfers", element: <LazyPage><TransfersPage /></LazyPage> },
+      { path: "basketball", element: <LazyPage><SportHub sport="basketball" screen="live" /></LazyPage> },
+      { path: "basketball/upcoming", element: <LazyPage><SportHub sport="basketball" screen="upcoming" /></LazyPage> },
+      { path: "basketball/top-scorers", element: <LazyPage><SportHub sport="basketball" screen="top-scorers" /></LazyPage> },
+      { path: "basketball/news", element: <LazyPage><SportHub sport="basketball" screen="news" /></LazyPage> },
+      { path: "basketball/player/:playerKey", element: <LazyPage><SportHub sport="basketball" screen="player" /></LazyPage> },
+      { path: "basketball/team/:teamKey", element: <LazyPage><SportHub sport="basketball" screen="team" /></LazyPage> },
+      { path: "basketball/match/:matchId", element: <LazyPage><SportHub sport="basketball" screen="match" /></LazyPage> },
+      { path: "basketball/match/:league/:eventId", element: <LazyPage><SportHub sport="basketball" screen="match" /></LazyPage> },
+      { path: "nfl", element: <LazyPage><SportHub sport="football" screen="live" /></LazyPage> },
+      { path: "nfl/upcoming", element: <LazyPage><SportHub sport="football" screen="upcoming" /></LazyPage> },
+      { path: "nfl/top-scorers", element: <LazyPage><SportHub sport="football" screen="top-scorers" /></LazyPage> },
+      { path: "nfl/news", element: <LazyPage><SportHub sport="football" screen="news" /></LazyPage> },
+      { path: "nfl/player/:playerKey", element: <LazyPage><SportHub sport="football" screen="player" /></LazyPage> },
+      { path: "nfl/team/:teamKey", element: <LazyPage><SportHub sport="football" screen="team" /></LazyPage> },
+      { path: "nfl/match/:matchId", element: <LazyPage><SportHub sport="football" screen="match" /></LazyPage> },
+      { path: "nfl/match/:league/:eventId", element: <LazyPage><SportHub sport="football" screen="match" /></LazyPage> },
+      { path: "basketball-center", element: <LazyPage><SportCenterPage sport="basketball" /></LazyPage> },
+      { path: "nfl-center", element: <LazyPage><SportCenterPage sport="nfl" /></LazyPage> },
       // Legacy aliases render the dashboard directly; useSportFilter picks
       // up the sport from these paths as well as from ?sport=.
       { path: "live-scores", Component: Dashboard },
