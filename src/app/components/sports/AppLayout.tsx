@@ -43,6 +43,10 @@ const PATH_META = {
   '/mma-scores': 'mmaScores',
   '/f1-scores': 'f1Scores',
   '/nfl-scores': 'nflScores',
+  // The imported sport-centre layouts (see src/nba-nfl). Registered here so a
+  // client-side visit keeps its own head instead of inheriting the homepage's.
+  '/basketball-center': 'basketballCenter',
+  '/nfl-center': 'nflCenter',
   '/sports-news': 'news',
   '/teams': 'teams',
   '/transfers': 'transfers',
@@ -146,9 +150,11 @@ const AppLayout: React.FC = () => {
 
   // Per-route document meta (title, description, OG tags)
   useEffect(() => {
+    // These two match-detail surfaces own their verified, fixture-specific head.
+    if (/^\/(basketball|nfl)\/match\//.test(location.pathname)) return;
     const key = location.pathname.startsWith('/match/')
       ? 'match'
-      : (PATH_META[location.pathname] ?? 'home');
+      : (location.pathname === '/basketball' || location.pathname.startsWith('/basketball/') ? 'basketballHub' : location.pathname === '/nfl' || location.pathname.startsWith('/nfl/') ? 'nflHub' : PATH_META[location.pathname] ?? 'home');
     setPageMeta(key);
   }, [location.pathname]);
 

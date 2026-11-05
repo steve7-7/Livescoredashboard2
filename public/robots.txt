@@ -7,6 +7,8 @@ Disallow: /private/
 Disallow: /webhook
 
 Sitemap: https://scorehub.hyper.co.ke/sitemap.xml
+# Verified basketball/NFL match-detail URLs only.
+Sitemap: https://scorehub.hyper.co.ke/sport-match-sitemap.xml
 
 # Agentic Resource Discovery (ARD): the AI capability manifest.
 # https://scorehub.hyper.co.ke/.well-known/ai-catalog.json

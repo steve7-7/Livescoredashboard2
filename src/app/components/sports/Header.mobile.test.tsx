@@ -65,6 +65,36 @@ describe('mobile header controls', () => {
     expect(all.querySelector('svg')).not.toBeNull();
   });
 
+  it('offers the two sport centres, separately from the sports', () => {
+    mountHeader();
+
+    for (const [label, href] of [
+      ['Basketball Center', '/basketball-center'],
+      ['NFL Center', '/nfl-center'],
+    ] as const) {
+      const link = screen.getByRole('link', { name: label });
+      expect(link.getAttribute('href')).toBe(href);
+      // Navigation, not a competition — so an icon, never a sport emoji.
+      expect(link.querySelector('svg')).not.toBeNull();
+      expect(link.querySelector('[aria-hidden="true"]')?.textContent).toBe('');
+      expect(link.textContent).toBe(label);
+    }
+
+    // The boards are still reachable under their own, shorter names: adding
+    // the centres must not have renamed or replaced a sport tab.
+    expect(screen.getByRole('link', { name: 'Basketball' }).getAttribute('href')).toBe('/nba-scores');
+    expect(screen.getByRole('link', { name: 'NFL' }).getAttribute('href')).toBe('/nfl-scores');
+  });
+
+  it('marks a centre as current only on its own page', () => {
+    render(<MemoryRouter initialEntries={['/basketball-center']}><Header /></MemoryRouter>);
+
+    expect(screen.getByRole('link', { name: 'Basketball Center' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('link', { name: 'NFL Center' }).getAttribute('aria-current')).toBeNull();
+    // And the Basketball *sport* tab is not also lit — they are different pages.
+    expect(screen.getByRole('link', { name: 'Basketball' }).getAttribute('aria-current')).toBeNull();
+  });
+
   it('opens an accessible mobile search and closes it again', () => {
     mountHeader();
     fireEvent.click(screen.getByRole('button', { name: 'Open search' }));

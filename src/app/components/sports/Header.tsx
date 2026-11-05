@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router';
-import { Search, Menu, X, User, LogOut, ChevronDown, Crown, Settings, CreditCard, LayoutGrid, type LucideIcon } from 'lucide-react';
+import { Search, Menu, X, User, LogOut, ChevronDown, Crown, Settings, CreditCard, LayoutGrid, LayoutDashboard, type LucideIcon } from 'lucide-react';
 import { Sport } from '@/app/data/sportsData';
 import { navSportIcon } from '@/app/data/sportCategoryIcons';
 import { useAuth } from '@/app/context/AuthContext';
@@ -31,6 +31,22 @@ const sports: { key: Sport; label: string; href: string; exactPathOnly?: boolean
   { key: 'golf', label: 'Golf', href: '/golf-scores' },
   { key: 'mma', label: 'MMA', href: '/mma-scores' },
   { key: 'motorsport', label: 'F1', href: '/f1-scores' },
+];
+
+/**
+ * The two sport centres (`src/nba-nfl`), rendered after the sport tabs.
+ *
+ * They are not sports, so they are not in the list above: every entry there
+ * carries a `Sport` key, feeds the dashboard's sport filter and wears that
+ * sport's emoji. These are hubs *over* a sport — a competition directory, a
+ * filter bar and a panel set — so they take a navigation glyph (like "All
+ * Sports") rather than a competition emoji, and they never take part in the
+ * dashboard's `activeSport` rule: on `/` with Basketball selected, only the
+ * Basketball tab is the current page, not the centre behind it.
+ */
+const hubs: { label: string; href: string }[] = [
+  { label: 'Basketball Center', href: '/basketball-center' },
+  { label: 'NFL Center', href: '/nfl-center' },
 ];
 
 const Header: React.FC = () => {
@@ -222,7 +238,7 @@ const Header: React.FC = () => {
 
         {/* Sport tabs */}
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <div id="sports-menu" className={`${mobileMenuOpen ? 'flex flex-col gap-1 py-2' : 'hidden lg:flex'} max-h-[calc(100dvh-9rem)] overflow-y-auto overscroll-contain lg:max-h-none lg:overflow-visible items-start lg:items-center lg:flex-row gap-0 lg:gap-1`}>
+          <div id="sports-menu" className={`${mobileMenuOpen ? 'flex flex-col gap-1 py-2' : 'hidden lg:flex'} max-h-[calc(100dvh-9rem)] overflow-y-auto overscroll-contain lg:max-h-none lg:flex-row lg:items-center lg:gap-1 lg:overflow-x-auto lg:overflow-y-visible lg:overscroll-x-contain items-start gap-0`}>
             {sports.map((sport) => {
               const isActive = location.pathname === sport.href || (!sport.exactPathOnly && location.pathname === '/' && activeSport === sport.key);
               // Sports carry an emoji; "All Sports" keeps its grid icon, since
@@ -267,6 +283,41 @@ const Header: React.FC = () => {
                     />
                   )}
                   {sport.label}
+                </Link>
+              );
+            })}
+
+            {/* Desk-only rule: the centres are a different kind of
+                destination from the sports, and the divider is what says so.
+                On the phone menu a line would sit between two lists that are
+                already stacked, so it is hidden there. */}
+            <span
+              aria-hidden="true"
+              className="mx-1 hidden h-6 w-px shrink-0 self-center bg-white/10 lg:block"
+            />
+            {hubs.map((hub) => {
+              const isActive = location.pathname === hub.href;
+              return (
+                <Link
+                  key={hub.href}
+                  to={hub.href}
+                  onClick={() => setMobileMenuOpen(false)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`group flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-4 py-2.5 text-left text-sm font-medium transition-all w-full lg:w-auto ${
+                    isActive
+                      ? 'text-accent bg-accent/10'
+                      : 'text-white hover:text-white hover:bg-white/5'
+                  }`}
+                >
+                  <LayoutDashboard
+                    className={`h-4 w-4 shrink-0 transition-[opacity,filter] duration-200 ${
+                      isActive
+                        ? 'opacity-100 [filter:drop-shadow(0_0_6px_color-mix(in_srgb,var(--color-accent)_55%,transparent))]'
+                        : 'opacity-55 group-hover:opacity-90'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  {hub.label}
                 </Link>
               );
             })}

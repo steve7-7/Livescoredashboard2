@@ -70,6 +70,24 @@ const Footer: React.FC = () => {
     ],
   };
 
+  /**
+   * The two sport centres imported from `src/nba-nfl`.
+   *
+   * They get their own line rather than joining `links.sports` below: that
+   * list is one entry per scoreboard (`sportRoutes`), and these are hubs that
+   * sit *above* a scoreboard — a competition directory, a filter bar and a
+   * panel set per sport. Mixing the two would put "Basketball Center" next to
+   * "Basketball" with no way to tell which is which.
+   *
+   * Both destinations are mounted `noindex` (see `seoMeta.ts`): they publish
+   * demonstration scorelines. That makes this footer link a convenience, not
+   * an SEO surface — nothing here claims crawlable coverage.
+   */
+  const hubRoutes: { label: string; href: string }[] = [
+    { label: 'Basketball Center', href: '/basketball-center' },
+    { label: 'NFL Center', href: '/nfl-center' },
+  ];
+
   const sportRoutes: Record<string, string> = {
     Football: '/football-live-scores',
     Basketball: '/nba-scores',
@@ -221,6 +239,17 @@ const Footer: React.FC = () => {
                   Live Streams
                 </button>
               </li>
+              {hubRoutes.map((hub) => (
+                <li key={hub.href}>
+                  <button
+                    type="button"
+                    onClick={() => navigate(hub.href)}
+                    className="text-white text-sm hover:text-accent transition-colors"
+                  >
+                    {hub.label}
+                  </button>
+                </li>
+              ))}
               {links.sports.map((link) => (
                 <li key={link}>
                   <button

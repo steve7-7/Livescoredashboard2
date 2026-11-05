@@ -55,6 +55,7 @@ function sitemapGenerator(siteUrl: string) {
       // domain is supplied through VITE_SITE_URL.
       const robotsSource = fs.readFileSync(path.resolve(__dirname, 'public', 'robots.txt'), 'utf8')
       const robots = robotsSource.replace(/^Sitemap:\s*\S+/im, `Sitemap: ${siteUrl}/sitemap.xml`)
+        .replace(/^Sitemap:\s*\S+\/sport-match-sitemap\.xml$/im, `Sitemap: ${siteUrl}/sport-match-sitemap.xml`)
       fs.writeFileSync(path.join(dist, 'robots.txt'), robots)
     },
   }

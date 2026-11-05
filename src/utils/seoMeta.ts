@@ -297,6 +297,49 @@ export const seoMetaData: Record<string, SEOMeta> = {
     canonicalUrl: `${DOMAIN}/nhl-scores`,
     twitterCard: 'summary_large_image',
   },
+  /**
+   * The two sport-centre layouts imported from `src/nba-nfl`.
+   *
+   * They publish demonstration scorelines — their own footnote says so — so
+   * they are mounted `noindex, follow`. The title still has to be their own:
+   * without an entry here `AppLayout` falls back to the homepage meta, and a
+   * second page serving the homepage's title is exactly the duplicate the
+   * rest of this file exists to prevent.
+   */
+  basketballHub: {
+    title: 'Basketball Hub: Scores, Standings & Players | ScoreHub',
+    description: 'Browse basketball scores, standings, players and news.',
+    keywords: 'basketball hub, basketball scores, standings',
+    canonicalUrl: `${DOMAIN}/basketball`,
+    robots: 'noindex, follow',
+  },
+  nflHub: {
+    title: 'NFL Hub: Scores, Standings & Players | ScoreHub',
+    description: 'Browse NFL scores, standings, players and news.',
+    keywords: 'NFL hub, NFL scores, standings',
+    canonicalUrl: `${DOMAIN}/nfl`,
+    robots: 'noindex, follow',
+  },
+  basketballCenter: {
+    title: 'Basketball Center: Leagues, Scores & Standings | ScoreHub',
+    description:
+      'Browse basketball competitions by region, compare scores and fixtures, and read league standings and player leaders on the ScoreHub Basketball Center.',
+    keywords: 'basketball center, basketball scores, basketball leagues, basketball standings, EuroLeague scores, BAL scores',
+    ogType: 'website',
+    canonicalUrl: `${DOMAIN}/basketball-center`,
+    robots: 'noindex, follow',
+    twitterCard: 'summary_large_image',
+  },
+  nflCenter: {
+    title: 'NFL Center: Scores, Fixtures & Standings | ScoreHub',
+    description:
+      'Track NFL matchups, AFC and NFC standings, weekly fixtures and player leaders in the ScoreHub NFL Center.',
+    keywords: 'NFL center, NFL scores, NFL standings, AFC standings, NFC standings, NFL fixtures',
+    ogType: 'website',
+    canonicalUrl: `${DOMAIN}/nfl-center`,
+    robots: 'noindex, follow',
+    twitterCard: 'summary_large_image',
+  },
   match: {
     title: 'Match Details, Live Score & Statistics | ScoreHub',
     description: 'Follow match details, live score, status and statistics on ScoreHub.',
