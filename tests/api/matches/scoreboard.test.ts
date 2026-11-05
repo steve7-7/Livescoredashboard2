@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import scoreboard from './scoreboard';
+import scoreboard from '../../../api/matches/scoreboard';
 
 function response() {
   return {

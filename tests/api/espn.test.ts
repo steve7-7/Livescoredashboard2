@@ -24,7 +24,7 @@ function response() {
 /** Fresh module per test — the handler memoises responses for 30s. */
 async function loadHandler() {
   vi.resetModules();
-  return (await import('./espn')).default;
+  return (await import('../../api/espn')).default;
 }
 
 afterEach(() => vi.unstubAllGlobals());

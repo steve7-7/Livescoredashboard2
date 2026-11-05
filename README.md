@@ -24,6 +24,13 @@ npm test        # unit tests (vitest)
 npm run typecheck  # type-check src/ + utils/ (vite build does NOT do this)
 ```
 
+## Vercel packaging
+
+Keep API handlers in `api/` and API tests in `tests/api/`. Colocated tests can
+be deployed as functions and exhaust Vercel Hobby's 12-function limit.
+`npm run check:vercel` checks the limit and rejects API test files; it runs in
+production builds and CI. The app currently has eight API entrypoints.
+
 The build requires **no environment variables** (CI verifies this). Runtime config:
 
 ```bash

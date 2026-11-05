@@ -11,7 +11,7 @@
 //     offer tabs that lead somewhere.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import leagueLeaders from './index';
+import leagueLeaders from '../../../api/leaders/index';
 
 function response() {
   const res = {

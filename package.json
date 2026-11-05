@@ -4,14 +4,15 @@
   "version": "0.0.1",
   "type": "module",
   "scripts": {
-    "build": "vite build",
+    "build": "npm run check:vercel && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "dev": "vite",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
-    "build:check": "vite build --manifest && node scripts/check-build-budget.mjs",
+    "build:check": "npm run check:vercel && vite build --manifest && node scripts/check-build-budget.mjs",
     "check:nba-seo": "node scripts/check-nba-seo.mjs",
     "check:nfl-seo": "node scripts/check-nfl-seo.mjs",
+    "check:vercel": "node scripts/check-vercel-functions.mjs",
     "check:env": "node scripts/check-env-contract.mjs",
     "check:team-seo": "node scripts/check-team-seo.mjs"
   },
