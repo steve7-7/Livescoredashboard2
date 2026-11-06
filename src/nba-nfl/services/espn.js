@@ -1,3 +1,5 @@
+import {matchFactsFromEspn} from "../seo/matchFacts";
+import {verifiedEspnMatch} from "../seo/verifyMatch";
 import { normalizeH2H } from "./summaryH2H";
 /**
  * ESPN public data client.
@@ -906,6 +908,7 @@ export function normalizeSummary(payload) {
   return {
     plays,
     h2h: normalizeH2H(payload, competitors),
+    seoFacts: matchFactsFromEspn(payload),
     eventId: payload?.header?.id ?? competition.id ?? null,
     period: statusType.shortDetail ?? statusType.detail ?? null,
     statusText: statusType.shortDetail ?? statusType.detail ?? null,
@@ -979,6 +982,7 @@ export async function loadNews(leagueKey, { force = false } = {}) {
 
 export async function loadMatchSummary(leagueKey, eventId, { force = false } = {}) {
   const data = await requestEspn(summaryUrls(leagueKey, eventId), { ttl: DETAIL_TTL, force });
+  if(!verifiedEspnMatch(data,String(eventId),leagueKey))throw new Error("ESPN match identity could not be verified");
   return normalizeSummary(data);
 }
 

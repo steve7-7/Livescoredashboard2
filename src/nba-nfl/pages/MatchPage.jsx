@@ -106,13 +106,13 @@ export default function MatchPage({ sport = "basketball" }) {
   const scope = sport === "football" ? "nfl" : "basketball";
   const centerPath = scope === "nfl" ? "/nfl-center" : "/basketball-center";
   const centerLabel = scope === "nfl" ? "NFL Center" : "Basketball Center";
-  const seoHome = summaryHome?.name;
-  const seoAway = summaryAway?.name;
-  useEffect(() => installMatchSeo(buildMatchSeo({
-    origin: SITE_URL, scope, league: leagueKey, eventId: String(matchId ?? ""),
-    home: seoHome, away: seoAway,
-    verified: !!summary && !error && String(summary.eventId) === String(matchId),
-  })), [scope, leagueKey, matchId, seoHome, seoAway, summary?.eventId, error]);
+  const seoHome = summary?.teams?.find(team=>team.homeAway==="home")?.name;
+  const seoAway = summary?.teams?.find(team=>team.homeAway==="away")?.name;
+  const matchSeo=useMemo(()=>buildMatchSeo({
+    origin:SITE_URL,scope,league:leagueKey,eventId:String(matchId??""),home:seoHome,away:seoAway,facts:summary?.seoFacts,
+    verified:!!summary&&!error&&summary.teams?.length===2&&String(summary.eventId)===String(matchId),
+  }),[scope,leagueKey,matchId,seoHome,seoAway,summary?.eventId,summary?.seoFacts,summary?.teams?.length,error]);
+  useEffect(()=>installMatchSeo(matchSeo),[matchSeo]);
 
   const breadcrumb = <nav className="sh-crumbs" aria-label="Breadcrumb">
     <Link to="/">Home</Link><span aria-hidden="true">/</span>
@@ -162,6 +162,7 @@ export default function MatchPage({ sport = "basketball" }) {
       <div className="sh-h2h-heading"><h1 className="sh-h2h-title">{competitionName} <span>| Head-to-head</span></h1><span className="sh-h2h-badge">{summary ? state === "LIVE" ? "LIVE MATCH DATA" : state === "FINAL" ? "FINAL MATCH DATA" : "PRE-MATCH DATA" : "DEMONSTRATION DATA"}</span></div>
       {error && <p role="status">ESPN unavailable. <button className="sh-tab" onClick={()=>setAttempt(n=>n+1)}>Try again</button></p>}
       {!summary && demoGame && <p role="status">Demonstration match and sample play-by-play — not a live result.</p>}
+      {matchSeo.indexable && <p className="sh-subtitle">{matchSeo.description}</p>}
       <header className="sh-detail-hero sh-match-hero">
         <div className="sh-match-team">
           <TeamLogo src={teams.home?.logo} code={teams.home?.code} size="lg" />

@@ -1,9 +1,12 @@
+import {matchFactsFromEspn,espnCrestUrl} from '../src/nba-nfl/seo/matchFacts';
+import {matchUrlPath,matchTeamSlug} from '../src/nba-nfl/seo/matchUrl';
+import {verifiedEspnMatch} from '../src/nba-nfl/seo/verifyMatch';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {SITE_URL} from '../src/utils/siteUrl';
 import {MATCH_LEAGUES,MATCH_COMPETITIONS,buildMatchSeo,escapeMatchHtml,matchHead,matchIdentity,httpsOrigin,type MatchSeo} from '../src/nba-nfl/seo/matchSeo';
 interface RequestLike {method?:string;query?:Record<string,string|string[]|undefined>;headers?:Record<string,string|string[]|undefined>;}
-interface ResponseLike {status(code:number):ResponseLike;setHeader(name:string,value:string):ResponseLike;send(body:string):unknown;end():unknown;}
+interface ResponseLike {status(code:number):ResponseLike;setHeader(name:string,value:string):ResponseLike;send(body:string|Uint8Array):unknown;end():unknown;}
 const list=(value:unknown):any[]=>Array.isArray(value)?value:[];
 const param=(req:RequestLike,key:string)=>typeof req.query?.[key]==='string'?req.query[key] as string:'';
 function origin(){return httpsOrigin(process.env.VITE_SITE_URL||SITE_URL);}
@@ -21,11 +24,13 @@ function snapshot(seo:MatchSeo,payload:any){
  const teams=list(competition?.competitors);
  const home=teams.find(team=>team.homeAway==='home'),away=teams.find(team=>team.homeAway==='away');
  const crumb=seo.breadcrumbs.map((item,index)=>index===seo.breadcrumbs.length-1?`<span aria-current="page">${e(item.name)}</span>`:`<a href="${e(item.url)}">${e(item.name)}</a>`).join(' / ');
+ const facts=matchFactsFromEspn(payload);
+ const crest=(url:string|undefined,name:unknown)=>url?`<img src="${e(url)}" alt="${e(name)} crest" width="96" height="96">`:'';
  const stats=list(payload?.boxscore?.teams);
  const hStats=list(stats.find(team=>String(team.team?.id)===String(home?.team?.id))?.statistics);
  const aStats=list(stats.find(team=>String(team.team?.id)===String(away?.team?.id))?.statistics);
  const comparisons=hStats.flatMap(left=>{const right=aStats.find(stat=>stat.name===left.name);return left.name&&right&&left.displayValue!=null&&right.displayValue!=null?[`<tr><td>${e(left.displayValue)}</td><th scope="row">${e(left.label??left.displayName??left.name)}</th><td>${e(right.displayValue)}</td></tr>`]:[];});
- return `<main class="sh-root"><nav aria-label="Breadcrumb">${crumb}</nav><h1>${e(seo.breadcrumbs.at(-1)?.name)} · Match details</h1>${seo.indexable?`<p>${e(competition?.status?.type?.shortDetail??competition?.status?.type?.detail??'')}</p><h2>${e(home?.team?.displayName)} ${e(home?.score??'—')} – ${e(away?.score??'—')} ${e(away?.team?.displayName)}</h2>${competition?.venue?.fullName?`<p>${e(competition.venue.fullName)}</p>`:''}${comparisons.length?`<section><h2>Team comparison</h2><table><tbody>${comparisons.join('')}</tbody></table></section>`:''}`:'<p>Verified ESPN match information is currently unavailable.</p>'}<a href="${e(seo.breadcrumbs[1].url)}">Back to ${e(seo.breadcrumbs[1].name)}</a></main>`;
+ return `<main class="sh-root"><nav aria-label="Breadcrumb">${crumb}</nav><h1>${e(seo.breadcrumbs.at(-1)?.name)} · Match details</h1>${seo.indexable?`<p>${e(seo.description)}</p><p>${e(competition?.status?.type?.shortDetail??competition?.status?.type?.detail??'')}</p><h2>${crest(espnCrestUrl(facts.homeLogo),home?.team?.displayName)}${e(home?.team?.displayName)} ${e(home?.score??'—')} – ${e(away?.score??'—')} ${e(away?.team?.displayName)}${crest(espnCrestUrl(facts.awayLogo),away?.team?.displayName)}</h2>${competition?.venue?.fullName?`<p>${e(competition.venue.fullName)}</p>`:''}${comparisons.length?`<section><h2>Team comparison</h2><table><tbody>${comparisons.join('')}</tbody></table></section>`:''}`:'<p>Verified ESPN match information is currently unavailable.</p>'}<a href="${e(seo.breadcrumbs[1].url)}">Back to ${e(seo.breadcrumbs[1].name)}</a></main>`;
 }
 async function matchSitemap(res:ResponseLike,head:boolean){
  const base=origin();
@@ -33,7 +38,7 @@ async function matchSitemap(res:ResponseLike,head:boolean){
   const response=await fetch(`https://site.api.espn.com/apis/site/v2/sports/${config.path}/scoreboard`,{signal:AbortSignal.timeout(8_000),headers:{Accept:'application/json'}});
   if(!response.ok)throw Error('Scoreboard unavailable');
   const data:any=await response.json();
-  return list(data.events).filter(event=>matchIdentity(config.scope,league,String(event.id))&&list(event.competitions?.[0]?.competitors).length===2).map(event=>`${base}/${config.scope}/match/${league}/${event.id}`);
+  return list(data.events).filter(event=>matchIdentity(config.scope,league,String(event.id))&&verifiedEspnMatch({header:{id:event.id,competitions:event.competitions}},String(event.id),league)).map(event=>{const teams=event.competitions[0].competitors;return `${base}${matchUrlPath(config.scope,league,String(event.id),teams.find((team:any)=>team.homeAway==='home').team.displayName,teams.find((team:any)=>team.homeAway==='away').team.displayName)}`;});
  }));
  if(!results.some(result=>result.status==='fulfilled'))return res.setHeader('Retry-After','300').status(503).send('Match sitemap temporarily unavailable');
  const urls=[...new Set(results.flatMap(result=>result.status==='fulfilled'?result.value:[]))];
@@ -52,13 +57,16 @@ export default async function sportMatchPage(req:RequestLike,res:ResponseLike){
  const league=suppliedLeague||MATCH_COMPETITIONS[param(req,'competition')]||(scope==='nfl'?'nfl':'nba');
  res.setHeader('Content-Type','text/html; charset=utf-8');
  if(!matchIdentity(scope,league,eventId))return res.setHeader('X-Robots-Tag','noindex, follow').status(404).send('Match not found');
+ const imageRequest=param(req,'mode')==='image';
+ if(imageRequest&&req.headers?.['x-forwarded-proto']==='http'&&suppliedLeague)return res.setHeader('Location',`${origin()}/${scope}/match-image/${league}/${eventId}`).status(308).end();
+ if(imageRequest&&!suppliedLeague)return res.setHeader('X-Robots-Tag','noindex, follow').status(404).send('Match not found');
  const initial=buildMatchSeo({origin:origin(),scope,league,eventId});
  if(!suppliedLeague||req.headers?.['x-forwarded-proto']==='http'){
   const context=param(req,'from')==='center'?'?from=center':'';
   return res.setHeader('Location',`${initial.canonical}${context}`).setHeader('Cache-Control','public, max-age=3600').status(308).end();
  }
- let shell:string;
- try{shell=readFileSync(resolve(process.cwd(),'dist/index.html'),'utf8');}
+ let shell='';
+ try{if(!imageRequest)shell=readFileSync(resolve(process.cwd(),'dist/index.html'),'utf8');}
  catch{return res.setHeader('X-Robots-Tag','noindex, follow').setHeader('Retry-After','60').status(503).send('Match page temporarily unavailable');}
  let payload:any=null,status=503;
  try{
@@ -67,14 +75,27 @@ export default async function sportMatchPage(req:RequestLike,res:ResponseLike){
   else{
    if(!response.ok)throw Error('Summary unavailable');
    payload=await response.json();
-   const comp=payload?.header?.competitions?.[0];
-   const teams=list(comp?.competitors);
-   const home=teams.find(team=>team.homeAway==='home'),away=teams.find(team=>team.homeAway==='away');
-   status=String(payload?.header?.id??comp?.id)===eventId&&home?.team?.displayName&&away?.team?.displayName?200:404;
+   status=verifiedEspnMatch(payload,eventId,league)?200:404;
   }
  }catch{status=503;}
  const comp=payload?.header?.competitions?.[0],teams=list(comp?.competitors);
- const seo=buildMatchSeo({origin:origin(),scope,league,eventId,home:status===200?teams.find(team=>team.homeAway==='home')?.team?.displayName:undefined,away:status===200?teams.find(team=>team.homeAway==='away')?.team?.displayName:undefined,verified:status===200});
+ const seo=buildMatchSeo({origin:origin(),scope,league,eventId,home:status===200?teams.find(team=>team.homeAway==='home')?.team?.displayName:undefined,away:status===200?teams.find(team=>team.homeAway==='away')?.team?.displayName:undefined,verified:status===200,facts:status===200?matchFactsFromEspn(payload):undefined});
+ if(imageRequest){
+  res.setHeader('X-Robots-Tag','noindex').setHeader('Cache-Control','no-store');
+  if(status!==200){if(status===503)res.setHeader('Retry-After','60');return res.status(status).send('Verified match preview unavailable');}
+  try{
+   if(head)return res.setHeader('Content-Type','image/png').status(200).end();
+   const {renderMatchPreview}=await import('../src/server/matchPreview');
+   const image=await renderMatchPreview({home:teams.find(team=>team.homeAway==='home').team.displayName,away:teams.find(team=>team.homeAway==='away').team.displayName,competition:MATCH_LEAGUES[league].label,facts:matchFactsFromEspn(payload)});
+   return res.setHeader('Content-Type','image/png').setHeader('Cache-Control','public, s-maxage=300, stale-while-revalidate=60').status(200).send(image);
+  }catch{return res.setHeader('Retry-After','60').status(503).send('Match preview temporarily unavailable');}
+ }
+ // Slugs are descriptive only: correct stale/forged names using ESPN, never
+ // use a caller-supplied slug as verification evidence or a fetch parameter.
+ if(status===200&&param(req,'matchSlug')&&param(req,'matchSlug')!==matchTeamSlug(teams.find(team=>team.homeAway==='home')?.team?.displayName,teams.find(team=>team.homeAway==='away')?.team?.displayName)){
+  const context=param(req,'from')==='center'?'?from=center':'';
+  return res.setHeader('Location',`${seo.canonical}${context}`).setHeader('Cache-Control','public, max-age=3600').status(308).end();
+ }
  res.setHeader('X-Robots-Tag',seo.robots).setHeader('Cache-Control',status===200?'public, s-maxage=60, stale-while-revalidate=120':'no-store').status(status);
  if(status===503)res.setHeader('Retry-After','60');
  return head?res.end():res.send(matchDocument(shell,seo,snapshot(seo,payload)));

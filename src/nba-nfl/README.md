@@ -36,8 +36,9 @@ app's data and tokens instead.
 The later `BasketballPage-2.jsx` / `NFLPage-2.jsx` uploads are adapted as
 `pages/BasketballPage.jsx` / `pages/NFLPage.jsx`. They run at `/basketball` and
 `/nfl`, with `/upcoming`, `/top-scorers`, `/news`, `/player/:playerKey`,
-`/team/:teamKey`, and `/match/:matchId` below each hub. Match links carry a
-`competition` query when needed; older `/match/:league/:eventId` links still work. The existing
+`/team/:teamKey`, and `/match/:league/:eventId/:matchSlug` below each hub.
+Legacy `/match/:matchId?competition=...` and `/match/:league/:eventId` links
+still work. The existing
 centre routes link to these hubs; the SEO landing pages remain unchanged.
 
 - `components/` now mounts the uploaded Icons, Scoreboard, Standings,
@@ -152,8 +153,8 @@ borders are unchanged; navigation hit areas are positioned overlays.
 
 ## Match-only indexing and HTTPS URLs
 
-Verified ESPN fixtures on `/basketball/match/:league/:eventId` and
-`/nfl/match/:league/:eventId` own their title, description, robots, canonical,
+Verified ESPN fixtures on `/basketball/match/:league/:eventId/:matchSlug` and
+`/nfl/match/:league/:eventId/:matchSlug` own their title, description, robots, canonical,
 Open Graph/Twitter tags, and WebPage/BreadcrumbList JSON-LD. Query parameters
 (including `from=center`) are excluded from the canonical. Demo, failed,
 missing, mismatched, and malformed fixtures are not indexable. Existing SEO
@@ -217,3 +218,75 @@ Partial hub scoreboard failures name failed leagues, retain successful games,
 and never label an incomplete empty slate as a healthy live result. Continent
 controls on live basketball are limited to configured hub leagues; this does not
 add worldwide provider coverage. NFL keeps its week/season rail.
+
+
+### Team-name slugs and verification
+New hub/center links and the live match sitemap include ESPN-backed team names,
+for example `/basketball/match/nba/401999/boston-celtics-vs-new-york-knicks`.
+The event ID, not the names, remains the only summary lookup key. Repeat
+fixtures keep distinct URLs through their event IDs. Accents/punctuation are
+normalized; Unicode names are supported and path segments are URL-encoded.
+Only basketball and NFL-family match routes are changed; football's separate
+`/match/:id` route and stream endpoints are untouched.
+
+Legacy ID-only links still resolve and publish the named canonical after ESPN
+verification. Existing league-less aliases retain their competition-preserving
+redirect. Incorrect/stale supplied slugs redirect to provider-derived names,
+not names parsed out of the request. `from=center` navigation survives those
+redirects but never enters canonicals or sitemap URLs. Direct HTML and client
+navigation share the URL builder.
+
+The server HTML endpoint and browser summary loader verify matching event and
+competition IDs, two distinct team identities with home/away roles, nonblank
+names, and league identity when supplied by ESPN. Invalid responses do not
+become real match data. Outages return retryable noindex 503 responses, invalid
+or mismatched events return noindex 404s, and later successful requests can
+become indexable without any manual flag override. Sitemap candidates require
+real scoreboard IDs and team identities; listing a fixture there does not
+replace the page's independent summary verification.
+
+Tests use provider-shaped fixtures, not live verification. Sandbox network
+restrictions prevent an ESPN/production page audit here; deployment, live
+provider responses and search-engine indexing must be checked separately.
+
+
+### Complete match metadata and crest previews
+Verified summary facts now drive one shared description in the visible match
+page, server-rendered HTML, meta description and Open Graph/Twitter tags.
+Descriptions use scheduled/live/final progress, kickoff in UTC, venue and a final
+score only when supplied and applicable. They do not advertise predictions,
+confirmed lineups or streams merely because a match exists.
+
+The existing JSON-LD graph adds one linked `SportsEvent` only when the match
+identity AND a timezone-qualified, valid kickoff are verified. It includes real
+teams, optional safe ESPN crest URLs, sport and known location/address fields.
+Scheduled/live/final events use `EventScheduled` with a separate textual
+`eventProgress`; cancellation/postponement use the corresponding Schema.org
+values. Unknown facts are omitted. ScoreHub is the WebPage publisher, never a
+fabricated organizer. Missing kickoff omits the event entity, not otherwise
+verified page content. JSON embedded in scripts is escaped against script
+termination; no separate competing schema injector is introduced.
+
+Open Graph and Twitter use `/basketball/match-image/:league/:eventId` or
+`/nfl/match-image/:league/:eventId`. These serve real **1200×630 PNGs** through the
+existing `api/sport-match-page.ts` function (`mode=image`), preserving the eight
+API entrypoints/Hobby limit. The endpoint independently verifies the ESPN
+summary and never accepts caller-supplied names or image URLs as facts. PNGs
+show provider crests when available, team names, competition and match progress;
+missing/broken crests fall back to team initials, not invented artwork.
+
+The server-only renderer uses `satori` and `@resvg/resvg-js`, bundled local
+Oswald WOFF and the existing theme CSS tokens. No browser renderer, external
+font loader, new page font, or hardcoded brand palette is introduced. Logo
+requests are limited to HTTPS ESPN team-logo raster paths, with credentials and
+redirects blocked, a four-second timeout and a 512 KiB streamed size cap. No
+arbitrary-URL image proxy is exposed. Successful previews have a five-minute CDN
+cache; outages/invalid matches return no-store 503/404 and never produce a fake
+match preview. HEAD verifies identity without rasterizing or downloading crests.
+
+Deploy the updated server dependency lockfile, Vercel rewrite/config changes and
+frontend together. `includeFiles` packages the app shell, theme and font; the
+native resvg dependency must be installed for the production platform. Tests
+exercise real PNG rendering, logo failures, identity checks and metadata parity,
+not live ESPN or social crawler behavior. Search thumbnails, rich results and
+third-party preview cache refreshes are not guaranteed.

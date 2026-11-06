@@ -80,6 +80,9 @@ function LazyPage({ children }: { children: React.ReactNode }) {
   );
 }
 
+// Share the suffix so both sports retain the same ID-backed slug contract.
+const MATCH_DETAIL_ROUTE = 'match/:league/:eventId/:matchSlug?';
+
 export const router = createBrowserRouter([
   {
     path: "/",
@@ -253,7 +256,7 @@ export const router = createBrowserRouter([
       { path: "basketball/player/:playerKey", element: <LazyPage><SportHub sport="basketball" screen="player" /></LazyPage> },
       { path: "basketball/team/:teamKey", element: <LazyPage><SportHub sport="basketball" screen="team" /></LazyPage> },
       { path: "basketball/match/:matchId", element: <LazyPage><SportHub sport="basketball" screen="match" /></LazyPage> },
-      { path: "basketball/match/:league/:eventId", element: <LazyPage><SportHub sport="basketball" screen="match" /></LazyPage> },
+      { path: `basketball/${MATCH_DETAIL_ROUTE}`, element: <LazyPage><SportHub sport="basketball" screen="match" /></LazyPage> },
       { path: "nfl", element: <LazyPage><SportHub sport="football" screen="live" /></LazyPage> },
       { path: "nfl/upcoming", element: <LazyPage><SportHub sport="football" screen="upcoming" /></LazyPage> },
       { path: "nfl/top-scorers", element: <LazyPage><SportHub sport="football" screen="top-scorers" /></LazyPage> },
@@ -261,7 +264,7 @@ export const router = createBrowserRouter([
       { path: "nfl/player/:playerKey", element: <LazyPage><SportHub sport="football" screen="player" /></LazyPage> },
       { path: "nfl/team/:teamKey", element: <LazyPage><SportHub sport="football" screen="team" /></LazyPage> },
       { path: "nfl/match/:matchId", element: <LazyPage><SportHub sport="football" screen="match" /></LazyPage> },
-      { path: "nfl/match/:league/:eventId", element: <LazyPage><SportHub sport="football" screen="match" /></LazyPage> },
+      { path: `nfl/${MATCH_DETAIL_ROUTE}`, element: <LazyPage><SportHub sport="football" screen="match" /></LazyPage> },
       { path: "basketball-center", element: <LazyPage><SportHub sport="basketball" screen="live" /></LazyPage> },
       { path: "nfl-center", element: <LazyPage><SportHub sport="football" screen="live" /></LazyPage> },
       // Legacy aliases render the dashboard directly; useSportFilter picks

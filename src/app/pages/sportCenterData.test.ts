@@ -12,8 +12,8 @@ describe('centre feed mapping', () => {
     expect(toCentreGame('basketball', match)).toMatchObject({ id: 123, homeScore: 84, awayScore: 79, status: 'LIVE', clock: 'Q3 4:32', dateKey: '2026-11-5' });
   });
   it('links provider fixtures using the league key and real event id, not a hashed board id', () => {
-    expect(toCentreGame('basketball', {...match, espnEventId: '401999', espnLeagueSlug: 'basketball/nba'}).detailHref).toBe('/basketball/match/nba/401999?from=center');
-    expect(toCentreGame('nfl', {...match, sport: 'football', espnEventId: '402000', espnLeagueSlug: 'football/nfl'}).detailHref).toBe('/nfl/match/nfl/402000?from=center');
+    expect(toCentreGame('basketball', {...match, espnEventId: '401999', espnLeagueSlug: 'basketball/nba'}).detailHref).toBe('/basketball/match/nba/401999/boston-celtics-vs-new-york-knicks?from=center');
+    expect(toCentreGame('nfl', {...match, sport: 'football', espnEventId: '402000', espnLeagueSlug: 'football/nfl'}).detailHref).toBe('/nfl/match/nfl/402000/boston-celtics-vs-new-york-knicks?from=center');
     expect(toCentreGame('basketball', match).detailHref).toBeUndefined();
   });
   it.each([['EuroLeague','Europe'],['Liga ACB','Europe'],['BBL','Europe'],['Basketball Africa League','Africa'],['CBA','Asia'],['B.LEAGUE','Asia'],['PBA','Asia'],['NBL','Oceania'],['NBA','North America']])('preserves %s geography through competition mapping', (league, region) => {
