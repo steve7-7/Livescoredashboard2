@@ -992,8 +992,9 @@ async function mergeScoreboards(leagueKeys, options) {
   const meta = {};
   let successes = 0;
 
-  results.forEach((result) => {
-    if (result.status !== "fulfilled") return;
+  const failedLeagues = [];
+  results.forEach((result, index) => {
+    if (result.status !== "fulfilled") { failedLeagues.push(leagueKeys[index]); return; }
     successes += 1;
     // Leagues occasionally repeat an event (a shared preseason or cup fixture),
     // and the same game must never be listed twice.
@@ -1010,6 +1011,7 @@ async function mergeScoreboards(leagueKeys, options) {
     throw new EspnRequestError("ESPN scoreboards are unreachable");
   }
 
+  if (failedLeagues.length) meta.warning = `Some scoreboards are unavailable: ${failedLeagues.join(", ")}. Showing available results only.`;
   return { games, meta };
 }
 

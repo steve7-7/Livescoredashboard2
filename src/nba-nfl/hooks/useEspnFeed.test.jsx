@@ -127,3 +127,14 @@ describe("useEspnFeed", () => {
     expect(REFRESH_INTERVAL).toBe(45000);
   });
 });
+
+describe('partial hub feeds',()=>{
+ it.each([true,false])('keeps partial results and marks an incomplete empty slate unavailable: %s',async(hasGames)=>{
+  basketballFetch.mockResolvedValue({games:hasGames?[liveGame]:[],standings:[],meta:{warning:'Unavailable: wnba'}});
+  loadLeaders.mockResolvedValue([]);
+  const {result}=renderHook(()=>useEspnFeed({sport:'basketball',fallbackDemo:false}));
+  await waitFor(()=>expect(result.current.warning).toBe('Unavailable: wnba'));
+  expect(result.current.games).toHaveLength(hasGames?1:0);
+  expect(result.current.status).toBe(hasGames?'stale':'offline');
+ });
+});

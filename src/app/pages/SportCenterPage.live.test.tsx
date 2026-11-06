@@ -7,6 +7,7 @@ import {SportCenterPage} from './SportCenterPage';
 import {centreDataFrom} from './sportCenterData';
 import type {LiveMatch} from '@/app/data/sportsData';
 import {useSportCenterData} from '@/app/hooks/useSportCenterData';
+vi.mock('@/app/components/sports/SportCenterNews',()=>({SportCenterNews:()=>null}));
 vi.mock('@/app/hooks/useSportCenterData',()=>({useSportCenterData:vi.fn()}));
 const feed=vi.mocked(useSportCenterData);
 const match:LiveMatch={id:91,sport:'basketball',league:'NBA',homeTeam:'Test Home',awayTeam:'Test Away',homeScore:84,awayScore:79,status:'live',time:'Q3 04:32',homeAbbr:'TH',awayAbbr:'TA',homeColor:'',awayColor:'',kickoffAt:new Date().toISOString()};
@@ -21,6 +22,17 @@ describe('centre live-data regressions',()=>{
   fireEvent.change(select,{target:{value:'Oceania'}});
   expect(document.querySelectorAll('.sh-game')).toHaveLength(1);
   expect(document.querySelector('.sh-game')?.textContent).toContain('NBL Home');
+ });
+ it('shows the partial-schedule warning without hiding the successful board',()=>{
+  feed.mockReturnValue({props:props(),source:'live',loading:false,warning:'Incomplete schedule — NBA unavailable.'});
+  render(<SportCenterPage sport="basketball"/>);
+  expect(screen.getByText('Incomplete schedule — NBA unavailable.')).toBeTruthy();expect(document.querySelector('.sh-game')).toBeTruthy();
+ });
+ it('only offers continent controls represented by the actual feed',()=>{
+  render(<SportCenterPage sport="basketball"/>);
+  const nav=screen.getByRole('navigation',{name:'Filter by continent'});
+  expect(within(nav).queryByRole('button',{name:'Europe'})).toBeNull();expect(within(nav).queryByRole('button',{name:'Africa'})).toBeNull();
+  expect(within(nav).getByRole('button',{name:'Oceania'})).toBeTruthy();
  });
  it('preserves API unit abbreviations and provides profile and full leaderboard navigation',()=>{
   render(<SportCenterPage sport="basketball"/>);

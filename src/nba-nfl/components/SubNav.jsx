@@ -16,6 +16,7 @@ export function SubNav() {
   if (!pathname.startsWith("/basketball") && !pathname.startsWith("/nfl")) return null;
 
   // A match screen belongs to the live-score flow, so keep "Live" lit there too.
+  const onCentre = pathname === `${sportPath}-center`;
   const onMatch = pathname.startsWith(`${sportPath}/match/`);
 
   return (
@@ -26,7 +27,7 @@ export function SubNav() {
           to={`${sportPath}${screen.path}`}
           end={screen.end}
           className={({ isActive }) =>
-            `sh-subnav-link ${isActive || (screen.end && onMatch) ? "is-active" : ""}`
+            `sh-subnav-link ${isActive || (screen.end && (onMatch || onCentre)) ? "is-active" : ""}`
           }
         >
           {screen.label}

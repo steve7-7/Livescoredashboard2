@@ -94,6 +94,8 @@ export default function TeamPage({ sport = "basketball" }) {
     return (
       <div className="sh-detail">
         <nav className="sh-crumbs" aria-label="Breadcrumb">
+          <Link to="/teams">All teams</Link>
+          <span aria-hidden="true">/</span>
           <Link to={config.hub}>{config.hubLabel}</Link>
           <span aria-hidden="true">/</span>
           <span>Team</span>
@@ -117,6 +119,8 @@ export default function TeamPage({ sport = "basketball" }) {
   return (
     <div className="sh-detail">
       <nav className="sh-crumbs" aria-label="Breadcrumb">
+          <Link to="/teams">All teams</Link>
+          <span aria-hidden="true">/</span>
         <Link to={config.hub}>{config.hubLabel}</Link>
         <span aria-hidden="true">/</span>
         <span>{team.competition ?? config.label}</span>

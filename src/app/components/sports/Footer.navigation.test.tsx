@@ -31,43 +31,43 @@ function renderFooter() {
 describe('Footer sports links', () => {
   it('navigates to /matches when "Match Center" is clicked', () => {
     renderFooter();
-    fireEvent.click(screen.getByRole('button', { name: /match center/i }));
+    fireEvent.click(screen.getByRole('link', { name: /match center/i }));
     expect(screen.queryByText('matches-page')).toBeTruthy();
   });
 
   it('opens the transfer news page from the Sports column', () => {
     renderFooter();
-    fireEvent.click(screen.getByRole('button', { name: 'Transfer News' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Transfer News' }));
     expect(screen.getByText('transfers-page')).toBeTruthy();
   });
 
   it('navigates to /streams when "Live Streams" is clicked', () => {
     renderFooter();
-    fireEvent.click(screen.getByRole('button', { name: /live streams/i }));
+    fireEvent.click(screen.getByRole('link', { name: /live streams/i }));
     expect(screen.queryByText('streams-page')).toBeTruthy();
   });
 
   it('opens the dedicated football scores page from the Sports column', () => {
     renderFooter();
-    fireEvent.click(screen.getByRole('button', { name: 'Football' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Football' }));
     expect(screen.queryByText('football-page')).toBeTruthy();
   });
 
   it('opens the dedicated tennis scores page instead of Match Center', () => {
     renderFooter();
-    fireEvent.click(screen.getByRole('button', { name: 'Tennis' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Tennis' }));
     expect(screen.queryByText('tennis-page')).toBeTruthy();
   });
 
   it('opens the dedicated NFL scores page for the NFL league link', () => {
     renderFooter();
-    fireEvent.click(screen.getByRole('button', { name: 'NFL' }));
+    fireEvent.click(screen.getByRole('link', { name: 'NFL' }));
     expect(screen.queryByText('nfl-page')).toBeTruthy();
   });
 
   it('opens the relevant landing page for a league', () => {
     renderFooter();
-    fireEvent.click(screen.getByRole('button', { name: 'Premier League' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Premier League' }));
     expect(screen.queryByText('premier-league-page')).toBeTruthy();
   });
 
@@ -77,14 +77,14 @@ describe('Footer sports links', () => {
     // pages, so each button has to reach its own route.
     renderFooter();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Basketball Center' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Basketball Center' }));
     expect(screen.getByText('basketball-center-page')).toBeTruthy();
   });
 
   it('opens the NFL Centre from the footer', () => {
     renderFooter();
 
-    fireEvent.click(screen.getByRole('button', { name: 'NFL Center' }));
+    fireEvent.click(screen.getByRole('link', { name: 'NFL Center' }));
     expect(screen.getByText('nfl-center-page')).toBeTruthy();
   });
 
@@ -104,7 +104,7 @@ describe('Footer sports links', () => {
           </Routes>
         </MemoryRouter>
       );
-      fireEvent.click(screen.getByRole('button', { name: label }));
+      fireEvent.click(screen.getByRole('link', { name: label }));
       expect(screen.queryByText(page), label).toBeTruthy();
       unmount();
     }
@@ -126,7 +126,7 @@ describe('Footer social links', () => {
   it('renders no social icons when no profile URLs are configured', () => {
     renderFooter();
     // Previously four <a> elements pointed at https://twitter.com and friends.
-    expect(screen.queryAllByRole('link')).toHaveLength(0);
+    expect(document.querySelectorAll('a[target="_blank"]')).toHaveLength(0);
   });
 
   it('renders only the social icons that are configured', () => {
@@ -134,9 +134,40 @@ describe('Footer social links', () => {
 
     renderFooter();
 
-    const links = screen.getAllByRole('link');
+    const links = [...document.querySelectorAll('a[target="_blank"]')];
     expect(links).toHaveLength(1);
     expect(links[0].getAttribute('href')).toBe('https://x.com/scorehub');
     expect(links[0].getAttribute('target')).toBe('_blank');
   });
+});
+
+describe('Footer crawlability and public indexing contracts',()=>{
+ it('exposes every navigation destination as an actual link, including Free Money',()=>{
+  renderFooter();
+  expect(screen.getByRole('link',{name:'Free Money'}).getAttribute('href')).toBe('/free-money');
+  for(const label of ['About Us','Careers','Press','Contact','Advertise','Partners','Help Center','Terms of Service','Privacy Policy','Cookie Policy','Accessibility']){
+   expect(screen.getByRole('link',{name:label}).getAttribute('href')).toMatch(/^\//);
+  }
+ });
+ it('keeps all public footer pages indexable and in the sitemap; centres remain deliberate noindex aliases',async()=>{
+  const {SEO_PAGE_DEFINITIONS}=await import('@/utils/seoPages');
+  const {seoMetaData}=await import('@/utils/seoMeta');
+  const {generateSitemap}=await import('@/utils/sitemapGenerator');
+  const {SITE_URL}=await import('@/utils/siteUrl');
+  renderFooter();
+  const sitemap=generateSitemap();
+  const paths=new Set(screen.getAllByRole('link').map(link=>link.getAttribute('href')).filter((href):href is string=>Boolean(href?.startsWith('/')&&!href.includes('#'))));
+  for(const path of paths){
+   const definition=SEO_PAGE_DEFINITIONS[path];
+   if(['/basketball-center','/nfl-center'].includes(path)){
+    expect(seoMetaData[path==='/basketball-center'?'basketballCenter':'nflCenter'].robots).toContain('noindex');
+    expect(sitemap).not.toContain(`<loc>${SITE_URL}${path}</loc>`);
+   }else{
+    expect(definition,`Missing SEO definition: ${path}`).toBeTruthy();
+    expect(definition.indexable,`Unexpected noindex: ${path}`).not.toBe(false);
+    expect(seoMetaData[definition.key]?.robots??'index, follow').not.toContain('noindex');
+    expect(sitemap,`Missing sitemap entry: ${path}`).toContain(`<loc>${SITE_URL}${path}</loc>`);
+   }
+  }
+ });
 });

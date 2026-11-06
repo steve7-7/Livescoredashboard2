@@ -92,6 +92,12 @@ export function TeamNewsPage() {
     <PageContainer>
       <article className="space-y-10">
         <header className="max-w-3xl">
+          <nav aria-label="Team navigation" className="mb-4 flex flex-wrap gap-4 text-sm text-accent">
+            <Link to="/teams">All teams</Link>
+            <Link to={`/teams#league-${hub.sportPath}/${hub.leagueSlug}`}>{hub.leagueLabel} teams</Link>
+            {hub.sportPath === 'basketball' && <Link to="/basketball">Basketball hub</Link>}
+            {hub.sportPath === 'football' && <Link to="/nfl">NFL hub</Link>}
+          </nav>
           <p className="section-title text-xs text-accent">{hub.leagueLabel} club news</p>
           <div className="mt-3 flex items-center gap-4">
             <img

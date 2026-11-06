@@ -16,6 +16,9 @@ describe('centre feed mapping', () => {
     expect(toCentreGame('nfl', {...match, sport: 'football', espnEventId: '402000', espnLeagueSlug: 'football/nfl'}).detailHref).toBe('/nfl/match/nfl/402000?from=center');
     expect(toCentreGame('basketball', match).detailHref).toBeUndefined();
   });
+  it.each([['EuroLeague','Europe'],['Liga ACB','Europe'],['BBL','Europe'],['Basketball Africa League','Africa'],['CBA','Asia'],['B.LEAGUE','Asia'],['PBA','Asia'],['NBL','Oceania'],['NBA','North America']])('preserves %s geography through competition mapping', (league, region) => {
+    expect(centreDataFrom('basketball',[{...match,league}]).competitions[0].region).toBe(region);
+  });
   it('never shows pregame zeroes as played scores', () => {
     expect(toCentreGame('basketball', { ...match, status: 'scheduled' }).homeScore).toBeNull();
   });

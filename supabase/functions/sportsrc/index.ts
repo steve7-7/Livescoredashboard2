@@ -1,4 +1,6 @@
-// sportsrc — server-side proxy for the SportSRC V2 API.
+// sportsrc — legacy V2 client contract forwarded to the V3 upstream.
+// Preserve the existing secret name and response labels for deployed clients.
+// V3 authentication/payload compatibility still requires live verification.
 //
 // Why this exists
 // ---------------
@@ -39,7 +41,7 @@
 // visitor spend the daily quota on arbitrary endpoints (`scores` is premium and
 // 403s, and every call counts), so the type and its parameters are whitelisted.
 
-const UPSTREAM = "https://api.sportsrc.org/v2/";
+const UPSTREAM = "https://api.sportsrc.org/v3/";
 const API_KEY_NAME = "SPORTSRC_V2_KEY";
 
 /** The provider's own cache is 5 minutes for listings; match it. */

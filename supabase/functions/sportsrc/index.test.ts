@@ -32,6 +32,11 @@ afterEach(() => {
 });
 
 describe('readQuery — the whitelist', () => {
+  it.each(['?type=matches','?type=detail&id=abc-123','?type=account'])('routes %s to V3 with the existing query contract',query=>{
+    const target=new URL(readQuery(url(query)).target!);
+    expect(target.origin).toBe('https://api.sportsrc.org');expect(target.pathname).toBe('/v3/');
+    expect(target.searchParams.get('type')).toBe(new URLSearchParams(query).get('type'));
+  });
   it('builds a matches query with defaults', () => {
     const query = readQuery(url('?type=matches'));
     expect(query.target).toContain('type=matches');
@@ -114,7 +119,7 @@ describe('handleRequest — proxy behaviour', () => {
     expect(body.total_matches).toBe(1);
 
     const [target, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
-    expect(target).toContain('api.sportsrc.org/v2/');
+    expect(target).toContain('https://api.sportsrc.org/v3/');
     expect((init.headers as Record<string, string>)['X-API-KEY']).toBe(KEY);
   });
 

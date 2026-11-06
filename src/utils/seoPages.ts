@@ -1,3 +1,4 @@
+import {FREE_MONEY_META,FREE_MONEY_SECTIONS,FREE_MONEY_FAQS} from '../app/data/freeMoneyGuide';
 /**
  * Public SEO page definitions.
  *
@@ -37,6 +38,7 @@ export interface SeoPageDefinition {
   keywords: string;
   links: SeoLink[];
   faqs?: SeoFaq[];
+  sections?: {id: string; title: string; paragraphs: string[]}[];
   /** Account/developer pages are rendered with noindex and omitted from the sitemap. */
   indexable?: boolean;
   /**
@@ -1093,6 +1095,20 @@ const PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
     ],
     faqs: SEO_FAQS['/previews'],
   },
+  '/free-money': {
+    key: 'freeMoney', path: '/free-money',
+    title: FREE_MONEY_META.title, description: FREE_MONEY_META.description,
+    heading: FREE_MONEY_META.heading, eyebrow: 'ScoreHub referral earning guide',
+    intro: FREE_MONEY_META.intro, keywords: FREE_MONEY_META.keywords,
+    sections: FREE_MONEY_SECTIONS, faqs: FREE_MONEY_FAQS,
+    links: [
+      {href:'/premium',label:'Premium & referral dashboard',description:'Review Premium and your owner-only referral records.'},
+      {href:'/subscription',label:'Your Premium Pass',description:'Check your pass, payments and referral dashboard after signing in.'},
+      {href:'/settings',label:'Account & invite link',description:'Open your account settings and referral sharing tools.'},
+      {href:'/help',label:'Help Center',description:'Find help with accounts and referrals.'},
+      {href:'/contact',label:'Contact support',description:'Ask about a missing referral or verified purchase.'},
+    ],
+  },
   '/about': {
     key: 'about',
     path: '/about',
@@ -1325,18 +1341,6 @@ const PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
     intro: 'Review your premium pass expiry and payment history after signing in.',
     keywords: 'ScoreHub premium pass payments',
     links: [{ href: '/help', label: 'Premium help', description: 'Find answers about plans and access.' }],
-    indexable: false,
-  },
-  '/webhook': {
-    key: 'webhook',
-    path: '/webhook',
-    title: 'Webhook Simulator | ScoreHub',
-    description: 'Developer testing tool for ScoreHub integrations.',
-    heading: 'Webhook Simulator',
-    eyebrow: 'Developer tool',
-    intro: 'This testing utility is not a public search page.',
-    keywords: 'ScoreHub webhook simulator',
-    links: [{ href: '/help', label: 'Help Center', description: 'Find public product support.' }],
     indexable: false,
   },
   // Per-club news hubs (/team/arsenal → "Arsenal News") — generated from the

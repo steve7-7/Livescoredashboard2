@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import { IconChevronDown } from "./Icons";
 import { SportImage, leagueCrest, CONTINENT_BADGES } from "./SportImages";
 import { Flag } from "./ui";
@@ -112,6 +112,8 @@ export function LeagueSidebar({
   groupsBefore = [],
   groups = [],
 }) {
+  const [mobileExpanded, setMobileExpanded] = useState(false);
+  const contentId = useId();
   const renderGroups = (list) =>
     list.map((group) => (
       <SideSection
@@ -141,6 +143,17 @@ export function LeagueSidebar({
 
   return (
     <aside className="sh-sidebar" id="section-filters" aria-label="Competition filters">
+      <button
+        type="button"
+        className="sh-sidebar-toggle"
+        aria-expanded={mobileExpanded}
+        aria-controls={contentId}
+        onClick={() => setMobileExpanded(value => !value)}
+      >
+        <span>🏆 Leagues &amp; filters</span>
+        <span aria-hidden="true">{mobileExpanded ? "−" : "+"}</span>
+      </button>
+      <div id={contentId} className={`sh-sidebar-content ${mobileExpanded ? "is-open" : ""}`}>
       {renderGroups(groupsBefore)}
 
       <SideSection
@@ -168,6 +181,7 @@ export function LeagueSidebar({
       </SideSection>
 
       {renderGroups(groups)}
+      </div>
     </aside>
   );
 }

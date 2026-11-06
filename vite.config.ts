@@ -224,11 +224,13 @@ function renderSeoFallback(
       </section>`
     : ''
 
+  const sections = (page.sections ?? []).map(section => `<section id="${escapeHtml(section.id)}" class="seo-prerender__section"><h2>${escapeHtml(section.title)}</h2>${section.paragraphs.map(paragraph => `<p>${escapeHtml(paragraph)}</p>`).join('')}</section>`).join('')
+
   return `<div class="seo-prerender" data-seo-route="${escapeHtml(page.path)}">
     <main class="seo-prerender__content">
       <p class="seo-prerender__eyebrow">${escapeHtml(page.eyebrow)}</p>
       <h1>${escapeHtml(page.heading)}</h1>
-      <p class="seo-prerender__intro">${escapeHtml(page.intro)}</p>${extras.tonight}${extras.nflTonight ?? ''}${extras.team ?? ''}
+      <p class="seo-prerender__intro">${escapeHtml(page.intro)}</p>${extras.tonight}${extras.nflTonight ?? ''}${extras.team ?? ''}${sections}
       <section aria-labelledby="seo-explore-heading" class="seo-prerender__section">
         <h2 id="seo-explore-heading">Explore ScoreHub</h2>
         <ul>${links}</ul>

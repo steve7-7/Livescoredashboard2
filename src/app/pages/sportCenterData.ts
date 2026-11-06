@@ -38,6 +38,7 @@ export interface CentreGame {
   kickoffAt?: string;
   detailHref?: string;
   leagueLogo?: string;
+  region?: string;
   homeLogo?: string;
   awayLogo?: string;
 }
@@ -124,12 +125,20 @@ interface Rule {
  * only ever return an empty board.
  */
 const BASKETBALL_RULES: Rule[] = [
-  { id: 'nba', name: 'NBA', country: 'United States', region: 'United States', test: /national basketball association|^nba$|^nba basketball$/i },
-  { id: 'wnba', name: 'WNBA', country: 'United States', region: 'United States', test: /\bwnba\b/i },
-  { id: 'g-league', name: 'G League', country: 'United States', region: 'United States', test: /g league|development/i },
-  { id: 'summer-league', name: 'Summer League', country: 'United States', region: 'United States', test: /summer league|california classic|salt lake/i },
-  { id: 'ncaam', name: "NCAA Men's", country: 'United States', region: 'United States', test: /ncaa men|men['’]s college|mens-college/i },
-  { id: 'ncaaw', name: "NCAA Women's", country: 'United States', region: 'United States', test: /ncaa wom|women['’]s college|womens-college/i },
+  { id: 'euroleague', name: 'EuroLeague', country: 'Europe', region: 'Europe', test: /euroleague|euro league/i },
+  { id: 'eurocup', name: 'EuroCup', country: 'Europe', region: 'Europe', test: /eurocup/i },
+  { id: 'acb', name: 'Liga ACB', country: 'Spain', region: 'Europe', test: /liga acb|liga endesa|^acb$/i },
+  { id: 'bbl', name: 'BBL', country: 'Germany', region: 'Europe', test: /bundesliga|^bbl$/i },
+  { id: 'bal', name: 'Basketball Africa League', country: 'Africa', region: 'Africa', test: /basketball africa league|^bal$|wbl africa/i },
+  { id: 'cba', name: 'CBA', country: 'China', region: 'Asia', test: /chinese basketball|^cba$/i },
+  { id: 'b-league', name: 'B.LEAGUE', country: 'Japan', region: 'Asia', test: /b\.league|japan.*b.league/i },
+  { id: 'pba', name: 'PBA', country: 'Philippines', region: 'Asia', test: /philippine basketball|^pba$/i },
+  { id: 'nba', name: 'NBA', country: 'United States', region: 'North America', test: /national basketball association|^nba$|^nba basketball$/i },
+  { id: 'wnba', name: 'WNBA', country: 'United States', region: 'North America', test: /\bwnba\b/i },
+  { id: 'g-league', name: 'G League', country: 'United States', region: 'North America', test: /g league|development/i },
+  { id: 'summer-league', name: 'Summer League', country: 'United States', region: 'North America', test: /summer league|california classic|salt lake/i },
+  { id: 'ncaam', name: "NCAA Men's", country: 'United States', region: 'North America', test: /ncaa men|men['’]s college|mens-college/i },
+  { id: 'ncaaw', name: "NCAA Women's", country: 'United States', region: 'North America', test: /ncaa wom|women['’]s college|womens-college/i },
   { id: 'nbl', name: 'NBL', country: 'Australia', region: 'Oceania', test: /\bnbl\b/i },
   { id: 'fiba', name: 'FIBA', country: 'International', region: 'International', test: /fiba|world cup/i },
   { id: 'olympics', name: 'Olympics', country: 'International', region: 'International', test: /olympic/i },
@@ -137,7 +146,7 @@ const BASKETBALL_RULES: Rule[] = [
 
 /** Same idea for the NFL: one league, two labels. */
 const NFL_RULES: Rule[] = [
-  { id: 'nfl', name: 'NFL', country: 'United States', region: 'United States', test: /national football league|^nfl\b/i },
+  { id: 'nfl', name: 'NFL', country: 'United States', region: 'North America', test: /national football league|^nfl\b/i },
 ];
 
 /** A slug stable enough to key a filter on, for a label no rule matched. */
@@ -214,6 +223,7 @@ export function toCentreGame(
     competitionId: competition.id,
     competition: competition.name,
     country: competition.country,
+    region: competition.region,
     ...(conference ? { conference } : {}),
     status,
     clock: clockOf(match, status),
@@ -239,7 +249,7 @@ export function competitionsFrom(games: CentreGame[]): CentreCompetition[] {
       name: game.competition,
       logo: game.leagueLogo,
       country: game.country,
-      region: game.country === 'Australia' ? 'Oceania' : game.country === 'United States' ? 'North America' : game.country,
+      region: game.region ?? (game.country === 'Australia' ? 'Oceania' : game.country === 'United States' ? 'North America' : game.country),
     });
   }
   return [...seen.values()];

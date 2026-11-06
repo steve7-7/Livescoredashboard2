@@ -1,3 +1,4 @@
+import {ReferralDashboard} from '../components/ReferralDashboard';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { format } from 'date-fns';
@@ -185,6 +186,8 @@ export function SubscriptionManagement() {
           )}
         </CardContent>
       </Card>
+
+      <ReferralDashboard />
 
       <p className="text-center text-xs text-text-secondary">
         Payments are processed by Paystack. Daily passes expire automatically and do not renew.

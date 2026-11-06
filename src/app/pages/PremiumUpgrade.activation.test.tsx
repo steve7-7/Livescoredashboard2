@@ -1,3 +1,4 @@
+vi.mock('../components/ReferralDashboard',()=>({ReferralDashboard:()=>null}));
 import React from 'react';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { fireEvent } from '@testing-library/react';

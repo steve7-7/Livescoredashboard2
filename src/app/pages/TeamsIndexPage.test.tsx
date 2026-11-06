@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 
 import { ALL_CLUB_HUBS, teamNewsPath, type TeamHub } from '../data/teamHubs';
@@ -116,5 +116,56 @@ describe('TeamsIndexPage', () => {
     const arsenal = ALL_CLUB_HUBS.find((hub) => hub.slug === 'arsenal')!;
     const link = screen.getAllByRole('link').find((entry) => entry.getAttribute('href') === teamNewsPath('arsenal'))!;
     expect(within(link).getByText(arsenal.blurb)).toBeTruthy();
+  });
+});
+
+describe('team directory discovery controls', () => {
+  it('searches names and abbreviations without changing card destinations', () => {
+    renderPage();
+    fireEvent.change(screen.getByRole('searchbox', {name: 'Search teams'}), {target:{value:'  aRsEnAl  '}});
+    expect(screen.getByRole('status').textContent).toContain('Showing 1 of');
+    expect(document.querySelectorAll('a[href="/team/arsenal"]')).toHaveLength(1);
+    expect(document.querySelector('a[href="/team/chelsea"]')).toBeNull();
+    const club = ALL_CLUB_HUBS.find(hub=>hub.slug==='arsenal')!;
+    fireEvent.change(screen.getByRole('searchbox'), {target:{value:club.abbr}});
+    expect(document.querySelector('a[href="/team/arsenal"]')).toBeTruthy();
+  });
+  it('combines sport and league filters, and resets league on sport changes', () => {
+    renderPage();
+    fireEvent.change(screen.getByLabelText('Sport'), {target:{value:'football'}});
+    expect(screen.getAllByRole('option').some(option=>option.textContent==='NFL')).toBe(true);
+    fireEvent.change(screen.getByLabelText('League'), {target:{value:'football/nfl'}});
+    expect(document.querySelector('a[href="/team/arsenal"]')).toBeNull();
+    expect(document.querySelector('a[href="/team/kansas-city-chiefs"]')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Sport'), {target:{value:'soccer'}});
+    expect((screen.getByLabelText('League') as HTMLSelectElement).value).toBe('all');
+    expect(document.querySelector('a[href="/team/arsenal"]')).toBeTruthy();
+  });
+  it('handles no results and restores every team on clear', () => {
+    renderPage();
+    fireEvent.change(screen.getByRole('searchbox'), {target:{value:'no-such-team-zz'}});
+    expect(screen.getByText(/No teams match your filters/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button',{name:'Clear filters'}));
+    for (const club of ALL_CLUB_HUBS.filter(hub=>hub.indexable!==false)) {
+      expect(document.querySelector(`a[href="${teamNewsPath(club.slug)}"]`)).toBeTruthy();
+    }
+  });
+  it('toggles mobile groups while retaining their crawlable team links', () => {
+    renderPage();
+    const group = groupClubsByLeague(ALL_CLUB_HUBS)[0];
+    const button = screen.getByRole('button',{name:`Expand ${group.label}`});
+    const content = document.getElementById(button.getAttribute('aria-controls')!)!;
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(content.className).toContain('hidden sm:grid');
+    expect(content.querySelectorAll('a')).toHaveLength(group.clubs.length);
+    fireEvent.click(button);
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(button);
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+  });
+  it('opens the league linked from a team page', () => {
+    const group = groupClubsByLeague(ALL_CLUB_HUBS)[0];
+    render(<MemoryRouter initialEntries={[`/teams#league-${group.key}`]}><TeamsIndexPage/></MemoryRouter>);
+    expect(screen.getByRole('button',{name:`Collapse ${group.label}`}).getAttribute('aria-expanded')).toBe('true');
   });
 });

@@ -1,5 +1,5 @@
-import { useEffect, useMemo } from 'react';
-import { Link } from 'react-router';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation } from 'react-router';
 import { ArrowRight, Newspaper } from 'lucide-react';
 import { PageContainer } from '../components/ui/PageContainer';
 import { ALL_CLUB_HUBS, teamNewsPath, type TeamHub } from '../data/teamHubs';
@@ -74,8 +74,33 @@ export function TeamsIndexPage() {
     setPageMeta('teams');
   }, []);
 
+  const { hash } = useLocation();
+  const [search, setSearch] = useState('');
+  const [sport, setSport] = useState('all');
+  const [league, setLeague] = useState('all');
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    const prefix = '#league-';
+    if (hash.startsWith(prefix)) {
+      const key = hash.slice(prefix.length);
+      setExpanded(current => ({...current, [key]: true}));
+    }
+  }, [hash]);
   const groups = useMemo(() => groupClubsByLeague(ALL_CLUB_HUBS), []);
   const total = groups.reduce((sum, group) => sum + group.clubs.length, 0);
+  const sportLabels: Record<string, string> = { soccer: 'Football', basketball: 'Basketball', football: 'NFL' };
+  const sports = [...new Set(groups.map(group => group.clubs[0].sportPath))];
+  const leagueOptions = groups.filter(group => sport === 'all' || group.clubs[0].sportPath === sport);
+  const query = search.trim().toLocaleLowerCase();
+  const filtering = Boolean(query || sport !== 'all' || league !== 'all');
+  const visibleGroups = groups
+    .filter(group => (sport === 'all' || group.clubs[0].sportPath === sport) && (league === 'all' || group.key === league))
+    .map(group => ({ ...group, clubs: group.clubs.filter(club =>
+      !query || [club.name, club.shortName, club.abbr].some(value => value.toLocaleLowerCase().includes(query))
+    ) })).filter(group => group.clubs.length > 0);
+  const shown = visibleGroups.reduce((sum, group) => sum + group.clubs.length, 0);
+  const clearFilters = () => { setSearch(''); setSport('all'); setLeague('all'); };
+
 
   return (
     <PageContainer>
@@ -107,7 +132,39 @@ export function TeamsIndexPage() {
         </div>
       </header>
 
-      {groups.map((group) => (
+      <section aria-label="Find a team" className="mt-6 space-y-4">
+        <div className="grid gap-4 sm:grid-cols-3">
+          <label className="text-sm font-semibold text-foreground">
+            Search teams
+            <input type="search" value={search} onChange={event => { setSearch(event.target.value); setExpanded({}); }}
+              placeholder="Team name or abbreviation"
+              className="mt-2 min-h-11 w-full rounded-lg border border-border bg-card px-3 text-foreground" />
+          </label>
+          <label className="text-sm font-semibold text-foreground">
+            Sport
+            <select value={sport} onChange={event => { setSport(event.target.value); setLeague('all'); setExpanded({}); }}
+              className="mt-2 min-h-11 w-full rounded-lg border border-border bg-card px-3 text-foreground">
+              <option value="all">All sports</option>
+              {sports.map(value => <option key={value} value={value}>{sportLabels[value] ?? value}</option>)}
+            </select>
+          </label>
+          <label className="text-sm font-semibold text-foreground">
+            League
+            <select value={league} onChange={event => { setLeague(event.target.value); setExpanded({}); }}
+              className="mt-2 min-h-11 w-full rounded-lg border border-border bg-card px-3 text-foreground">
+              <option value="all">All leagues</option>
+              {leagueOptions.map(group => <option key={group.key} value={group.key}>{group.label}</option>)}
+            </select>
+          </label>
+        </div>
+        <div className="flex flex-wrap items-center gap-4">
+          <p role="status" className="text-sm text-muted-foreground">Showing {shown} of {total} teams</p>
+          {filtering && <button type="button" onClick={clearFilters} className="min-h-11 text-sm font-semibold text-accent underline">Clear filters</button>}
+        </div>
+        {shown === 0 && <p className="text-sm text-muted-foreground">No teams match your filters. Try another name, sport, or league.</p>}
+      </section>
+
+      {visibleGroups.map((group) => (
         <section key={group.key} className="mt-10" aria-labelledby={`league-${group.key}`}>
           <div className="flex items-baseline justify-between gap-4">
             <h2
@@ -116,11 +173,18 @@ export function TeamsIndexPage() {
             >
               {group.label}
             </h2>
+            <button type="button" className="min-h-11 rounded-lg border border-border px-3 text-sm text-foreground sm:hidden"
+              aria-expanded={expanded[group.key] ?? filtering}
+              aria-controls={`clubs-${group.key}`}
+              onClick={() => setExpanded(current => ({...current, [group.key]: !(current[group.key] ?? filtering)}))}
+              aria-label={`${(expanded[group.key] ?? filtering) ? 'Collapse' : 'Expand'} ${group.label}`}>
+              {(expanded[group.key] ?? filtering) ? '−' : '+'}
+            </button>
             <span className="text-xs text-muted-foreground">
               {group.clubs.length} {group.clubs.length === 1 ? 'club' : 'clubs'}
             </span>
           </div>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div id={`clubs-${group.key}`} className={`mt-4 gap-3 sm:grid-cols-2 lg:grid-cols-3 ${(expanded[group.key] ?? filtering) ? 'grid' : 'hidden sm:grid'}`}>
             {group.clubs.map((club) => (
               <ClubCard key={club.slug} club={club} />
             ))}

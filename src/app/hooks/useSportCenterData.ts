@@ -15,7 +15,7 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import { useSportPageMatches, type SportPageSource } from '@/app/hooks/useSportPageMatches';
-import { fetchSportCenterDay } from '@/app/services/sportCenterDay';
+import { fetchSportCenterDay, SportCenterDayPartialError } from '@/app/services/sportCenterDay';
 import type { LiveMatch } from '@/app/data/sportsData';
 import { useLeagueLeaders } from '@/app/hooks/useLeagueLeaders';
 import { fetchLeagueGroups, type ConferenceGroup } from '@/app/services/espnStandings';
@@ -62,6 +62,7 @@ export interface SportCenterFeed {
   props: CentreData | null;
   source: CentreSource;
   loading: boolean;
+  warning?: string;
 }
 
 /**
@@ -110,14 +111,19 @@ export function useSportCenterData(sport: CentreSport, selectedDay?: string): Sp
   const today = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
   const dated = Boolean(selectedDay && selectedDay !== today);
   const dayQuestion = `${sport}:${selectedDay}`;
-  const [dayResult, setDayResult] = useState<{ key: string; rows: LiveMatch[]; error?: boolean; updatedAt: number } | null>(null);
+  const [dayResult, setDayResult] = useState<{ key: string; rows: LiveMatch[]; error?: boolean; warning?: string; updatedAt: number } | null>(null);
   useEffect(() => {
     if (!dated) return;
     let cancelled = false;
     const load = () => fetchSportCenterDay(sport, selectedDay!).then(rows => {
       if (!cancelled) setDayResult({ key: dayQuestion, rows, updatedAt: Date.now() });
-    }).catch(() => {
-      if (!cancelled) setDayResult({ key: dayQuestion, rows: [], error: true, updatedAt: Date.now() });
+    }).catch(error => {
+      if (!cancelled) {
+        const partial = error instanceof SportCenterDayPartialError;
+        setDayResult({ key: dayQuestion, rows: partial ? error.rows : [], error: !partial || !error.rows.length,
+          warning: partial ? `Incomplete schedule — unavailable feeds: ${error.failedLeagues.join(', ')}. Retry shortly; missing games may exist.` : undefined,
+          updatedAt: Date.now() });
+      }
     });
     load();
     const timer = setInterval(load, 60_000);
@@ -142,6 +148,7 @@ export function useSportCenterData(sport: CentreSport, selectedDay?: string): Sp
       }),
       source,
       loading: source === 'loading',
+      warning: dated ? currentDay?.warning : undefined,
     };
   }, [source, sport, matches.matches, matches.updatedAt, groups, leaders.data, dated, currentDay]);
 }

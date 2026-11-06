@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import {
   buildReferralLink,
+  getMyCommissions, commissionTotals, type ReferralCommission,
   getMyReferrals,
   getOrCreateReferralCode,
   type ReferralRow,
@@ -22,6 +23,7 @@ export function useReferrals() {
   const { user } = useAuth();
   const [code, setCode] = useState<string | null>(null);
   const [referrals, setReferrals] = useState<ReferralRow[]>([]);
+  const [commissions, setCommissions] = useState<ReferralCommission[] | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -30,14 +32,17 @@ export function useReferrals() {
     if (!user) {
       setCode(null);
       setReferrals([]);
+      setCommissions(null);
       setLoading(false);
       return;
     }
 
     setLoading(true);
+    setCode(null); setReferrals([]); setCommissions(null);
     (async () => {
-      const [c, rows] = await Promise.all([getOrCreateReferralCode(user.id), getMyReferrals()]);
+      const [c, rows, earnings] = await Promise.all([getOrCreateReferralCode(user.id), getMyReferrals(user.id), getMyCommissions(user.id)]);
       if (cancelled) return;
+      setCommissions(earnings);
       setCode(c);
       setReferrals(rows);
       setLoading(false);
@@ -61,5 +66,6 @@ export function useReferrals() {
     };
   }, [referrals]);
 
-  return { code, link, referrals, stats, loading };
+  const balances = useMemo(() => commissionTotals(commissions ?? []), [commissions]);
+  return { code, link, referrals, stats, loading, commissions, balances };
 }

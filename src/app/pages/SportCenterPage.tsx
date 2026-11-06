@@ -22,6 +22,7 @@ import BasketballPage from '../../nba-nfl/BasketballPage';
 import NFLPage from '../../nba-nfl/NFLPage';
 import '../../nba-nfl/styles.css';
 
+import { SportCenterNews } from '@/app/components/sports/SportCenterNews';
 import { rememberPlayers } from '../../nba-nfl/utils/entities';
 import { useSportCenterData } from '@/app/hooks/useSportCenterData';
 import type { CentreData } from './sportCenterData';
@@ -70,7 +71,9 @@ export function SportCenterPage({ sport }: Props) {
   return (
     <div className="sh-root">
       <a className="sh-tab" href={sport === "nfl" ? "/nfl" : "/basketball"}>Open full hub · dates, standings & player profiles →</a>
+      {feed.warning && <p role="status" className="mx-auto max-w-7xl px-4 py-2 text-sm text-muted-foreground">{feed.warning}</p>}
       <Page key={sport} {...(feed.props ?? {})} source={feed.source} onSelectDay={setSelectedDay} />
+      <div className="sh-page"><SportCenterNews key={sport} sport={sport}/></div>
     </div>
   );
 }

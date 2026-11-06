@@ -44,6 +44,7 @@ const PRIORITY: Record<string, { changefreq: SitemapEntry['changefreq']; priorit
   // The club index. It is the only internal page linking to all thirty club
   // hubs, so it ranks with the football hubs rather than with the legal pages.
   '/teams': { changefreq: 'daily', priority: 0.8 },
+  '/free-money': { changefreq: 'monthly', priority: 0.6 },
   '/premium': { changefreq: 'weekly', priority: 0.6 },
   '/about': { changefreq: 'monthly', priority: 0.4 },
   '/help': { changefreq: 'monthly', priority: 0.4 },

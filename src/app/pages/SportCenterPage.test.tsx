@@ -24,6 +24,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 
 import { readFileSync } from 'node:fs';
 
+vi.mock('@/app/components/sports/SportCenterNews',()=>({SportCenterNews:()=>null}));
 vi.mock('@/app/hooks/useSportCenterData', () => ({ useSportCenterData: () => ({ props: null, source: 'demo', loading: false }) }));
 
 import { SportCenterPage, SPORT_CENTER_PAGES } from './SportCenterPage';
@@ -289,11 +290,11 @@ describe('how the pages are mounted', () => {
     expect(screen.getByText('NFL CENTER')).toBeTruthy();
   });
 
-  it('is reachable at its own path, lazily', () => {
+  it('routes the public centre URLs to the shared hub, lazily', () => {
     expect(routesSource).toContain('path: "basketball-center"');
     expect(routesSource).toContain('path: "nfl-center"');
-    expect(routesSource).toMatch(/path: "basketball-center",\s*element: <LazyPage><SportCenterPage sport="basketball" \/>/);
-    expect(routesSource).toMatch(/path: "nfl-center",\s*element: <LazyPage><SportCenterPage sport="nfl" \/>/);
+    expect(routesSource).toMatch(/path: "basketball-center",\s*element: <LazyPage><SportHub sport="basketball" screen="live" \/>/);
+    expect(routesSource).toMatch(/path: "nfl-center",\s*element: <LazyPage><SportHub sport="football" screen="live" \/>/);
     expect(routesSource).not.toMatch(/import SportsLandingPage/);
   });
 

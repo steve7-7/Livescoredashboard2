@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { AppProviders } from './AppProviders';
 
@@ -60,7 +60,13 @@ describe('route smoke tests', () => {
   it('renders Popular Leagues on the Match Center route', async () => {
     await renderAt('/matches');
     expect(await screen.findByRole('heading', { level: 2, name: 'Popular Leagues' }, { timeout: 5000 })).toBeTruthy();
-    expect(screen.getByRole('link', { name: /Premier League/ }).getAttribute('href')).toBe('/premier-league-live-scores');
+    expect(within(screen.getByRole('main')).getByRole('link', { name: /Premier League/ }).getAttribute('href')).toBe('/premier-league-live-scores');
+  });
+
+  it('renders the public Free Money guide through the real route tree', async () => {
+    await renderAt('/free-money');
+    expect(await screen.findByRole('heading',{level:1,name:'Free Money: How to Earn with ScoreHub Referrals'})).toBeTruthy();
+    expect(screen.getByRole('link',{name:'Free Money'}).getAttribute('href')).toBe('/free-money');
   });
 
   it('renders History Predictions on the Predictions route', async () => {
