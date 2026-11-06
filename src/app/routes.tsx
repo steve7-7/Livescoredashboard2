@@ -7,7 +7,6 @@ import { PageContainer } from "./components/ui/PageContainer";
 const NotFound = lazy(() => import("./pages/NotFound"));
 const Settings = lazy(() => import("./pages/Settings").then((m) => ({ default: m.Settings })));
 const SubscriptionManagement = lazy(() => import("./pages/SubscriptionManagement").then((m) => ({ default: m.SubscriptionManagement })));
-const WebhookSimulator = lazy(() => import("./pages/WebhookSimulator").then((m) => ({ default: m.WebhookSimulator })));
 const TermsOfService = lazy(() => import("./pages/TermsOfService"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
 const CookiePolicy = lazy(() => import("./pages/CookiePolicy"));
@@ -24,13 +23,8 @@ const SportsNewsPage = lazy(() => import("./pages/SportsNewsPage"));
 const TeamNewsPage = lazy(() => import("./pages/TeamNewsPage").then((m) => ({ default: m.TeamNewsPage })));
 const TeamsIndexPage = lazy(() => import("./pages/TeamsIndexPage").then((m) => ({ default: m.TeamsIndexPage })));
 const TransfersPage = lazy(() => import("./pages/TransfersPage"));
-// The two sport-centre layouts that arrived in `src/nba-nfl`. Lazy, and in
-// their own chunk: they carry a second stylesheet and two bundled families
-// (DM Sans, Space Grotesk) that no other route should pay for.
+// Both base and centre URLs share the same lazy-loaded sport hub.
 const SportHub = lazy(() => import("../nba-nfl/pages/Hub"));
-const SportCenterPage = lazy(() =>
-  import("./pages/SportCenterPage").then((m) => ({ default: m.SportCenterPage })),
-);
 
 /**
  * Single source of truth for routes. Every tab is a real URL:
@@ -44,7 +38,6 @@ const SportCenterPage = lazy(() =>
  *   /premium          → premium upgrade
  *   /settings         → account settings
  *   /subscription     → one-time premium pass and payment history
- *   /webhook          → webhook simulator (dev tool, under Settings)
  *   /match/:id        → match centre page
  *   /team/:teamSlug   → per-club news hub (e.g. /team/arsenal)
  *   /about, /careers, … → informational pages
@@ -56,6 +49,7 @@ const PredictionsList = lazy(() => import("./pages/PredictionsList").then((m) =>
 const SlideResults = lazy(() => import("./components/SlideResults").then((m) => ({ default: m.SlideResults })));
 const SureBets = lazy(() => import("./components/sports/SureBets").then((m) => ({ default: m.SureBets })));
 const LeaderboardPage = lazy(() => import("./components/LeaderboardPage").then((m) => ({ default: m.LeaderboardPage })));
+const FreeMoney = lazy(() => import("./pages/FreeMoney"));
 const PremiumUpgrade = lazy(() => import("./pages/PremiumUpgrade").then((m) => ({ default: m.PremiumUpgrade })));
 const MatchCentrePage = lazy(() => import("./pages/MatchCentrePage").then((m) => ({ default: m.MatchCentrePage })));
 const MatchCenter = lazy(() => import("./pages/MatchCenter").then((m) => ({ default: m.MatchCenter })));
@@ -138,6 +132,7 @@ export const router = createBrowserRouter([
           </PageContainer>
         ),
       },
+      { path: "free-money", element: <LazyPage><FreeMoney /></LazyPage> },
       {
         path: "premium",
         element: (
@@ -161,14 +156,6 @@ export const router = createBrowserRouter([
         element: (
           <PageContainer>
             <LazyPage><SubscriptionManagement /></LazyPage>
-          </PageContainer>
-        ),
-      },
-      {
-        path: "webhook",
-        element: (
-          <PageContainer>
-            <LazyPage><WebhookSimulator /></LazyPage>
           </PageContainer>
         ),
       },
@@ -275,8 +262,8 @@ export const router = createBrowserRouter([
       { path: "nfl/team/:teamKey", element: <LazyPage><SportHub sport="football" screen="team" /></LazyPage> },
       { path: "nfl/match/:matchId", element: <LazyPage><SportHub sport="football" screen="match" /></LazyPage> },
       { path: "nfl/match/:league/:eventId", element: <LazyPage><SportHub sport="football" screen="match" /></LazyPage> },
-      { path: "basketball-center", element: <LazyPage><SportCenterPage sport="basketball" /></LazyPage> },
-      { path: "nfl-center", element: <LazyPage><SportCenterPage sport="nfl" /></LazyPage> },
+      { path: "basketball-center", element: <LazyPage><SportHub sport="basketball" screen="live" /></LazyPage> },
+      { path: "nfl-center", element: <LazyPage><SportHub sport="football" screen="live" /></LazyPage> },
       // Legacy aliases render the dashboard directly; useSportFilter picks
       // up the sport from these paths as well as from ?sport=.
       { path: "live-scores", Component: Dashboard },

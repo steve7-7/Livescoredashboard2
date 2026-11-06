@@ -1,4 +1,6 @@
-import React, { useMemo, useState } from "react";
+import {useCentreMatchdays} from "../hooks/useCentreMatchdays";
+import {BASKETBALL_LIVE_LEAGUES} from "../services/espn";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   basketballCompetitions as defaultCompetitions,
   ncaaBasketballStandings,
@@ -77,9 +79,21 @@ export default function BasketballPage({
   const [competition, setCompetition] = useState("all");
   const [status, setStatus] = useState(initialStatus);
   const [search, setSearch] = useState("");
-  const [today] = useState(() => toDateKey());
+  const {todayKey} = useCentreMatchdays();
+  const today = toDateKey(new Date(...todayKey.split("-").map((v,i)=>Number(v)-(i===1?1:0))));
+  const previousToday = useRef(today);
   const [date, setDate] = useState(today);
   const [seasonStart, setSeasonStart] = useState(() => seasonStartForDate(today));
+
+  useEffect(() => {
+    if (previousToday.current !== today) {
+      if (date === previousToday.current) {
+        setDate(today);
+        setSeasonStart(seasonStartForDate(today));
+      }
+      previousToday.current = today;
+    }
+  }, [today, date]);
 
   const currentSeasonStart = seasonStartForDate(today);
   const seasons = useMemo(() => buildSeasonOptions(currentSeasonStart), [currentSeasonStart]);
@@ -227,7 +241,7 @@ export default function BasketballPage({
         onClick: () => setContinent("All continents"),
         ariaLabel: "Continent: All continents",
       },
-      ...CONTINENTS.map((name) => ({
+      ...CONTINENTS.filter(name => isControlled || competitions.some(entry => entry.continent === name && [...BASKETBALL_LIVE_LEAGUES,"ncaam","ncaaw"].includes(entry.id))).map((name) => ({
         key: name,
         label: name,
         badge: CONTINENT_BADGES[name],
@@ -279,6 +293,7 @@ export default function BasketballPage({
 
   return (
     <div className="sh-dash">
+      {!isControlled && (feed.warning || feed.error) && <p role="status" className="sh-feed-warning">{feed.warning || feed.error}</p>}
       <h1 className="sh-sr-only">Basketball Center</h1>
 
       <LeagueSidebar

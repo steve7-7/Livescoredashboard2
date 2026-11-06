@@ -17,5 +17,16 @@ export async function fetchSportCenterDay(sport: 'basketball' | 'nfl', day: stri
   }));
   const successful = results.filter((r): r is PromiseFulfilledResult<LiveMatch[]> => r.status === 'fulfilled');
   if (!successful.length) throw new Error('Matchday unavailable');
-  return [...new Map(successful.flatMap(r => r.value).map(m => [`${m.espnLeagueSlug}:${m.espnEventId ?? m.id}`, m])).values()];
+  const rows = [...new Map(successful.flatMap(r => r.value).map(m => [`${m.espnLeagueSlug}:${m.espnEventId ?? m.id}`, m])).values()];
+  const failed = leagues.filter((_, index) => results[index].status === 'rejected').map(league => league.label);
+  if (failed.length) throw new SportCenterDayPartialError(rows, failed);
+  return rows;
+}
+
+/** Preserve successful rows without claiming the incomplete schedule is empty. */
+export class SportCenterDayPartialError extends Error {
+  constructor(public rows: LiveMatch[], public failedLeagues: string[]) {
+    super(`Some scoreboard feeds are unavailable: ${failedLeagues.join(', ')}`);
+    this.name = 'SportCenterDayPartialError';
+  }
 }

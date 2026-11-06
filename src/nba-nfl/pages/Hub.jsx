@@ -1,3 +1,4 @@
+import {SportCenterNews} from '../../app/components/sports/SportCenterNews';
 import React,{useEffect,useState} from 'react';
 import {Link,useLocation,useParams} from 'react-router';
 import BasketballPage from './BasketballPage';
@@ -33,5 +34,5 @@ function FeedScreen({sport,screen}) {
 export default function Hub({sport='basketball',screen='live'}) {
  const location=useLocation();
  useEffect(()=>{if(screen==='match')return;document.title=`${sport==='football'?'NFL':'Basketball'} · ${screen} | ScoreHub`;let tag=document.querySelector('meta[name="robots"]');const created=!tag;const before=tag?.getAttribute('content');if(!tag){tag=document.createElement('meta');tag.name='robots';document.head.appendChild(tag);}tag.content='noindex, follow';return()=>{if(created)tag.remove();else tag.setAttribute('content',before??'');};},[location.pathname,sport,screen]);
- return <div className="sh-root sh-hub"><SubNav/>{screen==='player'?<PlayerPage key={location.pathname} sport={sport}/>:screen==='team'?<TeamPage key={location.pathname} sport={sport}/>:screen==='match'?<MatchPage key={location.pathname+location.search} sport={sport}/>:screen==='top-scorers'?<TopScorersPage key={sport} sport={sport}/>:screen==='news'?<FeedScreen sport={sport} screen={screen}/>:sport==='football'?<NFLPage key={screen} initialStatus={screen==='upcoming'?'UPCOMING':'ALL'}/>:<BasketballPage key={screen} initialStatus={screen==='upcoming'?'UPCOMING':'ALL'}/>}</div>;
+ return <div className="sh-root sh-hub"><SubNav/>{screen==='player'?<PlayerPage key={location.pathname} sport={sport}/>:screen==='team'?<TeamPage key={location.pathname} sport={sport}/>:screen==='match'?<MatchPage key={location.pathname+location.search} sport={sport}/>:screen==='top-scorers'?<TopScorersPage key={sport} sport={sport}/>:screen==='news'?<FeedScreen sport={sport} screen={screen}/>:sport==='football'?<NFLPage key={screen} initialStatus={screen==='upcoming'?'UPCOMING':'ALL'}/>:<BasketballPage key={screen} initialStatus={screen==='upcoming'?'UPCOMING':'ALL'}/>}{screen==='live'&&<div className="sh-page"><SportCenterNews key={sport} sport={sport==='football'?'nfl':'basketball'}/></div>}</div>;
 }

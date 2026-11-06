@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link } from 'react-router';
 import { TrendingUp, Send, CheckCircle, Twitter, Youtube, Instagram, Facebook } from 'lucide-react';
 
 const Footer: React.FC = () => {
-  const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
   const [emailError, setEmailError] = useState('');
@@ -62,6 +61,7 @@ const Footer: React.FC = () => {
       { label: 'Partners', href: '/partners' },
     ],
     support: [
+      { label: 'Free Money', href: '/free-money' },
       { label: 'Help Center', href: '/help' },
       { label: 'Terms of Service', href: '/terms' },
       { label: 'Privacy Policy', href: '/privacy' },
@@ -213,52 +213,32 @@ const Footer: React.FC = () => {
             <h4 className="text-white font-semibold text-sm mb-4">Sports</h4>
             <ul className="space-y-2.5">
               <li>
-                <button
-                  type="button"
-                  onClick={() => navigate('/matches')}
-                  className="text-white text-sm hover:text-accent transition-colors"
-                >
+                <Link to={'/matches'} className="text-white text-sm hover:text-accent transition-colors">
                   Match Center
-                </button>
+                </Link>
               </li>
               <li>
-                <button
-                  type="button"
-                  onClick={() => navigate('/transfers')}
-                  className="text-white text-sm hover:text-accent transition-colors"
-                >
+                <Link to={'/transfers'} className="text-white text-sm hover:text-accent transition-colors">
                   Transfer News
-                </button>
+                </Link>
               </li>
               <li>
-                <button
-                  type="button"
-                  onClick={() => navigate('/streams')}
-                  className="text-white text-sm hover:text-accent transition-colors"
-                >
+                <Link to={'/streams'} className="text-white text-sm hover:text-accent transition-colors">
                   Live Streams
-                </button>
+                </Link>
               </li>
               {hubRoutes.map((hub) => (
                 <li key={hub.href}>
-                  <button
-                    type="button"
-                    onClick={() => navigate(hub.href)}
-                    className="text-white text-sm hover:text-accent transition-colors"
-                  >
+                  <Link to={hub.href} className="text-white text-sm hover:text-accent transition-colors">
                     {hub.label}
-                  </button>
+                  </Link>
                 </li>
               ))}
               {links.sports.map((link) => (
                 <li key={link}>
-                  <button
-                    type="button"
-                    onClick={() => navigate(sportRoutes[link] || '/matches')}
-                    className="text-white text-sm hover:text-accent transition-colors"
-                  >
+                  <Link to={sportRoutes[link] || '/matches'} className="text-white text-sm hover:text-accent transition-colors">
                     {link}
-                  </button>
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -270,13 +250,9 @@ const Footer: React.FC = () => {
             <ul className="space-y-2.5">
               {links.leagues.map((link) => (
                 <li key={link}>
-                  <button
-                    type="button"
-                    onClick={() => navigate(leagueRoutes[link] || '/matches')}
-                    className="text-white text-sm hover:text-accent transition-colors"
-                  >
+                  <Link to={leagueRoutes[link] || '/matches'} className="text-white text-sm hover:text-accent transition-colors">
                     {link}
-                  </button>
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -288,13 +264,9 @@ const Footer: React.FC = () => {
             <ul className="space-y-2.5">
               {links.company.map((item) => (
                 <li key={item.label}>
-                  <button
-                    type="button"
-                    onClick={() => navigate(item.href)}
-                    className="text-white text-sm hover:text-accent transition-colors"
-                  >
+                  <Link to={item.href} className="text-white text-sm hover:text-accent transition-colors">
                     {item.label}
-                  </button>
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -306,13 +278,9 @@ const Footer: React.FC = () => {
             <ul className="space-y-2.5">
               {links.support.map((item) => (
                 <li key={item.label}>
-                  <button
-                    type="button"
-                    onClick={() => navigate(item.href)}
-                    className="text-white text-sm hover:text-accent transition-colors"
-                  >
+                  <Link to={item.href} className="text-white text-sm hover:text-accent transition-colors">
                     {item.label}
-                  </button>
+                  </Link>
                 </li>
               ))}
             </ul>

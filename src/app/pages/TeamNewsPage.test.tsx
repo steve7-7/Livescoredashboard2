@@ -88,6 +88,14 @@ describe('TeamNewsPage', () => {
     expect(screen.getByText(/1 story tracked|2 stories tracked/)).toBeTruthy();
   });
 
+  it('links back to the directory and the club league without altering its canonical', () => {
+    renderAt('/team/arsenal');
+    const hub = ALL_CLUB_HUBS.find(team=>team.slug==='arsenal')!;
+    expect(screen.getByRole('link',{name:'All teams'}).getAttribute('href')).toBe('/teams');
+    expect(screen.getByRole('link',{name:`${hub.leagueLabel} teams`}).getAttribute('href')).toBe(`/teams#league-${hub.sportPath}/${hub.leagueSlug}`);
+    expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(`${SITE_URL}/team/arsenal`);
+  });
+
   it('shows tagged stories and keyword matches, never other clubs', () => {
     renderAt('/team/arsenal');
     expect(screen.getByText('Arsenal step up winger interest')).toBeTruthy();

@@ -18,6 +18,7 @@ describe('supplied detail screens',()=>{
   page(TeamPage,'/basketball/team/boston-celtics','/basketball/team/:teamKey');
   await waitFor(()=>expect(loadTeamDetail).toHaveBeenCalledWith('nba','2',{force:false}));
   expect(resolveTeamId).toHaveBeenCalled();
+  expect(screen.getByRole('link',{name:'All teams'}).getAttribute('href')).toBe('/teams');
   await screen.findByText('ESPN schedule');
   expect(document.querySelectorAll('.sh-detail-match')).toHaveLength(0);
  });

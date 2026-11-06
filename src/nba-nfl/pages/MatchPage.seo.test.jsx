@@ -1,6 +1,6 @@
 import React from 'react';
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
-import {cleanup,render,screen} from '@testing-library/react';
+import {cleanup,render,screen,waitFor} from '@testing-library/react';
 import {MemoryRouter,Routes,Route} from 'react-router';
 import MatchPage from './MatchPage';
 import {loadMatchSummary} from '../services/espn';
@@ -12,7 +12,7 @@ describe('indexable basketball and NFL match routes',()=>{
   loadMatchSummary.mockResolvedValue({eventId:'401999',teams:[{name:'Actual Home',code:'AH',homeAway:'home',score:'1'},{name:'Actual Away',code:'AA',homeAway:'away',score:'0'}],plays:[],state:'pre',statusText:'Scheduled'});
   const {unmount}=render(<MemoryRouter initialEntries={[`/${scope}/match/${league}/401999?from=center`]}><Routes><Route path={`/${scope}/match/:league/:eventId`} element={<MatchPage sport={sport}/>}/></Routes></MemoryRouter>);
   await screen.findByText('Actual Home');
-  expect(document.title).toContain('Actual Home vs Actual Away');
+  await waitFor(() => expect(document.title).toContain('Actual Home vs Actual Away'));
   expect(document.querySelector('meta[name="robots"]').content).toBe('index, follow');
   expect(document.querySelector('link[rel="canonical"]').href).toBe(`https://scorehub.hyper.co.ke/${scope}/match/${league}/401999`);
   expect(screen.getByRole('link',{name:`Back to ${center}`}).getAttribute('href')).toBe(scope==='nfl'?'/nfl-center':'/basketball-center');

@@ -176,3 +176,44 @@ promise an archive of every past game. A new robots.txt Sitemap line discovers
 it without changing the existing sitemap's entries. Index eligibility does not
 guarantee Google crawling, indexing, or rankings. No external backlinks are
 created by this code; the links here are internal breadcrumbs and return links.
+
+## Centre functionality audit fixes
+
+- Centre headlines reuse `useSportNews`, the ESPN news registry, and the shared
+  article-reader cards. NFL maps to American football; unrelated sport stories
+  are not substituted. Loading and demo fallback are labelled independently of
+  the scores feed.
+- `useCentreMatchdays` rolls the local-calendar rail forward at midnight and
+  catches up on focus/visibility changes. It follows today by default, preserves
+  a selected date within the window, and removes its timer/listeners on unmount.
+- Selected-day partial scoreboard failures carry successful rows plus the
+  unavailable league names. A partial empty answer is unavailable, not an honest
+  empty schedule. Successful partial rows remain visible with a warning.
+- Real competition geography survives centre mapping (including EuroLeague in
+  Europe). Live continent controls reflect the regions in returned rows. The
+  coverage directory describes configured scoreboard feeds, not unsupported
+  worldwide leagues; this does not fabricate new provider coverage.
+- The SportSRC edge proxy forwards its legacy V2 client contract to `/v3/` while
+  preserving `SPORTSRC_V2_KEY`, response source labels, validation and caches.
+  The keyless V1 fallback stays unchanged. This endpoint migration needs live
+  auth/payload verification and edge-function redeployment before it is live.
+
+These changes do not alter `/streams`, other pages' SEO, or the existing centre
+card dimensions/borders. The match SEO test waits for its passive head effect
+before asserting the same title/canonical/robots/breadcrumb requirements.
+
+
+### Shared hub entry points
+
+`/basketball` and `/basketball-center` now render `pages/Hub.jsx` with
+`pages/BasketballPage.jsx`; `/nfl` and `/nfl-center` render the same hub with
+`pages/NFLPage.jsx`. Centre URLs stay in place (no redirect), with Live selected
+and navigation pointing to the existing base detail routes. The original
+`SportCenterPage.tsx` and top-level JSX remain as unmounted legacy components;
+their regression tests are retained, not evidence of the public route layout.
+Hub live pages include the shared sport news section. Basketball's default day
+follows local midnight/focus while explicit historical selections are preserved.
+Partial hub scoreboard failures name failed leagues, retain successful games,
+and never label an incomplete empty slate as a healthy live result. Continent
+controls on live basketball are limited to configured hub leagues; this does not
+add worldwide provider coverage. NFL keeps its week/season rail.

@@ -90,6 +90,11 @@ export function MobileSectionTabs() {
 
   const jump = (id) => {
     setActive(id);
+    // Opening Filters from the phone tabs must reveal its controls, not just
+    // scroll to a collapsed heading.
+    if (id === "section-filters") {
+      document.querySelector('#section-filters .sh-sidebar-toggle[aria-expanded="false"]')?.click();
+    }
     smoothScrollTo(id);
   };
 

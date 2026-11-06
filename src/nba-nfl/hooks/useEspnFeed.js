@@ -41,7 +41,7 @@ export function useEspnFeed({sport='basketball',enabled=true,date,season,week,se
     const games=snapshot.value.games;
     rememberPlayers(sport,leaders);rememberTeams(sport,games,snapshot.value.standings??[]);
     const updatedAt=new Date();
-    setResult({key,games,standings:snapshot.value.standings??[],leaders,meta:snapshot.value.meta??{},source:'espn',status:'live',badge:'LIVE · ESPN',label:`ESPN live · ${updatedAt.toLocaleTimeString()}`,updatedAt,refreshing:false,error:null,stats:statsFor(games)});
+    setResult({key,games,standings:snapshot.value.standings??[],leaders,meta:snapshot.value.meta??{},source:'espn',status:snapshot.value.meta?.warning?(games.length?'stale':'offline'):'live',warning:snapshot.value.meta?.warning,badge:snapshot.value.meta?.warning?'PARTIAL · ESPN':'LIVE · ESPN',label:`ESPN live · ${updatedAt.toLocaleTimeString()}`,updatedAt,refreshing:false,error:null,stats:statsFor(games)});
    }catch(error){
     if(active)setResult(previous=>previous?.key===key && previous.source==='espn'?{...previous,refreshing:false,status:'stale',badge:'STALE · ESPN',error:error.message,label:`ESPN last synced · ${previous.updatedAt?.toLocaleTimeString()}`}:{...empty,key,source:fallbackDemo?'demo':'offline',status:'offline',badge:fallbackDemo?'OFFLINE · DEMO':'UNAVAILABLE',label:fallbackDemo?'ESPN unavailable · demo data':'ESPN unavailable — try refresh',error:error.message,refreshing:false});
    }finally{running=false;}

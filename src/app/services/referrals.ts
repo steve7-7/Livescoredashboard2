@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase';
  *
  * Capture:  a visitor landing on /?ref=CODE has the code stored locally.
  * Claim:    after they sign up/in, the code is claimed once — the database
- *           trigger resolves the referrer and rewards both accounts.
+ *           trigger resolves attribution; verified purchases accrue cash commission.
  * Sharing:  each user gets their own code from getOrCreateReferralCode()
  *           (falls back to a locally derived code if the DB migration has
  *           not been applied yet).
@@ -110,15 +110,82 @@ export async function claimPendingReferral(userId: string, metadataCode?: unknow
 }
 
 /** Referrals the signed-in user has sent (RLS also scopes rows server-side). */
-export async function getMyReferrals(): Promise<ReferralRow[]> {
+export async function getMyReferrals(userId: string): Promise<ReferralRow[]> {
   try {
     const { data, error } = await supabase
       .from('referrals')
       .select('id, status, reward_hours, created_at, rewarded_at')
+      .eq('referrer_id', userId)
       .order('created_at', { ascending: false });
     if (error) return [];
     return (data as ReferralRow[]) ?? [];
   } catch {
     return [];
   }
+}
+
+
+export interface ReferralCommission {
+  id: string;
+  currency: string;
+  purchase_amount_minor: number;
+  commission_amount_minor: number;
+  status: 'pending' | 'paid' | 'reversed';
+  created_at: string;
+}
+
+/** Null means unavailable (e.g. migration not deployed), not zero earnings. */
+export async function getMyCommissions(userId: string): Promise<ReferralCommission[] | null> {
+  try {
+    const rows: ReferralCommission[] = [];
+    const pageSize = 1000;
+    // Supabase caps result sets; never silently show a truncated cash balance.
+    for (let offset = 0; ; offset += pageSize) {
+      const {data, error} = await supabase.from('referral_commissions')
+        .select('id, currency, purchase_amount_minor, commission_amount_minor, status, created_at')
+        .eq('referrer_id', userId).order('created_at', {ascending:true})
+        .order('id', {ascending:true}).range(offset, offset + pageSize - 1);
+      if (error) return null;
+      const page = (data as ReferralCommission[]) ?? [];
+      rows.push(...page);
+      if (page.length < pageSize) return rows;
+    }
+  } catch { return null; }
+}
+
+/** Keep currencies separate. Ledger amounts are integer minor units (cents). */
+export function commissionTotals(rows: ReferralCommission[]) {
+  const totals: Record<string, {pending:number; paid:number}> = {};
+  for (const row of rows) {
+    if (row.status === 'reversed') continue;
+    const total = totals[row.currency] ??= {pending:0, paid:0};
+    total[row.status] += Number(row.commission_amount_minor);
+  }
+  return totals;
+}
+export function formatCommission(amountMinor:number, currency:string) {
+  return new Intl.NumberFormat(undefined, {style:'currency', currency}).format(amountMinor / 100);
+}
+
+export interface ReferralDashboardRow {
+  referral_id: string;
+  registered_at: string;
+  current_plan: 'free' | 'premium';
+  commission_rate_basis_points: number;
+  commissions: {currency:string; pending_minor:number; paid_minor:number; reversed_minor:number; purchases:number}[];
+}
+/** Display the referral record ID, never the registered name or auth user ID. */
+export const referralDisplayId = (id:string) => `REF-${id.replace(/-/g,'').toUpperCase()}`;
+
+export async function getReferralDashboard(): Promise<ReferralDashboardRow[] | null> {
+  try {
+    const rows:ReferralDashboardRow[]=[];
+    for(let offset=0; ; offset+=100) {
+      const {data,error}=await supabase.rpc('get_referral_dashboard',{p_offset:offset,p_limit:100});
+      if(error) return null;
+      const page=(data as ReferralDashboardRow[])??[];
+      rows.push(...page);
+      if(page.length<100) return rows;
+    }
+  } catch {return null;}
 }

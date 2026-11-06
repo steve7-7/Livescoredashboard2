@@ -191,12 +191,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
       return json({ error: "Configuration error" }, 500);
     }
 
-    const admin = createClient(supabaseUrl, supabaseServiceKey);
+    const paymentServiceClient = createClient(supabaseUrl, supabaseServiceKey);
 
     // Atomic claim + grant. Replays (Paystack retries, or the client having
     // already called verify-payment for this reference) return granted:false
     // and change nothing.
-    const { data: grant, error: grantError } = await admin.rpc(
+    const { data: grant, error: grantError } = await paymentServiceClient.rpc(
       "grant_premium_for_reference",
       {
         p_user_id: userId,

@@ -110,3 +110,14 @@
 .sh-hub .sh-detail-note,.sh-hub .sh-page-sub { color:var(--color-muted-foreground); font-size:.8rem; line-height:1.7; }
 @media(max-width:56rem){.sh-hub .sh-site-tabs{display:flex;gap:.5rem;justify-content:space-around;position:sticky;bottom:0;background:var(--color-card);padding:.6rem;border:1px solid var(--color-border);z-index:10}.sh-hub .sh-site-tab{display:grid;justify-items:center;gap:.25rem;font-size:.6rem;padding:.4rem}.sh-hub .sh-scorers-grid{grid-template-columns:1fr}.sh-hub .sh-match-hero{grid-template-columns:1fr}.sh-hub .sh-match-team.is-away{justify-content:flex-end}}
 .sh-hub .sh-feature { position:relative; overflow:hidden; isolation:isolate; }
+
+.sh-hub .sh-feed-warning { grid-column:1 / -1; color:var(--color-muted-foreground); font-size:.875rem; margin:0; }
+
+/* Mobile disclosure only: desktop sidebar remains fully visible. */
+.sh-hub .sh-sidebar-toggle { display:none; }
+@media(max-width:56rem) {
+  .sh-hub .sh-sidebar { max-height:none; }
+  .sh-hub .sh-sidebar-toggle { display:flex; align-items:center; justify-content:space-between; width:100%; min-height:44px; padding:.6rem; font-weight:600; text-align:left; }
+  .sh-hub .sh-sidebar-toggle:focus-visible { outline:2px solid var(--color-accent); outline-offset:2px; }
+  .sh-hub .sh-sidebar-content:not(.is-open) { display:none; }
+}

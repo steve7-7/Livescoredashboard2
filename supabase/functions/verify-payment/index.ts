@@ -94,10 +94,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return json({ error: "A valid payment reference is required" }, 400);
   }
 
-  const admin = createClient(supabaseUrl, serviceKey);
+  const paymentServiceClient = createClient(supabaseUrl, serviceKey);
 
   // ── Replay guard (also avoids spending a Paystack call on retries) ─────────
-  const { data: existing } = await admin
+  const { data: existing } = await paymentServiceClient
     .from("payment_logs")
     .select("user_id, status, expires_at")
     .eq("reference", reference)
@@ -109,7 +109,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       return json({ error: "This payment reference has already been used" }, 409);
     }
     if (existing.status === "success") {
-      const { data: current } = await admin
+      const { data: current } = await paymentServiceClient
         .from("user_plans")
         .select("plan, plan_expires_at")
         .eq("user_id", user.id)
@@ -170,7 +170,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
 
   // ── Grant (atomic; replays are no-ops) ─────────────────────────────────────
-  const { data: grant, error: grantError } = await admin.rpc(
+  const { data: grant, error: grantError } = await paymentServiceClient.rpc(
     "grant_premium_for_reference",
     {
       p_user_id: user.id,

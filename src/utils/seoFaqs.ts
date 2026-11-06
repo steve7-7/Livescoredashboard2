@@ -1,3 +1,4 @@
+import {FREE_MONEY_FAQS} from './freeMoneyMeta';
 /**
  * The FAQ copy that ships as `FAQPage` structured data.
  *
@@ -19,6 +20,7 @@ export interface SeoFaq {
 
 /** Path → the questions rendered on that page. */
 export const SEO_FAQS: Record<string, SeoFaq[]> = {
+  '/free-money': FREE_MONEY_FAQS,
   // The broadcast listing. Every answer below maps to something BroadcastsPage
   // actually draws: the sport chips, the live/upcoming toggle, the matchday
   // filter, the per-competition grouping and the external-player notice.

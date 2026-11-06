@@ -1,8 +1,9 @@
+import {ReferralDashboard} from '../components/ReferralDashboard';
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router';
 import { Button, Card, CardContent } from '../components/ui';
-import { Check, Crown, ShieldCheck, CreditCard, ExternalLink, RefreshCw, Lock, Clock, Loader2, Sparkles, Gift, ArrowRight } from 'lucide-react';
+import { Check, Crown, ShieldCheck, CreditCard, ExternalLink, RefreshCw, Lock, Clock, Loader2, Sparkles } from 'lucide-react';
 
 declare global {
   interface Window {
@@ -164,6 +165,7 @@ export function PremiumUpgrade() {
             View Live Premium Picks
           </Button>
         </div>
+        <div className="text-left"><ReferralDashboard /></div>
       </div>
     );
   }
@@ -611,30 +613,7 @@ export function PremiumUpgrade() {
         </div>
       </div>
 
-      {/* Refer & earn promo */}
-      <div className="mt-2 rounded-2xl border border-emerald-500/25 bg-gradient-to-r from-emerald-500/10 via-slate-800/60 to-accent/10 p-4 sm:p-5">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">
-              <Gift className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-white sm:text-base">Want Premium for free?</h3>
-              <p className="text-sm text-white">
-                Refer a friend — when they sign up with your link, <span className="text-slate-200">you both get 24h of Premium</span>. Rewards stack.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => navigate('/settings')}
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-bold text-slate-950 transition-transform hover:scale-[1.02] active:scale-[0.98]"
-          >
-            Get my referral link
-            <ArrowRight className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
+      <ReferralDashboard />
     </div>
   );
 }

@@ -30,7 +30,7 @@ const TAB_LABELS: Record<string, string> = {
   '/transfers': 'Transfers',
   '/settings': 'Settings',
   '/subscription': 'Premium Pass & Payments',
-  '/webhook': 'Webhook Simulator',
+  '/free-money': 'Free Money',
   '/about': 'About',
   '/careers': 'Careers',
   '/press': 'Press',

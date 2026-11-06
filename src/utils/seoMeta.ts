@@ -1,3 +1,4 @@
+import {FREE_MONEY_SEO as FREE_MONEY_META} from './freeMoneyMeta';
 export interface SEOMeta {
   title: string;
   description: string;
@@ -45,6 +46,15 @@ const SITE_NAME = 'ScoreHub';
 const DOMAIN = SITE_URL;
 
 export const seoMetaData: Record<string, SEOMeta> = {
+  freeMoney: {
+    title: FREE_MONEY_META.title,
+    description: FREE_MONEY_META.description,
+    keywords: FREE_MONEY_META.keywords,
+    canonicalUrl: `${DOMAIN}/free-money`,
+    ogType: 'website',
+    twitterCard: 'summary_large_image',
+    robots: 'index, follow',
+  },
   home: {
     title: 'Live Sports Scores, Fixtures & Results | ScoreHub',
     description:
@@ -363,15 +373,6 @@ export const seoMetaData: Record<string, SEOMeta> = {
     keywords: 'ScoreHub premium pass payments',
     ogType: 'website',
     canonicalUrl: `${DOMAIN}/subscription`,
-    twitterCard: 'summary_large_image',
-    robots: 'noindex, nofollow',
-  },
-  webhook: {
-    title: 'Webhook Simulator | ScoreHub',
-    description: 'Developer testing tool for ScoreHub integrations.',
-    keywords: 'ScoreHub webhook simulator',
-    ogType: 'website',
-    canonicalUrl: `${DOMAIN}/webhook`,
     twitterCard: 'summary_large_image',
     robots: 'noindex, nofollow',
   },

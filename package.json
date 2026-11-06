@@ -14,7 +14,8 @@
     "check:nfl-seo": "node scripts/check-nfl-seo.mjs",
     "check:vercel": "node scripts/check-vercel-functions.mjs",
     "check:env": "node scripts/check-env-contract.mjs",
-    "check:team-seo": "node scripts/check-team-seo.mjs"
+    "check:team-seo": "node scripts/check-team-seo.mjs",
+    "check:free-money-seo": "node scripts/check-free-money-seo.mjs"
   },
   "dependencies": {
     "@emotion/react": "11.14.0",
@@ -79,6 +80,7 @@
     "vaul": "1.1.2"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.5.15",
     "@tailwindcss/vite": "4.1.12",
     "@testing-library/jest-dom": "^7.0.0",
     "@testing-library/react": "^16.3.2",

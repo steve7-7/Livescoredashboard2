@@ -1,3 +1,4 @@
+import { useCentreMatchdays } from "./hooks/useCentreMatchdays";
 import React, { useMemo, useState } from "react";
 import { nflCompetitions as defaultCompetitions, nflCountries as defaultCountries, nflGames as defaultGames, nflStandings as defaultStandings, nflLeaders as defaultLeaders, nflStats as defaultStats } from "./sportsData";
 import { CenterBadge, DayStrip, FilterBar, GamesPanel, Leaders, LeagueRail, LiveScorePanel, Panel, PlayerDetails, ScoreCard, Spotlight, StandingsTable, StatsGrid, seasonLabel } from "./Shared";
@@ -12,8 +13,6 @@ const UNITS = {
 const unitFor = (player) =>
   UNITS[player.metric] ?? (/^[A-Z][A-Za-z0-9% ]{0,9}$/.test(player.metric ?? "") ? player.metric : (player.metric ?? "").split(/\s+/).map((word) => word[0]).join("").toUpperCase());
 
-const dayKey = (date) => `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
-
 export default function NFLPage({
   games = defaultGames, competitions = defaultCompetitions, countries = defaultCountries,
   standings = defaultStandings, leaders = defaultLeaders, stats = defaultStats,
@@ -25,21 +24,7 @@ export default function NFLPage({
   const [status, setStatus] = useState("ALL");
   const [search, setSearch] = useState("");
   const [conference, setConference] = useState("All conferences");
-  const [day, setDay] = useState(() => dayKey(new Date()));
-
-  const days = useMemo(() => {
-    const today = new Date();
-    return Array.from({ length: 10 }, (_, index) => {
-      const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() + index - 4);
-      return {
-        key: dayKey(date),
-        day: date.getDate(),
-        weekday: date.toLocaleDateString("en-GB", { weekday: "short" }),
-        label: date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }),
-      };
-    });
-  }, []);
-  const todayKey = days[4].key;
+  const { day, setDay, days, todayKey } = useCentreMatchdays(onSelectDay);
 
   const filtered = useMemo(() => games.filter(g =>
     (competition === "all" || g.competitionId === competition) &&
@@ -70,7 +55,7 @@ export default function NFLPage({
       <div className="sh-dash-main">
         <Spotlight sport="american-football" game={featured} source={source} quarterMinutes={15}/>
         <LiveScorePanel season={seasonLabel()} icon="🏈">
-          <DayStrip days={days} activeKey={day} onSelect={key => { setDay(key); onSelectDay?.(key); }}/>
+          <DayStrip days={days} activeKey={day} onSelect={setDay}/>
           {matchday.length
             ? <div className="sh-scards">{matchday.map(g => <ScoreCard key={g.id} game={g}/>)}</div>
             : <div className="sh-empty">{source === "loading" ? "Loading fixtures…" : source === "error" ? "Fixtures are unavailable for this date. Choose another date or try again shortly." : <>No {source === "demo" ? "demonstration " : ""}fixtures on {activeDay.label}.</>}</div>}

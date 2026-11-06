@@ -142,6 +142,7 @@ export default function NFLPage({
 
   return (
     <div className="sh-dash">
+      {!isControlled && (feed.warning || feed.error) && <p role="status" className="sh-feed-warning">{feed.warning || feed.error}</p>}
       <h1 className="sh-sr-only">NFL Center</h1>
 
       <LeagueSidebar

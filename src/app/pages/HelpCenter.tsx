@@ -58,7 +58,7 @@ const HelpCenter: React.FC = () => {
     },
     {
       question: "How do referrals work?",
-      answer: "Signed-in users get a referral link from their account. When someone signs up through it, both accounts receive a reward (premium access hours). Referral codes are remembered in your browser if you click a referral link before signing up."
+      answer: "Signed-in users get a referral link from their account. When someone signs up through it and purchases a Premium pass, the referrer earns 15% cash commission on every verified Premium-pass purchase. Signup alone does not earn a reward. Add M-Pesa or bank details at KSh 300 and request a payout from KSh 3,000, subject to review and service activation. Transfers are not automatic. Referral codes are remembered in your browser if you click a referral link before signing up."
     },
     {
       question: "How do I report a technical issue?",
