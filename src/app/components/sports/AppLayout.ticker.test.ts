@@ -40,6 +40,19 @@ describe('page ticker placement', () => {
     expect(getPageTickerMode('/nfl-scores')).toBeNull();
   });
 
+  it.each([
+    ['/basketball-center', 'basketball'],
+    ['/nfl-center', 'american-football'],
+  ])('wires %s to the same watchable broadcast strip as its score page', (path, sport) => {
+    for (const route of [path, `${path}/`, `${path}//`]) {
+      expect(getBroadcastTickerSport(route)).toBe(sport);
+      expect(shouldShowPageTicker(route)).toBe(true);
+      expect(getPageTickerMode(route)).toBeNull();
+    }
+    // Exact route matching: do not leak the ticker into unrelated subpages.
+    expect(getBroadcastTickerSport(`${path}/unrelated`)).toBeNull();
+  });
+
   it('gives the MLB and tennis pages their own catalogues', () => {
     // Both sat under the football feeds too. The categories are V1's own:
     // `baseball` and `tennis`. Their catalogues are thin — one scheduled game
