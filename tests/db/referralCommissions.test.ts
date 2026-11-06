@@ -25,9 +25,11 @@ beforeAll(async()=>{
  }
  await db.exec(sql('supabase/migrations/20260805120000_referral_program.sql'));
  await db.exec(sql('supabase/migrations/20260918120000_harden_premium_rls.sql'));
+ await db.exec(sql('supabase/migrations/20261105185000_legacy_referral_compatibility.sql'));
  await db.exec(sql('supabase/migrations/20261105190000_referral_cash_commissions.sql'));
  await db.exec(sql('supabase/migrations/20261105193000_private_referral_dashboard.sql'));
  await db.exec(sql('supabase/migrations/20261106010000_referral_payout_requests.sql'));
+ await db.exec(sql('supabase/migrations/20261106020000_verified_pending_payment_activation.sql'));
 },30000);
 afterAll(async()=>{await db?.close();});
 beforeEach(async()=>{
@@ -178,4 +180,37 @@ describe('purchase-based cash commission database contracts',()=>{
   await db.exec('reset role');
  });
 
+});
+
+describe('verified pending payment activation',()=>{
+ it.each(['pending',null])('promotes %s only on a trusted grant and credits once',async(status)=>{
+  await claim();
+  // Production permits legacy NULL statuses; modern fresh installs do not.
+  if(status===null)await db.exec('alter table payment_logs alter column status drop not null');
+  await db.query("insert into payment_logs(user_id,reference,provider,plan,amount,currency,status) values($1,'legacy','paystack','premium',100,'KES',$2)",[buyer,status]);
+  expect(await rows('select * from referral_commissions')).toHaveLength(0);
+  const first=await grant('legacy');expect((first.rows[0] as any).grant_premium_for_reference.granted).toBe(true);
+  const [payment]=await rows("select status,amount from payment_logs where reference='legacy'");
+  expect(payment.status).toBe('success');expect(payment.amount).toBe(10000);
+  if(status===null)await db.exec('alter table payment_logs alter column status set not null');
+  const [plan]=await rows('select plan_expires_at from user_plans');
+  await grant('legacy');
+  expect((await rows('select plan_expires_at from user_plans'))[0].plan_expires_at).toEqual(plan.plan_expires_at);
+  expect(await rows('select * from referral_commissions')).toHaveLength(1);
+  expect(Number((await rows('select commission_amount_minor from referral_commissions'))[0].commission_amount_minor)).toBe(1500);
+ });
+ it('rejects another owner and never resurrects a refunded payment',async()=>{
+  await db.query("insert into payment_logs(user_id,reference,provider,plan,amount,currency,status) values($1,'owned','paystack','premium',100,'KES','pending')",[outsider]);
+  await expect(grant('owned')).rejects.toThrow('ownership/provider mismatch');
+  await grant('refunded');await db.exec("update payment_logs set status='refunded' where reference='refunded'");
+  await expect(grant('refunded')).rejects.toThrow('not eligible');
+  expect((await rows("select status from payment_logs where reference='owned'"))[0].status).toBe('pending');
+ });
+ it('stacks separate verified purchases and leaves browser grants forbidden',async()=>{
+  await grant('stack1');const [first]=await rows('select plan_expires_at from user_plans');
+  await grant('stack2');const [second]=await rows('select plan_expires_at from user_plans');
+  expect(new Date(second.plan_expires_at).getTime()-new Date(first.plan_expires_at).getTime()).toBe(86400000);
+  await db.exec(`set role authenticated;set request.jwt.claim.sub='${buyer}'`);
+  await expect(grant('forged')).rejects.toThrow('permission denied');await db.exec('reset role');
+ });
 });

@@ -96,15 +96,19 @@ const PAGE_TICKER_MODES: Record<string, LiveTickerMode> = {
  * the only API that distinguishes sports at all: V2 serves football and ignores
  * its `sport` parameter.
  */
+const BASKETBALL_CATEGORY = 'basketball';
+const NFL_CATEGORY = 'american-football';
 const BROADCAST_TICKER_SPORTS: Record<string, string> = {
-  '/nba-scores': 'basketball',
-  '/wnba-scores': 'basketball',
-  '/college-basketball-scores': 'basketball',
-  '/sport/basketball': 'basketball',
+  '/nba-scores': BASKETBALL_CATEGORY,
+  '/basketball-center': BASKETBALL_CATEGORY,
+  '/wnba-scores': BASKETBALL_CATEGORY,
+  '/college-basketball-scores': BASKETBALL_CATEGORY,
+  '/sport/basketball': BASKETBALL_CATEGORY,
   // American football is its own category, carrying a full NFL and college
   // slate. The NFL score page used to sit under the football predictions strip,
   // which is both the wrong sport and nothing anyone can watch.
-  '/nfl-scores': 'american-football',
+  '/nfl-scores': NFL_CATEGORY,
+  '/nfl-center': NFL_CATEGORY,
   // Baseball and tennis likewise have their own categories. Their catalogues
   // are thin — one scheduled game and one 24/7 channel when this was wired —
   // but thin is the provider's coverage, not a reason to show football tips.
@@ -212,7 +216,7 @@ const AppLayout: React.FC = () => {
       <TabNavigation />
 
       {(pageTickerMode || broadcastSport) && (
-        <div role="region" aria-label="Latest score and fixture ticker">
+        <div role="region" aria-label="Match ticker">
           {broadcastSport ? (
             <Suspense fallback={null}>
               <BroadcastTicker sport={broadcastSport} />
