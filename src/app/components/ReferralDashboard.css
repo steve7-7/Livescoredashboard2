@@ -33,3 +33,5 @@
 .referral-table time { display:block; min-width:11rem; }
 .referral-table td:nth-last-child(-n+3) { white-space:nowrap; font-variant-numeric:tabular-nums; }
 .referral-table .referral-table-empty { padding:2rem; text-align:center; color:var(--color-muted-foreground); }
+
+.referral-payouts { display:grid; gap:1rem; padding:1rem; border:1px solid var(--color-border); border-radius:.75rem; background:var(--color-surface); }

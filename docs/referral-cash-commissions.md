@@ -31,12 +31,50 @@ No automatic premium award is made on new referral claims.
 - Existing claim insert policy remains, restricted to attribution columns; new
   trigger overrides forged reward fields and rejects self/invalid/late claims.
 
-## Not implemented: payout operations
-All earnings begin **pending**, not withdrawable. There is no withdrawal button,
-Paystack transfer, bank-details capture, or payout scheduler. Cash payouts need
-an agreed minimum, payout method, verification, refund hold, reconciliation,
-and auditable paid/reversal transitions. Already-paid refunds require manual
-reconciliation. Never mark entries paid without confirmed cash payment.
+## Payout policy and request workflow (not deployed)
+- Payout-details setup unlocks at **KSh 300 (30,000 minor units)** in pending
+  KES commission. This is NOT the withdrawal threshold.
+- Payout requests require at least **KSh 3,000 (300,000 minor units)** in
+  unreserved pending KES commission and saved details.
+- Supported destinations: **M-Pesa** and **bank transfer**. USD is separate;
+  there is no USD withdrawal or automatic conversion rule.
+- Apply `20261106010000_referral_payout_requests.sql` after the earlier two
+  referral migrations. The database enforces both thresholds and ownership.
+- Requests reserve the eligible commission records atomically using a per-owner
+  lock and unique commission reservations. Repeated requests cannot reserve the
+  same earnings twice. Request creation does not mark any commission paid.
+- Destination details are snapshotted into the request, so a later edit cannot
+  silently redirect a submitted request. Recorded refunds flag related requests
+  as `needs_review`. They must not be paid without reconciliation.
+
+## Secure destination collection
+Deploy the new `payout-details` edge function only after review and configure
+`PAYOUT_DETAILS_ENCRYPTION_KEY` as a server-only Supabase secret: base64 encoding
+of 32 cryptographically random bytes. Do not put it in Vite variables, Git,
+logs, or chat. Keep a secure key backup; key rotation requires an explicit
+ciphertext migration/key-version plan. Losing the key makes details unreadable.
+The endpoint validates the caller with Supabase Auth, caps request bodies, validates
+Kenyan M-Pesa/bank fields, encrypts using AES-256-GCM with a fresh IV and owner-
+bound associated data, then calls the service-role-only save RPC. Full account
+holder names, phone numbers, bank names/codes and account numbers are encrypted;
+only method and last four destination digits return to the browser.
+
+Raw destination and request tables are not browser-readable/writable, even by
+the owner. The owner-scoped status RPC exposes only balances, masked destination
+and request summaries. No PINs, bank passwords, card details or OTPs are requested.
+Details are not stored in browser localStorage. If the RPC/function/secret is
+unavailable, the UI does not claim that collection or payout succeeded.
+
+## Still not implemented: cash transfer/settlement
+The workflow **queues requests for review**, not actual disbursements. There is
+no Paystack transfer call, payout scheduler, automatic approval, bank-account or
+M-Pesa ownership verification, settlement receipt, rejection/reservation-release
+workflow, or automatic paid-status transition. Destination verification, refund
+hold/reconciliation, payout fees/timing and an authorised review/settlement
+process remain operational prerequisites. Do not manually label pending records
+paid without a confirmed cash transfer and auditable settlement record.
+Historical paid/refunded requests require reconciliation; the current payment
+webhook does not ingest refund events. No money has been sent by these changes.
 
 If the migration/ledger is unavailable, the frontend says tracking is unavailable,
 not that a zero cash balance has been verified. Supabase RLS limits the owner's
@@ -62,6 +100,6 @@ other users' plans/auth records. Expired passes read as Free. Clients fetch in
 bounded pages and provide ID/plan/currency filters, copy-link, and refresh.
 
 The timestamps are rendered in the reader's device timezone with timezone label.
-Earnings shown pending are not available for withdrawal. No new paid status or
+Earnings shown pending are not confirmed cash payments. No new paid status or
 money transfer is created by viewing/refreshing the dashboard. A missing RPC
 shows unavailable, not invented registration dates, plan statuses, or balances.

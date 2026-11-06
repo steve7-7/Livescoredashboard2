@@ -27,6 +27,7 @@ beforeAll(async()=>{
  await db.exec(sql('supabase/migrations/20260918120000_harden_premium_rls.sql'));
  await db.exec(sql('supabase/migrations/20261105190000_referral_cash_commissions.sql'));
  await db.exec(sql('supabase/migrations/20261105193000_private_referral_dashboard.sql'));
+ await db.exec(sql('supabase/migrations/20261106010000_referral_payout_requests.sql'));
 },30000);
 afterAll(async()=>{await db?.close();});
 beforeEach(async()=>{
@@ -125,6 +126,55 @@ describe('purchase-based cash commission database contracts',()=>{
   await db.exec(`update user_plans set plan_expires_at=now()-interval '1 hour'; set role authenticated; set request.jwt.claim.sub='${owner}'`);
   expect((await rows('select * from get_referral_dashboard()'))[0].current_plan).toBe('free');
   expect(await rows('select * from get_referral_dashboard(1,100)')).toHaveLength(0);
+  await db.exec('reset role');
+ });
+
+ it('enforces KSh 300 before saving encrypted details, independent of the browser',async()=>{
+  await claim();
+  const save=()=>db.query("select save_referral_payout_details($1,'mpesa','M-Pesa ****5678',$2)",[owner,'v1:'+ 'x'.repeat(60)]);
+  await expect(save()).rejects.toThrow('KSh 300');
+  await db.exec(`insert into payment_logs(user_id,reference,plan,status,amount,currency) select '${buyer}','detail-'||n,'premium','success',10000,'KES' from generate_series(1,19) n`);
+  await expect(save()).rejects.toThrow('KSh 300');
+  await grant('detail-20');await save();
+  await db.exec(`set role authenticated; set request.jwt.claim.sub='${owner}'`);
+  const [result]=await rows('select get_referral_payout_status() as data');
+  expect(result.data.earned_pending_minor).toBe(30000);
+  expect(result.data.details).toMatchObject({method:'mpesa',masked_destination:'M-Pesa ****5678'});
+  expect(JSON.stringify(result)).not.toContain('v1:');
+  await expect(rows('select * from referral_payout_details')).rejects.toThrow('permission denied');
+  await expect(save()).rejects.toThrow('permission denied');
+  await db.exec('reset role');
+ });
+ it('reserves a KSh 3,000 payout once, snapshots bank details and flags refunds for review without sending money',async()=>{
+  await claim();
+  await db.exec(`insert into payment_logs(user_id,reference,plan,status,amount,currency) select '${buyer}','payout-'||n,'premium','success',10000,'KES' from generate_series(1,199) n`);
+  await db.query("select save_referral_payout_details($1,'bank','Bank ****1234',$2)",[owner,'v1:'+'b'.repeat(60)]);
+  await db.exec(`set role authenticated; set request.jwt.claim.sub='${owner}'`);
+  await expect(rows('select request_referral_payout()')).rejects.toThrow('KSh 3,000');
+  await db.exec('reset role');await grant('payout-200');
+  await db.exec(`set role authenticated; set request.jwt.claim.sub='${owner}'`);
+  await rows('select request_referral_payout()');
+  await expect(rows('select request_referral_payout()')).rejects.toThrow('KSh 3,000');
+  const [status]=await rows('select get_referral_payout_status() as data');
+  expect(status.data.available_minor).toBe(0);
+  expect(status.data.requests).toHaveLength(1);
+  expect(status.data.requests[0]).toMatchObject({amount_minor:300000,status:'pending_review',method:'bank'});
+  await db.exec('reset role');
+  expect(await rows("select * from referral_commissions where status='paid'")).toHaveLength(0);
+  await db.exec("update payment_logs set status='refunded' where reference='payout-1'");
+  expect((await rows('select status from referral_payout_requests'))[0].status).toBe('needs_review');
+ });
+ it('does not combine USD with KES thresholds and hides payout details/requests from other accounts',async()=>{
+  await claim();await grant('usd-only',1000000,'USD');
+  await db.exec(`set role authenticated; set request.jwt.claim.sub='${owner}'`);
+  const [status]=await rows('select get_referral_payout_status() as data');
+  expect(status.data.available_minor).toBe(0);expect(status.data.details).toBeNull();
+  await expect(rows('select request_referral_payout()')).rejects.toThrow('Add payout details');
+  await db.exec(`set request.jwt.claim.sub='${outsider}'`);
+  expect((await rows('select get_referral_payout_status() as data'))[0].data.requests).toEqual([]);
+  await expect(rows('select * from referral_payout_requests')).rejects.toThrow('permission denied');
+  await db.exec('reset role; set role anon');
+  await expect(rows('select get_referral_payout_status()')).rejects.toThrow('permission denied');
   await db.exec('reset role');
  });
 

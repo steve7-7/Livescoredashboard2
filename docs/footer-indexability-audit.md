@@ -7,6 +7,8 @@ Local build audit, 5 November 2026. Run `npm run build:check` followed by
 - Added `/free-money`, an approximately 1,900-word public referral guide with
   KSh/USD examples, 15% recurring-purchase rules, privacy, rounding, refund and
   payout limitations. No guaranteed income, instant withdrawal or signup bonus.
+  Policy: add payout details at KSh 300; request at KSh 3,000 through M-Pesa
+  or bank transfer, subject to review. Transfers are not automatic.
 - Shared editorial data feeds React and prerendered HTML; full guide is readable
   without JavaScript. Includes canonical, title/description/keywords, robots,
   Open Graph/Twitter tags, visible FAQs and matching FAQ structured data.

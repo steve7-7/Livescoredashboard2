@@ -1,3 +1,4 @@
+import {ReferralPayouts} from './ReferralPayouts';
 import {useEffect,useMemo,useState} from 'react';
 import {useAuth} from '../context/AuthContext';
 import {buildReferralLink,formatCommission,getOrCreateReferralCode,getReferralDashboard,referralDisplayId,type ReferralDashboardRow} from '../services/referrals';
@@ -97,7 +98,8 @@ export function ReferralDashboard(){
      </table>
     </div>
    </>}
-   <p className="text-xs text-muted-foreground">Pending commission is not a paid or withdrawable balance. Cash withdrawal is not available yet. Currencies stay separate; commissions are rounded down to the nearest minor unit. Recorded refunds reverse commissions.</p>
+   <ReferralPayouts key={user.id} ownerId={user.id}/>
+   <p className="text-xs text-muted-foreground">Pending commission is not a confirmed cash payment. Add details at KSh 300; the minimum payout request is KSh 3,000 via M-Pesa or bank transfer. Requests require review, not automatic transfers. Currencies stay separate; commissions are rounded down to the nearest minor unit. Recorded refunds reverse commissions.</p>
   </>}
  </section>;
 }

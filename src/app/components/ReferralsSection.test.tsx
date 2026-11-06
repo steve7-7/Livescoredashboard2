@@ -22,7 +22,7 @@ describe('purchase-based referral dashboard',()=>{
   render(<ReferralsSection/>);
   expect(screen.getByText(`Pending: ${formatCommission(1500,'KES').replace(/\s/g,' ')}`)).toBeTruthy();
   expect(screen.getByText(`Paid: ${formatCommission(14,'USD').replace(/\s/g,' ')}`)).toBeTruthy();
-  expect(screen.getByText(/Cash withdrawal is not available yet/)).toBeTruthy();
+  expect(screen.getByText(/Minimum payout request: KSh 3,000/)).toBeTruthy();
  });
  it('distinguishes a confirmed empty ledger from an unavailable ledger',()=>{
   mocks.commissions=[];render(<ReferralsSection/>);

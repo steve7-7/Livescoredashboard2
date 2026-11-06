@@ -1,3 +1,4 @@
+vi.mock('./ReferralPayouts',()=>({ReferralPayouts:()=>null}));
 import React from 'react';
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import {cleanup,fireEvent,render,screen,waitFor,within} from '@testing-library/react';
@@ -23,7 +24,7 @@ describe('private Premium referral dashboard',()=>{
   expect(record.querySelector('time')?.textContent).toMatch(/2026/);
   expect(screen.getAllByText(/KSh/).length).toBeGreaterThan(0);
   expect(screen.getAllByText('USD').length).toBeGreaterThan(0);
-  expect(screen.getByText(/Cash withdrawal is not available/)).toBeTruthy();
+  expect(screen.getByText(/minimum payout request is KSh 3,000/)).toBeTruthy();
  });
  it('uses a semantic table with all requested columns inside a phone-scroll region',async()=>{
   render(<ReferralDashboard/>);await screen.findByText('REF-12345678123412341234123456789012');

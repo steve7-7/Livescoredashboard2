@@ -19,7 +19,7 @@ describe('Free Money referral guide',()=>{
   }
   expect(FREE_MONEY_SECTIONS.flatMap(section=>section.paragraphs).join(' ').split(/\s+/).length).toBeGreaterThan(1500);
   expect(screen.getAllByText(/Ten such purchases record USD 1.40/).length).toBeGreaterThan(0);
-  expect(screen.getAllByText(/Cash withdrawals and automatic payouts are not available yet/).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(/Transfers are not automatic/).length).toBeGreaterThan(0);
  });
  it('keeps public copy identical to the prerender definition and the FAQ schema',()=>{
   const page=SEO_PAGE_DEFINITIONS['/free-money'];

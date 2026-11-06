@@ -8,7 +8,7 @@ export default function FreeMoney(){
  useEffect(()=>{setPageMeta('freeMoney');},[]);
  return <PageShell title={FREE_MONEY_META.heading} subtitle={FREE_MONEY_META.intro}>
   <aside aria-label="Referral programme availability" className="rounded-xl border border-border bg-card p-5 text-sm leading-7 text-foreground">
-   <strong>Before you start:</strong> Cash withdrawals and automatic payouts are not available yet. Commission tracking requires programme activation and verified payments. Pending commission is not cash already paid to you.
+   <strong>Before you start:</strong> Add payout details at KSh 300; request a payout from KSh 3,000 via M-Pesa or bank transfer. Requests require review and backend activation. Transfers are not automatic, and pending commission is not cash already paid to you.
   </aside>
   <nav aria-label="On this page" className="rounded-xl border border-border bg-card p-5">
    <h2 className="mb-3 text-lg font-semibold text-foreground">Your referral earning guide</h2>

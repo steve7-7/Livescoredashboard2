@@ -130,7 +130,7 @@ export function ReferralsSection() {
                 <p>Pending: {formatCommission(amounts.pending, currency)}</p>
                 <p>Paid: {formatCommission(amounts.paid, currency)}</p>
               </div>)}
-            <p className="text-xs text-muted-foreground">Amounts are kept in the purchase currency, rounded down to the nearest minor unit. Pending commissions are not paid out automatically. Cash withdrawal is not available yet; recorded refunds reverse the related commission.</p>
+            <p className="text-xs text-muted-foreground">Amounts are kept in the purchase currency, rounded down to the nearest minor unit. Pending commissions are not paid out automatically. Add M-Pesa or bank transfer details at KSh 300. Minimum payout request: KSh 3,000, subject to review. Transfers are not automatic; a USD minimum has not been set. Recorded refunds reverse the related commission.</p>
           </section>
 
           {referrals.length > 0 && (

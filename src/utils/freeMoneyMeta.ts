@@ -9,6 +9,6 @@ export const FREE_MONEY_FAQS = [
  {question:'Is the 15% commission paid on every pass purchase?',answer:'Every qualifying verified pass purchase earns 15%; payment retries do not earn extra.'},
  {question:'How much is the commission on a KSh 100 pass?',answer:'KSh 15 per qualifying KSh 100 purchase; three record KSh 45 before reversals. These are examples, not guaranteed income.'},
  {question:'Why does a USD 0.99 pass record USD 0.14 commission?',answer:'The price is 99 cents. Fifteen percent is 14.85 cents, rounded down per purchase to 14 cents. Ten such purchases record USD 1.40.'},
- {question:'Can I withdraw my referral money now?',answer:'No. Cash withdrawal and automatic payouts are not available yet. A pending commission is a ledger record, not a paid or withdrawable balance.'},
+ {question:'When can I request a payout?',answer:'Add M-Pesa or bank details at KSh 300. Request payout from KSh 3,000, subject to review. Transfers are not automatic.'},
  {question:'Can other people see my referred friends’ names?',answer:'Only the referrer sees their records, using anonymous REF IDs rather than names or emails.'},
 ];

@@ -10,7 +10,7 @@ for(const section of ['What “Free Money” really means','KSh examples: see wh
 const visible=html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi,'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');
 assert(visible.split(' ').length>1500,'Long-form guide missing from crawler HTML');
 assert(html.includes('FAQPage'),'FAQ structured data missing');
-assert(html.includes('Cash withdrawals and automatic payouts are not available yet'),'Payout limitation missing');
+assert(html.includes('Transfers are not automatic'),'Payout limitation missing');
 assert(/property="og:title"/.test(html)&&/name="twitter:card"/.test(html),'Social tags missing');
 console.log(`✓ Free Money SEO: canonical, index directive, sitemap, social tags, FAQ schema and ${visible.split(' ').length} prerendered words.`);
 
