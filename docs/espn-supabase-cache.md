@@ -311,3 +311,25 @@ Production was deployed from the exact tested branch commit, without merging
   TTL is not proof of a live-game refresh unless the provider actually returns
   state `in`; annotations explicitly record whether a live state was observed.
   This does not induce a production outage or expand cached endpoint families.
+
+### Browser verification results — 2026-11-07
+
+- Commit `c8bda9a0a2a9e14d3d6ca959b5f09ed46c7d7cb0` passed **2,898 tests
+  across 275 files**, all local release gates, and GitHub CI `42390674997`.
+- Public workflow `42390675036` passed both independent jobs. `browser-smoke`
+  installed Chromium successfully and verified actual React hydration for NBA
+  `401909287`, NBA `401909938` (three samples, 35 seconds apart), and NFL
+  `401873037`. All browser summary sources were Supabase. Team names, scores,
+  status badges, canonical URLs, titles, SportsEvent data and verification
+  timestamps matched actual API responses; no uncaught page errors or backward
+  timestamps were observed. No production runtime redeployment was necessary:
+  this release adds verification tools and dev-only dependencies, not app code.
+- The independent public job again verified completed NBA reuse, an expired
+  upcoming snapshot -> ESPN -> acknowledged store -> Supabase hit at
+  `2026-11-07T16:19:15.769Z`, both NBA server HTML probes, NFL reuse and all four
+  PNGs. No cache/source assertion was relaxed to obtain this result.
+- **Browser hydration is now verified for those fixtures.** Sustained
+  during-game refresh remains unverified: the browser explicitly observed
+  `state=post` or `state=pre`, never `in`. A cadence crossing 30 seconds alone
+  is not live-state evidence. A real staging provider-outage exercise and broader
+  endpoint expansion remain deferred; production services were not interrupted.
