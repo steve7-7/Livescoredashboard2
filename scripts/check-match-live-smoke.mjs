@@ -3,7 +3,7 @@
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 const ORIGIN='https://scorehub.hyper.co.ke';
-const FIXTURES=[{scope:'basketball',league:'nba',path:'basketball/nba',id:'401909287'},{scope:'basketball',league:'nba',path:'basketball/nba',id:'401909293'},{scope:'nfl',league:'nfl',path:'football/nfl',id:'401873037'}];
+const FIXTURES=[{scope:'basketball',league:'nba',path:'basketball/nba',id:'401909287'},{scope:'basketball',league:'nba',path:'basketball/nba',id:'401909293'},{scope:'basketball',league:'nba',path:'basketball/nba',id:'401909938'},{scope:'nfl',league:'nfl',path:'football/nfl',id:'401873037'}];
 const MAX_BYTES=4*1024*1024;
 export function assertPng(bytes){
  if(!Buffer.isBuffer(bytes)||bytes.length<33||bytes.length>MAX_BYTES||bytes.subarray(0,8).toString('hex')!=='89504e470d0a1a0a'||bytes.toString('ascii',12,16)!=='IHDR'||bytes.readUInt32BE(16)!==1200||bytes.readUInt32BE(20)!==630)throw Error('Expected a bounded 1200×630 PNG');
@@ -38,7 +38,7 @@ export async function run(){
     if(response.headers.get('x-scorehub-data-state')!=='fresh')throw Error('Missing HTTP freshness contract');
     if(first&&Date.parse(first.freshUntil)>Date.now()+1000)assertReuse(first,meta);
     first=meta;
-    console.log(`${fixture.league}/${fixture.id} summary: ${meta.source}, verified ${meta.fetchedAt}, read=${meta.cacheRead??'unknown'}, write=${meta.cacheWrite??'none'}`);
+    console.log(`::notice::${fixture.league}/${fixture.id} summary: ${meta.source}, verified ${meta.fetchedAt}, read=${meta.cacheRead??'unknown'}, write=${meta.cacheWrite??'none'}`);
    }
   }catch(error){errors.push(`${fixture.league}/${fixture.id} summary: ${error.message}`);}
   try{
