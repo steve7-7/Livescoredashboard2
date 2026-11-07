@@ -1,5 +1,5 @@
 name: Match cache public smoke
-# Post-deployment check requested for tested release 06aecba (2026-11-07).
+# Post-deployment check requested for tested release c18eb47 (2026-11-07).
 # Rollout-only check: no schedule, no credentials, no database mutation.
 # Changing these verification files explicitly requests a check of current production.
 on:

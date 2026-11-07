@@ -212,3 +212,11 @@ Production was deployed from the exact tested branch commit, without merging
   budgets. This mitigates a plausible timing cause, not a proven production
   root-cause diagnosis. Identity, TTLs, byte limits and fail-open behavior stay
   unchanged. Production verification is still required before expanding scope.
+
+- Read-headroom release `c18eb473f69fe42e01876a8504f38c256e28b245` passed
+  **2,891 tests across 274 files**, typecheck/build/budget/environment/four SEO/
+  secret/token guards and GitHub CI `42328752878`. The delayed-body regression
+  was first observed failing with the old one-second deadline.
+- Production deployment `dpl_EozuNRun8dnHAK7YRHqx5A6DUqus` is
+  READY/PROMOTED for that exact release with eight functions. A verification-only
+  workflow comment change requests a fresh post-deployment public check.
