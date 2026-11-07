@@ -1,3 +1,4 @@
+import { matchUrlPath } from '../../nba-nfl/seo/matchUrl';
 // Real-feed data for the two sport centres (`/basketball-center`, `/nfl-center`).
 //
 // The centres arrived as a standalone design with its own demonstration rows.
@@ -214,7 +215,7 @@ export function toCentreGame(
     id: match.id,
     kickoffAt: match.kickoffAt,
     detailHref: match.espnEventId != null && match.espnLeagueSlug
-      ? `/${sport === "nfl" ? "nfl" : "basketball"}/match/${encodeURIComponent(match.espnLeagueSlug.split("/").pop() ?? "")}/${encodeURIComponent(String(match.espnEventId))}?from=center`
+      ? `${matchUrlPath(sport === "nfl" ? "nfl" : "basketball",match.espnLeagueSlug.split("/").pop() ?? "",String(match.espnEventId),match.homeTeam,match.awayTeam)}?from=center`
       : undefined,
     dateKey: match.kickoffAt ? localDayKey(new Date(match.kickoffAt)) : undefined,
     leagueLogo: match.leagueLogo,

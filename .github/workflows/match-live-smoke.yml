@@ -1,0 +1,23 @@
+name: Match cache public smoke
+# Post-deployment check requested for tested release c18eb47 (2026-11-07).
+# Rollout-only check: no schedule, no credentials, no database mutation.
+# Changing these verification files explicitly requests a check of current production.
+on:
+  push:
+    branches: ['arena/289c0cea-livescoredashboard2']
+    paths:
+      - '.github/workflows/match-live-smoke.yml'
+      - 'scripts/check-match-live-smoke.mjs'
+permissions:
+  contents: read
+jobs:
+  public-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify NBA and NFL cache reuse and public PNG bytes
+        run: node scripts/check-match-live-smoke.mjs

@@ -2,6 +2,22 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
+      "source": "/nfl/match-image/:league/:eventId",
+      "destination": "/api/sport-match-page?mode=image&scope=nfl&league=:league&eventId=:eventId"
+    },
+    {
+      "source": "/basketball/match-image/:league/:eventId",
+      "destination": "/api/sport-match-page?mode=image&scope=basketball&league=:league&eventId=:eventId"
+    },
+    {
+      "source": "/basketball/match/:league/:eventId/:matchSlug",
+      "destination": "/api/sport-match-page?scope=basketball&league=:league&eventId=:eventId&matchSlug=:matchSlug"
+    },
+    {
+      "source": "/nfl/match/:league/:eventId/:matchSlug",
+      "destination": "/api/sport-match-page?scope=nfl&league=:league&eventId=:eventId&matchSlug=:matchSlug"
+    },
+    {
       "source": "/basketball/match/:league/:eventId",
       "destination": "/api/sport-match-page?scope=basketball&league=:league&eventId=:eventId"
     },
@@ -187,7 +203,7 @@
   ],
   "functions": {
     "api/sport-match-page.ts": {
-      "includeFiles": "dist/index.html"
+      "includeFiles": "{dist/index.html,src/styles/theme.css,node_modules/@fontsource/oswald/files/oswald-latin-600-normal.woff}"
     }
   }
 }

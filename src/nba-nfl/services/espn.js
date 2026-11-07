@@ -1,3 +1,5 @@
+import {matchFactsFromEspn} from "../seo/matchFacts";
+import {verifiedEspnMatch} from "../seo/verifyMatch";
 import { normalizeH2H } from "./summaryH2H";
 /**
  * ESPN public data client.
@@ -267,7 +269,12 @@ export async function requestEspn(urls, { ttl = SCOREBOARD_TTL, force = false, t
     for (const url of candidates) {
       try {
         const data = await fetchJson(url, timeout);
-        cache.set(url, { data, expires: Date.now() + ttl });
+        // Never keep a stale snapshot in the browser's normal detail cache.
+        const freshness=data?._scorehubCache;
+        if(freshness?.state!=='stale'){
+          const until=Date.parse(freshness?.freshUntil??'');
+          cache.set(url,{data,expires:Number.isFinite(until)?Math.min(Date.now()+ttl,until):Date.now()+ttl});
+        }
         return data;
       } catch (error) {
         lastError = error;
@@ -906,6 +913,8 @@ export function normalizeSummary(payload) {
   return {
     plays,
     h2h: normalizeH2H(payload, competitors),
+    seoFacts: matchFactsFromEspn(payload),
+    cacheInfo: payload?._scorehubCache??null,
     eventId: payload?.header?.id ?? competition.id ?? null,
     period: statusType.shortDetail ?? statusType.detail ?? null,
     statusText: statusType.shortDetail ?? statusType.detail ?? null,
@@ -979,6 +988,7 @@ export async function loadNews(leagueKey, { force = false } = {}) {
 
 export async function loadMatchSummary(leagueKey, eventId, { force = false } = {}) {
   const data = await requestEspn(summaryUrls(leagueKey, eventId), { ttl: DETAIL_TTL, force });
+  if(!verifiedEspnMatch(data,String(eventId),leagueKey))throw new Error("ESPN match identity could not be verified");
   return normalizeSummary(data);
 }
 

@@ -1,3 +1,5 @@
+import {matchUrlPath} from "../seo/matchUrl";
+import {MATCH_COMPETITIONS,matchIdentity} from "../seo/matchSeo";
 /** Display helpers shared by the dashboard pages. */
 
 export function buildTeamLogoMap(games = [], standings = []) {
@@ -51,6 +53,10 @@ const BOARD_DEFAULT_COMPETITION = { "/basketball": "nba", "/nfl": "nfl" };
 export function matchPath(base, game) {
   if (!base || !game) return base ?? "";
   const competitionId = game.competitionId;
+  const scope=base==='/nfl'?'nfl':'basketball';
+  const league=MATCH_COMPETITIONS[competitionId??BOARD_DEFAULT_COMPETITION[base]];
+  if(league&&matchIdentity(scope,league,String(game.id))&&game.home&&game.away)
+    return matchUrlPath(scope,league,String(game.id),game.home,game.away);
   const isFlagship = !competitionId || competitionId === BOARD_DEFAULT_COMPETITION[base];
   return `${base}/match/${game.id}${isFlagship ? "" : `?competition=${encodeURIComponent(competitionId)}`}`;
 }

@@ -103,6 +103,11 @@ for (const file of walk(SRC)) {
 
   for (const match of content.matchAll(STRING_RE)) {
     const literal = match[1] ?? match[2] ?? match[3] ?? '';
+    // CSS box-sizing values are not Tailwind border colour utilities. Only
+    // recognize this exact style-property context; className='border-box' must
+    // still fail as an unregistered colour class, as must unknown tokens.
+    if (/\bboxSizing\s*:\s*$/.test(content.slice(0, match.index)) &&
+        ['border-box', 'content-box'].includes(literal)) continue;
 
     for (const word of literal.split(/\s+/)) {
       if (!word) continue;
