@@ -40,4 +40,4 @@ export async function run(){
   console.log(`${fixture.league} public PNG: 1200×630, ${bytes.length} bytes`);
  }
 }
-if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))run().catch(error=>{console.error(error.message);process.exitCode=1;});
+if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))run().catch(error=>{console.error(`::error::${error.message.replace(/[\r\n]/g,' ')}`);process.exitCode=1;});
