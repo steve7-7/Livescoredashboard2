@@ -1,5 +1,5 @@
 name: Match cache public smoke
-# Post-deployment verification of diagnostic release 6d5addb; includes upcoming NBA fixture.
+# Post-deployment verification of acknowledged-cache release 37e12cf, including NBA HTML.
 # Rollout-only check: no schedule, no credentials, no database mutation.
 # Changing these verification files explicitly requests a check of current production.
 on:
