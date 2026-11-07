@@ -220,3 +220,19 @@ Production was deployed from the exact tested branch commit, without merging
 - Production deployment `dpl_EozuNRun8dnHAK7YRHqx5A6DUqus` is
   READY/PROMOTED for that exact release with eight functions. A verification-only
   workflow comment change requests a fresh post-deployment public check.
+- Post-deployment public run `42329407432` passed the independent NBA/NFL PNG
+  probes and NFL reuse but again rejected NBA reuse:
+  `espn/2026-11-07T02:28:23.880Z` -> `espn/2026-11-07T02:28:25.250Z`.
+  The read-headroom change therefore does **not** establish a fix for the live
+  NBA reuse problem. Keep broader endpoint expansion on hold; investigate cache
+  read validation/write acknowledgement with narrowly scoped diagnostics rather
+  than weakening the source check or increasing budgets repeatedly.
+- Read-only database diagnostics found the project ACTIVE_HEALTHY in us-east-1;
+  aggregate completed snapshot-RPC execution timings were about 27–292 ms
+  (21 calls). These measurements do not prove the end-to-end REST transport or
+  write acknowledgement succeeded within its deadline. No credentials, payloads,
+  auth/payment/referral records, migrations or database configuration were changed.
+- NFL browser hydration and a real staging provider-outage exercise remain
+  unverified. Existing isolated tests cover provider/network failures, bounded
+  stale fallback and cache failures preserving fresh ESPN responses; production
+  availability was not deliberately interrupted.
