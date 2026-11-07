@@ -307,6 +307,8 @@ export default async function espnApi(req: RequestLike, res: ResponseLike) {
     res.setHeader('Cache-Control',result.status===200?summaryCacheControl(result):'no-store').setHeader('X-ScoreHub-Data-State',result.state);
     if(result.fetchedAt)res.setHeader('X-ScoreHub-Fetched-At',result.fetchedAt);
     if(result.source)res.setHeader('X-ScoreHub-Data-Source',result.source);
+    // Fixed outcome vocabulary only: never expose database errors, URLs or credentials.
+    if(result.cache){res.setHeader('X-ScoreHub-Cache-Read',result.cache.read);if(result.cache.write)res.setHeader('X-ScoreHub-Cache-Write',result.cache.write);if(result.cache.readFailure)res.setHeader('X-ScoreHub-Cache-Read-Failure',result.cache.readFailure);if(result.cache.writeFailure)res.setHeader('X-ScoreHub-Cache-Write-Failure',result.cache.writeFailure);}
     if(result.status===503)res.setHeader('Retry-After','60');
     return res.status(result.status).json(result.status===200?summaryBody(result):{error:'Verified ESPN match summary unavailable'});
   }

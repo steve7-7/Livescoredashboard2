@@ -236,3 +236,100 @@ Production was deployed from the exact tested branch commit, without merging
   unverified. Existing isolated tests cover provider/network failures, bounded
   stale fallback and cache failures preserving fresh ESPN responses; production
   availability was not deliberately interrupted.
+
+### NBA completion investigation (current working branch)
+
+- Add fixed-vocabulary cache read/write outcome headers on summary responses,
+  without exposing raw errors, URLs, keys, database payloads, or changing ESPN
+  body/freshness contracts. This distinguishes misses, invalid/expired snapshots,
+  failed reads and failed write acknowledgements instead of guessing at timeouts.
+- Keep existing read/write/provider deadlines, identity checks and TTL guards.
+  Expand the explicit public verification to the second previously verified NBA
+  fixture `401909293`; retain strict Supabase reuse checks and independent PNG
+  checks. Workflow remains branch-scoped, GET-only, unscheduled and credential-free.
+- No migration replay or wider endpoint rollout. Completion requires public
+  evidence after deployment; instrumentation alone is not a cache-reuse fix.
+
+- Diagnostic runtime `6d5addb` passed all 2,892 tests/gates and CI `42385345206`;
+  deployed READY/PROMOTED as `dpl_4S2rN7nAJGRDQcYfddzxhLzTmrwm`. Public run
+  `42386606614` passed all checks: two completed NBA snapshots reused Supabase,
+  upcoming NBA `401909938` was an observed miss -> stored -> Supabase hit at
+  `2026-11-07T15:29:30.073Z`, NFL reused Supabase, and all four PNGs passed.
+- Found a separate reproducible acknowledgement bug: the adapter marked a write
+  stored after response headers even if its response body failed. A regression
+  test failed before correcting it. Now drain bounded (16 KiB) mutation bodies
+  before acknowledging, accept legitimate empty/204/JSON-null void responses,
+  and cancel failed/oversized responses to release HTTP connections. Read/write
+  deadlines, identity verification and freshness windows remain unchanged.
+  This fixes response lifecycle handling; it does not prove the historical
+  intermittent misses had only that cause. Recheck public production after deploy.
+- A subsequent post-acknowledgement run `42388421776` exposed continued
+  intermittent read/write unavailability for the larger completed NBA snapshots;
+  the upcoming NBA cold refresh/reuse and server HTML, NFL reuse and all PNGs
+  passed. The historical cache issue must not be declared fixed from one green
+  run. Add only coarse failure categories (timeout/HTTP status/transport/response)
+  to existing diagnostic headers; never surface raw exception strings or bodies.
+
+### Current verified NBA summary state
+
+- Runtime release `8d9de105ef626a5f92129f999e04e85e0a90c848` is
+  READY/PROMOTED as `dpl_APEd238BDinjQDj4kNiQHkHyR5fL` (eight functions).
+  Later commits change verification comments/documentation only. All **2,896
+  tests across 274 files** and type/build/function/budget/environment/four SEO/
+  bundle-secret/design-token/diff gates passed. CI `42389127869` passed.
+- Post-deployment public smoke `42389598141` passed after previous response
+  freshness windows elapsed. Both completed NBA fixtures reused Supabase;
+  upcoming `401909938` read an expired row, fetched ESPN, acknowledged the write,
+  and the web host reused that exact snapshot at `2026-11-07T16:06:34.757Z`.
+- Actual server HTML for Atlanta/Washington and Indiana/Denver passed fresh
+  Supabase-source, visible team names, canonical URL and SportsEvent checks;
+  these reject loading-only shells. All four NBA/NFL preview probes passed PNG
+  type/signature/1200x630 dimensions, and NFL summary reuse passed independently.
+- Read-only database checks confirmed final NBA freshness of 86,400 seconds and
+  upcoming freshness of 300 seconds, with the original 30-day/6-hour stale limits.
+- Summary setup is deployed and currently verified. The acknowledgement bug is
+  fixed with a demonstrated red/green regression, but this does **not** establish
+  the sole cause of every historical intermittent failure. Keep the strict
+  diagnostics and broader rollout hold; sustained during-game/browser hydration
+  and a real staging provider-outage exercise remain separate unverified gates.
+  No scoreboards/schedules/standings/team endpoint expansion or migration replay.
+
+### Explicit browser and bounded repeat verification
+
+- Add a separate anonymous Chromium check for the completed NBA fixture, three
+  samples of NBA `401909938` spaced 35 seconds apart, and the verified NFL fixture.
+  It waits for the browser's successful same-origin summary response and compares
+  actual React-only match elements, scores, badge, canonical, title, structured
+  data and verification timestamp to that response. A loading server shell or
+  demonstration data cannot pass. Samples reject backward snapshot timestamps.
+- Browser requests are restricted to HTTPS GET/HEAD on the public site, selected
+  read-only sports APIs and ESPN crest images. Auth/payment APIs, external
+  trackers and mutation methods are blocked. No login, clicks, submissions,
+  credentials or service configuration changes. Chromium installs only in the
+  explicit GitHub verification job, with an eight-minute job deadline.
+- Repetition is finite and does not add a schedule. Crossing the 30-second live
+  TTL is not proof of a live-game refresh unless the provider actually returns
+  state `in`; annotations explicitly record whether a live state was observed.
+  This does not induce a production outage or expand cached endpoint families.
+
+### Browser verification results — 2026-11-07
+
+- Commit `c8bda9a0a2a9e14d3d6ca959b5f09ed46c7d7cb0` passed **2,898 tests
+  across 275 files**, all local release gates, and GitHub CI `42390674997`.
+- Public workflow `42390675036` passed both independent jobs. `browser-smoke`
+  installed Chromium successfully and verified actual React hydration for NBA
+  `401909287`, NBA `401909938` (three samples, 35 seconds apart), and NFL
+  `401873037`. All browser summary sources were Supabase. Team names, scores,
+  status badges, canonical URLs, titles, SportsEvent data and verification
+  timestamps matched actual API responses; no uncaught page errors or backward
+  timestamps were observed. No production runtime redeployment was necessary:
+  this release adds verification tools and dev-only dependencies, not app code.
+- The independent public job again verified completed NBA reuse, an expired
+  upcoming snapshot -> ESPN -> acknowledged store -> Supabase hit at
+  `2026-11-07T16:19:15.769Z`, both NBA server HTML probes, NFL reuse and all four
+  PNGs. No cache/source assertion was relaxed to obtain this result.
+- **Browser hydration is now verified for those fixtures.** Sustained
+  during-game refresh remains unverified: the browser explicitly observed
+  `state=post` or `state=pre`, never `in`. A cadence crossing 30 seconds alone
+  is not live-state evidence. A real staging provider-outage exercise and broader
+  endpoint expansion remain deferred; production services were not interrupted.

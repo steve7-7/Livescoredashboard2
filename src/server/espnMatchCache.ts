@@ -4,13 +4,29 @@ import {verifiedEspnMatch} from '../nba-nfl/seo/verifyMatch.js';
 export interface MatchKey {scope:string;league:string;eventId:string;}
 export interface MatchSnapshot extends MatchKey {payload:any;fetchedAt:string;freshUntil:string;staleUntil:string;}
 export interface SummaryStore {get(key:MatchKey):Promise<MatchSnapshot|null>;put(row:MatchSnapshot):Promise<void>;remove(key:MatchKey):Promise<void>;}
-export interface SummaryResult {status:200|404|503;payload?:any;state:'fresh'|'stale'|'unavailable';source?:'espn'|'supabase';fetchedAt?:string;freshUntil?:string;}
+type CacheFailure='timeout'|'transport'|'response'|`http-${number}`;
+class CacheHttpError extends Error {constructor(public status:number){super('Cache HTTP failure');}}
+function cacheFailure(error:unknown):CacheFailure{
+ if(error instanceof CacheHttpError)return `http-${error.status}`;
+ if(error instanceof Error&&['TimeoutError','AbortError'].includes(error.name))return 'timeout';
+ return error instanceof TypeError?'transport':'response';
+}
+export interface CacheDiagnostics {readFailure?:CacheFailure;writeFailure?:CacheFailure;read:'disabled'|'miss'|'unavailable'|'invalid'|'expired'|'hit';write?:'stored'|'unavailable';}
+export interface SummaryResult {cache?:CacheDiagnostics;status:200|404|503;payload?:any;state:'fresh'|'stale'|'unavailable';source?:'espn'|'supabase';fetchedAt?:string;freshUntil?:string;}
 const MAX_BYTES=1024*1024;
-export async function boundedJson(response:Response,limit=MAX_BYTES):Promise<any>{
- if(Number(response.headers.get('content-length'))>limit||!response.body)throw Error('Summary size invalid');
+async function boundedBody(response:Response,limit:number):Promise<Buffer>{
+ if(Number(response.headers.get('content-length'))>limit||!response.body){await response.body?.cancel().catch(()=>{});throw Error('Summary size invalid');}
  const reader=response.body.getReader(),chunks:Uint8Array[]=[];let size=0;
- try{while(true){const chunk=await reader.read();if(chunk.done)break;size+=chunk.value.length;if(size>limit){await reader.cancel();throw Error('Summary too large');}chunks.push(chunk.value);}}finally{reader.releaseLock();}
- return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+ try{while(true){const chunk=await reader.read();if(chunk.done)break;size+=chunk.value.length;if(size>limit)throw Error('Summary too large');chunks.push(chunk.value);}}
+ catch(error){await reader.cancel().catch(()=>{});throw error;}finally{reader.releaseLock();}
+ return Buffer.concat(chunks);
+}
+export async function boundedJson(response:Response,limit=MAX_BYTES):Promise<any>{return JSON.parse((await boundedBody(response,limit)).toString('utf8'));}
+async function finishCacheMutation(response:Response){
+ if(!response.ok){await response.body?.cancel().catch(()=>{});throw new CacheHttpError(response.status);}
+ // Void RPCs/DELETE may return 204, an empty body or JSON null. Complete the
+ // bounded response before acknowledging persistence and release the connection.
+ if(response.body)await boundedBody(response,16384);
 }
 export function snapshotLifetime(payload:any){
  const status=payload?.header?.competitions?.[0]?.status?.type;
@@ -33,19 +49,21 @@ export function createSummaryStore(env:Record<string,string|undefined>=process.e
  // Large cached summary bodies need bounded read headroom; mutations stay short.
  const request=(path:string,init:RequestInit={})=>fetcher(new URL(`/rest/v1/${path}`,base),{...init,headers,redirect:'error',signal:AbortSignal.timeout(init.method?1000:2000)});
  return {
-  async get(key){const res=await request(`espn_match_cache?${query(key)}&limit=1`);if(!res.ok)throw Error('Cache read unavailable');const rows=await boundedJson(res,MAX_BYTES*2+16384),r=Array.isArray(rows)?rows[0]:null;return r?{scope:r.scope,league:r.league,eventId:r.event_id,payload:r.payload,fetchedAt:r.fetched_at,freshUntil:r.fresh_until,staleUntil:r.stale_until}:null;},
-  async put(row){const res=await request('rpc/save_espn_match_snapshot',{method:'POST',body:JSON.stringify({p_scope:row.scope,p_league:row.league,p_event_id:row.eventId,p_payload:row.payload,p_fetched_at:row.fetchedAt,p_fresh_until:row.freshUntil,p_stale_until:row.staleUntil})});if(!res.ok)throw Error('Cache write unavailable');},
-  async remove(key){const res=await request(`espn_match_cache?${query(key)}`,{method:'DELETE'});if(!res.ok)throw Error('Cache invalidation unavailable');},
+  async get(key){const res=await request(`espn_match_cache?${query(key)}&limit=1`);if(!res.ok){await res.body?.cancel().catch(()=>{});throw new CacheHttpError(res.status);}const rows=await boundedJson(res,MAX_BYTES*2+16384),r=Array.isArray(rows)?rows[0]:null;return r?{scope:r.scope,league:r.league,eventId:r.event_id,payload:r.payload,fetchedAt:r.fetched_at,freshUntil:r.fresh_until,staleUntil:r.stale_until}:null;},
+  async put(row){const res=await request('rpc/save_espn_match_snapshot',{method:'POST',body:JSON.stringify({p_scope:row.scope,p_league:row.league,p_event_id:row.eventId,p_payload:row.payload,p_fetched_at:row.fetchedAt,p_fresh_until:row.freshUntil,p_stale_until:row.staleUntil})});await finishCacheMutation(res);},
+  async remove(key){const res=await request(`espn_match_cache?${query(key)}`,{method:'DELETE'});await finishCacheMutation(res);},
  };
 }
 export async function getVerifiedSummary(key:MatchKey,options:{store?:SummaryStore;fetcher?:typeof fetch;now?:()=>number;preferredHost?:'site'|'web'}={}):Promise<SummaryResult>{
  if(!matchIdentity(key.scope,key.league,key.eventId))return {status:404,state:'unavailable'};
  const fetcher=options.fetcher??fetch,now=options.now??Date.now;
  const store=options.store??createSummaryStore();
+ const cache:CacheDiagnostics={read:store?'miss':'disabled'};
  let cached:MatchSnapshot|null=null;
- try{cached=await store?.get(key)??null;}catch{/* Optional cache failures cannot break ESPN. */}
+ try{cached=await store?.get(key)??null;if(cached)cache.read='invalid';}catch(error){cache.read='unavailable';cache.readFailure=cacheFailure(error);/* Optional cache failures cannot break ESPN. */}
  if(!validRow(cached,key,now()))cached=null;
- if(cached&&now()<Date.parse(cached.freshUntil))return {status:200,payload:cached.payload,state:'fresh',source:'supabase',fetchedAt:cached.fetchedAt,freshUntil:cached.freshUntil};
+ else cache.read=now()<Date.parse(cached.freshUntil)?'hit':'expired';
+ if(cached&&now()<Date.parse(cached.freshUntil))return {cache,status:200,payload:cached.payload,state:'fresh',source:'supabase',fetchedAt:cached.fetchedAt,freshUntil:cached.freshUntil};
  try{
   const host=options.preferredHost==='web'?'site.web.api.espn.com':'site.api.espn.com';
   const response=await fetcher(`https://${host}/apis/site/v2/sports/${MATCH_LEAGUES[key.league].path}/summary?event=${key.eventId}`,{headers:{Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(8000)});
@@ -57,10 +75,10 @@ export async function getVerifiedSummary(key:MatchKey,options:{store?:SummarySto
   delete payload._scorehubCache;
   const fetched=now(),ttl=snapshotLifetime(payload);
   const row={...key,payload,fetchedAt:new Date(fetched).toISOString(),freshUntil:new Date(fetched+ttl.fresh).toISOString(),staleUntil:new Date(fetched+ttl.stale).toISOString()};
-  try{await store?.put(row);}catch{/* Missing migration/configuration is fail-open for fresh data. */}
-  return {status:200,payload,state:'fresh',source:'espn',fetchedAt:row.fetchedAt,freshUntil:row.freshUntil};
+  try{if(store){await store.put(row);cache.write='stored';}}catch(error){cache.write='unavailable';cache.writeFailure=cacheFailure(error);/* Missing migration/configuration is fail-open for fresh data. */}
+  return {cache,status:200,payload,state:'fresh',source:'espn',fetchedAt:row.fetchedAt,freshUntil:row.freshUntil};
  }catch{
-  if(cached&&validRow(cached,key,now()))return {status:200,payload:cached.payload,state:'stale',source:'supabase',fetchedAt:cached.fetchedAt,freshUntil:cached.freshUntil};
+  if(cached&&validRow(cached,key,now()))return {cache,status:200,payload:cached.payload,state:'stale',source:'supabase',fetchedAt:cached.fetchedAt,freshUntil:cached.freshUntil};
   return {status:503,state:'unavailable'};
  }
 }

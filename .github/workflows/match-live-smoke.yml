@@ -1,13 +1,14 @@
 name: Match cache public smoke
-# Post-deployment check requested for tested release c18eb47 (2026-11-07).
+# Post-deployment verification of 8d9de10 after prior CDN freshness windows elapsed.
 # Rollout-only check: no schedule, no credentials, no database mutation.
 # Changing these verification files explicitly requests a check of current production.
 on:
   push:
-    branches: ['arena/289c0cea-livescoredashboard2']
+    branches: ['arena/b8519a75-livescoredashboard2']
     paths:
       - '.github/workflows/match-live-smoke.yml'
       - 'scripts/check-match-live-smoke.mjs'
+      - 'scripts/check-match-browser.mjs'
 permissions:
   contents: read
 jobs:
@@ -21,3 +22,18 @@ jobs:
           node-version: '24'
       - name: Verify NBA and NFL cache reuse and public PNG bytes
         run: node scripts/check-match-live-smoke.mjs
+
+  browser-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium for explicit browser verification
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Verify real NBA and NFL hydration and bounded repeated NBA samples
+        run: node scripts/check-match-browser.mjs
