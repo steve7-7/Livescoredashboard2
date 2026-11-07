@@ -1,12 +1,12 @@
 import {parse} from 'parse5';
-import {loadVerifiedSummary,summaryCacheControl} from '../src/server/espnMatchCache';
-import {matchFactsFromEspn,espnCrestUrl} from '../src/nba-nfl/seo/matchFacts';
-import {matchUrlPath,matchTeamSlug} from '../src/nba-nfl/seo/matchUrl';
-import {verifiedEspnMatch} from '../src/nba-nfl/seo/verifyMatch';
+import {loadVerifiedSummary,summaryCacheControl} from '../src/server/espnMatchCache.js';
+import {matchFactsFromEspn,espnCrestUrl} from '../src/nba-nfl/seo/matchFacts.js';
+import {matchUrlPath,matchTeamSlug} from '../src/nba-nfl/seo/matchUrl.js';
+import {verifiedEspnMatch} from '../src/nba-nfl/seo/verifyMatch.js';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
-import {SITE_URL} from '../src/utils/siteUrl';
-import {MATCH_LEAGUES,MATCH_COMPETITIONS,buildMatchSeo,escapeMatchHtml,matchHead,matchIdentity,httpsOrigin,type MatchSeo} from '../src/nba-nfl/seo/matchSeo';
+import {SITE_URL} from '../src/utils/siteUrl.js';
+import {MATCH_LEAGUES,MATCH_COMPETITIONS,buildMatchSeo,escapeMatchHtml,matchHead,matchIdentity,httpsOrigin,type MatchSeo} from '../src/nba-nfl/seo/matchSeo.js';
 interface RequestLike {method?:string;query?:Record<string,string|string[]|undefined>;headers?:Record<string,string|string[]|undefined>;}
 interface ResponseLike {status(code:number):ResponseLike;setHeader(name:string,value:string):ResponseLike;send(body:string|Uint8Array):unknown;end():unknown;}
 const list=(value:unknown):any[]=>Array.isArray(value)?value:[];
@@ -91,7 +91,7 @@ export default async function sportMatchPage(req:RequestLike,res:ResponseLike){
   if(status!==200||stale){if(status===503||stale)res.setHeader('Retry-After','60');return res.status(stale?503:status).send('Verified match preview unavailable');}
   try{
    if(head)return res.setHeader('Content-Type','image/png').status(200).end();
-   const {renderMatchPreview}=await import('../src/server/matchPreview');
+   const {renderMatchPreview}=await import('../src/server/matchPreview.js');
    const image=await renderMatchPreview({home:teams.find(team=>team.homeAway==='home').team.displayName,away:teams.find(team=>team.homeAway==='away').team.displayName,competition:MATCH_LEAGUES[league].label,facts:matchFactsFromEspn(payload)});
    return res.setHeader('Content-Type','image/png').setHeader('Cache-Control',summaryCacheControl(result,300)).status(200).send(image);
   }catch{return res.setHeader('Retry-After','60').status(503).send('Match preview temporarily unavailable');}

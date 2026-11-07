@@ -1,6 +1,6 @@
 // SERVER ONLY: no cache credentials or database access may enter browser code.
-import {MATCH_LEAGUES,matchIdentity} from '../nba-nfl/seo/matchSeo';
-import {verifiedEspnMatch} from '../nba-nfl/seo/verifyMatch';
+import {MATCH_LEAGUES,matchIdentity} from '../nba-nfl/seo/matchSeo.js';
+import {verifiedEspnMatch} from '../nba-nfl/seo/verifyMatch.js';
 export interface MatchKey {scope:string;league:string;eventId:string;}
 export interface MatchSnapshot extends MatchKey {payload:any;fetchedAt:string;freshUntil:string;staleUntil:string;}
 export interface SummaryStore {get(key:MatchKey):Promise<MatchSnapshot|null>;put(row:MatchSnapshot):Promise<void>;remove(key:MatchKey):Promise<void>;}

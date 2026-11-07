@@ -3,7 +3,7 @@
 import {createElement as h} from 'react';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
-import {espnCrestUrl,type MatchFacts,matchProgress} from '../nba-nfl/seo/matchFacts';
+import {espnCrestUrl,type MatchFacts,matchProgress} from '../nba-nfl/seo/matchFacts.js';
 const MAX_CREST_BYTES=512*1024;
 export async function readCrest(value:unknown,fetcher:typeof fetch=fetch):Promise<string|undefined>{
  const url=espnCrestUrl(value);if(!url)return;

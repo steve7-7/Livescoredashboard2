@@ -1,5 +1,5 @@
-import {espnCrestUrl,matchStartDate,matchProgress,type MatchFacts} from './matchFacts';
-import {matchUrlPath} from './matchUrl';
+import {espnCrestUrl,matchStartDate,matchProgress,type MatchFacts} from './matchFacts.js';
+import {matchUrlPath} from './matchUrl.js';
 /** Match-only SEO shared by the browser and the HTML endpoint. */
 export const MATCH_LEAGUES: Record<string,{scope:string;path:string;label:string}> = {
  nba:{scope:'basketball',path:'basketball/nba',label:'NBA'},

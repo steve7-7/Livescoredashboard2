@@ -1,5 +1,5 @@
-import {loadVerifiedSummary,summaryBody,summaryCacheControl} from '../src/server/espnMatchCache';
-import {MATCH_LEAGUES} from '../src/nba-nfl/seo/matchSeo';
+import {loadVerifiedSummary,summaryBody,summaryCacheControl} from '../src/server/espnMatchCache.js';
+import {MATCH_LEAGUES} from '../src/nba-nfl/seo/matchSeo.js';
 // Same-origin, strictly-validated proxy for ESPN's public read APIs.
 //
 // Why this exists: the scoreboard migration (`/api/matches/scoreboard` and
