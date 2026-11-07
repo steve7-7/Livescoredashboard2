@@ -1,5 +1,5 @@
 name: Match cache public smoke
-# Post-deployment verification of failure-classified release 8d9de10, including NBA HTML.
+# Post-deployment verification of 8d9de10 after prior CDN freshness windows elapsed.
 # Rollout-only check: no schedule, no credentials, no database mutation.
 # Changing these verification files explicitly requests a check of current production.
 on:
