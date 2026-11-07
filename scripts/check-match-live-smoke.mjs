@@ -27,7 +27,7 @@ async function read(url){
 export function assertReuse(first,next){
  // A concurrent verified refresh may advance the row between requests. It
  // must not move backward, but exact timestamp equality is not an SLA.
- if(next.source!=='supabase'||Date.parse(next.fetchedAt)<Date.parse(first.fetchedAt))throw Error(`Database reuse failed: ${first.source}/${first.fetchedAt} -> ${next.source}/${next.fetchedAt}; read=${next.cacheRead??'unknown'}, write=${next.cacheWrite??'unknown'}`);
+ if(next.source!=='supabase'||Date.parse(next.fetchedAt)<Date.parse(first.fetchedAt))throw Error(`Database reuse failed: ${first.source}/${first.fetchedAt} -> ${next.source}/${next.fetchedAt}; read=${next.cacheRead??'unknown'}, write=${next.cacheWrite??'unknown'}, readFailure=${next.readFailure??'none'}, writeFailure=${next.writeFailure??'none'}`);
 }
 export async function run(){
  const errors=[];
@@ -38,7 +38,7 @@ export async function run(){
     const url=new URL('/api/espn',ORIGIN);
     url.search=new URLSearchParams({path:`site/v2/sports/${fixture.path}/summary`,event:fixture.id,host,limit:host==='site'?'997':'998'});
     const {response,bytes}=await read(url);
-    const meta={...assertSummary(JSON.parse(bytes.toString('utf8')),fixture.id),cacheRead:response.headers.get('x-scorehub-cache-read'),cacheWrite:response.headers.get('x-scorehub-cache-write')};
+    const meta={...assertSummary(JSON.parse(bytes.toString('utf8')),fixture.id),cacheRead:response.headers.get('x-scorehub-cache-read'),cacheWrite:response.headers.get('x-scorehub-cache-write'),readFailure:response.headers.get('x-scorehub-cache-read-failure'),writeFailure:response.headers.get('x-scorehub-cache-write-failure')};
     if(response.headers.get('x-scorehub-data-state')!=='fresh')throw Error('Missing HTTP freshness contract');
     if(first&&Date.parse(first.freshUntil)>Date.now()+1000)assertReuse(first,meta);
     first=meta;

@@ -51,10 +51,16 @@ describe('optional verified ESPN durable cache',()=>{
   expect(rejected.cache).toEqual({read:'invalid',write:'stored'});
   expect(summaryBody(rejected)).not.toHaveProperty('cache');
  });
+ it('classifies timeouts separately without exposing underlying error text',async()=>{
+  const db=store();vi.mocked(db.get).mockRejectedValue(Object.assign(Error('private timeout detail'),{name:'TimeoutError'}));
+  const result=await getVerifiedSummary(key,{store:db,fetcher:vi.fn(async()=>new Response(JSON.stringify(payload()))),now:()=>time});
+  expect(result.cache).toEqual({read:'unavailable',readFailure:'timeout',write:'stored'});
+  expect(JSON.stringify(result)).not.toContain('private timeout detail');
+ });
  it('tolerates cache failures without breaking fresh ESPN reads',async()=>{
   const db=store();vi.mocked(db.get).mockRejectedValue(Error('missing table'));vi.mocked(db.put).mockRejectedValue(Error('offline'));
   const result=await getVerifiedSummary(key,{store:db,fetcher:vi.fn(async()=>new Response(JSON.stringify(payload()))),now:()=>time});
-  expect(result.status).toBe(200);expect(result.cache).toEqual({read:'unavailable',write:'unavailable'});
+  expect(result.status).toBe(200);expect(result.cache).toEqual({read:'unavailable',write:'unavailable',readFailure:'response',writeFailure:'response'});
   expect(summaryBody(result)._scorehubCache).not.toHaveProperty('cache');
   expect(JSON.stringify(result)).not.toContain('missing table');
  });
@@ -99,7 +105,7 @@ describe('service-only Supabase REST adapter',()=>{
    expect(response.body===null||response.bodyUsed).toBe(true);
   }
   const cancel=vi.fn();const response=new Response(new ReadableStream({cancel}),{status:503});
-  await expect(createSummaryStore(env,vi.fn(async()=>response))!.get(key)).rejects.toThrow('Cache read unavailable');expect(cancel).toHaveBeenCalledOnce();
+  await expect(createSummaryStore(env,vi.fn(async()=>response))!.get(key)).rejects.toThrow('Cache HTTP failure');expect(cancel).toHaveBeenCalledOnce();
   const tooLarge=new Response('x'.repeat(16385));
   await expect(createSummaryStore(env,vi.fn(async()=>tooLarge))!.put(row())).rejects.toThrow('Summary too large');
  });
