@@ -269,3 +269,27 @@ Production was deployed from the exact tested branch commit, without merging
   passed. The historical cache issue must not be declared fixed from one green
   run. Add only coarse failure categories (timeout/HTTP status/transport/response)
   to existing diagnostic headers; never surface raw exception strings or bodies.
+
+### Current verified NBA summary state
+
+- Runtime release `8d9de105ef626a5f92129f999e04e85e0a90c848` is
+  READY/PROMOTED as `dpl_APEd238BDinjQDj4kNiQHkHyR5fL` (eight functions).
+  Later commits change verification comments/documentation only. All **2,896
+  tests across 274 files** and type/build/function/budget/environment/four SEO/
+  bundle-secret/design-token/diff gates passed. CI `42389127869` passed.
+- Post-deployment public smoke `42389598141` passed after previous response
+  freshness windows elapsed. Both completed NBA fixtures reused Supabase;
+  upcoming `401909938` read an expired row, fetched ESPN, acknowledged the write,
+  and the web host reused that exact snapshot at `2026-11-07T16:06:34.757Z`.
+- Actual server HTML for Atlanta/Washington and Indiana/Denver passed fresh
+  Supabase-source, visible team names, canonical URL and SportsEvent checks;
+  these reject loading-only shells. All four NBA/NFL preview probes passed PNG
+  type/signature/1200x630 dimensions, and NFL summary reuse passed independently.
+- Read-only database checks confirmed final NBA freshness of 86,400 seconds and
+  upcoming freshness of 300 seconds, with the original 30-day/6-hour stale limits.
+- Summary setup is deployed and currently verified. The acknowledgement bug is
+  fixed with a demonstrated red/green regression, but this does **not** establish
+  the sole cause of every historical intermittent failure. Keep the strict
+  diagnostics and broader rollout hold; sustained during-game/browser hydration
+  and a real staging provider-outage exercise remain separate unverified gates.
+  No scoreboards/schedules/standings/team endpoint expansion or migration replay.
