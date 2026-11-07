@@ -1,6 +1,6 @@
 // @vitest-environment node
 import {expect,it,vi,afterEach} from 'vitest';
-import {assertPng,assertSummary,assertReuse} from '../../scripts/check-match-live-smoke.mjs';
+import {assertPng,assertSummary,assertReuse,assertMatchHtml} from '../../scripts/check-match-live-smoke.mjs';
 afterEach(()=>vi.useRealTimers());
 it('rejects HTTP error documents, malformed images and wrong raster dimensions',()=>{
  const png=Buffer.alloc(33);Buffer.from('89504e470d0a1a0a','hex').copy(png);png.write('IHDR',12);png.writeUInt32BE(1200,16);png.writeUInt32BE(630,20);
@@ -23,4 +23,11 @@ it('allows a concurrent newer database snapshot but never an older row or ESPN-o
  expect(()=>assertReuse(first,{source:'supabase',fetchedAt:'2026-11-07T12:00:01Z'})).not.toThrow();
  expect(()=>assertReuse(first,{source:'supabase',fetchedAt:'2026-11-07T11:59:59Z'})).toThrow();
  expect(()=>assertReuse(first,{...first})).toThrow();
+});
+
+it('requires real match identity and canonical metadata in server HTML, not a loading shell',()=>{
+ const fixture={scope:'basketball',league:'nba',id:'401909938',slug:'indiana-pacers-vs-denver-nuggets',home:'Indiana Pacers',away:'Denver Nuggets'};
+ const html='<link rel="canonical" href="https://scorehub.hyper.co.ke/basketball/match/nba/401909938/indiana-pacers-vs-denver-nuggets"><script type="application/ld+json">{"@type":"SportsEvent"}</script><h1>Indiana Pacers vs Denver Nuggets</h1>';
+ expect(()=>assertMatchHtml(html,fixture)).not.toThrow();
+ for(const bad of ['<h1>Loading…</h1>',html.replace('Denver Nuggets','Other Team'),html.replace('401909938','401000000'),html.replace('SportsEvent','WebPage')])expect(()=>assertMatchHtml(bad,fixture)).toThrow();
 });

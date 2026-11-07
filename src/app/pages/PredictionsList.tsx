@@ -19,6 +19,7 @@ import PredictionTrustPanel from '../components/PredictionTrustPanel';
 import SureBetsSection from '../components/predictions/SureBetsSection';
 import OddsMatchBoard from '../components/predictions/OddsMatchBoard';
 import JackpotBoard from '../components/predictions/JackpotBoard';
+import StoredJackpotBoard from '../components/predictions/StoredJackpotBoard';
 import { PredictionStatsStrip } from '../components/predictions/PredictionStatsStrip';
 import { PredictionCardSkeleton } from '../components/predictions/PredictionCardSkeleton';
 import WonPredictionsTicker from '../components/predictions/WonPredictionsTicker';
@@ -666,6 +667,7 @@ export function PredictionsList() {
       {/* The jackpot slate: thirteen priced football fixtures, numbered the way
           a jackpot slip is. Built from the odds feed, so it appears whenever
           the site has prices and never invents a leg. */}
+      <StoredJackpotBoard />
       <JackpotBoard />
 
       {/* The ported tips card, wired to this page: it loads its own feed

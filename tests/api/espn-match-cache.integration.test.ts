@@ -17,11 +17,13 @@ beforeEach(()=>vi.clearAllMocks());
 afterEach(()=>vi.unstubAllGlobals());
 describe('one verified cache path for browser, HTML and image clients',()=>{
  it('preserves the raw summary contract and adds explicit freshness for browser requests',async()=>{
-  vi.mocked(loadVerifiedSummary).mockResolvedValue(result());const res=response();
+  vi.mocked(loadVerifiedSummary).mockResolvedValue({...result(),cache:{read:'hit'}});const res=response();
   await espnProxy({method:'GET',query:{path:'site/v2/sports/basketball/nba/summary',event:'401999'}},res);
   expect(loadVerifiedSummary).toHaveBeenCalledWith({scope:'basketball',league:'nba',eventId:'401999'});
   expect(res.json.mock.calls[0][0].header.id).toBe('401999');expect(res.json.mock.calls[0][0]._scorehubCache.state).toBe('fresh');
   expect(res.setHeader).toHaveBeenCalledWith('X-ScoreHub-Data-State','fresh');
+  expect(res.setHeader).toHaveBeenCalledWith('X-ScoreHub-Cache-Read','hit');
+  expect(res.json.mock.calls[0][0]._scorehubCache).not.toHaveProperty('cache');
  });
  it('preserves the allowlisted ESPN web-host summary path as an alternative',async()=>{
   vi.mocked(loadVerifiedSummary).mockResolvedValue(result());const res=response();
