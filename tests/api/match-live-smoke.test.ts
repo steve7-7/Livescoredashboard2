@@ -1,6 +1,6 @@
 // @vitest-environment node
 import {expect,it,vi,afterEach} from 'vitest';
-import {assertPng,assertSummary} from '../../scripts/check-match-live-smoke.mjs';
+import {assertPng,assertSummary,assertReuse} from '../../scripts/check-match-live-smoke.mjs';
 afterEach(()=>vi.useRealTimers());
 it('rejects HTTP error documents, malformed images and wrong raster dimensions',()=>{
  const png=Buffer.alloc(33);Buffer.from('89504e470d0a1a0a','hex').copy(png);png.write('IHDR',12);png.writeUInt32BE(1200,16);png.writeUInt32BE(630,20);
@@ -15,4 +15,12 @@ it('requires fresh metadata for the exact provider identity, not just HTTP 200',
  expect(()=>assertSummary(data,'other')).toThrow();expect(()=>assertSummary({header:{id:'401999'}},'401999')).toThrow();
  expect(()=>assertSummary({...data,_scorehubCache:{...data._scorehubCache,state:'stale'}},'401999')).toThrow();
  vi.advanceTimersByTime(30001);expect(()=>assertSummary(data,'401999')).toThrow();
+});
+
+it('allows a concurrent newer database snapshot but never an older row or ESPN-only second read',()=>{
+ const first={source:'espn',fetchedAt:'2026-11-07T12:00:00Z'};
+ expect(()=>assertReuse(first,{source:'supabase',fetchedAt:first.fetchedAt})).not.toThrow();
+ expect(()=>assertReuse(first,{source:'supabase',fetchedAt:'2026-11-07T12:00:01Z'})).not.toThrow();
+ expect(()=>assertReuse(first,{source:'supabase',fetchedAt:'2026-11-07T11:59:59Z'})).toThrow();
+ expect(()=>assertReuse(first,{...first})).toThrow();
 });

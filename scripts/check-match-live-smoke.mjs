@@ -20,24 +20,35 @@ async function read(url){
  for await(const chunk of response.body){size+=chunk.length;if(size>MAX_BYTES)throw Error('Public smoke response exceeds limit');chunks.push(Buffer.from(chunk));}
  return {response,bytes:Buffer.concat(chunks)};
 }
+export function assertReuse(first,next){
+ // A concurrent verified refresh may advance the row between requests. It
+ // must not move backward, but exact timestamp equality is not an SLA.
+ if(next.source!=='supabase'||Date.parse(next.fetchedAt)<Date.parse(first.fetchedAt))throw Error(`Database reuse failed: ${first.source}/${first.fetchedAt} -> ${next.source}/${next.fetchedAt}`);
+}
 export async function run(){
+ const errors=[];
  for(const fixture of FIXTURES){
-  let first;
-  for(const host of ['site','web']){
-   const url=new URL('/api/espn',ORIGIN);
-   url.search=new URLSearchParams({path:`site/v2/sports/${fixture.path}/summary`,event:fixture.id,host,limit:host==='site'?'997':'998'});
-   const {response,bytes}=await read(url);
-   const meta=assertSummary(JSON.parse(bytes.toString('utf8')),fixture.id);
-   if(response.headers.get('x-scorehub-data-state')!=='fresh')throw Error('Missing HTTP freshness contract');
-   if(first&&Date.parse(first.freshUntil)>Date.now()+1000&&(meta.source!=='supabase'||Date.parse(meta.fetchedAt)!==Date.parse(first.fetchedAt)))throw Error('Second host did not reuse the verified database snapshot');
-   first=meta;
-   console.log(`${fixture.league} summary: ${meta.source}, verified ${meta.fetchedAt}`);
-  }
-  const {response,bytes}=await read(new URL(`/${fixture.scope}/match-image/${fixture.league}/${fixture.id}`,ORIGIN));
-  if(!response.headers.get('content-type')?.startsWith('image/png'))throw Error('Preview Content-Type is not image/png');
-  if(response.headers.get('x-scorehub-data-state')!=='fresh')throw Error('Preview is not based on fresh verified data');
-  assertPng(bytes);
-  console.log(`${fixture.league} public PNG: 1200×630, ${bytes.length} bytes`);
+  try{
+   let first;
+   for(const host of ['site','web']){
+    const url=new URL('/api/espn',ORIGIN);
+    url.search=new URLSearchParams({path:`site/v2/sports/${fixture.path}/summary`,event:fixture.id,host,limit:host==='site'?'997':'998'});
+    const {response,bytes}=await read(url);
+    const meta=assertSummary(JSON.parse(bytes.toString('utf8')),fixture.id);
+    if(response.headers.get('x-scorehub-data-state')!=='fresh')throw Error('Missing HTTP freshness contract');
+    if(first&&Date.parse(first.freshUntil)>Date.now()+1000)assertReuse(first,meta);
+    first=meta;
+    console.log(`${fixture.league} summary: ${meta.source}, verified ${meta.fetchedAt}`);
+   }
+  }catch(error){errors.push(`${fixture.league} summary: ${error.message}`);}
+  try{
+   const {response,bytes}=await read(new URL(`/${fixture.scope}/match-image/${fixture.league}/${fixture.id}`,ORIGIN));
+   if(!response.headers.get('content-type')?.startsWith('image/png'))throw Error('Preview Content-Type is not image/png');
+   if(response.headers.get('x-scorehub-data-state')!=='fresh')throw Error('Preview is not based on fresh verified data');
+   assertPng(bytes);
+   console.log(`${fixture.league} public PNG: 1200×630, ${bytes.length} bytes`);
+  }catch(error){errors.push(`${fixture.league} image: ${error.message}`);}
  }
+ if(errors.length)throw Error(errors.join('; '));
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))run().catch(error=>{console.error(`::error::${error.message.replace(/[\r\n]/g,' ')}`);process.exitCode=1;});
