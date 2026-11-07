@@ -3,7 +3,13 @@ import {loadVerifiedSummary} from '../../src/server/espnMatchCache';
 import espnProxy from '../../api/espn';
 import matchPage from '../../api/sport-match-page';
 vi.mock('../../src/server/espnMatchCache',async()=>({...await vi.importActual('../../src/server/espnMatchCache'),loadVerifiedSummary:vi.fn()}));
-vi.mock('node:fs',async()=>({...await vi.importActual('node:fs'),readFileSync:vi.fn(()=>'<html><head></head><body><div id="root"></div></body></html>')}));
+vi.mock('node:fs',async()=>{
+ const actual=await vi.importActual<typeof import('node:fs')>('node:fs');
+ // Vite may resolve the named import through the CommonJS default export.
+ // Mock both shapes so a clean checkout never depends on a generated dist shell.
+ const read=vi.fn(()=>'<html><head></head><body><div id="root"></div></body></html>');
+ return {...actual,readFileSync:read,default:{...actual,readFileSync:read}};
+});
 const payload={header:{id:'401999',competitions:[{id:'401999',date:'2026-11-07T12:00:00Z',status:{type:{state:'in',detail:'Live'}},competitors:[{homeAway:'home',team:{id:'1',displayName:'Boston Celtics'},score:'40'},{homeAway:'away',team:{id:'2',displayName:'New York Knicks'},score:'39'}]}]}};
 const result=()=>({status:200 as const,payload,state:'fresh' as const,source:'supabase' as const,fetchedAt:new Date().toISOString(),freshUntil:new Date(Date.now()+30000).toISOString()});
 const response=()=>({status:vi.fn().mockReturnThis(),setHeader:vi.fn().mockReturnThis(),json:vi.fn().mockReturnThis(),send:vi.fn().mockReturnThis(),end:vi.fn().mockReturnThis()});
