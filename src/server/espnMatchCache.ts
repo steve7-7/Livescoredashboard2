@@ -7,11 +7,19 @@ export interface SummaryStore {get(key:MatchKey):Promise<MatchSnapshot|null>;put
 export interface CacheDiagnostics {read:'disabled'|'miss'|'unavailable'|'invalid'|'expired'|'hit';write?:'stored'|'unavailable';}
 export interface SummaryResult {cache?:CacheDiagnostics;status:200|404|503;payload?:any;state:'fresh'|'stale'|'unavailable';source?:'espn'|'supabase';fetchedAt?:string;freshUntil?:string;}
 const MAX_BYTES=1024*1024;
-export async function boundedJson(response:Response,limit=MAX_BYTES):Promise<any>{
- if(Number(response.headers.get('content-length'))>limit||!response.body)throw Error('Summary size invalid');
+async function boundedBody(response:Response,limit:number):Promise<Buffer>{
+ if(Number(response.headers.get('content-length'))>limit||!response.body){await response.body?.cancel().catch(()=>{});throw Error('Summary size invalid');}
  const reader=response.body.getReader(),chunks:Uint8Array[]=[];let size=0;
- try{while(true){const chunk=await reader.read();if(chunk.done)break;size+=chunk.value.length;if(size>limit){await reader.cancel();throw Error('Summary too large');}chunks.push(chunk.value);}}finally{reader.releaseLock();}
- return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+ try{while(true){const chunk=await reader.read();if(chunk.done)break;size+=chunk.value.length;if(size>limit)throw Error('Summary too large');chunks.push(chunk.value);}}
+ catch(error){await reader.cancel().catch(()=>{});throw error;}finally{reader.releaseLock();}
+ return Buffer.concat(chunks);
+}
+export async function boundedJson(response:Response,limit=MAX_BYTES):Promise<any>{return JSON.parse((await boundedBody(response,limit)).toString('utf8'));}
+async function finishCacheMutation(response:Response){
+ if(!response.ok){await response.body?.cancel().catch(()=>{});throw Error('Cache mutation unavailable');}
+ // Void RPCs/DELETE may return 204, an empty body or JSON null. Complete the
+ // bounded response before acknowledging persistence and release the connection.
+ if(response.body)await boundedBody(response,16384);
 }
 export function snapshotLifetime(payload:any){
  const status=payload?.header?.competitions?.[0]?.status?.type;
@@ -34,9 +42,9 @@ export function createSummaryStore(env:Record<string,string|undefined>=process.e
  // Large cached summary bodies need bounded read headroom; mutations stay short.
  const request=(path:string,init:RequestInit={})=>fetcher(new URL(`/rest/v1/${path}`,base),{...init,headers,redirect:'error',signal:AbortSignal.timeout(init.method?1000:2000)});
  return {
-  async get(key){const res=await request(`espn_match_cache?${query(key)}&limit=1`);if(!res.ok)throw Error('Cache read unavailable');const rows=await boundedJson(res,MAX_BYTES*2+16384),r=Array.isArray(rows)?rows[0]:null;return r?{scope:r.scope,league:r.league,eventId:r.event_id,payload:r.payload,fetchedAt:r.fetched_at,freshUntil:r.fresh_until,staleUntil:r.stale_until}:null;},
-  async put(row){const res=await request('rpc/save_espn_match_snapshot',{method:'POST',body:JSON.stringify({p_scope:row.scope,p_league:row.league,p_event_id:row.eventId,p_payload:row.payload,p_fetched_at:row.fetchedAt,p_fresh_until:row.freshUntil,p_stale_until:row.staleUntil})});if(!res.ok)throw Error('Cache write unavailable');},
-  async remove(key){const res=await request(`espn_match_cache?${query(key)}`,{method:'DELETE'});if(!res.ok)throw Error('Cache invalidation unavailable');},
+  async get(key){const res=await request(`espn_match_cache?${query(key)}&limit=1`);if(!res.ok){await res.body?.cancel().catch(()=>{});throw Error('Cache read unavailable');}const rows=await boundedJson(res,MAX_BYTES*2+16384),r=Array.isArray(rows)?rows[0]:null;return r?{scope:r.scope,league:r.league,eventId:r.event_id,payload:r.payload,fetchedAt:r.fetched_at,freshUntil:r.fresh_until,staleUntil:r.stale_until}:null;},
+  async put(row){const res=await request('rpc/save_espn_match_snapshot',{method:'POST',body:JSON.stringify({p_scope:row.scope,p_league:row.league,p_event_id:row.eventId,p_payload:row.payload,p_fetched_at:row.fetchedAt,p_fresh_until:row.freshUntil,p_stale_until:row.staleUntil})});await finishCacheMutation(res);},
+  async remove(key){const res=await request(`espn_match_cache?${query(key)}`,{method:'DELETE'});await finishCacheMutation(res);},
  };
 }
 export async function getVerifiedSummary(key:MatchKey,options:{store?:SummaryStore;fetcher?:typeof fetch;now?:()=>number;preferredHost?:'site'|'web'}={}):Promise<SummaryResult>{

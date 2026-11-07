@@ -249,3 +249,17 @@ Production was deployed from the exact tested branch commit, without merging
   checks. Workflow remains branch-scoped, GET-only, unscheduled and credential-free.
 - No migration replay or wider endpoint rollout. Completion requires public
   evidence after deployment; instrumentation alone is not a cache-reuse fix.
+
+- Diagnostic runtime `6d5addb` passed all 2,892 tests/gates and CI `42385345206`;
+  deployed READY/PROMOTED as `dpl_4S2rN7nAJGRDQcYfddzxhLzTmrwm`. Public run
+  `42386606614` passed all checks: two completed NBA snapshots reused Supabase,
+  upcoming NBA `401909938` was an observed miss -> stored -> Supabase hit at
+  `2026-11-07T15:29:30.073Z`, NFL reused Supabase, and all four PNGs passed.
+- Found a separate reproducible acknowledgement bug: the adapter marked a write
+  stored after response headers even if its response body failed. A regression
+  test failed before correcting it. Now drain bounded (16 KiB) mutation bodies
+  before acknowledging, accept legitimate empty/204/JSON-null void responses,
+  and cancel failed/oversized responses to release HTTP connections. Read/write
+  deadlines, identity verification and freshness windows remain unchanged.
+  This fixes response lifecycle handling; it does not prove the historical
+  intermittent misses had only that cause. Recheck public production after deploy.

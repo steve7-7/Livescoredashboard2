@@ -89,6 +89,20 @@ describe('service-only Supabase REST adapter',()=>{
   }})));
   expect(await createSummaryStore(env,fetcher)!.get(key)).toBeNull();
  });
+ it('does not acknowledge a cache write whose response body failed',async()=>{
+  const adapter=createSummaryStore(env,vi.fn(async()=>new Response(new ReadableStream({start(controller){controller.error(Error('acknowledgement interrupted'));}}))))!;
+  await expect(adapter.put(row())).rejects.toThrow('acknowledgement interrupted');
+ });
+ it('accepts completed void responses but bounds mutation bodies and releases failed responses',async()=>{
+  for(const response of [new Response(null,{status:204}),new Response(''),new Response('null')]){
+   await expect(createSummaryStore(env,vi.fn(async()=>response))!.put(row())).resolves.toBeUndefined();
+   expect(response.body===null||response.bodyUsed).toBe(true);
+  }
+  const cancel=vi.fn();const response=new Response(new ReadableStream({cancel}),{status:503});
+  await expect(createSummaryStore(env,vi.fn(async()=>response))!.get(key)).rejects.toThrow('Cache read unavailable');expect(cancel).toHaveBeenCalledOnce();
+  const tooLarge=new Response('x'.repeat(16385));
+  await expect(createSummaryStore(env,vi.fn(async()=>tooLarge))!.put(row())).rejects.toThrow('Summary too large');
+ });
  it('keeps reads at two seconds and mutations at one second',async()=>{
   const deadlines=vi.spyOn(AbortSignal,'timeout');
   try{
