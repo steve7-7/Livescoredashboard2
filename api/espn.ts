@@ -1,3 +1,5 @@
+import {loadVerifiedSummary,summaryBody,summaryCacheControl} from '../src/server/espnMatchCache';
+import {MATCH_LEAGUES} from '../src/nba-nfl/seo/matchSeo';
 // Same-origin, strictly-validated proxy for ESPN's public read APIs.
 //
 // Why this exists: the scoreboard migration (`/api/matches/scoreboard` and
@@ -294,6 +296,20 @@ export default async function espnApi(req: RequestLike, res: ResponseLike) {
     return res.setHeader('Cache-Control', 'no-store').status(400).json({ error: resolved.error });
   }
   const { url } = resolved;
+
+  // Only the supported match-summary family uses the optional durable cache.
+  // News, scores, football and all other existing proxy shapes stay unchanged.
+  const target=new URL(url);
+  const summary=target.pathname.match(/^\/apis\/site\/v2\/sports\/(basketball|football)\/([^/]+)\/summary$/);
+  if(summary&&Object.hasOwn(MATCH_LEAGUES,summary[2])&&MATCH_LEAGUES[summary[2]].path===`${summary[1]}/${summary[2]}`){
+    const key={scope:MATCH_LEAGUES[summary[2]].scope,league:summary[2],eventId:target.searchParams.get('event')??''};
+    const result=target.hostname==='site.web.api.espn.com'?await loadVerifiedSummary(key,'web'):await loadVerifiedSummary(key);
+    res.setHeader('Cache-Control',result.status===200?summaryCacheControl(result):'no-store').setHeader('X-ScoreHub-Data-State',result.state);
+    if(result.fetchedAt)res.setHeader('X-ScoreHub-Fetched-At',result.fetchedAt);
+    if(result.source)res.setHeader('X-ScoreHub-Data-Source',result.source);
+    if(result.status===503)res.setHeader('Retry-After','60');
+    return res.status(result.status).json(result.status===200?summaryBody(result):{error:'Verified ESPN match summary unavailable'});
+  }
 
   const cached = readCache(url);
   if (cached !== undefined) {

@@ -42,3 +42,17 @@ describe('visible match facts and shared event metadata',()=>{
   expect(graph.find(node=>node['@type']==='SportsEvent').description).toBe(description);
  });
 });
+
+describe('stale ESPN snapshots are not live match coverage',()=>{
+ it('labels cached scores, keeps the named canonical and allows a fresh retry to restore verified metadata',async()=>{
+  const summary={eventId:'401999',teams:[{name:'Actual Home',code:'AH',homeAway:'home',score:'40'},{name:'Actual Away',code:'AA',homeAway:'away',score:'39'}],plays:[],state:'in',statusText:'Live',seoFacts:{startDate:'2026-11-07T12:00:00Z',state:'in'}};
+  loadMatchSummary.mockResolvedValueOnce({...summary,cacheInfo:{state:'stale',fetchedAt:'2026-11-07T12:01:00Z'}}).mockResolvedValueOnce({...summary,cacheInfo:{state:'fresh',fetchedAt:'2026-11-07T12:02:00Z'}});
+  render(<MemoryRouter initialEntries={['/basketball/match/nba/401999/actual-home-vs-actual-away']}><Routes><Route path="/basketball/match/:league/:eventId/:matchSlug" element={<MatchPage/>}/></Routes></MemoryRouter>);
+  await screen.findByText('CACHED MATCH DATA');expect(screen.queryByText('LIVE MATCH DATA')).toBeNull();
+  expect(screen.getByText(/not live updates/)).toBeTruthy();expect(document.querySelector('meta[name="robots"]').content).toBe('noindex, follow');
+  expect(document.querySelector('link[rel="canonical"]').href).toContain('/401999/actual-home-vs-actual-away');
+  expect(document.getElementById('scorehub-seo-jsonld').textContent).not.toContain('SportsEvent');
+  screen.getByRole('button',{name:'Refresh match data'}).click();
+  await screen.findByText('LIVE MATCH DATA');expect(document.querySelector('meta[name="robots"]').content).toBe('index, follow');
+ });
+});

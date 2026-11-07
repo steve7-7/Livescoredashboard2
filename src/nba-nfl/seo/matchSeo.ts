@@ -16,7 +16,7 @@ export function matchIdentity(scope:string,league:string,eventId:string){
  return (scope==='basketball'||scope==='nfl')&&Object.hasOwn(MATCH_LEAGUES,league)&&MATCH_LEAGUES[league].scope===scope&&/^\d{1,15}$/.test(eventId);
 }
 export function httpsOrigin(value:string){const url=new URL(value);url.protocol='https:';return url.origin;}
-export function buildMatchSeo({origin,scope,league,eventId,home,away,verified=false,facts={}}:{origin:string;scope:string;league:string;eventId:string;home?:string;away?:string;verified?:boolean;facts?:MatchFacts}){
+export function buildMatchSeo({origin,scope,league,eventId,home,away,verified=false,facts={},stale=false,cachedAt}:{origin:string;scope:string;league:string;eventId:string;home?:string;away?:string;verified?:boolean;facts?:MatchFacts;stale?:boolean;cachedAt?:string}){
  const base=httpsOrigin(origin);
  const valid=matchIdentity(scope,league,eventId);
  const competition=valid?MATCH_LEAGUES[league].label:scope==='nfl'?'NFL':'Basketball';
@@ -25,12 +25,12 @@ export function buildMatchSeo({origin,scope,league,eventId,home,away,verified=fa
  const canonical=`${base}${matchUrlPath(scope==='nfl'?'nfl':'basketball',league,eventId,verified?home:undefined,verified?away:undefined)}`;
  const names=!!home&&!!away;
  const title=names?`${home} vs ${away} | ${competition} Match Details | ScoreHub`:`${competition} Match Details | ScoreHub`;
- const indexable=valid&&!!home?.trim()&&!!away?.trim()&&home!==away&&verified;
+ const indexable=valid&&!!home?.trim()&&!!away?.trim()&&home!==away&&verified&&!stale;
  const progress=indexable?matchProgress(facts):undefined;
  const startDate=indexable?matchStartDate(facts.startDate):undefined;
  const finalScore=progress==='Final'&&/^\d{1,3}$/.test(facts.homeScore??'')&&/^\d{1,3}$/.test(facts.awayScore??'')?` ${facts.homeScore}–${facts.awayScore}`:'';
  const dateLabel=startDate?new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'UTC'}).format(new Date(startDate))+' UTC':undefined;
- const description=indexable?`${home} vs ${away}: ${competition}. ${[progress?`${progress}${finalScore}.`:null,dateLabel?`Kickoff ${dateLabel}.`:null,facts.venue?.name?`${facts.venue.name}.`:null].filter(Boolean).join(' ')} Scores, team comparisons and play-by-play when available.`:`${competition} match details. Verified ESPN match information is currently unavailable.`;
+ const description=stale&&verified&&names?`${home} vs ${away}: ${competition}. Cached ESPN snapshot${cachedAt?` from ${cachedAt}`:''}. Current match status is unavailable; this is not live coverage.`:indexable?`${home} vs ${away}: ${competition}. ${[progress?`${progress}${finalScore}.`:null,dateLabel?`Kickoff ${dateLabel}.`:null,facts.venue?.name?`${facts.venue.name}.`:null].filter(Boolean).join(' ')} Scores, team comparisons and play-by-play when available.`:`${competition} match details. Verified ESPN match information is currently unavailable.`;
  const breadcrumbs=[{name:'Home',url:`${base}/`},{name:center,url:`${base}${centerPath}`},{name:names?`${home} vs ${away}`:'Match details',url:canonical}];
  const image=indexable?`${base}/${scope}/match-image/${encodeURIComponent(league)}/${encodeURIComponent(eventId)}`:`${base}/${scope==='nfl'?'og-image-nfl.png':'og-image-basketball.png'}`;
  const imageAlt=indexable?`${home} vs ${away} · ${competition} · ScoreHub`:`${competition} · ScoreHub`;

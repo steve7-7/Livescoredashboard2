@@ -1,0 +1,110 @@
+# Optional ESPN → Supabase match-summary cache
+
+## Scope and rollout status
+Database migration **applied live** on 2026-11-07 to Live Score Dashboard
+(`vgofxfjbcaplgrhodxmn`), recorded as
+`20261107003803_espn_match_summary_cache`. Post-migration checks confirmed RLS,
+zero cache rows, no anonymous/authenticated table or RPC access, service-role
+CRUD/RPC access, and invoker-security on the save function. No secrets were read
+or configured, and no scheduled job or application deployment was enabled.
+Existing payment, Premium, referral, profile and streaming tables and permissions
+are untouched.
+
+The local migration filename remains `20261107100000_espn_match_summary_cache.sql`;
+its SQL is already applied under the live version above. Do **not** replay it on
+this project merely because the timestamps differ; reconcile migration history
+before any future automated migration push.
+
+This first phase covers verified basketball/NFL-family **match summaries** only.
+The existing `/api/espn` summary routes, server-rendered match pages and PNG
+previews use the same cache service. Scoreboards, news, standings, other sports,
+SportSRC video playback and the current ESPN-scoreboard match sitemap retain
+existing behavior. This does not add historical sitemap discovery or an ESPN
+licence; review provider usage/caching terms before enabling.
+
+## Request flow
+1. Validate the fixed scope/league/event-ID allowlist.
+2. If enabled, read a service-only Supabase row for that exact identity.
+3. Revalidate payload event/competition IDs, league, distinct team identities,
+   timestamps and TTL bounds on **every read**. A database row is not proof by
+   itself. Fresh valid rows avoid an upstream request.
+4. Fetch the fixed ESPN summary URL on a miss/expiry (preserving the proxy’s
+   allowlisted `site` / `web` host choice). Accept only a bounded,
+   identity-verified response. Invalid responses never overwrite good cache data.
+5. Write through the service-only monotonic RPC: older responses cannot overwrite
+   a newer snapshot. Cache read/write failures do not prevent fresh ESPN reads.
+6. A network error, 429 or provider 5xx may use a still-eligible old snapshot.
+   HTTP 400/404 and identity mismatches invalidate rather than resurrect it.
+   No snapshot or an expired stale limit yields retryable unavailability.
+
+Requests for one identity coalesce inside a server instance. This is **request-
+driven caching**, not background polling, a distributed lock or a refresh SLA.
+There are no cron invocations or automatic charges. Idle fixtures are not fetched.
+
+| Provider state | Fresh lifetime | Maximum snapshot age for stale fallback |
+| --- | --- | --- |
+| Live/unknown/delayed/postponed | 30 seconds | 5 minutes |
+| Upcoming | 5 minutes | 6 hours |
+| Final | 24 hours | 30 days |
+
+Postponed/suspended/delayed states never receive the long final lifetime merely
+because the provider labels them `post`. Records are retained until operational
+cleanup; age limits prevent serving expired rows even before deletion. Retention
+cleanup and capacity alerts should be scheduled separately after review.
+
+## Freshness and indexing
+Summary JSON keeps the existing ESPN response shape with an additional
+`_scorehubCache` object (`state`, `source`, `fetchedAt`, `freshUntil`). HTTP exposes
+`X-ScoreHub-Data-State`, `X-ScoreHub-Data-Source`, and `X-ScoreHub-Fetched-At`.
+The browser does not put stale replies into its normal detail cache and caps
+fresh entries by the server freshness deadline.
+
+Fresh snapshots show a last-verified timestamp. Stale snapshots show cached scores
+and a clear last-verified timestamp, never a current-live badge. They have
+`noindex, follow`, omit `SportsEvent`, retain the named canonical and use
+`Cache-Control: no-store`. A Refresh match data button retries verification.
+Stale preview-image requests return retryable 503 rather than generating a live
+sharing card. Successful CDN cache lifetimes cannot exceed remaining freshness;
+there is no unlabelled summary stale-while-revalidate window. Freshly verified
+responses restore normal metadata on subsequent requests.
+
+Match HTML replaces the root contents of both empty development shells and
+nested production home prerenders, preserving original application scripts.
+This ensures the visible snapshot agrees with its match metadata and warnings.
+
+## Database and configuration
+Migration: `supabase/migrations/20261107100000_espn_match_summary_cache.sql`.
+It adds only `espn_match_cache` and `save_espn_match_snapshot`. The table has RLS,
+no browser grants/policies, composite identity, payload-size/identity checks,
+expiry bounds and a retention index. RPC execution is service-role-only and
+invoker-security; it does not expose a public verification or refresh endpoint.
+The server independently enforces stricter payload validation before storing and
+before serving. Public users read approved sports data via the existing server
+handlers, not directly from the table.
+
+For a new environment, apply the migration after review. On the live project
+above it is already applied. Enabling application caching still requires
+**server-only Vercel/Node** vars:
+- `ESPN_MATCH_CACHE_ENABLED=true` (default false)
+- `SUPABASE_URL` (HTTPS project origin under `supabase.co`)
+- `SUPABASE_SERVICE_ROLE_KEY` (never `VITE_`, never Git/browser/logs/chat)
+
+Supabase edge secrets do not automatically configure Vercel. No key should be
+copied into the browser's public project configuration. With flag/key/URL missing
+or invalid, the optional cache is disabled and verified ESPN fetching still
+works. With a missing migration or database outage, fresh ESPN data remains
+available; cached fallback is naturally unavailable if its read failed.
+
+### Deployment checks
+- Run database tests against the migration and review RLS/function grants.
+- Deploy frontend and handlers together; check a known supported fixture twice.
+- Expect source `espn` on a miss, then `supabase` during the fresh window.
+- Verify no browser can read/write the table or invoke the save RPC.
+- Simulate a provider outage in staging; confirm timestamped stale/noindex output,
+  no live image generation, and 503 when the stale limit expires.
+- Monitor table size, provider response errors, latency and service-only access;
+  implement reviewed cleanup for `stale_until < now()` rather than infinite growth.
+- To disable, set the flag false. Do not delete records or change other schemas.
+
+Tests use mocks/PGlite and do not establish live ESPN availability, Supabase
+connectivity, Google indexing, provider permission, or production operation.

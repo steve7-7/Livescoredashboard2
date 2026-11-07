@@ -29,3 +29,13 @@ describe('authoritative ESPN match verification',()=>{
   expect(verifiedEspnMatch(data,'401999','nba')).toBe(false);
  });
 });
+
+describe('browser match cache freshness',()=>{
+ it('does not pin stale responses in the normal in-memory detail cache',async()=>{
+  const raw=fixture();const fetcher=vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({...raw,_scorehubCache:{state:'stale',fetchedAt:'2026-11-07T12:01:00Z'}}))).mockResolvedValueOnce(new Response(JSON.stringify({...raw,_scorehubCache:{state:'fresh',fetchedAt:new Date().toISOString(),freshUntil:new Date(Date.now()+30000).toISOString()}})));
+  vi.stubGlobal('fetch',fetcher);
+  expect((await loadMatchSummary('nba','401999')).cacheInfo.state).toBe('stale');
+  expect((await loadMatchSummary('nba','401999')).cacheInfo.state).toBe('fresh');
+  await loadMatchSummary('nba','401999');expect(fetcher).toHaveBeenCalledTimes(2);
+ });
+});

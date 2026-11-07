@@ -90,9 +90,10 @@ export default function MatchPage({ sport = "basketball" }) {
       : summaryAway,
   };
 
-  const state = (!summary ? demoGame?.status : null) ?? (summary?.state === "in" ? "LIVE" : summary?.state === "post" ? "FINAL" : "UPCOMING");
+  const stale=summary?.cacheInfo?.state==='stale';
+  const state = stale?'CACHED':(!summary ? demoGame?.status : null) ?? (summary?.state === "in" ? "LIVE" : summary?.state === "post" ? "FINAL" : "UPCOMING");
 
-  const statusText = !summary && demoGame
+  const statusText = stale?'Cached match state — current status unavailable':!summary && demoGame
     ? demoGame.status === "FINAL"
       ? "Final"
       : demoGame.clock || gameClockLabel(demoGame)
@@ -109,9 +110,9 @@ export default function MatchPage({ sport = "basketball" }) {
   const seoHome = summary?.teams?.find(team=>team.homeAway==="home")?.name;
   const seoAway = summary?.teams?.find(team=>team.homeAway==="away")?.name;
   const matchSeo=useMemo(()=>buildMatchSeo({
-    origin:SITE_URL,scope,league:leagueKey,eventId:String(matchId??""),home:seoHome,away:seoAway,facts:summary?.seoFacts,
+    origin:SITE_URL,scope,league:leagueKey,eventId:String(matchId??""),home:seoHome,away:seoAway,facts:summary?.seoFacts,stale,cachedAt:summary?.cacheInfo?.fetchedAt,
     verified:!!summary&&!error&&summary.teams?.length===2&&String(summary.eventId)===String(matchId),
-  }),[scope,leagueKey,matchId,seoHome,seoAway,summary?.eventId,summary?.seoFacts,summary?.teams?.length,error]);
+  }),[scope,leagueKey,matchId,seoHome,seoAway,summary?.eventId,summary?.seoFacts,summary?.teams?.length,stale,summary?.cacheInfo?.fetchedAt,error]);
   useEffect(()=>installMatchSeo(matchSeo),[matchSeo]);
 
   const breadcrumb = <nav className="sh-crumbs" aria-label="Breadcrumb">
@@ -159,10 +160,12 @@ export default function MatchPage({ sport = "basketball" }) {
     <div className="sh-detail sh-h2h">
       {breadcrumb}
 
-      <div className="sh-h2h-heading"><h1 className="sh-h2h-title">{competitionName} <span>| Head-to-head</span></h1><span className="sh-h2h-badge">{summary ? state === "LIVE" ? "LIVE MATCH DATA" : state === "FINAL" ? "FINAL MATCH DATA" : "PRE-MATCH DATA" : "DEMONSTRATION DATA"}</span></div>
+      <div className="sh-h2h-heading"><h1 className="sh-h2h-title">{competitionName} <span>| Head-to-head</span></h1><span className="sh-h2h-badge">{summary ? stale ? "CACHED MATCH DATA" : state === "LIVE" ? "LIVE MATCH DATA" : state === "FINAL" ? "FINAL MATCH DATA" : "PRE-MATCH DATA" : "DEMONSTRATION DATA"}</span></div>
       {error && <p role="status">ESPN unavailable. <button className="sh-tab" onClick={()=>setAttempt(n=>n+1)}>Try again</button></p>}
       {!summary && demoGame && <p role="status">Demonstration match and sample play-by-play — not a live result.</p>}
-      {matchSeo.indexable && <p className="sh-subtitle">{matchSeo.description}</p>}
+      {!stale&&summary?.cacheInfo?.fetchedAt&&<p className="sh-subtitle">ESPN data · Last verified <time dateTime={summary.cacheInfo.fetchedAt}>{summary.cacheInfo.fetchedAt}</time></p>}
+      {stale&&<p role="status">Cached ESPN snapshot · Last verified <time dateTime={summary.cacheInfo.fetchedAt}>{summary.cacheInfo.fetchedAt}</time>. Current match status is unavailable; these are not live updates. <button className="sh-tab" onClick={()=>setAttempt(n=>n+1)}>Refresh match data</button></p>}
+      {(matchSeo.indexable||stale) && <p className="sh-subtitle">{matchSeo.description}</p>}
       <header className="sh-detail-hero sh-match-hero">
         <div className="sh-match-team">
           <TeamLogo src={teams.home?.logo} code={teams.home?.code} size="lg" />

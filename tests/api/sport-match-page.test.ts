@@ -2,7 +2,8 @@ import {renderMatchPreview} from '../../src/server/matchPreview';
 vi.mock('../../src/server/matchPreview',()=>({renderMatchPreview:vi.fn(async()=>Buffer.from([137,80,78,71,13,10,26,10]))}));
 import {readFileSync} from 'node:fs';
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
-import handler from '../../api/sport-match-page';
+import handler,{matchDocument} from '../../api/sport-match-page';
+import {buildMatchSeo} from '../../src/nba-nfl/seo/matchSeo';
 vi.mock('node:fs',async()=>{const actual=await vi.importActual<typeof import('node:fs')>('node:fs');const read=vi.fn();return {...actual,readFileSync:read,default:{...actual,readFileSync:read}};});
 const shell='<html><head><title>Home title</title><meta name="description" content="Home copy"><meta name="robots" content="index, follow"><meta name="keywords" content="home keywords"><link rel="canonical" href="https://old.test/"><script type="application/ld+json">{"home":true}</script></head><body><div id="root"></div><script type="module" src="/assets/app.js"></script></body></html>';
 const payload={header:{id:'401999',competitions:[{competitors:[{homeAway:'home',team:{id:'1',displayName:'Boston Celtics'},score:'91'},{homeAway:'away',team:{id:'2',displayName:'New York Knicks'},score:'90'}],status:{type:{detail:'Final'}},venue:{fullName:'Real arena'}}]}};
@@ -114,5 +115,15 @@ describe('combined match facts and preview serving',()=>{
   const query={mode:'image',scope:'basketball',league:'nba',eventId:'401999'};
   const failure=response();await handler({method:'GET',query},failure);expect(failure.status).toHaveBeenCalledWith(503);expect(renderMatchPreview).not.toHaveBeenCalled();
   const head=response();await handler({method:'HEAD',query},head);expect(head.status).toHaveBeenCalledWith(200);expect(head.end).toHaveBeenCalled();expect(head.send).not.toHaveBeenCalled();expect(renderMatchPreview).not.toHaveBeenCalled();
+ });
+});
+
+describe('production prerendered shell replacement',()=>{
+ it('replaces nested home fallback content while preserving the real app scripts and one root',()=>{
+  const shell='<html><head></head><body><div id="root"><div class="seo-prerender"><main><div>Old home content</div></main></div></div><script type="module" src="/assets/app.js"></script></body></html>';
+  const seo=buildMatchSeo({origin:'https://scorehub.hyper.co.ke',scope:'basketball',league:'nba',eventId:'401999'});
+  const html=matchDocument(shell,seo,'<main>Correct match snapshot</main>');
+  expect(html).toContain('<div id="root"><main>Correct match snapshot</main></div>');
+  expect(html).not.toContain('Old home content');expect(html).toContain('/assets/app.js');expect(html.match(/id="root"/g)).toHaveLength(1);
  });
 });
