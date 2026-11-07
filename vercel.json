@@ -203,11 +203,7 @@
   ],
   "functions": {
     "api/sport-match-page.ts": {
-      "includeFiles": [
-        "dist/index.html",
-        "src/styles/theme.css",
-        "node_modules/@fontsource/oswald/files/oswald-latin-600-normal.woff"
-      ]
+      "includeFiles": "{dist/index.html,src/styles/theme.css,node_modules/@fontsource/oswald/files/oswald-latin-600-normal.woff}"
     }
   }
 }
