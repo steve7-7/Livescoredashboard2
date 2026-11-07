@@ -30,7 +30,8 @@ export function createSummaryStore(env:Record<string,string|undefined>=process.e
  try{base=new URL(env.SUPABASE_URL);if(base.protocol!=='https:'||!base.hostname.endsWith('.supabase.co')||base.username||base.password||base.port||base.pathname!=='/')return;}catch{return;}
  const headers={apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:`Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,'Content-Type':'application/json'};
  const query=(key:MatchKey)=>new URLSearchParams({scope:`eq.${key.scope}`,league:`eq.${key.league}`,event_id:`eq.${key.eventId}`}).toString();
- const request=(path:string,init:RequestInit={})=>fetcher(new URL(`/rest/v1/${path}`,base),{...init,headers,redirect:'error',signal:AbortSignal.timeout(1000)});
+ // Large cached summary bodies need bounded read headroom; mutations stay short.
+ const request=(path:string,init:RequestInit={})=>fetcher(new URL(`/rest/v1/${path}`,base),{...init,headers,redirect:'error',signal:AbortSignal.timeout(init.method?1000:2000)});
  return {
   async get(key){const res=await request(`espn_match_cache?${query(key)}&limit=1`);if(!res.ok)throw Error('Cache read unavailable');const rows=await boundedJson(res,MAX_BYTES*2+16384),r=Array.isArray(rows)?rows[0]:null;return r?{scope:r.scope,league:r.league,eventId:r.event_id,payload:r.payload,fetchedAt:r.fetched_at,freshUntil:r.fresh_until,staleUntil:r.stale_until}:null;},
   async put(row){const res=await request('rpc/save_espn_match_snapshot',{method:'POST',body:JSON.stringify({p_scope:row.scope,p_league:row.league,p_event_id:row.eventId,p_payload:row.payload,p_fetched_at:row.fetchedAt,p_fresh_until:row.freshUntil,p_stale_until:row.staleUntil})});if(!res.ok)throw Error('Cache write unavailable');},

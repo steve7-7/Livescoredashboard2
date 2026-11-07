@@ -198,3 +198,17 @@ Production was deployed from the exact tested branch commit, without merging
   `dpl_7dfaof3njzFKqhR19mdmhVBhfdhv` (exact commit above) is READY/PROMOTED with
   eight functions. A new verification-file push requests the post-deployment
   public smoke check; the rerun API rejected the branch-only workflow.
+
+### Post-deployment cache-read investigation
+
+- Public run `42328064000` verified both PNG endpoints after deployment and NFL
+  reuse, but rejected an NBA second read sourced from ESPN while the preceding
+  snapshot remained fresh. The persisted NBA row was valid/current afterward.
+  This is an intermittent reuse failure, not an ESPN outage or stale-data proof.
+- The one-second cache deadline also covered downloading/parsing the entire
+  summary body. Give reads two seconds while retaining one-second mutation
+  deadlines and the existing eight-second ESPN deadline. A delayed-body test
+  reproduces the old abort and passes with the read headroom; another pins both
+  budgets. This mitigates a plausible timing cause, not a proven production
+  root-cause diagnosis. Identity, TTLs, byte limits and fail-open behavior stay
+  unchanged. Production verification is still required before expanding scope.

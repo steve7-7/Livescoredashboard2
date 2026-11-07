@@ -69,6 +69,22 @@ describe('service-only Supabase REST adapter',()=>{
   expect(createSummaryStore({...env,SUPABASE_SERVICE_ROLE_KEY:''})).toBeUndefined();
   expect(createSummaryStore({...env,SUPABASE_URL:'https://evil.test'})).toBeUndefined();
  });
+ it('allows a bounded slow snapshot body without using the shorter write deadline',async()=>{
+  const fetcher=vi.fn(async(_url:URL,init?:RequestInit)=>new Response(new ReadableStream({start(controller){
+   const abort=()=>{clearTimeout(timer);controller.error(Error('Cache body deadline exceeded'));};
+   const timer=setTimeout(()=>{init?.signal?.removeEventListener('abort',abort);controller.enqueue(new TextEncoder().encode('[]'));controller.close();},1100);
+   init?.signal?.addEventListener('abort',abort,{once:true});
+  }})));
+  expect(await createSummaryStore(env,fetcher)!.get(key)).toBeNull();
+ });
+ it('keeps reads at two seconds and mutations at one second',async()=>{
+  const deadlines=vi.spyOn(AbortSignal,'timeout');
+  try{
+   const adapter=createSummaryStore(env,vi.fn(async()=>new Response('[]')))!;
+   await adapter.get(key);await adapter.put(row());await adapter.remove(key);
+   expect(deadlines.mock.calls.map(([milliseconds])=>milliseconds)).toEqual([2000,1000,1000]);
+  }finally{deadlines.mockRestore();}
+ });
  it('uses server headers, the race-safe RPC and fixed table queries',async()=>{
   const fetcher=vi.fn(async(_url:URL,_init?:RequestInit)=>new Response('[]'));
   const adapter=createSummaryStore(env,fetcher)!;expect(await adapter.get(key)).toBeNull();await adapter.put(row());await adapter.remove(key);
