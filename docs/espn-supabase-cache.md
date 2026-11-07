@@ -293,3 +293,21 @@ Production was deployed from the exact tested branch commit, without merging
   diagnostics and broader rollout hold; sustained during-game/browser hydration
   and a real staging provider-outage exercise remain separate unverified gates.
   No scoreboards/schedules/standings/team endpoint expansion or migration replay.
+
+### Explicit browser and bounded repeat verification
+
+- Add a separate anonymous Chromium check for the completed NBA fixture, three
+  samples of NBA `401909938` spaced 35 seconds apart, and the verified NFL fixture.
+  It waits for the browser's successful same-origin summary response and compares
+  actual React-only match elements, scores, badge, canonical, title, structured
+  data and verification timestamp to that response. A loading server shell or
+  demonstration data cannot pass. Samples reject backward snapshot timestamps.
+- Browser requests are restricted to HTTPS GET/HEAD on the public site, selected
+  read-only sports APIs and ESPN crest images. Auth/payment APIs, external
+  trackers and mutation methods are blocked. No login, clicks, submissions,
+  credentials or service configuration changes. Chromium installs only in the
+  explicit GitHub verification job, with an eight-minute job deadline.
+- Repetition is finite and does not add a schedule. Crossing the 30-second live
+  TTL is not proof of a live-game refresh unless the provider actually returns
+  state `in`; annotations explicitly record whether a live state was observed.
+  This does not induce a production outage or expand cached endpoint families.
