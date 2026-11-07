@@ -1,5 +1,6 @@
 // @vitest-environment node
 import {afterEach,describe,expect,it,vi} from 'vitest';
+import {Resvg} from '@resvg/resvg-js';
 import {readCrest,renderMatchPreview} from '../../src/server/matchPreview';
 import {espnCrestUrl,matchFactsFromEspn,matchStartDate} from '../../src/nba-nfl/seo/matchFacts';
 afterEach(()=>vi.unstubAllGlobals());
@@ -37,5 +38,15 @@ describe('safe match preview images',()=>{
   const image=await renderMatchPreview({home:'Boston Celtics',away:'New York Knicks',competition:'NBA',facts:{state:'pre',startDate:'2026-11-08T16:30:00Z'}});
   expect(image.subarray(0,8)).toEqual(Buffer.from([137,80,78,71,13,10,26,10]));
   expect(image.readUInt32BE(16)).toBe(1200);expect(image.readUInt32BE(20)).toBe(630);expect(fetcher).not.toHaveBeenCalled();
+  // Raster-level regression: a content-box frame clips its footer and right header
+  // even though the PNG's declared dimensions are still correct.
+  const pixels=new Resvg(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"><image href="data:image/png;base64,${image.toString('base64')}" width="1200" height="630"/></svg>`).render().pixels;
+  const ink=(left,top,width,height,test)=>{
+   for(let y=top;y<top+height;y++)for(let x=left;x<left+width;x++){
+    const offset=(y*1200+x)*4;if(test(pixels[offset],pixels[offset+1],pixels[offset+2]))return true;
+   }return false;
+  };
+  expect(ink(50,530,300,70,(r,g,b)=>r>150&&g>150&&b>150),'status footer stays inside the canvas').toBe(true);
+  expect(ink(1040,40,110,60,(r,g,b)=>r<100&&g>150&&b>150),'competition label stays inside the canvas').toBe(true);
  },15000);
 });

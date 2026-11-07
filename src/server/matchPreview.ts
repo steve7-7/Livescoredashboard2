@@ -29,7 +29,7 @@ export async function renderMatchPreview({home,away,competition,facts}: {home:st
  const team=(name:string,logo?:string)=>h('div',{style:{display:'flex',flexDirection:'column',alignItems:'center',width:410,gap:24}},
   logo?h('img',{src:logo,width:168,height:168,style:{objectFit:'contain'}}):h('div',{style:{display:'flex',alignItems:'center',justifyContent:'center',width:168,height:168,borderRadius:84,backgroundColor:color('surface-raised'),fontSize:64}},name.trim().slice(0,2).toUpperCase()),
   h('div',{style:{fontSize:42,textAlign:'center',lineHeight:1.2}},name.slice(0,100)));
- const element=(logos:boolean)=>h('div',{style:{display:'flex',flexDirection:'column',width:1200,height:630,padding:50,backgroundColor:color('background-deep'),color:color('foreground'),fontFamily:'Oswald',justifyContent:'space-between'}},
+ const element=(logos:boolean)=>h('div',{style:{display:'flex',flexDirection:'column',boxSizing:'border-box',width:1200,height:630,padding:50,backgroundColor:color('background-deep'),color:color('foreground'),fontFamily:'Oswald',justifyContent:'space-between'}},
   h('div',{style:{display:'flex',justifyContent:'space-between',fontSize:30,color:color('accent')}},h('span',null,'SCOREHUB'),h('span',null,competition)),
   h('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between'}},team(home,logos?homeLogo:undefined),h('div',{style:{fontSize:48,color:color('accent')}},score),team(away,logos?awayLogo:undefined)),
   h('div',{style:{display:'flex',justifyContent:'space-between',fontSize:26}},h('span',null,progress??'Match details'),h('span',null,facts.startDate?`${new Date(facts.startDate).toISOString().slice(0,16).replace('T',' ')} UTC`: 'Scores · Team comparisons · Play-by-play')));

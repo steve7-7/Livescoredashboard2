@@ -147,3 +147,32 @@ connectivity, Google indexing, provider permission, or production operation.
 
 Production was deployed from the exact tested branch commit, without merging
 `main`. A future production release must include these fixes to retain the cache.
+
+## Preview / NFL follow-up
+
+- Live NFL event `401873037` (Baltimore Ravens / Jacksonville Jaguars) returned
+  fresh `source: espn`, then fresh `source: supabase`. SQL confirmed its row at
+  `2026-11-07T01:26:54.343Z`, with a 24-hour fresh deadline, 30-day stale bound
+  and 628,470-byte JSONB representation. Text-fetch captures of the browser page
+  still showed its loading state; that capture does not establish completed UI
+  hydration or raw SSR headers.
+- The text fetcher's PNG error also occurs for an ordinary ESPN logo. The earlier
+  HTTP-500 smoke result is inconclusive for the actual binary image endpoint.
+- A local `@vercel/node` packaging exercise traced 97 files, including the app
+  shell, theme, Oswald font, preview JS and Linux native rasterizer. The isolated
+  packaged image handler returned HTTP 200 with a real 1200×630 PNG. This is
+  packaging evidence, not a claim about a live response or exact Vercel version.
+- Visual inspection found the preview's padded root used content-box sizing,
+  clipping the right edge/footer. Explicit border-box sizing corrects this;
+  raster-pixel regression assertions fail without the fix. The native Node smoke
+  test now invokes the image handler and checks actual PNG bytes, not only imports.
+- `scripts/check-match-live-smoke.mjs` performs read-only public NBA/NFL checks
+  against a fixed origin and verified event IDs: fresh response identity/metadata,
+  service reuse within the freshness window, PNG content type/signature/IHDR and
+  1200×630 dimensions. It uses no credentials and no mutation endpoints.
+- The branch-scoped `Match cache public smoke` workflow runs only when its own
+  verification files change. It has no schedule and does not poll idle fixtures.
+  It checks **current production**, not automatically the pushed candidate.
+  Rerun that job explicitly after deploying a tested candidate.
+- Broader caching and live staging-outage simulation remain deferred. No live
+  scores were fabricated and no production provider outage was induced.
