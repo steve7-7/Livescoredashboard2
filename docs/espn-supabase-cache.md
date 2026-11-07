@@ -5,8 +5,8 @@ Database migration **applied live** on 2026-11-07 to Live Score Dashboard
 (`vgofxfjbcaplgrhodxmn`), recorded as
 `20261107003803_espn_match_summary_cache`. Post-migration checks confirmed RLS,
 zero cache rows, no anonymous/authenticated table or RPC access, service-role
-CRUD/RPC access, and invoker-security on the save function. No secrets were read
-or configured, and no scheduled job or application deployment was enabled.
+CRUD/RPC access, and invoker-security on the save function. No service credentials were read or
+changed during migration. No scheduled job was enabled. See the application rollout record below for deployment status.
 Existing payment, Premium, referral, profile and streaming tables and permissions
 are untouched.
 
@@ -108,3 +108,42 @@ available; cached fallback is naturally unavailable if its read failed.
 
 Tests use mocks/PGlite and do not establish live ESPN availability, Supabase
 connectivity, Google indexing, provider permission, or production operation.
+
+## Application rollout record — 2026-11-07
+
+- Summary-cache implementation and fixes pushed on
+  `arena/289c0cea-livescoredashboard2`; no PR merge performed.
+- Existing production `SUPABASE_URL` was checked against this project. The
+  existing sensitive service-role key was reused without decrypting or copying it.
+- Fixed a clean-checkout test dependency on generated `dist` files and Vercel's
+  `includeFiles` schema (one brace-glob string, not an array). Added packaging guards.
+- The first production attempt built but live checks returned function-startup
+  500s. The flag was disabled and the previous production commit `c3e1e208` was
+  redeployed as `dpl_HhTv2kRjbui82pzeQThmKaDKYYDP` (READY/PROMOTED). A fresh public
+  summary request returned ESPN JSON after recovery. Repeated identical fetch-tool
+  URLs can return tool-cached responses; use distinct valid requests for smoke checks.
+- Reproduced missing-extension ESM resolution failure in native Node, outside
+  Vite. Added explicit `.js` imports across the server dependency graph and a
+  transpile-and-import subprocess regression test (failed before, passed after).
+- Corrected commit `642e64df445cf3c27645dd81ed0fccb03fcab09a`: 2,885 tests across
+  272 files and all local gates passed. GitHub CI run `42323167850` passed,
+  including secret scan and design-token integrity.
+- Corrected production attempt: `dpl_SKACxRqx7K5PQcJCwSQ4HTph2mtZ`, with the
+  production-only flag enabled; Vercel reports READY/PROMOTED with eight functions.
+  Public NBA event `401909287` returned fresh `source: espn`, followed by fresh
+  `source: supabase` with the same `2026-11-07T01:23:22.620Z` fetched-at time.
+  SQL confirmed the matching row (317,071 bytes in JSONB text), 30-second fresh
+  window and five-minute stale bound. The public match page loaded with the
+  fixture title, statistics and last-verified timestamp.
+- A live PNG request did not pass the fetch-tool smoke check (reported HTTP 500).
+  Direct sandbox curl could not establish TLS to the public domain. Live image
+  output is therefore **not verified**; inspect authenticated Vercel runtime logs
+  and validate the native rasterizer/art/font packaging before calling that path
+  production-ready. Do not disable deployment protection or expose credentials
+  to work around the protected deployment URL. NFL-specific live smoke checks
+  and staging outage simulation also remain outstanding.
+- Schedules, standings, teams, news, leaders and scoreboards have **not** been
+  added to this database cache. Expansion remains gated on summary verification.
+
+Production was deployed from the exact tested branch commit, without merging
+`main`. A future production release must include these fixes to retain the cache.
