@@ -1,10 +1,10 @@
 name: Match cache public smoke
-# Post-deployment check requested for tested release c18eb47 (2026-11-07).
+# Explicit public verification for NBA cache completion; checks current production.
 # Rollout-only check: no schedule, no credentials, no database mutation.
 # Changing these verification files explicitly requests a check of current production.
 on:
   push:
-    branches: ['arena/289c0cea-livescoredashboard2']
+    branches: ['arena/b8519a75-livescoredashboard2']
     paths:
       - '.github/workflows/match-live-smoke.yml'
       - 'scripts/check-match-live-smoke.mjs'

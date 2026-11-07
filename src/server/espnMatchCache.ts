@@ -4,7 +4,8 @@ import {verifiedEspnMatch} from '../nba-nfl/seo/verifyMatch.js';
 export interface MatchKey {scope:string;league:string;eventId:string;}
 export interface MatchSnapshot extends MatchKey {payload:any;fetchedAt:string;freshUntil:string;staleUntil:string;}
 export interface SummaryStore {get(key:MatchKey):Promise<MatchSnapshot|null>;put(row:MatchSnapshot):Promise<void>;remove(key:MatchKey):Promise<void>;}
-export interface SummaryResult {status:200|404|503;payload?:any;state:'fresh'|'stale'|'unavailable';source?:'espn'|'supabase';fetchedAt?:string;freshUntil?:string;}
+export interface CacheDiagnostics {read:'disabled'|'miss'|'unavailable'|'invalid'|'expired'|'hit';write?:'stored'|'unavailable';}
+export interface SummaryResult {cache?:CacheDiagnostics;status:200|404|503;payload?:any;state:'fresh'|'stale'|'unavailable';source?:'espn'|'supabase';fetchedAt?:string;freshUntil?:string;}
 const MAX_BYTES=1024*1024;
 export async function boundedJson(response:Response,limit=MAX_BYTES):Promise<any>{
  if(Number(response.headers.get('content-length'))>limit||!response.body)throw Error('Summary size invalid');
@@ -42,10 +43,12 @@ export async function getVerifiedSummary(key:MatchKey,options:{store?:SummarySto
  if(!matchIdentity(key.scope,key.league,key.eventId))return {status:404,state:'unavailable'};
  const fetcher=options.fetcher??fetch,now=options.now??Date.now;
  const store=options.store??createSummaryStore();
+ const cache:CacheDiagnostics={read:store?'miss':'disabled'};
  let cached:MatchSnapshot|null=null;
- try{cached=await store?.get(key)??null;}catch{/* Optional cache failures cannot break ESPN. */}
+ try{cached=await store?.get(key)??null;if(cached)cache.read='invalid';}catch{cache.read='unavailable';/* Optional cache failures cannot break ESPN. */}
  if(!validRow(cached,key,now()))cached=null;
- if(cached&&now()<Date.parse(cached.freshUntil))return {status:200,payload:cached.payload,state:'fresh',source:'supabase',fetchedAt:cached.fetchedAt,freshUntil:cached.freshUntil};
+ else cache.read=now()<Date.parse(cached.freshUntil)?'hit':'expired';
+ if(cached&&now()<Date.parse(cached.freshUntil))return {cache,status:200,payload:cached.payload,state:'fresh',source:'supabase',fetchedAt:cached.fetchedAt,freshUntil:cached.freshUntil};
  try{
   const host=options.preferredHost==='web'?'site.web.api.espn.com':'site.api.espn.com';
   const response=await fetcher(`https://${host}/apis/site/v2/sports/${MATCH_LEAGUES[key.league].path}/summary?event=${key.eventId}`,{headers:{Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(8000)});
@@ -57,10 +60,10 @@ export async function getVerifiedSummary(key:MatchKey,options:{store?:SummarySto
   delete payload._scorehubCache;
   const fetched=now(),ttl=snapshotLifetime(payload);
   const row={...key,payload,fetchedAt:new Date(fetched).toISOString(),freshUntil:new Date(fetched+ttl.fresh).toISOString(),staleUntil:new Date(fetched+ttl.stale).toISOString()};
-  try{await store?.put(row);}catch{/* Missing migration/configuration is fail-open for fresh data. */}
-  return {status:200,payload,state:'fresh',source:'espn',fetchedAt:row.fetchedAt,freshUntil:row.freshUntil};
+  try{if(store){await store.put(row);cache.write='stored';}}catch{cache.write='unavailable';/* Missing migration/configuration is fail-open for fresh data. */}
+  return {cache,status:200,payload,state:'fresh',source:'espn',fetchedAt:row.fetchedAt,freshUntil:row.freshUntil};
  }catch{
-  if(cached&&validRow(cached,key,now()))return {status:200,payload:cached.payload,state:'stale',source:'supabase',fetchedAt:cached.fetchedAt,freshUntil:cached.freshUntil};
+  if(cached&&validRow(cached,key,now()))return {cache,status:200,payload:cached.payload,state:'stale',source:'supabase',fetchedAt:cached.fetchedAt,freshUntil:cached.freshUntil};
   return {status:503,state:'unavailable'};
  }
 }

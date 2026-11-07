@@ -236,3 +236,16 @@ Production was deployed from the exact tested branch commit, without merging
   unverified. Existing isolated tests cover provider/network failures, bounded
   stale fallback and cache failures preserving fresh ESPN responses; production
   availability was not deliberately interrupted.
+
+### NBA completion investigation (current working branch)
+
+- Add fixed-vocabulary cache read/write outcome headers on summary responses,
+  without exposing raw errors, URLs, keys, database payloads, or changing ESPN
+  body/freshness contracts. This distinguishes misses, invalid/expired snapshots,
+  failed reads and failed write acknowledgements instead of guessing at timeouts.
+- Keep existing read/write/provider deadlines, identity checks and TTL guards.
+  Expand the explicit public verification to the second previously verified NBA
+  fixture `401909293`; retain strict Supabase reuse checks and independent PNG
+  checks. Workflow remains branch-scoped, GET-only, unscheduled and credential-free.
+- No migration replay or wider endpoint rollout. Completion requires public
+  evidence after deployment; instrumentation alone is not a cache-reuse fix.

@@ -10,13 +10,13 @@ afterEach(()=>{vi.unstubAllEnvs();vi.unstubAllGlobals();});
 describe('optional verified ESPN durable cache',()=>{
  it('uses a fresh validated snapshot without an ESPN request',async()=>{
   const db=store(row()),fetcher=vi.fn();const result=await getVerifiedSummary(key,{store:db,fetcher,now:()=>time});
-  expect(result.state).toBe('fresh');expect(result.source).toBe('supabase');expect(fetcher).not.toHaveBeenCalled();
+  expect(result.state).toBe('fresh');expect(result.source).toBe('supabase');expect(fetcher).not.toHaveBeenCalled();expect(result.cache).toEqual({read:'hit'});
  });
  it('stores only a verified response and strips provider-supplied freshness claims',async()=>{
   const db=store(),data={...payload(),_scorehubCache:{state:'stale',source:'forged'}};
   const result=await getVerifiedSummary(key,{store:db,fetcher:vi.fn(async()=>new Response(JSON.stringify(data))),now:()=>time});
   expect(result.status).toBe(200);expect(db.put).toHaveBeenCalledOnce();expect(result.payload._scorehubCache).toBeUndefined();
-  expect(summaryBody(result)._scorehubCache.state).toBe('fresh');
+  expect(summaryBody(result)._scorehubCache.state).toBe('fresh');expect(result.cache).toEqual({read:'miss',write:'stored'});
  });
  it.each([429,500,503])('serves clearly marked stale data on temporary HTTP %i failures',async(status)=>{
   const db=store(row(60000));const result=await getVerifiedSummary(key,{store:db,fetcher:vi.fn(async()=>new Response('',{status})),now:()=>time});
@@ -42,9 +42,21 @@ describe('optional verified ESPN durable cache',()=>{
   const fetcher=vi.fn(async()=>{throw Error('offline');});
   expect((await getVerifiedSummary(key,{store:store(data),fetcher,now:()=>time})).status).toBe(503);expect(fetcher).toHaveBeenCalled();
  });
+ it('distinguishes expired and rejected rows from successful reuse without exposing payloads in diagnostics',async()=>{
+  const fetcher=vi.fn(async()=>new Response(JSON.stringify(payload())));
+  const expired=await getVerifiedSummary(key,{store:store(row(60000)),fetcher,now:()=>time});
+  expect(expired.cache).toEqual({read:'expired',write:'stored'});
+  const invalid=row();invalid.eventId='402000';
+  const rejected=await getVerifiedSummary(key,{store:store(invalid),fetcher,now:()=>time});
+  expect(rejected.cache).toEqual({read:'invalid',write:'stored'});
+  expect(summaryBody(rejected)).not.toHaveProperty('cache');
+ });
  it('tolerates cache failures without breaking fresh ESPN reads',async()=>{
   const db=store();vi.mocked(db.get).mockRejectedValue(Error('missing table'));vi.mocked(db.put).mockRejectedValue(Error('offline'));
-  expect((await getVerifiedSummary(key,{store:db,fetcher:vi.fn(async()=>new Response(JSON.stringify(payload()))),now:()=>time})).status).toBe(200);
+  const result=await getVerifiedSummary(key,{store:db,fetcher:vi.fn(async()=>new Response(JSON.stringify(payload()))),now:()=>time});
+  expect(result.status).toBe(200);expect(result.cache).toEqual({read:'unavailable',write:'unavailable'});
+  expect(summaryBody(result)._scorehubCache).not.toHaveProperty('cache');
+  expect(JSON.stringify(result)).not.toContain('missing table');
  });
  it('does not fall back on authentication errors or oversized unverified responses',async()=>{
   for(const response of [new Response('',{status:403}),new Response('x',{headers:{'Content-Length':'2000000'}})]){
