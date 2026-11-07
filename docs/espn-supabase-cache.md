@@ -173,6 +173,28 @@ Production was deployed from the exact tested branch commit, without merging
 - The branch-scoped `Match cache public smoke` workflow runs only when its own
   verification files change. It has no schedule and does not poll idle fixtures.
   It checks **current production**, not automatically the pushed candidate.
-  Rerun that job explicitly after deploying a tested candidate.
+  Trigger a verification-file update after deploying a tested candidate (the
+  GitHub rerun API rejected this branch-only workflow during rollout).
 - Broader caching and live staging-outage simulation remain deferred. No live
   scores were fabricated and no production provider outage was induced.
+
+### Follow-up validation results
+
+- Corrected rollout check `42327156902` passed against production: NBA/NFL
+  response identity and freshness headers, database-source reuse, and both public
+  PNG content types/signatures/IHDR dimensions. The earlier exact timestamp
+  assertion was too strict under concurrent refreshes; the guard now permits a
+  newer verified database row but still rejects an older row or ESPN-only second
+  read while the first remains fresh. Each image probe runs independently so a
+  cache diagnostic cannot hide an image failure.
+- Local validation: **2,889 tests in 274 files passed**, plus typecheck, build and
+  chunk budgets, environment/SEO contracts, bundle secret scan and design tokens.
+  GitHub CI `42327156984` passed for commit `06aecbaf2954bf30cccf89a3460ec9cc61fe0984`.
+- The token guard now recognizes `boxSizing: 'border-box'` as a real CSS property
+  value, not a Tailwind colour class. A pinned fixture test confirms invalid
+  `className='border-box'`, unknown classes, invalid shades and direct brand hexes
+  still fail. No colour token or guard was weakened to ship the layout fix.
+- Production candidate for the clipping fix:
+  `dpl_7dfaof3njzFKqhR19mdmhVBhfdhv` (exact commit above) is READY/PROMOTED with
+  eight functions. A new verification-file push requests the post-deployment
+  public smoke check; the rerun API rejected the branch-only workflow.
