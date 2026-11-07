@@ -263,3 +263,9 @@ Production was deployed from the exact tested branch commit, without merging
   deadlines, identity verification and freshness windows remain unchanged.
   This fixes response lifecycle handling; it does not prove the historical
   intermittent misses had only that cause. Recheck public production after deploy.
+- A subsequent post-acknowledgement run `42388421776` exposed continued
+  intermittent read/write unavailability for the larger completed NBA snapshots;
+  the upcoming NBA cold refresh/reuse and server HTML, NFL reuse and all PNGs
+  passed. The historical cache issue must not be declared fixed from one green
+  run. Add only coarse failure categories (timeout/HTTP status/transport/response)
+  to existing diagnostic headers; never surface raw exception strings or bodies.
