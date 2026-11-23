@@ -15,7 +15,8 @@
     "check:vercel": "node scripts/check-vercel-functions.mjs",
     "check:env": "node scripts/check-env-contract.mjs",
     "check:team-seo": "node scripts/check-team-seo.mjs",
-    "check:free-money-seo": "node scripts/check-free-money-seo.mjs"
+    "check:free-money-seo": "node scripts/check-free-money-seo.mjs",
+    "check:netlify": "node scripts/check-netlify.mjs"
   },
   "dependencies": {
     "@emotion/react": "11.14.0",
@@ -84,6 +85,8 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.15",
+    "@iarna/toml": "^2.2.5",
+    "@netlify/zip-it-and-ship-it": "^16.6.0",
     "@tailwindcss/vite": "4.1.12",
     "@testing-library/jest-dom": "^7.0.0",
     "@testing-library/react": "^16.3.2",
