@@ -322,7 +322,7 @@ describe('BroadcastTicker', () => {
       vi.stubGlobal('fetch', () => {
         request += 1;
         // First refresh has a game on; every refresh after it is empty.
-        const payload = request <= 2 ? rows : [];
+        const payload = request === 1 ? rows : [];
         return Promise.resolve(
           new Response(JSON.stringify({ success: true, data: payload }), {
             status: 200,
@@ -333,10 +333,13 @@ describe('BroadcastTicker', () => {
 
       renderTicker();
       expect(await screen.findByRole('link', { name: /cavaliers vs timberwolves/i })).toBeTruthy();
+      // V1 live/upcoming now share one raw category request per refresh.
+      expect(request).toBe(1);
 
       await vi.advanceTimersByTimeAsync(61_000);
 
       await waitFor(() => expect(screen.queryAllByRole('link')).toHaveLength(0));
+      expect(request).toBe(2);
     } finally {
       vi.useRealTimers();
     }

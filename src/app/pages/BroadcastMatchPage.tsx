@@ -17,8 +17,8 @@
 //   • The page only repeats what the provider said. No invented score, no
 //     invented kick-off time, no invented feed count.
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Link, useLocation, useParams } from 'react-router';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -110,6 +110,7 @@ function Notice({
 
 export function BroadcastMatchPage() {
   const { source = '', sport = '', id = '' } = useParams();
+  const location = useLocation();
   const route = useMemo(() => readBroadcastRoute({ source, sport, id }), [source, sport, id]);
 
   // The hook reloads when this object changes, so it is memoised on the route
@@ -120,12 +121,26 @@ export function BroadcastMatchPage() {
   );
 
   const { detail, loading, error, status, refetch } = useBroadcastDetail(target);
-  const [activeFeed, setActiveFeed] = useState<SportSrcFeed | null>(null);
+  const playbackKey = JSON.stringify([source, sport, id]);
+  const [selection, setSelection] = useState<{key: string; feed: SportSrcFeed} | null>(null);
+  const activeFeed = selection?.key === playbackKey ? selection.feed : null;
+  const setActiveFeed = (feed: SportSrcFeed | null) => setSelection(feed ? {key: playbackKey, feed} : null);
+  const autoStarted = useRef<string | null>(null);
+  const intent = location.state?.broadcastPlayback;
+  const autoRequested = ((route?.source === 'v1' && route.sport !== 'football') ||
+    (route?.source === 'v2' && route.sport === 'football')) &&
+    intent?.source === route.source && intent?.sport === route.sport && intent?.id === route.id;
 
-  // A different fixture must never inherit the previous one's player.
   useEffect(() => {
-    setActiveFeed(null);
-  }, [route]);
+    // Only a matching card click may select a player. No grid/cold-link autoplay,
+    // guessed embed parameters, upstream routing changes or stale-detail reuse.
+    if (!autoRequested || loading || error || autoStarted.current === playbackKey || !route ||
+        detail?.match?.id !== route.id || detail.match.sport !== route.sport || detail.match.source !== route.source) return;
+    const first = detail.feeds[0];
+    if (!first) return;
+    autoStarted.current = playbackKey;
+    setSelection({key: playbackKey, feed: first});
+  }, [autoRequested, playbackKey, detail, loading, error, route]);
 
   const match = detail?.match ?? null;
   const feeds = detail?.feeds ?? [];
@@ -331,6 +346,9 @@ export function BroadcastMatchPage() {
                   )}
                 </div>
 
+                {activeFeed && autoRequested && (
+                  <p className="px-3 pt-3 text-xs text-text-secondary">If video or sound does not start, press Play inside the provider player. You can also choose another feed below.</p>
+                )}
                 <div className="p-3">
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-text-secondary">

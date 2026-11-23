@@ -115,7 +115,7 @@ describe('route smoke tests', () => {
     // The page is a lazy chunk behind its own URL, and the tab bar must report
     // it as the active one — a private route nobody can find is not shipped.
     await renderAt('/broadcasts');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Broadcasts' }, { timeout: 5000 })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Live sports broadcasts' }, { timeout: 5000 })).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Broadcasts' }).getAttribute('aria-selected')).toBe('true');
     // It must not be the Watch page under a different URL.
     expect(screen.queryByRole('heading', { level: 2, name: 'Live Matches' })).toBeNull();

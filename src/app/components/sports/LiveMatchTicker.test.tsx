@@ -259,7 +259,7 @@ describe('LiveMatchTicker', () => {
     // only say the state it was given.
     expect(link.getAttribute('aria-label')).toContain('live now');
     expect(link.getAttribute('aria-label')).not.toMatch(/\d+'/);
-    const pill = link.querySelector('.bg-red-500\\/90');
+    const pill = link.querySelector('.bg-destructive');
     expect(pill, 'the card has no live pill').toBeTruthy();
     expect(pill!.textContent).toBe('Live');
     // A clock is only ever the provider's, and it sent none.

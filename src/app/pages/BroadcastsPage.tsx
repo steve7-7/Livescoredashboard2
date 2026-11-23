@@ -1,3 +1,5 @@
+import {BROADCAST_SEO,BROADCAST_GUIDE_SECTIONS,BROADCAST_SCORE_LINKS} from '@/utils/broadcastSeo';
+import {SEO_FAQS} from '@/utils/seoFaqs';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { AlertTriangle, CalendarClock, Clock, Loader2, Radio, RefreshCw, Sparkles, Tv } from 'lucide-react';
@@ -319,15 +321,14 @@ export function BroadcastsPage() {
       <header className="mb-6">
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <Radio className="h-6 w-6 text-accent" aria-hidden="true" />
-          <h1 className="text-2xl font-bold text-foreground sm:text-3xl">Broadcasts</h1>
+          <h1 className="text-2xl font-bold text-foreground sm:text-3xl">{BROADCAST_SEO.heading}</h1>
           <Badge className="border border-border bg-surface-raised text-text-secondary">
             <Tv className="mr-1 h-3 w-3" aria-hidden="true" />
             Independent provider
           </Badge>
         </div>
         <p className="max-w-3xl text-sm text-text-secondary sm:text-base">
-          Every fixture that has a live broadcast attached, grouped by competition. Open a match to
-          get its player and every feed it has — language variants, HD and SD.
+          {BROADCAST_SEO.intro}
         </p>
       </header>
 
@@ -565,6 +566,22 @@ export function BroadcastsPage() {
               ))}
             </div>
           )}
+      </section>
+      <section aria-label="Sports broadcast guide" className="mt-8 space-y-6 border-t border-border pt-6">
+        {BROADCAST_GUIDE_SECTIONS.map(section=><section key={section.id} id={section.id} className="space-y-2">
+          <h2 className="font-display text-xl font-semibold text-foreground">{section.title}</h2>
+          {section.paragraphs.map(paragraph=><p key={paragraph} className="max-w-3xl text-sm text-text-secondary">{paragraph}</p>)}
+        </section>)}
+        <nav aria-label="Scores alongside broadcasts" className="flex flex-wrap gap-3">
+          {BROADCAST_SCORE_LINKS.map(link=><Link key={link.href} to={link.href} className="text-sm font-semibold text-accent underline underline-offset-2">{link.label}</Link>)}
+        </nav>
+        <section aria-labelledby="broadcast-faq-heading" className="space-y-3">
+          <h2 id="broadcast-faq-heading" className="font-display text-xl font-semibold text-foreground">Sports broadcast questions</h2>
+          {SEO_FAQS['/broadcasts'].map(faq=><details key={faq.question} className="rounded-lg border border-border bg-surface p-3">
+            <summary className="cursor-pointer text-sm font-semibold text-foreground">{faq.question}</summary>
+            <p className="mt-2 max-w-3xl text-sm text-text-secondary">{faq.answer}</p>
+          </details>)}
+        </section>
       </section>
     </PageContainer>
   );
