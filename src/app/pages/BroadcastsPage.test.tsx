@@ -12,6 +12,8 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router';
 import { BroadcastsPage } from './BroadcastsPage';
 import { clearSportSrcCache } from '../services/sportSrcStreams';
+import {SEO_FAQS} from '@/utils/seoFaqs';
+import {BROADCAST_GUIDE_SECTIONS,BROADCAST_SCORE_LINKS} from '@/utils/broadcastSeo';
 import { sportCategoryIcon } from '../data/sportCategoryIcons';
 
 const LIVE_MATCH = {
@@ -571,4 +573,19 @@ describe('BroadcastsPage — provenance', () => {
     await screen.findByText('River Plate');
     expect(screen.getByRole('link', { name: /live streams/i }).getAttribute('href')).toBe('/streams');
   });
+});
+
+it('renders the broadcast SEO guide, linked score coverage and every structured FAQ as readable content',async()=>{
+ stubProvider();renderPage();
+ expect(screen.getByRole('heading',{level:1,name:'Live sports broadcasts'})).toBeTruthy();
+ for(const section of BROADCAST_GUIDE_SECTIONS){
+  expect(screen.getByRole('heading',{level:2,name:section.title})).toBeTruthy();
+  for(const paragraph of section.paragraphs)expect(screen.getByText(paragraph)).toBeTruthy();
+ }
+ const links=within(screen.getByRole('navigation',{name:'Scores alongside broadcasts'}));
+ for(const link of BROADCAST_SCORE_LINKS)expect(links.getByRole('link',{name:link.label}).getAttribute('href')).toBe(link.href);
+ for(const faq of SEO_FAQS['/broadcasts']){
+  const question=screen.getByText(faq.question);expect(question.closest('details')).toBeTruthy();fireEvent.click(question);expect(screen.getByText(faq.answer)).toBeTruthy();
+ }
+ await screen.findByText('River Plate');
 });

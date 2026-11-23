@@ -118,8 +118,8 @@ export function MatchArtwork({
   children,
   className = '',
 }: MatchArtworkProps) {
-  const [posterBroken, setPosterBroken] = useState(false);
-  const poster = match.poster && !posterBroken ? match.poster : undefined;
+  const [failedPoster, setFailedPoster] = useState<string>();
+  const poster = match.poster && failedPoster !== match.poster ? match.poster : undefined;
   const isChannel = match.kind === 'channel';
 
   // Two sides, two hues. Derived from the names because the provider sends no
@@ -149,7 +149,7 @@ export function MatchArtwork({
             aria-hidden="true"
             loading="lazy"
             decoding="async"
-            onError={() => setPosterBroken(true)}
+            onError={() => setFailedPoster(poster)}
             className="absolute inset-0 h-full w-full object-cover"
           />
         ) : isChannel ? (
@@ -181,7 +181,7 @@ export function MatchArtwork({
             aria-hidden="true"
             loading="lazy"
             decoding="async"
-            onError={() => setPosterBroken(true)}
+            onError={() => setFailedPoster(poster)}
             className="absolute inset-0 h-full w-full object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/45" />

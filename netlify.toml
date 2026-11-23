@@ -1,0 +1,368 @@
+# Parallel hosting target: keep vercel.json intact as a rollback option.
+[build]
+  command = "npm run build:check"
+  publish = "dist"
+  functions = "netlify/functions"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[functions]
+  node_bundler = "esbuild"
+
+[functions.sport-match-page]
+  external_node_modules = ["@resvg/resvg-js"]
+  included_files = ["dist/index.html", "src/styles/theme.css", "node_modules/@fontsource/oswald/files/oswald-latin-600-normal.woff"]
+
+[[redirects]]
+  from = "/nfl/match-image/:league/:eventId"
+  to = "/.netlify/functions/sport-match-page?mode=image&scope=nfl&league=:league&eventId=:eventId"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/basketball/match-image/:league/:eventId"
+  to = "/.netlify/functions/sport-match-page?mode=image&scope=basketball&league=:league&eventId=:eventId"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/basketball/match/:league/:eventId/:matchSlug"
+  to = "/.netlify/functions/sport-match-page?scope=basketball&league=:league&eventId=:eventId&matchSlug=:matchSlug"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/nfl/match/:league/:eventId/:matchSlug"
+  to = "/.netlify/functions/sport-match-page?scope=nfl&league=:league&eventId=:eventId&matchSlug=:matchSlug"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/basketball/match/:league/:eventId"
+  to = "/.netlify/functions/sport-match-page?scope=basketball&league=:league&eventId=:eventId"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/basketball/match/:eventId"
+  to = "/.netlify/functions/sport-match-page?scope=basketball&eventId=:eventId"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/nfl/match/:league/:eventId"
+  to = "/.netlify/functions/sport-match-page?scope=nfl&league=:league&eventId=:eventId"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/nfl/match/:eventId"
+  to = "/.netlify/functions/sport-match-page?scope=nfl&eventId=:eventId"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/sport-match-sitemap.xml"
+  to = "/.netlify/functions/sport-match-page?mode=sitemap"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/matches"
+  to = "/matches/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/teams"
+  to = "/teams/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/streams"
+  to = "/streams/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/broadcasts"
+  to = "/broadcasts/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/predictions"
+  to = "/predictions/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/results"
+  to = "/results/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/sure-bets"
+  to = "/sure-bets/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/leaderboard"
+  to = "/leaderboard/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/premium"
+  to = "/premium/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/football-live-scores"
+  to = "/football-live-scores/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/premier-league-live-scores"
+  to = "/premier-league-live-scores/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/premier-league-table"
+  to = "/premier-league-table/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/nba-scores"
+  to = "/nba-scores/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/wnba-scores"
+  to = "/wnba-scores/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/college-basketball-scores"
+  to = "/college-basketball-scores/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/nhl-scores"
+  to = "/nhl-scores/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/nfl-scores"
+  to = "/nfl-scores/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/mlb-scores"
+  to = "/mlb-scores/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/tennis-scores"
+  to = "/tennis-scores/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/golf-scores"
+  to = "/golf-scores/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/mma-scores"
+  to = "/mma-scores/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/f1-scores"
+  to = "/f1-scores/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/sports-news"
+  to = "/sports-news/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/about"
+  to = "/about/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/help"
+  to = "/help/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/contact"
+  to = "/contact/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/careers"
+  to = "/careers/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/press"
+  to = "/press/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/advertise"
+  to = "/advertise/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/partners"
+  to = "/partners/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/terms"
+  to = "/terms/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/privacy"
+  to = "/privacy/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/cookies"
+  to = "/cookies/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/accessibility"
+  to = "/accessibility/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/settings"
+  to = "/settings/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/subscription"
+  to = "/subscription/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/webhook"
+  to = "/webhook/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/espn"
+  to = "/.netlify/functions/espn"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/highlights/latest"
+  to = "/.netlify/functions/highlights-latest"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/leaders"
+  to = "/.netlify/functions/leaders"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/matches/basketball"
+  to = "/.netlify/functions/matches-basketball"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/matches/odds"
+  to = "/.netlify/functions/matches-odds"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/matches/scoreboard"
+  to = "/.netlify/functions/matches-scoreboard"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/matches/trending"
+  to = "/.netlify/functions/matches-trending"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/sport-match-page"
+  to = "/.netlify/functions/sport-match-page"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/not-found"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/_vercel/*"
+  to = "/.netlify/functions/not-found"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/.well-known/*"
+  to = "/.netlify/functions/not-found"
+  status = 200
+  force = false
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+  force = false
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"

@@ -1,3 +1,4 @@
+import {BROADCAST_SEO,BROADCAST_GUIDE_SECTIONS,BROADCAST_SCORE_LINKS} from './broadcastSeo';
 import {FREE_MONEY_META,FREE_MONEY_SECTIONS,FREE_MONEY_FAQS} from '../app/data/freeMoneyGuide';
 /**
  * Public SEO page definitions.
@@ -317,15 +318,8 @@ const PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
   '/broadcasts': {
     key: 'broadcasts',
     path: '/broadcasts',
-    title: 'Live Match Broadcasts, Feeds & Languages | ScoreHub',
-    description:
-      'Browse every fixture that has a live broadcast attached, grouped by competition, with the feeds and languages available for each match on ScoreHub.',
-    heading: 'Live Match Broadcasts',
-    eyebrow: 'Fixtures with a broadcast attached',
-    intro:
-      'See which fixtures have a broadcast attached, grouped by competition and filterable by sport, live or upcoming status and matchday. Each match opens on its own page with every feed the provider carries — language variants and quality options — while scores and match facts stay on ScoreHub.',
-    keywords:
-      'match broadcasts, live match feeds, broadcast fixtures, football broadcasts, stream languages',
+    ...BROADCAST_SEO,
+    sections: BROADCAST_GUIDE_SECTIONS,
     links: [
       {
         href: '/streams',
@@ -337,11 +331,7 @@ const PAGE_DEFINITIONS: Record<string, SeoPageDefinition> = {
         label: 'Match center',
         description: 'Follow scores and match events when no broadcast is attached.',
       },
-      {
-        href: '/football-live-scores',
-        label: 'Football live scores',
-        description: 'Open a focused football scores page with competition links.',
-      },
+      ...BROADCAST_SCORE_LINKS,
       ...commonLinks,
     ],
     faqs: SEO_FAQS['/broadcasts'],

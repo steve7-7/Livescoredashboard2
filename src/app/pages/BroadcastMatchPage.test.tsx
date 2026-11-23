@@ -14,9 +14,10 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { BroadcastMatchPage } from './BroadcastMatchPage';
-import { clearSportSrcCache } from '../services/sportSrcStreams';
+import { PlayCard } from '../components/broadcasts/PlayCard';
+import { clearSportSrcCache, normalizeV1Match, normalizeV2Detail } from '../services/sportSrcStreams';
 
 const V1_PATH = '/broadcasts/v1/football/river-plate-racing-club-2506259';
 const V2_PATH = '/broadcasts/v2/football/river-plate-racing-club-ZjoxNDkzMjA2';
@@ -102,9 +103,9 @@ function stubDetail(options: { v1?: () => Promise<Response>; v2?: () => Promise<
   return calls;
 }
 
-function renderAt(path: string) {
+function renderAt(path: string, state?: unknown) {
   return render(
-    <MemoryRouter initialEntries={[path]}>
+    <MemoryRouter initialEntries={[{pathname: path, state}]}>
       <Routes>
         <Route path="/broadcasts/:source/:sport/:id" element={<BroadcastMatchPage />} />
       </Routes>
@@ -295,4 +296,74 @@ describe('BroadcastMatchPage — dead and broken links', () => {
     expect(await screen.findByText(/not valid/i)).toBeTruthy();
     expect(calls).toHaveLength(0);
   });
+});
+
+
+describe('V1 non-football card playback intent',()=>{
+ const path=V1_PATH.replace('/football/','/basketball/');
+ const data={...V1_DETAIL,data:{...V1_DETAIL.data,category:'basketball'}};
+ const intent={broadcastPlayback:{source:'v1',sport:'basketball',id:V1_DETAIL.data.id}};
+ it('starts the first feed after a real card click, not while the grid is visible',async()=>{
+  const calls=stubDetail({v1:()=>jsonResponse(data)});
+  const match=normalizeV1Match(data.data,0,Date.now())!;
+  const {container}=render(<MemoryRouter initialEntries={['/cards']}><Routes><Route path="/cards" element={<PlayCard match={match}/>}/><Route path="/broadcasts/:source/:sport/:id" element={<BroadcastMatchPage/>}/></Routes></MemoryRouter>);
+  expect(calls).toHaveLength(0);expect(container.querySelector('iframe')).toBeNull();expect(container.querySelector('img[src="https://sportsrc.org/poster/riv.webp"]')).toBeTruthy();
+  fireEvent.click(screen.getByRole('link',{name:/River Plate vs Racing Club/i}));
+  const iframe=await screen.findByTitle(/English - ESPN\+/i);expect(iframe.getAttribute('src')).toBe('https://e.test/1');expect(iframe.getAttribute('allow')).toContain('autoplay');expect(calls).toHaveLength(1);expect(calls[0]).toContain('category=basketball');
+  expect(screen.getByText(/press Play inside the provider player/i)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button',{name:/Spanish/i}));expect((await screen.findByTitle(/Spanish/i)).getAttribute('src')).toBe('https://e.test/2');
+ });
+ it('keeps cold non-football links manual',async()=>{
+  stubDetail({v1:()=>jsonResponse(data)});const {container}=renderAt(path);
+  await screen.findByRole('button',{name:'Watch now'});expect(container.querySelector('iframe')).toBeNull();
+ });
+ it.each([V1_PATH])('keeps V1 football fallback manually selected: %s',async footballPath=>{
+  stubDetail();const source=footballPath.includes('/v2/')?'v2':'v1';const id=source==='v2'?V2_DETAIL.data.match_info.id:V1_DETAIL.data.id;
+  const {container}=renderAt(footballPath,{broadcastPlayback:{source,sport:'football',id}});
+  await screen.findByRole('button',{name:'Watch now'});expect(container.querySelector('iframe')).toBeNull();
+ });
+ it('ignores intent for a different fixture',async()=>{
+  stubDetail({v1:()=>jsonResponse(data)});const {container}=renderAt(path,{broadcastPlayback:{...intent.broadcastPlayback,id:'another-fixture'}});
+  await screen.findByRole('button',{name:'Watch now'});expect(container.querySelector('iframe')).toBeNull();
+ });
+ it('does not create a player when no feeds were announced',async()=>{
+  stubDetail({v1:()=>jsonResponse({...data,data:{...data.data,sources:[]}})});const {container}=renderAt(path,intent);
+  await screen.findByText(/No feeds announced yet/i);expect(container.querySelector('iframe')).toBeNull();
+ });
+ it('removes the previous player immediately while the next fixture detail is pending',async()=>{
+  let count=0;let finishNext:(value:Response)=>void=()=>{};
+  stubDetail({v1:()=>{count++;return count===1?jsonResponse(data):new Promise<Response>(resolve=>{finishNext=resolve;});}});
+  const nextId='next-fixture';const nextPath=path.replace(data.data.id,nextId);
+  const {container}=render(<MemoryRouter initialEntries={[{pathname:path,state:intent}]}><Link to={nextPath} state={{broadcastPlayback:{source:'v1',sport:'basketball',id:nextId}}}>Next fixture</Link><Routes><Route path="/broadcasts/:source/:sport/:id" element={<BroadcastMatchPage/>}/></Routes></MemoryRouter>);
+  await screen.findByTitle(/English - ESPN\+/i);fireEvent.click(screen.getByRole('link',{name:'Next fixture'}));
+  await waitFor(()=>expect(count).toBe(2));expect(container.querySelector('iframe')).toBeNull();
+  finishNext(new Response(JSON.stringify({...data,data:{...data.data,id:nextId,sources:[{...data.data.sources[0],embedUrl:'https://e.test/next'}]}})));
+  await waitFor(()=>expect(container.querySelector('iframe')?.getAttribute('src')).toBe('https://e.test/next'));
+ });
+
+});
+
+
+describe('V3-proxied football card click-to-start',()=>{
+ it('loads exactly one proxy detail and first player after a card click',async()=>{
+  const calls=stubDetail();const match=normalizeV2Detail(V2_DETAIL,'football').match!;
+  const {container}=render(<MemoryRouter initialEntries={['/cards']}><Routes><Route path="/cards" element={<PlayCard match={match}/>}/><Route path="/broadcasts/:source/:sport/:id" element={<BroadcastMatchPage/>}/></Routes></MemoryRouter>);
+  expect(calls).toHaveLength(0);expect(container.querySelector('iframe')).toBeNull();
+  fireEvent.click(screen.getByRole('link',{name:/River Plate vs Racing Club/i}));
+  const iframe=await screen.findByTitle(/English - Lola/i);expect(iframe.getAttribute('src')).toBe('https://football77.org/embed/?id=a&source=lola');expect(iframe.getAttribute('allow')).toContain('autoplay');
+  expect(calls).toHaveLength(1);expect(calls[0]).toContain('/functions/v1/sportsrc');expect(calls[0]).toContain('type=detail');expect(calls[0]).not.toContain('type=matches');
+  expect(screen.getByText(/press Play inside the provider player/i)).toBeTruthy();
+ });
+ it('keeps cold football deep links manual',async()=>{
+  stubDetail();const {container}=renderAt(V2_PATH);await screen.findByRole('button',{name:'Watch now'});expect(container.querySelector('iframe')).toBeNull();
+ });
+ it('rejects a playback intent belonging to another source',async()=>{
+  stubDetail();const {container}=renderAt(V2_PATH,{broadcastPlayback:{source:'v1',sport:'football',id:V2_DETAIL.data.match_info.id}});
+  await screen.findByRole('button',{name:'Watch now'});expect(container.querySelector('iframe')).toBeNull();
+ });
+ it('does not create an automatic player when V3 announces no feeds',async()=>{
+  stubDetail({v2:()=>jsonResponse({...V2_DETAIL,data:{...V2_DETAIL.data,sources:[]}})});
+  const {container}=renderAt(V2_PATH,{broadcastPlayback:{source:'v2',sport:'football',id:V2_DETAIL.data.match_info.id}});
+  await screen.findByText(/No feeds announced yet/i);expect(container.querySelector('iframe')).toBeNull();
+ });
 });

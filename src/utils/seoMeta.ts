@@ -1,3 +1,4 @@
+import {BROADCAST_META} from './broadcastMeta';
 import {FREE_MONEY_SEO as FREE_MONEY_META} from './freeMoneyMeta';
 export interface SEOMeta {
   title: string;
@@ -137,10 +138,9 @@ export const seoMetaData: Record<string, SEOMeta> = {
     // writes this head into the document a crawler reads, and `setPageMeta`
     // rewrites it in the browser. If the two disagree, the page shows one title
     // and ranks under another.
-    title: 'Live Match Broadcasts, Feeds & Languages | ScoreHub',
-    description:
-      'Browse every fixture that has a live broadcast attached, grouped by competition, with the feeds and languages available for each match on ScoreHub.',
-    keywords: 'match broadcasts, live football broadcast, match feeds, live stream languages',
+    title: BROADCAST_META.title,
+    description: BROADCAST_META.description,
+    keywords: BROADCAST_META.keywords,
     ogType: 'website',
     canonicalUrl: `${DOMAIN}/broadcasts`,
     twitterCard: 'summary_large_image',

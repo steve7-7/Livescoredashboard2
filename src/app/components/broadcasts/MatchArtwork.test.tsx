@@ -273,3 +273,30 @@ describe('PlayCard', () => {
     expect(copy.querySelector('[data-tint-home]')).not.toBeNull();
   });
 });
+
+it('tries a new thumbnail after a previous poster failed',()=>{
+ const first=match({poster:'https://sportsrc.org/failed-poster.webp'});
+ const {container,rerender}=render(<MatchArtwork match={first}/>);
+ fireEvent.error(container.querySelector('img[src*="failed-poster.webp"]')!);
+ expect(container.querySelector('img[src*="failed-poster.webp"]')).toBeNull();
+ rerender(<MatchArtwork match={{...first,poster:'https://sportsrc.org/new-poster.webp'}}/>);
+ expect(container.querySelector('img[src*="new-poster.webp"]')).toBeTruthy();
+});
+
+it('adds sport identity and metadata without changing the artwork aspect or adding a grid player',()=>{
+ const game=match({source:'v1',sport:'american-football',league:{name:'Example competition'},statusDetail:'Live'});
+ const {container}=render(<MemoryRouter><PlayCard match={game}/></MemoryRouter>);
+ expect(screen.getByText('American Football')).toBeTruthy();expect(screen.getByTitle(/Example competition ·/)).toBeTruthy();
+ expect(container.querySelector('.aspect-\\[16\\/9\\]')).toBeTruthy();expect(container.querySelector('iframe')).toBeNull();expect(container.querySelector('video')).toBeNull();
+ expect(screen.getByTitle(game.homeTeam!)).toBeTruthy();expect(screen.getByTitle(game.awayTeam!)).toBeTruthy();
+});
+it('does not print the placeholder league or duplicate a grouped competition',()=>{
+ const {rerender}=render(<MemoryRouter><PlayCard match={match({league:{name:'Broadcasts'}})}/></MemoryRouter>);
+ expect(screen.queryByText('Broadcasts')).toBeNull();
+ rerender(<MemoryRouter><PlayCard match={match()} showLeague={false}/></MemoryRouter>);
+ expect(screen.queryByText(/Liga Profesional Argentina/)).toBeNull();expect(screen.getByText('Football')).toBeTruthy();
+});
+it('labels finished cards as ended and preserves one navigable card',()=>{
+ render(<MemoryRouter><PlayCard match={match({status:'finished',statusDetail:'FT'})}/></MemoryRouter>);
+ expect(screen.getByText('Ended')).toBeTruthy();expect(screen.getAllByRole('link')).toHaveLength(1);
+});

@@ -667,8 +667,8 @@ describe('loadBroadcastListing', () => {
         jsonResponse({
           success: true,
           data: [
-            { ...v1Row, id: 'day-one', date: Date.UTC(2026, 9, 26, 18, 0), teams: { home: { name: 'A' }, away: { name: 'B' } } },
-            { ...v1Row, id: 'day-two', date: Date.UTC(2026, 9, 27, 18, 0), teams: { home: { name: 'C' }, away: { name: 'D' } } },
+            { ...v1Row, category: 'basketball', id: 'day-one', date: Date.UTC(2026, 9, 26, 18, 0), teams: { home: { name: 'A' }, away: { name: 'B' } } },
+            { ...v1Row, category: 'basketball', id: 'day-two', date: Date.UTC(2026, 9, 27, 18, 0), teams: { home: { name: 'C' }, away: { name: 'D' } } },
           ],
         }),
     });
@@ -690,7 +690,7 @@ describe('loadBroadcastListing', () => {
       v1: () =>
         jsonResponse({
           success: true,
-          data: [{ ...v1Row, date: Date.UTC(2026, 9, 26, 18, 0) }],
+          data: [{ ...v1Row, category: 'basketball', date: Date.UTC(2026, 9, 26, 18, 0) }],
         }),
     });
 

@@ -719,12 +719,18 @@ function daysOf(matches: SportSrcMatch[]): string[] {
 
 const listingCache = new Map<string, CacheEntry<ListingValue>>();
 const detailCache = new Map<string, CacheEntry<BroadcastDetail>>();
+// Non-football V1 returns one raw list for every status/day. Keep this cache
+// separate so football's proxy, fallback, dates and quota behavior stay unchanged.
+const v1SportCache = new Map<string, CacheEntry<unknown>>();
+const v1SportPending = new Map<string, Promise<unknown>>();
 let categoryCache: CacheEntry<SportSrcCategory[]> | null = null;
 
 /** Forget every cached response (tests, and a manual hard refresh). */
 export function clearSportSrcCache(): void {
   listingCache.clear();
   detailCache.clear();
+  v1SportCache.clear();
+  v1SportPending.clear();
   categoryCache = null;
 }
 
@@ -827,14 +833,38 @@ async function loadV1Listing(
   status: 'inprogress' | 'upcoming',
   now: number,
   signal?: AbortSignal,
+  maxAge = SPORTSRC_CACHE_TTL_MS,
 ): Promise<SportSrcMatch[]> {
-  const payload = await requestJson(
-    `${SPORTSRC_API_BASE}?data=matches&category=${encodeURIComponent(sport)}`,
-    signal,
-  );
-
+  const url = `${SPORTSRC_API_BASE}?data=matches&category=${encodeURIComponent(sport)}`;
+  // Preserve football's existing fallback exactly; only other sports share V1 reads.
+  let payload: unknown;
+  if (sport === 'football') payload = await requestJson(url, signal);
+  else {
+    const cached = v1SportCache.get(sport);
+    if (cached && now >= cached.at && now - cached.at < maxAge) payload = cached.value;
+    else if (signal) {
+      // A caller-owned cancellation must not cancel another subscriber's request.
+      payload = await requestJson(url, signal);
+      if (!signal.aborted) v1SportCache.set(sport, {at: now, value: payload});
+    } else {
+      let pending = v1SportPending.get(sport);
+      if (!pending) {
+        pending = requestJson(url);
+        v1SportPending.set(sport, pending);
+      }
+      try {
+        payload = await pending;
+        if (v1SportPending.get(sport) === pending) v1SportCache.set(sport, {at: now, value: payload});
+      } finally {
+        if (v1SportPending.get(sport) === pending) v1SportPending.delete(sport);
+      }
+    }
+  }
+  // Never let a provider's mixed/mislabelled response put football under another
+  // sport. Missing categories are not guessed. Football fallback is unchanged.
   return normalizeV1Listing(payload, now).filter((match) =>
-    status === 'inprogress' ? match.status === 'live' : match.status !== 'finished',
+    (sport === 'football' || match.sport === sport) &&
+    (status === 'inprogress' ? match.status === 'live' : match.status !== 'finished'),
   );
 }
 
@@ -882,13 +912,13 @@ export async function loadBroadcastListing(
   // and the filter runs on each read.
   const key = `${sport}:${status}:${usesServerDates ? (date ?? 'all') : 'all'}`;
 
-  const hit = listingCache.get(key);
+  const hit = usesServerDates ? listingCache.get(key) : undefined;
   const entry =
     hit && now - hit.at < maxAge
       ? hit
-      : { at: now, value: await fetchListing(sport, status, date, now, options.signal) };
+      : { at: now, value: await fetchListing(sport, status, date, now, options.signal, maxAge) };
 
-  if (entry !== hit) listingCache.set(key, entry);
+  if (usesServerDates && entry !== hit) listingCache.set(key, entry);
 
   const matches =
     date && !usesServerDates
@@ -910,11 +940,12 @@ async function fetchListing(
   date: string | undefined,
   now: number,
   signal?: AbortSignal,
+  maxAge = SPORTSRC_CACHE_TTL_MS,
 ): Promise<ListingValue> {
   if (!SPORTSRC_V2_SPORTS.has(sport)) {
     // Not a fallback: V1 is the intended source for this sport, so the page
     // must not apologise for using it.
-    const matches = await loadV1Listing(sport, status, now, signal);
+    const matches = await loadV1Listing(sport, status, now, signal, maxAge);
     return { matches, degraded: false, days: daysOf(matches) };
   }
 
@@ -967,7 +998,9 @@ export async function loadBroadcastDetail(
 ): Promise<BroadcastDetail> {
   const now = options.now ?? Date.now();
   const maxAge = options.maxAgeMs ?? SPORTSRC_DETAIL_TTL_MS;
-  const key = `${match.source}:${match.id}`;
+  const key = match.source === 'v1' && match.sport !== 'football'
+    ? `${match.source}:${match.sport}:${match.id}`
+    : `${match.source}:${match.id}`;
 
   const hit = detailCache.get(key);
   if (hit && now - hit.at < maxAge) return hit.value;
@@ -986,6 +1019,9 @@ export async function loadBroadcastDetail(
     match.source === 'v2'
       ? normalizeV2Detail(payload, match.sport)
       : normalizeV1Detail(payload, now);
+  if (match.source === 'v1' && match.sport !== 'football' && detail.match && detail.match.sport !== match.sport) {
+    throw new SportSrcError('The broadcast provider returned a different sport.');
+  }
   detailCache.set(key, { at: now, value: detail });
   return detail;
 }

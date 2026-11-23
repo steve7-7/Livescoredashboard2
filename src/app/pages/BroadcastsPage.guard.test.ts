@@ -23,6 +23,7 @@
  * Value pins are deliberate: changing the title or canonical is a decision.
  */
 import { describe, expect, it } from 'vitest';
+import {BROADCAST_SEO,BROADCAST_GUIDE_SECTIONS,BROADCAST_SCORE_LINKS} from '@/utils/broadcastSeo';
 
 import { SEO_PAGE_DEFINITIONS, getIndexableSeoPages } from '@/utils/seoPages';
 import { SITE_URL } from '@/utils/siteUrl';
@@ -46,7 +47,8 @@ describe('/broadcasts is a real, indexable page', () => {
     // The exact regression: a document whose title/canonical belong to `/`.
     expect(page.title).toContain('ScoreHub');
     expect(page.title).not.toBe(SEO_PAGE_DEFINITIONS['/'].title);
-    expect(page.heading).toBe('Live Match Broadcasts');
+    expect(page.heading).toBe('Live sports broadcasts');
+    expect(page.title).toBe('Live Sports Broadcasts Today & Upcoming Games | ScoreHub');
     expect(page.description.length).toBeGreaterThan(80);
   });
 
@@ -81,14 +83,22 @@ describe('/broadcasts is a real, indexable page', () => {
     expect(meta.canonicalUrl).not.toBe(SITE_URL);
     expect(meta.title).toBe(page.title);
     expect(meta.description).toBe(page.description);
+    expect(meta.keywords).toBe(page.keywords);
   });
 
   it('carries a FAQ block, since the page renders one', () => {
     expect(page.faqs?.length ?? 0).toBeGreaterThan(0);
-    expect(faqsForPath(PATH)).toHaveLength(5);
+    expect(faqsForPath(PATH)).toHaveLength(7);
   });
 
   it('links to the live streams listing it is deliberately separate from', () => {
     expect(page.links.map((l) => l.href)).toContain('/streams');
   });
+});
+
+it('backs the broadcast search intent with shared readable copy and score links',()=>{
+ expect(page.heading).toBe(BROADCAST_SEO.heading);expect(page.intro).toBe(BROADCAST_SEO.intro);expect(page.sections).toEqual(BROADCAST_GUIDE_SECTIONS);
+ expect(page.keywords).toContain('live sports broadcasts today');
+ for(const link of BROADCAST_SCORE_LINKS)expect(page.links).toContainEqual(link);
+ expect(page.description).not.toMatch(/every match|guaranteed|free HD/i);
 });
