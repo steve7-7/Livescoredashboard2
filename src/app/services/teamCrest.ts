@@ -56,6 +56,35 @@ export function isCrestUrl(url: string | null | undefined): url is string {
   return /^(?:https?:)?\/\//i.test(url) || /^\/(?!\/)/.test(url);
 }
 
+/** Largest crest ESPN serves, in px — the combiner will not upscale past it. */
+const CREST_SOURCE_MAX_PX = 500;
+
+/**
+ * The crest url to actually paint in a slot of `size` px.
+ *
+ * ESPN publishes every club crest as one 500px PNG (~75 kB). A scoreboard
+ * paints dozens of them at 16–40px, so the board used to download several
+ * megabytes of artwork to draw badges a few dozen pixels wide. ESPN's own
+ * combiner endpoint resizes server-side (64px ≈ 5 kB), and asking for 2× the
+ * painted size keeps the crest sharp on high-DPI screens. Every other host —
+ * including the app's own badge files — is returned untouched.
+ */
+export function crestImageUrl(url: string | undefined, size: number): string | undefined {
+  if (!url || !isCrestUrl(url)) return url;
+  let parsed: URL;
+  try {
+    parsed = new URL(url, 'https://a.espncdn.com');
+  } catch {
+    return url;
+  }
+  // Root-relative badges resolve against the ESPN base above; only a real
+  // ESPN artwork path may be routed through the combiner.
+  if (!/(^|\.)espncdn\.com$/i.test(parsed.hostname)) return url;
+  if (!parsed.pathname.startsWith('/i/')) return url;
+  const px = Math.min(CREST_SOURCE_MAX_PX, Math.max(48, Math.round(size * 2)));
+  return `https://a.espncdn.com/combiner/i?img=${encodeURIComponent(parsed.pathname)}&w=${px}&h=${px}`;
+}
+
 /** Protocol-relative and http ESPN urls upgraded to https; anything else dropped. */
 function normalizeCrestUrl(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;

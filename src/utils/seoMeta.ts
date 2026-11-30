@@ -27,9 +27,11 @@ import { breadcrumbLabel } from './seoLabels';
 import { faqsForPath, type SeoFaq } from './seoFaqs';
 import { leagueMarkForPath } from '@/app/data/leagueMarks';
 
-const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.png`;
+// Social cards ship as 1200×630 JPEGs: the PNG originals were 0.7–1.1 MB each,
+// and a card that heavy is slow (or refused) in WhatsApp/Twitter previews.
+const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.jpg`;
 /** Basketball pages (NBA/WNBA/college + basketball club hubs) share their own social card. */
-export const BASKETBALL_OG_IMAGE = `${SITE_URL}/og-image-basketball.png`;
+export const BASKETBALL_OG_IMAGE = `${SITE_URL}/og-image-basketball.jpg`;
 /**
  * Purpose-built 1200×630 card for the NFL page and NFL club hubs.
  *
@@ -42,7 +44,7 @@ export const BASKETBALL_OG_IMAGE = `${SITE_URL}/og-image-basketball.png`;
  *
  * The image carries no NFL or club trademarks, so it is safe to ship as-is.
  */
-export const NFL_OG_IMAGE = `${SITE_URL}/og-image-nfl.png`;
+export const NFL_OG_IMAGE = `${SITE_URL}/og-image-nfl.jpg`;
 const SITE_NAME = 'ScoreHub';
 const DOMAIN = SITE_URL;
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { ArrowRight, Trophy } from 'lucide-react';
 import { fetchLeagueTable, TABLE_LEAGUES, type LeagueTable } from '@/app/services/espnStandings';
+import { crestImageUrl } from '@/app/services/teamCrest';
 
 const SNAPSHOT_ROWS = 5;
 const PREMIER_LEAGUE = TABLE_LEAGUES[0];
@@ -42,7 +43,7 @@ export function StandingsSnapshotRail() {
             <li key={`${row.rank}-${row.team}`} className="flex min-w-0 items-center gap-2 text-xs">
               <span className="w-4 shrink-0 text-right font-mono tabular-nums text-text-tertiary">{row.rank}</span>
               {row.logo ? (
-                <img src={row.logo} alt="" loading="lazy" className="h-5 w-5 shrink-0 object-contain" />
+                <img src={crestImageUrl(row.logo, 20)} alt="" loading="lazy" className="h-5 w-5 shrink-0 object-contain" />
               ) : (
                 <span aria-hidden="true" className="h-5 w-5 shrink-0 rounded-full bg-white/10" />
               )}

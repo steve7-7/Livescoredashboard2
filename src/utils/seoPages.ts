@@ -13,9 +13,9 @@ import { SEO_FAQS, clubHubFaqs } from './seoFaqs';
 import { leagueMarkForPath } from '../app/data/leagueMarks';
 
 /** Relative path of the basketball social card (see seoMeta.BASKETBALL_OG_IMAGE). */
-export const BASKETBALL_OG_PATH = '/og-image-basketball.png';
+export const BASKETBALL_OG_PATH = '/og-image-basketball.jpg';
 /** Relative path of the NFL social card (see seoMeta.NFL_OG_IMAGE). */
-export const NFL_OG_PATH = '/og-image-nfl.png';
+export const NFL_OG_PATH = '/og-image-nfl.jpg';
 
 export interface SeoLink {
   href: string;
@@ -43,9 +43,9 @@ export interface SeoPageDefinition {
   /** Account/developer pages are rendered with noindex and omitted from the sitemap. */
   indexable?: boolean;
   /**
-   * Per-page social card. Either site-relative (e.g. '/og-image-basketball.png')
+   * Per-page social card. Either site-relative (e.g. '/og-image-basketball.jpg')
    * or an absolute URL — the league marks are served from the ESPN CDN, so they
-   * arrive already absolute. Prerender defaults to '/og-image.png'.
+   * arrive already absolute. Prerender defaults to '/og-image.jpg'.
    */
   ogImage?: string;
   /**

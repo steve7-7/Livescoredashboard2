@@ -24,6 +24,7 @@ import { formatOdds } from '../../utils/formatOdds';
 import { impliedPct, marketVig } from '../../utils/oddsValue';
 import { KickoffCountdown } from './KickoffCountdown';
 import { OddsCompareDialog } from './OddsCompareDialog';
+import { crestImageUrl } from '@/app/services/teamCrest';
 import {
   abbrOf,
   boardSport,
@@ -50,7 +51,7 @@ function TeamBlock({ name, logo }: { name: string; logo: string | null }) {
       {logo ? (
         <img
           decoding="async"
-          src={logo}
+          src={crestImageUrl(logo ?? undefined, 36)}
           alt=""
           aria-hidden="true"
           loading="lazy"
