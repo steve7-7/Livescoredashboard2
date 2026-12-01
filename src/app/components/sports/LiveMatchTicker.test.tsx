@@ -395,6 +395,11 @@ describe('LiveMatchTicker', () => {
 });
 
 describe('home page placement', () => {
+  it('keeps highlights lazy with an accessible loading boundary', () => {
+    expect(dashboardSource).toContain("const DashboardHighlights = lazy(() => import('@/app/components/sports/DashboardHighlights'))");
+    expect(dashboardSource).not.toMatch(/import DashboardHighlights from/);
+    expect(dashboardSource).toContain('<Suspense fallback={<TailFallback label="Loading highlights" />}>');
+  });
   it('mounts the live strip immediately before the highlights', () => {
     // The request was specific about this: the live ticker belongs directly
     // above the highlights feature, not at the top of the page (that slot is
@@ -413,6 +418,8 @@ describe('home page placement', () => {
       '<Suspense',
       '<LiveTickerFallback',
       '<LiveMatchTicker',
+      '<Suspense',
+      '<TailFallback',
     ]);
   });
 });
