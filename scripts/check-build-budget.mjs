@@ -25,6 +25,7 @@ for (const chunk of chunks) {
 // Rollup may emit this shared dynamic chunk under a generated _LiveScores key.
 const boardKey = Object.keys(manifest).find((key) => manifest[key].name === 'LiveScores');
 const optionalKey = 'src/app/components/sports/MatchdayBoard.tsx';
+const highlightsKey = 'src/app/components/sports/DashboardHighlights.tsx';
 const board = boardKey && manifest[boardKey];
 if (!board) failures.push('LiveScores chunk missing from manifest');
 else if (statSync(resolve(root, board.file)).size > MAX_SCOREBOARD) failures.push(`LiveScores exceeds ${MAX_SCOREBOARD} bytes`);
@@ -38,8 +39,10 @@ function staticImports(key, visited = new Set()) {
 const entryKey = Object.keys(manifest).find((key) => manifest[key].isEntry && key.endsWith('.html'));
 if (!entryKey) failures.push('Application entry missing from manifest');
 if (!manifest[optionalKey]?.isDynamicEntry) failures.push('MatchdayBoard must remain a dynamic entry');
+if (!manifest[highlightsKey]?.isDynamicEntry) failures.push('DashboardHighlights must remain a dynamic entry');
 for (const key of [entryKey, boardKey].filter(Boolean)) {
   if (staticImports(key).has(optionalKey)) failures.push(`MatchdayBoard is eagerly reachable from ${key}`);
+  if (staticImports(key).has(highlightsKey)) failures.push(`DashboardHighlights is eagerly reachable from ${key}`);
 }
 console.log('Largest JavaScript chunks (raw kB):');
 for (const chunk of chunks.sort((a, b) => b.bytes - a.bytes).slice(0, 6)) {
@@ -48,4 +51,4 @@ for (const chunk of chunks.sort((a, b) => b.bytes - a.bytes).slice(0, 6)) {
 if (failures.length) {
   console.error(`Build budget failed:\n${failures.join('\n')}`);
   process.exitCode = 1;
-} else console.log('Build budgets passed; Matchday board remains on demand.');
+} else console.log('Build budgets passed; Matchday board and dashboard highlights remain on demand.');

@@ -12,7 +12,8 @@ import CoverageBar from '@/app/components/sports/CoverageBar';
 import SportTiles from '@/app/components/sports/SportTiles';
 import StatsBar from '@/app/components/sports/StatsBar';
 import BoardDayBar from '@/app/components/sports/BoardDayBar';
-import DashboardHighlights from '@/app/components/sports/DashboardHighlights';
+// Below-the-fold video UI must not inflate every route's entry bundle.
+const DashboardHighlights = lazy(() => import('@/app/components/sports/DashboardHighlights'));
 import { LiveTickerFallback } from '@/app/components/sports/LiveTickerFallback';
 import TrendingMatchTicker from '@/app/components/sports/TrendingMatchTicker';
 import MobileJumpBar from '@/app/components/sports/MobileJumpBar';
@@ -181,7 +182,9 @@ export function Dashboard() {
       <Suspense fallback={<LiveTickerFallback />}>
         <LiveMatchTicker />
       </Suspense>
-      <DashboardHighlights />
+      <Suspense fallback={<TailFallback label="Loading highlights" />}>
+        <DashboardHighlights />
+      </Suspense>
       <SportTiles matches={matches} sport={sport} onSportChange={setSport} />
       <CoverageBar matches={matches} sport={sport} onSportChange={setSport} />
       <HomeDiscovery matches={matches} source={source} />
