@@ -15,7 +15,7 @@ import { resolveSocialImage, setPageMeta, seoMetaData } from './seoMeta';
 import { SITE_URL } from './siteUrl';
 
 const NBA_MARK = 'https://a.espncdn.com/i/teamlogos/leagues/500/nba.png';
-const NFL_CARD = `${SITE_URL}/og-image-nfl.png`;
+const NFL_CARD = `${SITE_URL}/og-image-nfl.jpg`;
 
 function metaContent(selector: string): string | null {
   return document.querySelector(selector)?.getAttribute('content') ?? null;
@@ -42,12 +42,12 @@ describe('resolveSocialImage', () => {
     // mark, which is why the page used to fall back to a small square card.
     // With a real 1200×630 card the page can keep the wide card instead.
     const resolved = resolveSocialImage(seoMetaData.nflScores);
-    expect(resolved).toEqual({ image: `${SITE_URL}/og-image-nfl.png`, shape: 'card' });
+    expect(resolved).toEqual({ image: `${SITE_URL}/og-image-nfl.jpg`, shape: 'card' });
   });
 
   it('falls back to the site card for a page no single league owns', () => {
     const resolved = resolveSocialImage({ title: 't', description: 'd', canonicalUrl: `${SITE_URL}/football-live-scores` });
-    expect(resolved).toEqual({ image: `${SITE_URL}/og-image.png`, shape: 'card' });
+    expect(resolved).toEqual({ image: `${SITE_URL}/og-image.jpg`, shape: 'card' });
   });
 
   it('lets an explicit image win, and reads its shape from the declaration', () => {
@@ -55,9 +55,9 @@ describe('resolveSocialImage', () => {
       title: 't',
       description: 'd',
       canonicalUrl: `${SITE_URL}/nfl-scores`,
-      ogImage: '/og-image-basketball.png',
+      ogImage: '/og-image-basketball.jpg',
     });
-    expect(explicit).toEqual({ image: `${SITE_URL}/og-image-basketball.png`, shape: 'card' });
+    expect(explicit).toEqual({ image: `${SITE_URL}/og-image-basketball.jpg`, shape: 'card' });
   });
 
   it('keeps an already-absolute image absolute', () => {
@@ -97,7 +97,7 @@ describe('setPageMeta social tags', () => {
   it('keeps the wide card where the image really is wide', () => {
     setPageMeta('wnbaScores');
 
-    expect(metaContent('meta[property="og:image"]')).toBe(`${SITE_URL}/og-image-basketball.png`);
+    expect(metaContent('meta[property="og:image"]')).toBe(`${SITE_URL}/og-image-basketball.jpg`);
     expect(metaContent('meta[name="twitter:card"]')).toBe('summary_large_image');
   });
 
@@ -109,7 +109,7 @@ describe('setPageMeta social tags', () => {
     // The site-wide logo stays on the Organization node — a page image is not
     // the brand mark.
     const org = jsonLd()['@graph'].find((node: any) => node['@type'] === 'Organization');
-    expect(org.logo).toBe(`${SITE_URL}/og-image.png`);
+    expect(org.logo).toBe(`${SITE_URL}/og-image.jpg`);
   });
 
   it('still honours an explicit override from the caller', () => {

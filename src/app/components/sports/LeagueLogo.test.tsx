@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render } from '@testing-library/react';
 import { LeagueLogo, feedLeagueLogo } from './LeagueLogo';
 import { POPULAR_LEAGUES } from '@/app/data/popularLeagues';
 import type { LiveMatch } from '@/app/data/sportsData';
+import { crestImageUrl } from '@/app/services/teamCrest';
 
 afterEach(cleanup);
 
@@ -12,7 +13,8 @@ describe('league logos', () => {
       expect(league.logo).toMatch(/^(https:\/\/|\/league-logos\/)/);
       const { container, unmount } = render(<LeagueLogo league={league} />);
       const image = container.querySelector('img')!;
-      expect(image.getAttribute('src')).toBe(league.logo);
+      // ESPN marks are painted through the CDN resizer; anything else is untouched.
+      expect(image.getAttribute('src')).toBe(crestImageUrl(league.logo, 28));
       expect(image.getAttribute('loading')).toBe('lazy');
       expect(image.getAttribute('alt')).toBe('');
       expect(image.getAttribute('width')).toBe('20');

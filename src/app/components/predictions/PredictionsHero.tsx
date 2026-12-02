@@ -6,6 +6,7 @@ import {
   type NormalizedBetigoloResult,
 } from '@/app/services/betigoloApi';
 import { Crest } from '@/app/components/ui/Crest';
+import { crestImageUrl } from '@/app/services/teamCrest';
 import { flagcdnFlagForLeague } from '@/app/services/espnPredictionAssets';
 import { getLeagueMeta } from '@/app/services/leagueMeta';
 
@@ -172,7 +173,7 @@ export function PredictionsHero({
                   <span className="inline-flex min-w-0 items-center gap-1.5 truncate text-[11px] font-bold uppercase tracking-[0.14em] text-white/70" title={featuredBet.league || 'Football'}>
                     {featuredBet.leagueLogo && (
                       <img
-                        src={featuredBet.leagueLogo}
+                        src={crestImageUrl(featuredBet.leagueLogo, 16)}
                         alt=""
                         loading="lazy"
                         decoding="async"

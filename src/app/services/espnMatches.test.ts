@@ -418,6 +418,24 @@ describe('fetchEspnMatches', () => {
     expect(calls).toBe(1);
   });
 
+  it('serves a persisted board after a reload instead of re-running the fan-out', async () => {
+    const row = espnEventToLiveMatch(liveEvent, SOCCER, 'English Premier League')!;
+    // A reload empties the memory cache but keeps localStorage.
+    localStorage.setItem('scorehub.espn.board.v1', JSON.stringify({
+      key: `current:${SOCCER.slug}`,
+      ts: Date.now(),
+      rows: [row],
+      leaguesServed: 1,
+    }));
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+
+    const res = await fetchEspnMatches({ leagues: [SOCCER] });
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(res.matches).toHaveLength(1);
+  });
+
   it('covers every app sport, tennis included', () => {
     const sports = new Set(ESPN_MATCH_LEAGUES.map((l) => l.sport));
     expect(sports).toEqual(

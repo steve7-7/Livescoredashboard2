@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { Pin } from 'lucide-react';
 import { LiveMatch, SPORT_LANDINGS, Sport } from '@/app/data/sportsData';
 import { orderSportsWithPins, usePinnedSports } from '@/app/hooks/usePinnedSports';
+import { crestImageUrl } from '@/app/services/teamCrest';
 
 /**
  * The "today in sport" tiles — the dashboard's front door for people who
@@ -157,7 +158,7 @@ const SportTiles: React.FC<SportTilesProps> = ({ matches, sport, onSportChange }
             <div className="pointer-events-none relative flex items-center gap-1.5">
               {t.logo && !failedLogos.has(t.logo) ? (
                 <img
-                  src={t.logo}
+                  src={crestImageUrl(t.logo, 20)}
                   alt=""
                   className="h-5 w-5 shrink-0 rounded-full bg-background object-contain p-0.5"
                   onError={() => t.logo && markLogoFailed(t.logo)}
@@ -232,7 +233,7 @@ const SportTiles: React.FC<SportTilesProps> = ({ matches, sport, onSportChange }
               <div className="pointer-events-none relative flex items-center gap-3">
                 {t.logo && !failedLogos.has(t.logo) ? (
                   <img
-                    src={t.logo}
+                    src={crestImageUrl(t.logo, 32)}
                     alt=""
                     className="h-8 w-8 shrink-0 rounded-lg bg-background object-contain p-1"
                     onError={() => t.logo && markLogoFailed(t.logo)}
