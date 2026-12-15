@@ -36,8 +36,22 @@ export const SPORTSRC_API_BASE = 'https://api.sportsrc.org/';
  * the daily allowance to receive the same bytes.
  */
 export const SPORTSRC_CACHE_TTL_MS = 5 * 60 * 1000;
-/** Feeds and venue data for one fixture change far less often than the list. */
+/**
+ * How long a detail with no signed links is reused. Feeds and venue data for
+ * one fixture change far less often than the list.
+ *
+ * A V3.5 detail carrying signed embed links lives only until its ticket nears
+ * expiry (see SPORTSRC_EMBED_OPEN_MARGIN_MS) — this is an upper bound for the
+ * locked and legacy responses that carry no `expiresAt`.
+ */
 export const SPORTSRC_DETAIL_TTL_MS = 10 * 60 * 1000;
+/**
+ * How much of a signed embed link's five-minute opening window must remain
+ * before a cached detail is reused. A link with less than this left would race
+ * the viewer's click against the provider's deadline, so the detail is fetched
+ * again for a fresh ticket instead.
+ */
+export const SPORTSRC_EMBED_OPEN_MARGIN_MS = 60 * 1000;
 
 /**
  * How far ahead the provider publishes fixtures, in days including today.
@@ -114,6 +128,15 @@ export interface BroadcastLeague {
   flag?: string;
   logo?: string;
   round?: string;
+  /**
+   * The provider's plan does not include play links for this competition.
+   *
+   * V3.5 emits `locked: true` on the league for a plan that cannot stream it
+   * (a free key covers 20 competitions); the fixture, teams, score and status
+   * still arrive in full. Absent means playable. It describes the request, not
+   * the match, so it is never cached against a match id outside this response.
+   */
+  locked?: boolean;
 }
 
 export interface SportSrcMatch {
@@ -158,6 +181,16 @@ export interface SportSrcFeed {
   hd: boolean;
   /** HTTPS page to render in an iframe. */
   embedUrl: string;
+  /**
+   * The signed link's deadline, epoch ms, when the provider sent one.
+   *
+   * V3.5 signs every `embedUrl` and hands out a ticket that must be OPENED
+   * within ~5 minutes; `expiresAt` (unix seconds) is that deadline. Once the
+   * player has rendered it keeps playing for hours — the expiry only governs
+   * opening a stale link. Absent on legacy V1 feeds and on locked leagues
+   * (which carry no link at all).
+   */
+  expiresAt?: number;
   /** The provider's internal feed name (`lola`, `hdtv`, …). */
   provider: string;
   viewers: number;
@@ -172,6 +205,16 @@ export interface BroadcastDetail {
   feeds: SportSrcFeed[];
   venue?: BroadcastVenue;
   referee?: string;
+  /**
+   * True when the provider withheld the play links for this fixture's league
+   * because the configured plan does not cover it (`league.locked: true`, with
+   * every source arriving as `embedUrl: ""`).
+   *
+   * The fixture row, score and status are still present. The page must say the
+   * broadcast is unavailable on the current plan rather than "no feeds
+   * announced", which would misread a plan limit as the provider having none.
+   */
+  locked?: boolean;
   /**
    * The fixture's own row, rebuilt from the detail payload.
    *
@@ -269,6 +312,52 @@ function readScore(value: unknown): number | undefined {
   return parsed === undefined ? undefined : Math.trunc(parsed);
 }
 
+/**
+ * A feed's signed-link deadline (`sources[].expiresAt`), epoch ms.
+ *
+ * The provider documents unix seconds (probed live 2026-12-15: `1797346760`);
+ * milliseconds are tolerated for the same reason `readStartsAt` tolerates them.
+ */
+function readFeedExpiry(value: unknown): number | undefined {
+  const parsed = readNumber(value);
+  if (parsed === undefined || parsed <= 0) return undefined;
+  return parsed > 1e12 ? parsed : parsed * 1000;
+}
+
+/**
+ * Whether a cached detail may still be served at `now`.
+ *
+ * A V3.5 feed carries a signed link that is only openable until `expiresAt`;
+ * once that is within SPORTSRC_EMBED_OPEN_MARGIN_MS the entry must not be
+ * reused — the viewer would click Play on a ticket that is already (or nearly)
+ * dead. Details with no `expiresAt` (legacy V1, locked leagues) keep the full
+ * TTL.
+ */
+function isDetailFresh(detail: BroadcastDetail, at: number, now: number, maxAge: number): boolean {
+  if (now - at >= maxAge) return false;
+  for (const feed of detail.feeds) {
+    if (feed.expiresAt !== undefined && now >= feed.expiresAt - SPORTSRC_EMBED_OPEN_MARGIN_MS) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Whether a feed's link can still be opened now.
+ *
+ * Feeds with no `expiresAt` (legacy V1, or a payload predating signed links)
+ * are treated as openable, exactly as before. A signed link is only usable
+ * until its deadline minus the safety margin.
+ */
+export function isEmbedOpenable(
+  feed: Pick<SportSrcFeed, 'expiresAt'>,
+  now: number = Date.now(),
+): boolean {
+  if (feed.expiresAt === undefined) return true;
+  return now < feed.expiresAt - SPORTSRC_EMBED_OPEN_MARGIN_MS;
+}
+
 /** V2 spells statuses `inprogress`/`notstarted`; V1 has none at all. */
 export function readBroadcastStatus(raw: unknown): BroadcastStatus {
   const text = String(raw ?? '').toLowerCase();
@@ -311,7 +400,24 @@ function readV2League(raw: unknown): BroadcastLeague {
     ...(toHttpsUrl(leagueRecord.flag) ? { flag: toHttpsUrl(leagueRecord.flag) } : {}),
     ...(toHttpsUrl(leagueRecord.logo) ? { logo: toHttpsUrl(leagueRecord.logo) } : {}),
     ...(readText(leagueRecord.round) ? { round: readText(leagueRecord.round) } : {}),
+    // V3.5 emits `locked: true` only when true; absent means playable.
+    ...(leagueRecord.locked === true ? { locked: true } : {}),
   };
+}
+
+/**
+ * A real scoreline as the provider printed it, e.g. `"2 - 1"` → `[2, 1]`.
+ *
+ * V3.5 says `score.display` is the field to render and is already `"- - -"`
+ * when there is nothing to show. Reading the numbers out of it is the fallback
+ * for a row whose `score.current` was not filled in; `"- - -"` never matches,
+ * so a scheduled fixture still has no score rather than an invented 0-0.
+ */
+function readScoreDisplay(value: unknown): [number, number] | undefined {
+  if (typeof value !== 'string') return undefined;
+  const match = /^\s*(\d+)\s*-\s*(\d+)\s*$/.exec(value);
+  if (!match) return undefined;
+  return [Number(match[1]), Number(match[2])];
 }
 
 /**
@@ -337,9 +443,11 @@ function normalizeV2Row(
   const awayTeam = readText(away?.name);
   if (!homeTeam || !awayTeam) return null;
 
-  const scoreRecord = asRecord(asRecord(row.score)?.current);
-  const homeScore = readScore(scoreRecord?.home);
-  const awayScore = readScore(scoreRecord?.away);
+  const scoreObject = asRecord(row.score);
+  const scoreRecord = asRecord(scoreObject?.current);
+  const displayScore = readScoreDisplay(scoreObject?.display);
+  const homeScore = readScore(scoreRecord?.home) ?? displayScore?.[0];
+  const awayScore = readScore(scoreRecord?.away) ?? displayScore?.[1];
   const leagueRound = readText(row.round);
   const startsAt = readStartsAt(row.timestamp);
   const homeColor = readTeamColor(home?.color);
@@ -404,6 +512,14 @@ export function normalizeV2Listing(payload: unknown, sport: string): SportSrcMat
  * `language` is often the literal string "Unknown" on this plan, in which case
  * the provider's own feed name (`lola`, `hdtv`) is the only label available —
  * that is more useful to a viewer than "Feed 3".
+ *
+ * V3.5 details carry two things the legacy payload did not:
+ *   • `sources[].expiresAt` — the deadline (unix seconds) for OPENING a signed
+ *     `embedUrl`; kept on the feed so the cache can stop serving stale tickets.
+ *   • a locked league — the fixture arrives in full, `sources` has the same
+ *     length, but every `embedUrl` is `""` and there is no `expiresAt`. That
+ *     is a plan limit, not an absence of feeds, so it is reported as `locked`
+ *     rather than silently becoming an empty feed list.
  */
 export function normalizeV2Detail(payload: unknown, sport = 'football'): BroadcastDetail {
   const record = asRecord(payload);
@@ -412,16 +528,26 @@ export function normalizeV2Detail(payload: unknown, sport = 'football'): Broadca
   const rows = Array.isArray(data?.sources) ? (data!.sources as unknown[]) : [];
   const seen = new Set<string>();
   const feeds: SportSrcFeed[] = [];
+  let withheldLinks = 0;
 
   rows.forEach((raw, index) => {
     const entry = asRecord(raw);
     if (!entry) return;
 
-    const embedUrl = toHttpsUrl(entry.embedUrl);
-    if (!embedUrl || seen.has(embedUrl)) return;
+    const rawEmbed = entry.embedUrl;
+    const embedUrl = toHttpsUrl(rawEmbed);
+    if (!embedUrl) {
+      // A present-but-blank `embedUrl` is how V3.5 withholds a locked league's
+      // play link (`embedUrl: ""`). A missing or non-https value is dropped as
+      // unusable without being read as a lock.
+      if (typeof rawEmbed === 'string' && rawEmbed.trim() === '') withheldLinks += 1;
+      return;
+    }
+    if (seen.has(embedUrl)) return;
     seen.add(embedUrl);
 
     const provider = readText(entry.source) ?? 'unknown';
+    const expiresAt = readFeedExpiry(entry.expiresAt);
 
     feeds.push({
       id: readText(entry.id) ?? `feed-${index}`,
@@ -429,6 +555,7 @@ export function normalizeV2Detail(payload: unknown, sport = 'football'): Broadca
       language: feedLabel(readText(entry.language), provider),
       hd: entry.hd === true,
       embedUrl,
+      ...(expiresAt !== undefined ? { expiresAt } : {}),
       provider,
       viewers: Math.max(0, Math.trunc(readNumber(entry.viewers) ?? 0)),
     });
@@ -445,12 +572,16 @@ export function normalizeV2Detail(payload: unknown, sport = 'football'): Broadca
   // The detail payload repeats the fixture row, so a cold deep link can render
   // its header without a listing call.
   const matchInfo = asRecord(data?.match_info);
-  const match = matchInfo
-    ? normalizeV2Row(matchInfo, readV2League(matchInfo.league), sport)
-    : null;
+  const league = matchInfo ? readV2League(matchInfo.league) : undefined;
+  const match = matchInfo && league ? normalizeV2Row(matchInfo, league, sport) : null;
+
+  // Locked either because the league says so, or because every announced
+  // source arrived with its link withheld and none is playable.
+  const locked = league?.locked === true || (rows.length > 0 && withheldLinks === rows.length);
 
   return {
     feeds,
+    ...(locked ? { locked: true } : {}),
     ...(stadium || city ? { venue: { ...(stadium ? { stadium } : {}), ...(city ? { city } : {}) } } : {}),
     ...(referee ? { referee } : {}),
     ...(match ? { match } : {}),
@@ -1003,7 +1134,7 @@ export async function loadBroadcastDetail(
     : `${match.source}:${match.id}`;
 
   const hit = detailCache.get(key);
-  if (hit && now - hit.at < maxAge) return hit.value;
+  if (hit && isDetailFresh(hit.value, hit.at, now, maxAge)) return hit.value;
 
   const payload =
     match.source === 'v2'
@@ -1022,7 +1153,9 @@ export async function loadBroadcastDetail(
   if (match.source === 'v1' && match.sport !== 'football' && detail.match && detail.match.sport !== match.sport) {
     throw new SportSrcError('The broadcast provider returned a different sport.');
   }
-  detailCache.set(key, { at: now, value: detail });
+  // A ticket that is already within the safety margin could never be served
+  // from cache, so storing it would only risk handing out a dead link.
+  if (isDetailFresh(detail, now, now, maxAge)) detailCache.set(key, { at: now, value: detail });
   return detail;
 }
 

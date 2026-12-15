@@ -1,6 +1,15 @@
 // sportsrc — legacy V2 client contract forwarded to the V3 upstream.
 // Preserve the existing secret name and response labels for deployed clients.
-// V3 authentication/payload compatibility still requires live verification.
+//
+// Verified against the live V3.5 API on 2026-12-15:
+//   • `X-API-KEY` authenticates; the configured key is on the FREE plan, which
+//     answers football only and locks every league outside its 20 competitions
+//     (`league.locked: true`, `embedUrl: ""` on detail) — those responses pass
+//     through unchanged so the page can show the real fixture without a player.
+//   • `sources[].embedUrl` in `detail` is a signed link with an `expiresAt`
+//     deadline (unix seconds, ~5 minutes to OPEN). Caching a detail response
+//     past that deadline hands the player a dead link, so a cached detail is
+//     only served while the ticket it carries is still openable.
 //
 // Why this exists
 // ---------------
@@ -19,8 +28,12 @@
 // from how often the data actually changes:
 //
 //   matches  5 min   — a listing that shuffles as matches kick off
-//   detail  10 min   — feeds and venue info for one fixture, near-static
+//   detail  10 min*  — feeds and venue info for one fixture, near-static
 //   account  1 min   — quota readout, only asked for by diagnostics
+//
+//   * an upper bound only: a detail response carrying signed embed links is
+//     served until its ticket is close to expiring (EMBED_OPEN_MARGIN_MS), and
+//     is never stored by a shared cache (`Cache-Control: no-store`).
 //
 // Worst case with a tab left open on the page all day is therefore 288 upstream
 // calls per listing key, not one per visitor.
@@ -51,6 +64,17 @@ const CACHE_TTL_MS: Record<SportsrcType, number> = {
   account: 60 * 1000,
 };
 
+/**
+ * How much of a signed embed link's five-minute opening window must remain
+ * before a cached detail may still be served.
+ *
+ * The provider hands out a ticket that is valid for ~5 minutes from issue
+ * (`sources[].expiresAt`). Serving a cached response with less than a minute
+ * left would race the viewer's click against the deadline, so the entry is
+ * discarded and the upstream asked for a fresh ticket instead.
+ */
+const EMBED_OPEN_MARGIN_MS = 60 * 1000;
+
 export type SportsrcType = "matches" | "detail" | "account";
 
 /**
@@ -63,13 +87,13 @@ const ALLOWED_STATUSES = new Set(["inprogress", "upcoming", "finished"]);
 /**
  * Sports this API will answer for: football, and only football.
  *
- * Probed 2026-10-26. V2's own catalog (`?type=sports`) reports a single sport,
- * and `?type=matches&sport=<anything>` ignores the parameter entirely —
- * `basketball`, `hockey` and `tennis` each came back with the identical
- * 34-league football payload (the few bytes of difference are the echoed filter
- * string). Forwarding another sport would hand the client football fixtures
- * labelled as basketball, so it is refused here instead. The client reads every
- * other sport from the keyless V1 endpoint, which does distinguish them.
+ * Probed 2026-12-15 through this proxy against V3.5: `?type=sports` lists all
+ * fifteen sports, but the configured key is on the FREE plan and the upstream
+ * answers `?type=matches&sport=basketball` with
+ * `403 "Access Denied. Free plan covers football only; basketball is a premium
+ * sport"`. Forwarding another sport would spend a request to receive a refusal
+ * the page cannot use, so it is refused here instead. The client reads every
+ * other sport from the keyless V1 endpoint, which does serve them.
  */
 const SERVED_SPORTS = new Set(["football"]);
 
@@ -83,6 +107,13 @@ interface CacheEntry {
   at: number;
   body: string;
   status: number;
+  /**
+   * Earliest signed-embed deadline carried by this response, epoch ms.
+   *
+   * Only set for `detail` responses whose sources carry `expiresAt`. The entry
+   * stops being served once the deadline is within EMBED_OPEN_MARGIN_MS.
+   */
+  expiresAtMs?: number;
 }
 
 const cache = new Map<string, CacheEntry>();
@@ -182,6 +213,55 @@ export interface SportsrcDeps {
   now?: () => number;
 }
 
+/**
+ * The earliest signed-embed deadline in a detail response, epoch ms.
+ *
+ * V3.5 returns `sources[].expiresAt` as unix seconds: the deadline for OPENING
+ * the link (~5 minutes from issue; once the player has loaded it keeps playing
+ * for hours). The earliest deadline wins — every source in one response shares
+ * a ticket, but taking the minimum is safe if that ever changes. Absent on
+ * locked leagues (their `embedUrl` is `""`) and on any response that predates
+ * signed links, in which case the normal TTL applies.
+ */
+export function embedExpiryMs(payload: unknown): number | undefined {
+  const record = payload && typeof payload === "object" ? (payload as Record<string, unknown>) : null;
+  const data =
+    record?.data && typeof record.data === "object" ? (record.data as Record<string, unknown>) : null;
+  const sources = Array.isArray(data?.sources) ? (data.sources as unknown[]) : [];
+
+  let earliest: number | undefined;
+  for (const raw of sources) {
+    const entry = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : null;
+    const value = entry?.expiresAt;
+    const numeric = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+    if (!Number.isFinite(numeric) || numeric <= 0) continue;
+    // Unix seconds per the provider's docs; tolerate milliseconds.
+    const ms = numeric > 1e12 ? numeric : numeric * 1000;
+    if (earliest === undefined || ms < earliest) earliest = ms;
+  }
+  return earliest;
+}
+
+/** Whether a cached entry may still be served at `now`. */
+function isServable(entry: CacheEntry, now: number, ttl: number): boolean {
+  if (entry.status !== 200) return false;
+  if (now - entry.at >= ttl) return false;
+  if (entry.expiresAtMs !== undefined && now >= entry.expiresAtMs - EMBED_OPEN_MARGIN_MS) {
+    return false;
+  }
+  return true;
+}
+
+/** Whether a fresh upstream entry is worth storing for later requests. */
+function isStorable(entry: CacheEntry, now: number): boolean {
+  if (entry.status !== 200) return false;
+  // A ticket that is already (nearly) expired could not be served again.
+  if (entry.expiresAtMs !== undefined && now >= entry.expiresAtMs - EMBED_OPEN_MARGIN_MS) {
+    return false;
+  }
+  return true;
+}
+
 /** Map a provider status to a message the page can show honestly. */
 function upstreamFailure(status: number, body: string): { response: Response } {
   if (status === 429) {
@@ -197,12 +277,23 @@ function upstreamFailure(status: number, body: string): { response: Response } {
     };
   }
   if (status === 401 || status === 403) {
+    // V3.5 puts the actual gate in `message` ("Invalid API Key", "Access Denied.
+    // Free plan cannot access …"). Surface it when present: the page can then
+    // tell a bad key from a plan limit, and the status code alone cannot.
+    let message = "";
+    try {
+      const parsed = JSON.parse(body) as Record<string, unknown>;
+      if (typeof parsed?.message === "string") message = parsed.message.trim();
+    } catch {
+      // Not JSON — the generic message below is all that can be said.
+    }
     return {
       response: json(
         {
           success: false,
           error: "The broadcast provider rejected the API key for this request.",
           upstream: status,
+          ...(message ? { details: message.slice(0, 300) } : {}),
         },
         502,
       ),
@@ -283,10 +374,12 @@ async function fetchUpstream(
     };
   }
 
+  const expiresAtMs = embedExpiryMs(record);
   return {
     at: 0,
     status: 200,
     body: JSON.stringify({ ...record, success: true, source: "sportsrc-v2" }),
+    ...(expiresAtMs !== undefined ? { expiresAtMs } : {}),
   };
 }
 
@@ -317,15 +410,14 @@ export async function handleRequest(req: Request, deps: SportsrcDeps): Promise<R
   const ttl = CACHE_TTL_MS[query.type];
 
   const cached = cache.get(query.cacheKey);
-  if (cached && cached.status === 200 && now - cached.at < ttl) {
+  if (cached && isServable(cached, now, ttl)) {
     return new Response(cached.body, {
       status: 200,
       headers: {
         ...corsHeaders,
         "Content-Type": "application/json",
         "X-Cache": "HIT",
-        // Let the CDN hold it briefly too; the client already waits minutes.
-        "Cache-Control": `public, max-age=${Math.floor(ttl / 1000)}`,
+        "Cache-Control": cacheControlFor(cached, ttl),
       },
     });
   }
@@ -336,8 +428,10 @@ export async function handleRequest(req: Request, deps: SportsrcDeps): Promise<R
     pending = fetchUpstream(query.target, deps.apiKey, deps.fetchImpl).then((entry) => {
       inFlight.delete(query.cacheKey);
       // Failures are never cached: a 429 lifts at midnight UTC, and a blip
-      // must not pin an error on the page for five minutes.
-      if (entry.status === 200) {
+      // must not pin an error on the page for five minutes. A response whose
+      // signed embed ticket is already within the safety margin is not cached
+      // either — it could not be served again anyway.
+      if (isStorable(entry, now)) {
         // Stamp with the request's clock, not a second read of the wall clock:
         // the TTL must be reproducible when a test injects `now`.
         cache.set(query.cacheKey, { ...entry, at: now });
@@ -363,9 +457,22 @@ export async function handleRequest(req: Request, deps: SportsrcDeps): Promise<R
       ...corsHeaders,
       "Content-Type": "application/json",
       "X-Cache": "MISS",
-      "Cache-Control": entry.status === 200 ? `public, max-age=${Math.floor(ttl / 1000)}` : "no-store",
+      "Cache-Control": entry.status === 200 ? cacheControlFor(entry, ttl) : "no-store",
     },
   });
+}
+
+/**
+ * How long a shared cache (CDN, browser) may keep this response.
+ *
+ * A detail response carrying signed embed links must never be stored by an
+ * intermediary: the ticket expires ~5 minutes after issue and the V3.5 release
+ * notes say not to cache the URL past `expiresAt` anywhere. Everything else
+ * keeps the short public TTL the page's client cache already waits.
+ */
+function cacheControlFor(entry: CacheEntry, ttl: number): string {
+  if (entry.expiresAtMs !== undefined) return "no-store";
+  return `public, max-age=${Math.floor(ttl / 1000)}`;
 }
 
 if (typeof Deno !== "undefined") {

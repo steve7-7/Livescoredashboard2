@@ -2,7 +2,7 @@ import {BROADCAST_SEO,BROADCAST_GUIDE_SECTIONS,BROADCAST_SCORE_LINKS} from '@/ut
 import {SEO_FAQS} from '@/utils/seoFaqs';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { AlertTriangle, CalendarClock, Clock, Loader2, Radio, RefreshCw, Sparkles, Tv } from 'lucide-react';
+import { AlertTriangle, CalendarClock, Clock, Loader2, Lock, Radio, RefreshCw, Sparkles, Tv } from 'lucide-react';
 import { PageContainer } from '../components/ui/PageContainer';
 import { Card } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
@@ -101,6 +101,20 @@ function StatusPill({ match }: { match: SportSrcMatch }) {
 }
 
 /**
+ * A locked competition's fixture still arrives in full — teams, score, status —
+ * with only the play link withheld. The badge says so on the compact rows too,
+ * so a card never looks watchable when the provider's plan will not open it.
+ */
+function LockedBadge() {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-raised px-1.5 py-0 text-[9px] font-bold uppercase tracking-wider text-text-secondary">
+      <Lock className="h-2.5 w-2.5" aria-hidden="true" />
+      Locked
+    </span>
+  );
+}
+
+/**
  * A 24/7 channel or a named event — the provider sends these with no teams.
  *
  * They are not a lesser case: every row tennis, cricket, golf, darts and rugby
@@ -123,6 +137,7 @@ function ChannelCard({ match }: { match: SportSrcMatch }) {
             <span className="rounded-full border border-border bg-surface-raised px-1.5 py-0 text-[9px] font-bold uppercase tracking-wider text-text-secondary">
               {match.startsAt === undefined && match.status === 'live' ? '24/7' : 'Event'}
             </span>
+            {match.league.locked && <LockedBadge />}
           </span>
         </span>
       </div>
@@ -146,10 +161,14 @@ function MatchCard({ match }: { match: SportSrcMatch }) {
     >
       <div className="flex items-center justify-between gap-2">
         <StatusPill match={match} />
-        {match.league.round && (
-          <span className="truncate text-[10px] font-medium text-text-tertiary">
-            {match.league.round}
-          </span>
+        {match.league.locked ? (
+          <LockedBadge />
+        ) : (
+          match.league.round && (
+            <span className="truncate text-[10px] font-medium text-text-tertiary">
+              {match.league.round}
+            </span>
+          )
         )}
       </div>
 

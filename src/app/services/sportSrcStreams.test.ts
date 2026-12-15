@@ -18,6 +18,7 @@ import {
   loadBroadcastDetail,
   loadBroadcastListing,
   loadSportSrcCategories,
+  isEmbedOpenable,
   isOnMatchday,
   normalizeSportSrcCategories,
   normalizeV1Detail,
@@ -885,5 +886,203 @@ describe('the detail payload carries the fixture row', () => {
   it('omits the row when the payload has none instead of inventing one', () => {
     expect(normalizeV1Detail({ data: { sources: [] } }).match).toBeUndefined();
     expect(normalizeV2Detail({ data: { sources: [] } }).match).toBeUndefined();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// V3.5 — signed embed links and locked leagues
+//
+// Probed live 2026-12-15 through the deployed proxy: `sources[].embedUrl` is a
+// signed link with an `expiresAt` deadline (unix seconds, ~5 minutes to OPEN),
+// and on a free plan a league outside the 20 free competitions arrives with
+// `league.locked: true` in the listing and `embedUrl: ""`, no `expiresAt`, in
+// the detail — fixture, score and status intact.
+// ---------------------------------------------------------------------------
+
+describe('V3.5 locked leagues and signed links', () => {
+  const now = 1_797_346_000_000; // 2026-12-15T14:46:40Z
+
+  it('reads league.locked only when the provider says true', () => {
+    const payload = {
+      data: [
+        {
+          league: { name: 'Premier League', country: 'Jamaica', locked: true },
+          matches: [
+            {
+              id: 'jpl-1',
+              title: 'A vs B',
+              status: 'inprogress',
+              score: { current: { home: 1, away: 0 }, display: '1 - 0' },
+              teams: { home: { name: 'A' }, away: { name: 'B' } },
+            },
+          ],
+        },
+        {
+          league: { name: 'Serie A', country: 'Italy' },
+          matches: [{ id: 'sa-1', teams: { home: { name: 'C' }, away: { name: 'D' } } }],
+        },
+      ],
+    };
+
+    const matches = normalizeV2Listing(payload, 'football');
+    // The locked fixture is kept in full — the provider asks for it to be
+    // rendered, just with no play affordance.
+    expect(matches.find((m) => m.id === 'jpl-1')!.league.locked).toBe(true);
+    expect(matches.find((m) => m.id === 'jpl-1')!.homeScore).toBe(1);
+    // Absent means playable; the field must not be invented as false.
+    expect(matches.find((m) => m.id === 'sa-1')!.league.locked).toBeUndefined();
+  });
+
+  it('reads the numeric score from score.current, and falls back to score.display', () => {
+    const payload = {
+      data: [
+        {
+          league: { name: 'Liga' },
+          matches: [
+            {
+              id: 'display-only',
+              teams: { home: { name: 'A' }, away: { name: 'B' } },
+              score: { current: { home: null, away: null }, display: '2 - 1' },
+            },
+            {
+              id: 'not-started',
+              teams: { home: { name: 'C' }, away: { name: 'D' } },
+              score: { current: { home: null, away: null }, display: '- - -' },
+            },
+          ],
+        },
+      ],
+    };
+
+    const [displayOnly, notStarted] = normalizeV2Listing(payload, 'football');
+    expect(displayOnly.homeScore).toBe(2);
+    expect(displayOnly.awayScore).toBe(1);
+    // "- - -" is the provider's own empty scoreline: no invented 0-0.
+    expect(notStarted.homeScore).toBeUndefined();
+    expect(notStarted.awayScore).toBeUndefined();
+  });
+
+  it('keeps expiresAt (unix seconds) on a signed feed as epoch ms', () => {
+    const detail = normalizeV2Detail({
+      data: {
+        sources: [
+          {
+            id: 'stream-1',
+            streamNo: 1,
+            language: 'Unknown',
+            hd: true,
+            source: 'PPV',
+            embedUrl: 'https://football77.org/embed-v3/?id=a&exp=' + (Math.floor(now / 1000) + 300),
+            expiresAt: Math.floor(now / 1000) + 300,
+          },
+        ],
+      },
+    });
+
+    expect(detail.feeds).toHaveLength(1);
+    expect(detail.feeds[0].expiresAt).toBe((Math.floor(now / 1000) + 300) * 1000);
+    expect(detail.locked).toBeUndefined();
+  });
+
+  it('reports a locked league instead of an empty feed list when every embedUrl is blank', () => {
+    // The exact free-plan locked detail shape, probed 2026-12-15: sources has
+    // the same length, embedUrl is "", expiresAt is absent, league.locked true.
+    const detail = normalizeV2Detail({
+      data: {
+        match_info: {
+          id: 'monza-u20-empoli-u20-1',
+          title: 'Monza U20 vs Empoli U20',
+          status: 'notstarted',
+          status_detail: 'Not started',
+          score: { current: { home: null, away: null }, display: '- - -' },
+          teams: { home: { name: 'Monza U20' }, away: { name: 'Empoli U20' } },
+          league: { name: 'Campionato Primavera - 1', locked: true },
+        },
+        sources: [
+          { id: 'stream-1', streamNo: 1, embedUrl: '', source: 'lola', hd: true, language: 'Unknown' },
+        ],
+      },
+    });
+
+    expect(detail.feeds).toEqual([]);
+    expect(detail.locked).toBe(true);
+    // The fixture row is intact, so the page still renders its header.
+    expect(detail.match?.title).toBe('Monza U20 vs Empoli U20');
+    expect(detail.match?.league.locked).toBe(true);
+  });
+
+  it('does not confuse a genuinely feed-less detail with a locked one', () => {
+    expect(normalizeV2Detail({ data: { sources: [] } }).locked).toBeUndefined();
+    expect(
+      normalizeV2Detail({ data: { sources: [{ streamNo: 1, language: 'English' }] } }).locked,
+    ).toBeUndefined();
+  });
+
+  it('knows when a signed link is no longer openable', () => {
+    const ticket = now + 5 * 60_000;
+    expect(isEmbedOpenable({ expiresAt: ticket }, now)).toBe(true);
+    // Inside the one-minute safety margin: must be re-requested, not used.
+    expect(isEmbedOpenable({ expiresAt: ticket }, ticket - 30_000)).toBe(false);
+    expect(isEmbedOpenable({ expiresAt: ticket }, ticket + 1_000)).toBe(false);
+    // Legacy V1 feeds carry no deadline and stay usable.
+    expect(isEmbedOpenable({}, now)).toBe(true);
+  });
+
+  it('re-asks the proxy for a fresh ticket instead of serving a cached expired detail', async () => {
+    const expiry = Math.floor((now + 5 * 60_000) / 1000);
+    const first = {
+      success: true,
+      data: {
+        match_info: {
+          id: 'm-2',
+          title: 'A vs B',
+          teams: { home: { name: 'A' }, away: { name: 'B' } },
+        },
+        sources: [
+          {
+            id: 'stream-1',
+            streamNo: 1,
+            language: 'English',
+            hd: true,
+            source: 'lola',
+            embedUrl: 'https://e.test/old-ticket',
+            expiresAt: expiry,
+          },
+        ],
+      },
+    };
+    const second = {
+      ...first,
+      data: {
+        ...first.data,
+        sources: [
+          {
+            ...first.data.sources[0],
+            embedUrl: 'https://e.test/new-ticket',
+            expiresAt: expiry + 600,
+          },
+        ],
+      },
+    };
+
+    const calls = stubSources({
+      proxy: () => jsonResponse(calls.length > 1 ? second : first),
+    });
+    const match = { id: 'm-2', source: 'v2' as const, sport: 'football' };
+
+    const before = await loadBroadcastDetail(match, { now });
+    expect(before.feeds[0].embedUrl).toBe('https://e.test/old-ticket');
+
+    // Three minutes later the ticket has two minutes left: still inside the
+    // opening window, so the cache is used.
+    const cached = await loadBroadcastDetail(match, { now: now + 3 * 60_000 });
+    expect(cached.feeds[0].embedUrl).toBe('https://e.test/old-ticket');
+    expect(calls).toHaveLength(1);
+
+    // Four and a half minutes in, the ticket is inside the safety margin: the
+    // proxy is asked again rather than handing the viewer a dying link.
+    const fresh = await loadBroadcastDetail(match, { now: now + 4 * 60_000 + 30_000 });
+    expect(fresh.feeds[0].embedUrl).toBe('https://e.test/new-ticket');
+    expect(calls).toHaveLength(2);
   });
 });

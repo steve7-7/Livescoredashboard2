@@ -23,8 +23,8 @@ import {
   AlertTriangle,
   ArrowLeft,
   CalendarOff,
-  ExternalLink,
   Loader2,
+  Lock,
   MapPin,
   Play,
   RefreshCw,
@@ -38,7 +38,13 @@ import { FeedList } from '../components/broadcasts/FeedList';
 import { MatchArtwork } from '../components/broadcasts/MatchArtwork';
 import { formatKickoffLabel } from '../services/matchTime';
 import { broadcastPath, readBroadcastRoute } from '../services/broadcastLinks';
-import type { SportSrcFeed, SportSrcMatch } from '../services/sportSrcStreams';
+import {
+  isEmbedOpenable,
+  loadBroadcastDetail,
+  type BroadcastDetail,
+  type SportSrcFeed,
+  type SportSrcMatch,
+} from '../services/sportSrcStreams';
 import { useBroadcastDetail } from '../hooks/useBroadcasts';
 import { sportCategoryIcon } from '../data/sportCategoryIcons';
 import { setPageMeta } from '@/utils/seoMeta';
@@ -123,6 +129,8 @@ export function BroadcastMatchPage() {
   const { detail, loading, error, status, refetch } = useBroadcastDetail(target);
   const playbackKey = JSON.stringify([source, sport, id]);
   const [selection, setSelection] = useState<{key: string; feed: SportSrcFeed} | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [playbackError, setPlaybackError] = useState<{key: string; message: string} | null>(null);
   const activeFeed = selection?.key === playbackKey ? selection.feed : null;
   const setActiveFeed = (feed: SportSrcFeed | null) => setSelection(feed ? {key: playbackKey, feed} : null);
   const autoStarted = useRef<string | null>(null);
@@ -131,22 +139,101 @@ export function BroadcastMatchPage() {
     (route?.source === 'v2' && route.sport === 'football')) &&
     intent?.source === route.source && intent?.sport === route.sport && intent?.id === route.id;
 
+  /**
+   * Open a feed, fetching a fresh signed ticket first when the one in hand has
+   * run down.
+   *
+   * V3.5's `embedUrl` is a signed link that must be OPENED within ~5 minutes;
+   * once the player has rendered it keeps playing for hours. A page the viewer
+   * left open (or a cached detail) can therefore hold a link that is expired —
+   * re-asking for `detail` at the moment of the click is what the provider's
+   * release notes ask for, and costs one request only when the link is stale.
+   */
+  async function startFeed(feed: SportSrcFeed) {
+    if (!route) return;
+    if (isEmbedOpenable(feed)) {
+      setPlaybackError(null);
+      setActiveFeed(feed);
+      return;
+    }
+
+    setStarting(true);
+    setPlaybackError(null);
+    try {
+      const fresh = await loadBroadcastDetail(
+        { id: route.id, source: route.source, sport: route.sport },
+        { maxAgeMs: 0 },
+      );
+      const replacement = pickReplacementFeed(fresh, feed);
+      if (!replacement) {
+        setPlaybackError({
+          key: playbackKey,
+          message: fresh.locked
+            ? 'This broadcast is not included in the current provider plan.'
+            : 'The feeds for this match could not be refreshed. Try again.',
+        });
+        return;
+      }
+      setActiveFeed(replacement);
+    } catch (err) {
+      setPlaybackError({
+        key: playbackKey,
+        message:
+          err instanceof Error
+            ? err.message
+            : 'The feeds for this match could not be refreshed. Try again.',
+      });
+    } finally {
+      setStarting(false);
+    }
+  }
+
+  /** The fresh response's feed for the one the viewer picked, else the first. */
+  function pickReplacementFeed(fresh: BroadcastDetail, picked: SportSrcFeed): SportSrcFeed | null {
+    if (fresh.feeds.length === 0) return null;
+    const sameId = fresh.feeds.find((entry) => entry.id === picked.id);
+    if (sameId) return sameId;
+    const sameNo = fresh.feeds.find((entry) => entry.streamNo === picked.streamNo);
+    if (sameNo) return sameNo;
+    return fresh.feeds.find((entry) => isEmbedOpenable(entry)) ?? null;
+  }
+
+  function playFirstFeed() {
+    const first = feeds.find((feed) => isEmbedOpenable(feed)) ?? feeds[0];
+    if (first) void startFeed(first);
+  }
+
+  /** Another language/feed chosen from the list: same ticket rules as play. */
+  function pickFeed(feed: SportSrcFeed) {
+    void startFeed(feed);
+  }
+
   useEffect(() => {
     // Only a matching card click may select a player. No grid/cold-link autoplay,
     // guessed embed parameters, upstream routing changes or stale-detail reuse.
     if (!autoRequested || loading || error || autoStarted.current === playbackKey || !route ||
         detail?.match?.id !== route.id || detail.match.sport !== route.sport || detail.match.source !== route.source) return;
     const first = detail.feeds[0];
-    if (!first) return;
+    if (!first || detail.locked) return;
     autoStarted.current = playbackKey;
-    setSelection({key: playbackKey, feed: first});
+    void startFeed(first);
+    // `startFeed` is rebuilt each render; the guard above already bounds this
+    // to one run per route (`autoStarted`), which is the contract being pinned.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoRequested, playbackKey, detail, loading, error, route]);
+
+  useEffect(() => {
+    // A stale-ticket message belongs to the route it was raised on.
+    setPlaybackError((prev) => (prev && prev.key !== playbackKey ? null : prev));
+  }, [playbackKey]);
 
   const match = detail?.match ?? null;
   const feeds = detail?.feeds ?? [];
   const title = match?.title ?? 'Broadcast';
   const gone = status === 404;
   const waiting = loading && !detail;
+  const locked = detail?.locked === true;
+  const activeError = playbackError?.key === playbackKey ? playbackError.message : null;
 
   useEffect(() => {
     if (!route) {
@@ -176,22 +263,18 @@ export function BroadcastMatchPage() {
     setPageMeta('broadcasts', {
       title: `${match.title} live stream and feeds | ScoreHub`,
       description:
-        feeds.length > 0
-          ? `Watch ${match.title}${
-              match.league.name && match.league.name !== 'Broadcasts'
-                ? ` in the ${match.league.name}`
-                : ''
-            }: ${feeds.length} ${feeds.length === 1 ? 'feed' : 'feeds'} with language and HD options, plus the venue and referee.`
-          : `${match.title}: feeds, venue and referee. The provider has not announced a feed for this broadcast yet.`,
+        locked
+          ? `${match.title}: this broadcast is not included in the current provider plan, so there is no feed to play here yet.`
+          : feeds.length > 0
+            ? `Watch ${match.title}${
+                match.league.name && match.league.name !== 'Broadcasts'
+                  ? ` in the ${match.league.name}`
+                  : ''
+              }: ${feeds.length} ${feeds.length === 1 ? 'feed' : 'feeds'} with language and HD options, plus the venue and referee.`
+            : `${match.title}: feeds, venue and referee. The provider has not announced a feed for this broadcast yet.`,
       canonicalUrl: absoluteUrl(broadcastPath(match)),
     });
-  }, [route, gone, match, feeds.length]);
-
-  /** Start the first announced feed — the artwork's one obvious way in. */
-  function playFirstFeed() {
-    const first = feeds[0];
-    if (first) setActiveFeed(first);
-  }
+  }, [route, gone, match, feeds.length, locked]);
 
   return (
     <PageContainer className="py-8 sm:py-10">
@@ -299,49 +382,77 @@ export function BroadcastMatchPage() {
                   ) : match ? (
                     <MatchArtwork match={match} variant="hero">
                       <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-gradient-to-t from-black/70 via-black/20 to-transparent px-4 text-center">
-                        <button
-                          type="button"
-                          onClick={playFirstFeed}
-                          disabled={feeds.length === 0}
-                          className={
-                            'inline-flex min-h-11 items-center gap-2 rounded-full px-5 py-2 text-sm font-bold transition-transform focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
-                            (feeds.length > 0
-                              ? 'bg-accent text-background hover:scale-105'
-                              : 'cursor-not-allowed bg-white/15 text-white/60')
-                          }
-                        >
-                          <Play className="h-4 w-4" aria-hidden="true" />
-                          {feeds.length > 0 ? 'Watch now' : 'Preparing…'}
-                        </button>
-                        <p className="text-xs font-medium text-white/85">
-                          {feeds.length > 0
-                            ? `${feeds.length} ${feeds.length === 1 ? 'feed' : 'feeds'} ready · ${feeds[0].language}${feeds[0].hd ? ' HD' : ''}`
-                            : 'No feeds announced yet'}
-                        </p>
+                        {locked ? (
+                          <>
+                            <span className="inline-flex min-h-11 cursor-not-allowed items-center gap-2 rounded-full bg-white/15 px-5 py-2 text-sm font-bold text-white/70">
+                              <Lock className="h-4 w-4" aria-hidden="true" />
+                              Not available on this plan
+                            </span>
+                            <p className="text-xs font-medium text-white/85">
+                              The provider does not include this competition&apos;s stream in the current plan. The fixture and score are still shown.
+                            </p>
+                          </>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              onClick={playFirstFeed}
+                              disabled={feeds.length === 0 || starting}
+                              className={
+                                'inline-flex min-h-11 items-center gap-2 rounded-full px-5 py-2 text-sm font-bold transition-transform focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
+                                (feeds.length > 0 && !starting
+                                  ? 'bg-accent text-background hover:scale-105'
+                                  : 'cursor-not-allowed bg-white/15 text-white/60')
+                              }
+                            >
+                              <Play className="h-4 w-4" aria-hidden="true" />
+                              {starting ? 'Loading…' : feeds.length > 0 ? 'Watch now' : 'Preparing…'}
+                            </button>
+                            <p className="text-xs font-medium text-white/85">
+                              {feeds.length > 0
+                                ? `${feeds.length} ${feeds.length === 1 ? 'feed' : 'feeds'} ready · ${feeds[0].language}${feeds[0].hd ? ' HD' : ''}`
+                                : 'No feeds announced yet'}
+                            </p>
+                          </>
+                        )}
                       </div>
                     </MatchArtwork>
                   ) : (
                     /* Feeds without a fixture row: still playable, honestly bare. */
                     <div className="flex aspect-video w-full flex-col items-center justify-center gap-3 bg-surface-raised px-4 text-center">
-                      <button
-                        type="button"
-                        onClick={playFirstFeed}
-                        disabled={feeds.length === 0}
-                        className={
-                          'inline-flex min-h-11 items-center gap-2 rounded-full px-5 py-2 text-sm font-bold transition-transform focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
-                          (feeds.length > 0
-                            ? 'bg-accent text-background hover:scale-105'
-                            : 'cursor-not-allowed bg-white/15 text-white/60')
-                        }
-                      >
-                        <Play className="h-4 w-4" aria-hidden="true" />
-                        {feeds.length > 0 ? 'Watch now' : 'Preparing…'}
-                      </button>
-                      <p className="text-xs font-medium text-text-secondary">
-                        {feeds.length > 0
-                          ? `${feeds.length} ${feeds.length === 1 ? 'feed' : 'feeds'} ready`
-                          : 'No feeds announced yet'}
-                      </p>
+                      {locked ? (
+                        <>
+                          <span className="inline-flex min-h-11 cursor-not-allowed items-center gap-2 rounded-full bg-white/15 px-5 py-2 text-sm font-bold text-white/70">
+                            <Lock className="h-4 w-4" aria-hidden="true" />
+                            Not available on this plan
+                          </span>
+                          <p className="text-xs font-medium text-text-secondary">
+                            The provider does not include this competition&apos;s stream in the current plan.
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={playFirstFeed}
+                            disabled={feeds.length === 0 || starting}
+                            className={
+                              'inline-flex min-h-11 items-center gap-2 rounded-full px-5 py-2 text-sm font-bold transition-transform focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
+                              (feeds.length > 0 && !starting
+                                ? 'bg-accent text-background hover:scale-105'
+                                : 'cursor-not-allowed bg-white/15 text-white/60')
+                            }
+                          >
+                            <Play className="h-4 w-4" aria-hidden="true" />
+                            {starting ? 'Loading…' : feeds.length > 0 ? 'Watch now' : 'Preparing…'}
+                          </button>
+                          <p className="text-xs font-medium text-text-secondary">
+                            {feeds.length > 0
+                              ? `${feeds.length} ${feeds.length === 1 ? 'feed' : 'feeds'} ready`
+                              : 'No feeds announced yet'}
+                          </p>
+                        </>
+                      )}
                     </div>
                   )}
                 </div>
@@ -353,27 +464,19 @@ export function BroadcastMatchPage() {
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
                       <Signal className="h-3 w-3" aria-hidden="true" />
-                      {feeds.length > 0
-                        ? `${feeds.length} ${feeds.length === 1 ? 'feed' : 'feeds'}`
-                        : 'Feeds'}
+                      {locked
+                        ? 'Locked competition'
+                        : feeds.length > 0
+                          ? `${feeds.length} ${feeds.length === 1 ? 'feed' : 'feeds'}`
+                          : 'Feeds'}
                       {activeFeed ? ` · watching ${activeFeed.language}` : ''}
                     </p>
-                    {activeFeed ? (
-                      <a
-                        href={activeFeed.embedUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent hover:underline"
-                      >
-                        Open in new tab
-                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                      </a>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-text-tertiary">
-                        Open in new tab
-                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                      </span>
-                    )}
+                    {/*
+                      No "open in new tab" link: the provider's player refuses a
+                      top-level open (it checks Sec-Fetch-Dest and window.top) and
+                      only renders inside an iframe, so a link here could only
+                      ever land on a refusal page.
+                    */}
                   </div>
 
                   {(detail.venue || detail.referee) && (
@@ -394,11 +497,23 @@ export function BroadcastMatchPage() {
                     </p>
                   )}
 
-                  {feeds.length > 0 && (
-                    <FeedList feeds={feeds} active={activeFeed} onPick={setActiveFeed} />
+                  {locked && (
+                    <div className="rounded-lg border border-border bg-surface-raised p-3 text-xs text-text-secondary" role="note">
+                      The provider withholds the play link for this competition on the current plan. The fixture, score and venue come from the same response and are shown above unchanged.
+                    </div>
                   )}
 
-                  {error && feeds.length === 0 && (
+                  {feeds.length > 0 && (
+                    <FeedList feeds={feeds} active={activeFeed} onPick={pickFeed} />
+                  )}
+
+                  {activeError && (
+                    <div className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-100">
+                      <p role="status">{activeError}</p>
+                    </div>
+                  )}
+
+                  {error && feeds.length === 0 && !locked && (
                     <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-100">
                       <p role="status">{error}</p>
                     </div>

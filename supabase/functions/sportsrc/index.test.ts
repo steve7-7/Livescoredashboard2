@@ -7,7 +7,7 @@
 // bill by the number of visitors).
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { clearSportsrcCache, handleRequest, readQuery } from './index';
+import { clearSportsrcCache, embedExpiryMs, handleRequest, readQuery } from './index';
 
 const KEY = 'test-key';
 
@@ -283,5 +283,164 @@ describe('handleRequest — CORS and methods', () => {
     );
 
     expect(response.status).toBe(405);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// V3.5 — signed embed links and the free plan's locked leagues
+//
+// Probed live on 2026-12-15: `detail` returns `sources[].embedUrl` signed with
+// an `expiresAt` deadline (unix seconds, ~5 minutes to OPEN the link), and on a
+// free key a locked league's detail arrives with the whole fixture intact but
+// `embedUrl: ""` and no `expiresAt`. The proxy must not serve a stale ticket
+// from its cache, and must pass locked responses through untouched.
+// ---------------------------------------------------------------------------
+
+describe('V3.5 signed embed links', () => {
+  const now = 1_797_346_000_000; // 2026-12-15T14:46:40Z
+
+  function detailBody(expiresAt?: number, embedUrl = 'https://football77.org/embed-v3/?id=a&exp=1') {
+    return {
+      success: true,
+      data: {
+        match_info: { id: 'm-1', teams: { home: { name: 'A' }, away: { name: 'B' } } },
+        sources: [
+          {
+            id: 'stream-1',
+            streamNo: 1,
+            source: 'PPV',
+            hd: true,
+            language: 'Unknown',
+            embedUrl,
+            ...(expiresAt !== undefined ? { expiresAt } : {}),
+          },
+        ],
+      },
+    };
+  }
+
+  it('reads the earliest expiry from the sources, in seconds or milliseconds', () => {
+    const seconds = 1_797_346_300; // 5 minutes after `now`
+    expect(embedExpiryMs(detailBody(seconds))).toBe(seconds * 1000);
+    expect(embedExpiryMs(detailBody(seconds * 1000))).toBe(seconds * 1000);
+    expect(
+      embedExpiryMs({
+        data: { sources: [{ expiresAt: seconds + 10 }, { expiresAt: seconds }] },
+      }),
+    ).toBe(seconds * 1000);
+    // Locked leagues send no expiresAt; older payloads may carry none at all.
+    expect(embedExpiryMs(detailBody(undefined, ''))).toBeUndefined();
+    expect(embedExpiryMs({ data: { sources: [] } })).toBeUndefined();
+    expect(embedExpiryMs(null)).toBeUndefined();
+  });
+
+  it('serves a cached detail only while its signed ticket is still openable', async () => {
+    const expiresAt = Math.floor((now + 4 * 60_000) / 1000);
+    const fetchImpl = vi.fn(async () => ok(detailBody(expiresAt)));
+    const deps = { apiKey: KEY, fetchImpl: fetchImpl as unknown as typeof fetch, now: () => now };
+
+    const first = await handleRequest(get('?type=detail&id=m-1'), deps);
+    const second = await handleRequest(get('?type=detail&id=m-1'), deps);
+
+    expect(first.status).toBe(200);
+    expect(first.headers.get('X-Cache')).toBe('MISS');
+    expect(second.headers.get('X-Cache')).toBe('HIT');
+    // A signed link is a short-lived ticket: no shared cache may store it.
+    expect(first.headers.get('Cache-Control')).toBe('no-store');
+    expect(second.headers.get('Cache-Control')).toBe('no-store');
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('re-asks upstream once the cached ticket is within the safety margin', async () => {
+    // The ticket issued at `now` is openable for four minutes.
+    let clock = now;
+    const fetchImpl = vi.fn(async () => ok(detailBody(Math.floor((clock + 4 * 60_000) / 1000))));
+    const deps = { apiKey: KEY, fetchImpl: fetchImpl as unknown as typeof fetch, now: () => clock };
+
+    await handleRequest(get('?type=detail&id=m-1'), deps);
+    // Two and a half minutes of opening window left: served from cache.
+    clock = now + 90_000;
+    expect((await handleRequest(get('?type=detail&id=m-1'), deps)).headers.get('X-Cache')).toBe('HIT');
+
+    // Under a minute left: never hand that link to a viewer who just clicked.
+    clock = now + 3 * 60_000 + 30_000;
+    const refreshed = await handleRequest(get('?type=detail&id=m-1'), deps);
+    expect(refreshed.headers.get('X-Cache')).toBe('MISS');
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not store a detail whose ticket is already nearly expired', async () => {
+    const nearlyExpired = Math.floor((now + 30_000) / 1000);
+    const fetchImpl = vi.fn(async () => ok(detailBody(nearlyExpired)));
+    const deps = { apiKey: KEY, fetchImpl: fetchImpl as unknown as typeof fetch, now: () => now };
+
+    await handleRequest(get('?type=detail&id=m-1'), deps);
+    await handleRequest(get('?type=detail&id=m-1'), deps);
+
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the normal public TTL for a detail with no signed links', async () => {
+    // A locked league on a free key: embedUrl is "" and there is no expiresAt,
+    // so there is no ticket that could go stale.
+    const fetchImpl = vi.fn(async () => ok(detailBody(undefined, '')));
+    const deps = { apiKey: KEY, fetchImpl: fetchImpl as unknown as typeof fetch, now: () => now };
+
+    const response = await handleRequest(get('?type=detail&id=m-1'), deps);
+
+    expect(response.headers.get('Cache-Control')).toBe('public, max-age=600');
+    expect((await response.json()) as Record<string, unknown>).toMatchObject({
+      success: true,
+      source: 'sportsrc-v2',
+    });
+  });
+
+  it('passes a locked league through untouched — the page needs the fixture and the flag', async () => {
+    const payload = {
+      success: true,
+      total_leagues: 1,
+      total_matches: 1,
+      locked_leagues: 1,
+      locked_matches: 1,
+      data: [
+        {
+          league: { name: 'Premier League', country: 'Jamaica', locked: true },
+          matches: [{ id: 'm-1', has_stream: true, score: { current: { home: 1, away: 0 }, display: '1 - 0' } }],
+        },
+      ],
+    };
+    const fetchImpl = vi.fn(async () => ok(payload));
+    const deps = { apiKey: KEY, fetchImpl: fetchImpl as unknown as typeof fetch };
+
+    const response = await handleRequest(get('?type=matches&sport=football&status=inprogress'), deps);
+    const body = (await response.json()) as Record<string, unknown>;
+
+    expect(body.source).toBe('sportsrc-v2');
+    expect(body.locked_leagues).toBe(1);
+    expect(body.locked_matches).toBe(1);
+    const groups = body.data as Array<{ league: { locked?: boolean } }>;
+    expect(groups[0].league.locked).toBe(true);
+  });
+
+  it('surfaces the provider’s own 403 message so a plan limit is not mistaken for a bad key', async () => {
+    const response = await handleRequest(
+      get('?type=matches&sport=football'),
+      {
+        apiKey: KEY,
+        fetchImpl: (async () =>
+          new Response(
+            JSON.stringify({
+              success: false,
+              message: 'Access Denied. Free plan cannot access type',
+            }),
+            { status: 403 },
+          )) as unknown as typeof fetch,
+      },
+    );
+
+    expect(response.status).toBe(502);
+    const body = (await response.json()) as Record<string, unknown>;
+    expect(body.upstream).toBe(403);
+    expect(String(body.details)).toMatch(/Access Denied/);
   });
 });

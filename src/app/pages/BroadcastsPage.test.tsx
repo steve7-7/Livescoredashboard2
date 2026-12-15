@@ -589,3 +589,70 @@ it('renders the broadcast SEO guide, linked score coverage and every structured 
  }
  await screen.findByText('River Plate');
 });
+
+describe('BroadcastsPage — locked competitions (V3.5)', () => {
+  const LOCKED_LEAGUE = {
+    name: 'Campionato Primavera - 1',
+    country: 'Italy',
+    locked: true,
+    flag: 'https://img.sportsrc.org/it.svg',
+  };
+  const LOCKED_MATCH = {
+    ...LIVE_MATCH,
+    id: 'monza-u20-empoli-u20-ZjoxNTY5',
+    title: 'Monza U20 vs Empoli U20',
+    teams: { home: { name: 'Monza U20' }, away: { name: 'Empoli U20' } },
+  };
+
+  it('shows a locked fixture with its real score, marked unavailable — not hidden', async () => {
+    stubProvider({
+      live: () =>
+        jsonResponse({
+          success: true,
+          total_matches: 2,
+          total_leagues: 2,
+          locked_leagues: 1,
+          locked_matches: 1,
+          data: [
+            { league: { name: 'Liga Profesional Argentina', country: 'Argentina' }, matches: [LIVE_MATCH] },
+            { league: LOCKED_LEAGUE, matches: [LOCKED_MATCH] },
+          ],
+        }),
+    });
+    renderPage();
+
+    // Both fixtures render: the locked one is not filtered out (no `locked=0`).
+    await screen.findByText('Monza U20');
+    expect(screen.getByText('River Plate')).toBeTruthy();
+
+    const lockedCard = screen.getByRole('link', { name: /monza u20 vs empoli u20/i });
+    expect(lockedCard.getAttribute('href')).toBe(
+      '/broadcasts/v2/football/monza-u20-empoli-u20-ZjoxNTY5',
+    );
+    expect(lockedCard.getAttribute('data-locked')).toBe('');
+    expect(lockedCard.getAttribute('aria-label')).toMatch(/not available on current plan/i);
+    expect(lockedCard.textContent).toContain('Locked');
+    // The score from the response is still drawn, and read out in the label.
+    expect(lockedCard.textContent).toMatch(/1\s*-\s*0/);
+    expect(lockedCard.getAttribute('aria-label')).toContain('1 to 0');
+  });
+
+  it('asks the proxy for locked fixtures too, rather than filtering them out', async () => {
+    const calls = stubProvider({
+      live: () =>
+        jsonResponse({
+          success: true,
+          total_matches: 1,
+          locked_leagues: 1,
+          locked_matches: 1,
+          data: [{ league: LOCKED_LEAGUE, matches: [LOCKED_MATCH] }],
+        }),
+    });
+    renderPage();
+
+    await screen.findByText('Monza U20');
+    const liveCall = calls.find((url) => url.includes('status=inprogress'));
+    expect(liveCall).toBeTruthy();
+    expect(liveCall).not.toContain('locked=0');
+  });
+});

@@ -214,10 +214,21 @@ export function useBroadcastDetail(
     setStatus(undefined);
     setKind(undefined);
     try {
+      // Refresh a stale signed ticket at the moment it is needed.
+      //
+      // V3.5's `embedUrl` is signed and must be OPENED within ~5 minutes (the
+      // player then runs for hours). `loadBroadcastDetail` already refuses to
+      // serve a cached detail whose ticket is dead, so the first read here is
+      // fresh whenever the cache could not supply one — and one request when
+      // the page opens, not two.
       const next = await loadBroadcastDetail(target);
       if (current !== token.current) return;
       setDetail(next);
-      if (next.feeds.length === 0) setError('This match is listed without any feeds right now.');
+      // A locked league has no playable links by plan, not because the provider
+      // announced none — saying "without any feeds" there would be wrong.
+      if (next.feeds.length === 0 && !next.locked) {
+        setError('This match is listed without any feeds right now.');
+      }
     } catch (err) {
       if (current !== token.current) return;
       setDetail(null);
