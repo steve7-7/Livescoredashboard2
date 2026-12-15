@@ -367,3 +367,84 @@ describe('V3-proxied football card click-to-start',()=>{
   await screen.findByText(/No feeds announced yet/i);expect(container.querySelector('iframe')).toBeNull();
  });
 });
+
+describe('V3.5 — signed embed tickets and locked competitions', () => {
+  const LOCKED_DETAIL = {
+    success: true,
+    data: {
+      match_info: {
+        id: 'monza-u20-empoli-u20-ZjoxNTY5NDgxOjI2OGFlMTE2Nzk',
+        title: 'Monza U20 vs Empoli U20',
+        status: 'notstarted',
+        status_detail: 'Not started',
+        timestamp: Date.now() + 3_600_000,
+        score: { current: { home: null, away: null }, display: '- - -' },
+        teams: { home: { name: 'Monza U20' }, away: { name: 'Empoli U20' } },
+        league: { name: 'Campionato Primavera - 1', country: 'Italy', locked: true },
+      },
+      sources: [
+        { id: 'stream-1', streamNo: 1, embedUrl: '', source: 'lola', hd: true, language: 'Unknown' },
+      ],
+    },
+  };
+  const LOCKED_PATH = '/broadcasts/v2/football/monza-u20-empoli-u20-ZjoxNTY5NDgxOjI2OGFlMTE2Nzk';
+
+  it('explains a locked competition instead of claiming there are no feeds', async () => {
+    stubDetail({ v2: () => jsonResponse(LOCKED_DETAIL) });
+    const { container } = renderAt(LOCKED_PATH);
+
+    // The fixture header still renders from the same response.
+    expect(await screen.findByRole('heading', { name: /monza u20 vs empoli u20/i })).toBeTruthy();
+    expect(screen.getByText(/not available on this plan/i)).toBeTruthy();
+    expect(screen.getByRole('note').textContent).toMatch(/withholds the play link/i);
+    // No empty iframe, no Watch now button, and no "no feeds" misdiagnosis.
+    expect(container.querySelector('iframe')).toBeNull();
+    expect(screen.queryByRole('button', { name: /watch now/i })).toBeNull();
+    expect(screen.queryByText(/without any feeds/i)).toBeNull();
+  });
+
+  it('re-requests detail when the cached signed link has expired before it is opened', async () => {
+    const expiredAt = Math.floor((Date.now() - 60_000) / 1000);
+    const freshAt = Math.floor((Date.now() + 5 * 60_000) / 1000);
+    let calls = 0;
+    const detailWith = (embedUrl: string, expiresAt: number) => ({
+      ...V2_DETAIL,
+      data: {
+        ...V2_DETAIL.data,
+        sources: [{ ...V2_DETAIL.data.sources[0], embedUrl, expiresAt }],
+      },
+    });
+    const stub = stubDetail({
+      v2: () => {
+        calls += 1;
+        return jsonResponse(
+          calls === 1
+            ? detailWith('https://football77.org/embed-v3/?ticket=stale', expiredAt)
+            : detailWith('https://football77.org/embed-v3/?ticket=fresh', freshAt),
+        );
+      },
+    });
+    const { container } = renderAt(V2_PATH);
+
+    const watch = await screen.findByRole('button', { name: /watch now/i });
+    expect(container.querySelector('iframe')).toBeNull();
+    expect(stub).toHaveLength(1);
+
+    fireEvent.click(watch);
+
+    const iframe = await screen.findByTitle(/English - Lola/i);
+    expect(iframe.getAttribute('src')).toBe('https://football77.org/embed-v3/?ticket=fresh');
+    expect(stub).toHaveLength(2);
+    expect(stub.every((url) => url.includes('type=detail'))).toBe(true);
+  });
+
+  it('offers no "open in new tab" link, because the provider refuses a top-level open', async () => {
+    stubDetail();
+    renderAt(V1_PATH);
+
+    fireEvent.click(await screen.findByRole('button', { name: /watch now/i }));
+    await screen.findByTitle(/English - ESPN\+/i);
+
+    expect(screen.queryByRole('link', { name: /open in new tab/i })).toBeNull();
+  });
+});

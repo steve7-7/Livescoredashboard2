@@ -50,3 +50,51 @@ The user approved adapting the reviewed schedule-site information hierarchy with
 Artwork remains 16:9, team-name footer padding/type sizes remain unchanged, and the existing responsive grid, compact upcoming rows and player/feed layout are retained. New overlay colors use existing theme tokens rather than hard-coded brand colors. Provider posters/crest fallbacks, decorative ticker copies, route-bound click-to-start behavior and the single selected iframe remain intact. No feed-count, TV-channel, HD or rights badge is invented from listing data, and no new provider fetch or preload is added.
 
 Card hierarchy validation: **2,977 tests / 281 files passed**, plus typecheck, production build/function/chunk budgets, environment contract, all four SEO gates, bundle secret scan, design tokens and diff checks. The homepage ticker's existing no-invented-clock assertions remain intact; its pill selector now targets the theme token class rather than the replaced hard-coded red class. This is local/mock-backed validation, not a pixel-perfect browser or third-party video playback audit. No V3 function change, provider request, commit, push or deployment occurred.
+
+## SportSRC V3.5 (live 9 Dec 2026): signed links and locked competitions
+
+The provider's V3.5 release changed the **football/V3-proxied path only**; the
+keyless V1 endpoint described above for the fourteen other sports is untouched
+and keeps its existing listing/detail behaviour.
+
+### What changed upstream
+
+- `sources[].embedUrl` is a signed link that must be **opened within ~5 minutes**
+  (`sources[].expiresAt`, unix seconds). Once the player has rendered it keeps
+  playing for hours. The release notes ask clients to request `detail` when the
+  viewer presses play and never store/cache the URL past `expiresAt`.
+- The iframe must **not** carry a `sandbox` attribute (the player refuses a
+  sandboxed frame) and must keep sending a `Referer`.
+- New additive fields: per-feed `expiresAt`, per-row `has_stream`, row
+  `score.display`, and league-level `locked` plus top-level `locked_leagues` /
+  `locked_matches`. `locked` is emitted only when true; absent means playable.
+- On the configured key (FREE plan, football only) a league outside the 20 free
+  competitions arrives with `league.locked: true`, the full fixture/score/status
+  intact, and every source as `embedUrl: ""` with no `expiresAt`.
+
+### Implementation
+
+- **Edge function `sportsrc`** (`supabase/functions/sportsrc/index.ts`):
+  - A cached `detail` carrying signed links is served only while its earliest
+    `expiresAt` is at least 60 s away; otherwise it is refetched. It is never
+    stored by a shared cache (`Cache-Control: no-store`), and a fresh response
+    whose ticket is already nearly expired is not cached.
+  - Locked fixtures pass through untouched so the page can show the real
+    fixture alongside the lock state. Upstream 403s surface the provider's own
+    `message` in `details` so a plan limit is not mistaken for a bad key.
+- **Service** (`src/app/services/sportSrcStreams.ts`): carries `locked` on the
+  league, `expiresAt` (epoch ms) on the feed and `locked` on the detail; reads
+  `score.current` with a `score.display` fallback (never inventing 0-0 from
+  `"- - -"`); `isEmbedOpenable`; the detail cache refuses entries whose ticket
+  has entered the 60 s safety margin; locked details are marked `locked` instead
+  of becoming an empty feed list.
+- **UI**: `PlayCard`, `BroadcastsPage` compact rows and `BroadcastMatchPage`
+  render locked fixtures with a real score and a "not available on this plan"
+  state (no play affordance, no "no feeds" misdiagnosis). Nothing is filtered
+  out with `?locked=0`. `BroadcastMatchPage` refreshes a stale ticket when the
+  viewer presses play, keeps the iframe without `sandbox`, and drops the "open
+  in new tab" link (the provider refuses a top-level open).
+
+Validation is local/mock-backed (Vitest) plus live probes against the deployed
+proxy; it is not a cross-origin playback audit. `sportsrc` is deployed; the
+branch is pushed.

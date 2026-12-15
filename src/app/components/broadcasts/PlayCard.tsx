@@ -11,7 +11,7 @@
 // "kicked off" rather than inventing a live clock.
 
 import { Link } from 'react-router';
-import { Play, Radio, CalendarClock } from 'lucide-react';
+import { Lock, Play, Radio, CalendarClock } from 'lucide-react';
 import { sportCategoryIcon } from '@/app/data/sportCategoryIcons';
 import { MatchArtwork } from './MatchArtwork';
 import { broadcastPath } from '@/app/services/broadcastLinks';
@@ -43,6 +43,10 @@ export function PlayCard({ match, showLeague = true, decorative = false }: PlayC
   const kickoff = formatKickoffLabel(
     match.startsAt ? new Date(match.startsAt).toISOString() : undefined,
   );
+  // V3.5: a league outside the plan arrives in full, with no play link. The
+  // card keeps the fixture and the score and says so instead of promising a
+  // player it cannot open.
+  const locked = match.league.locked === true;
 
   const sportLabel = match.sport.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
   const competition = match.league.name !== 'Broadcasts' ? match.league.name : undefined;
@@ -52,7 +56,7 @@ export function PlayCard({ match, showLeague = true, decorative = false }: PlayC
   // the label too, or a screen reader would never hear it.
   const scoreLabel = hasScore ? `, ${match.homeScore} to ${match.awayScore}` : '';
 
-  const cardLabel = `${match.title} — ${isLive ? 'live now' : (match.statusDetail ?? kickoff ?? 'upcoming')}${scoreLabel}`;
+  const cardLabel = `${match.title} — ${isLive ? 'live now' : (match.statusDetail ?? kickoff ?? 'upcoming')}${scoreLabel}${locked ? ', not available on current plan' : ''}`;
   const cardClass =
     'group relative block w-full overflow-hidden rounded-xl border border-border text-left transition-all hover:border-accent/60 hover:shadow-lg hover:shadow-black/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 
@@ -78,16 +82,26 @@ export function PlayCard({ match, showLeague = true, decorative = false }: PlayC
           </span>
         </span>
 
-        {/* The play affordance. It selects the fixture; the feeds appear beside it. */}
+        {/* The play affordance. It selects the fixture; the feeds appear beside it.
+            A locked league has no play link to offer, so the affordance says so. */}
         <span className="absolute inset-0 z-10 flex items-center justify-center">
-          <span
-            className={
-              'flex h-11 w-11 items-center justify-center rounded-full bg-background-deep/85 ring-1 ring-accent/60 backdrop-blur-sm transition-transform ' +
-              'group-hover:scale-110 group-hover:bg-background-deep group-focus-visible:scale-110'
-            }
-          >
-            <Play className="ml-0.5 h-5 w-5 fill-accent text-accent" aria-hidden="true" />
-          </span>
+          {locked ? (
+            <span className="flex h-11 items-center justify-center gap-1.5 rounded-full bg-background-deep/85 px-3.5 ring-1 ring-border backdrop-blur-sm">
+              <Lock className="h-4 w-4 text-text-secondary" aria-hidden="true" />
+              <span className="text-[10px] font-bold uppercase tracking-wider text-text-secondary">
+                Locked
+              </span>
+            </span>
+          ) : (
+            <span
+              className={
+                'flex h-11 w-11 items-center justify-center rounded-full bg-background-deep/85 ring-1 ring-accent/60 backdrop-blur-sm transition-transform ' +
+                'group-hover:scale-110 group-hover:bg-background-deep group-focus-visible:scale-110'
+              }
+            >
+              <Play className="ml-0.5 h-5 w-5 fill-accent text-accent" aria-hidden="true" />
+            </span>
+          )}
         </span>
 
         {/* Competition and kickoff share one line; grouped grids suppress the league. */}
@@ -139,7 +153,7 @@ export function PlayCard({ match, showLeague = true, decorative = false }: PlayC
   return (
     <Link to={broadcastPath(match)} state={(match.source === 'v1' && match.sport !== 'football') || (match.source === 'v2' && match.sport === 'football')
       ? {broadcastPlayback: {source: match.source, sport: match.sport, id: match.id}} : undefined}
-      aria-label={cardLabel} className={cardClass}>
+      aria-label={cardLabel} className={cardClass} data-locked={locked ? '' : undefined}>
       {card}
     </Link>
   );

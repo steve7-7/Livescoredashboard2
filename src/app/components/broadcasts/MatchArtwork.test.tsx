@@ -300,3 +300,38 @@ it('labels finished cards as ended and preserves one navigable card',()=>{
  render(<MemoryRouter><PlayCard match={match({status:'finished',statusDetail:'FT'})}/></MemoryRouter>);
  expect(screen.getByText('Ended')).toBeTruthy();expect(screen.getAllByRole('link')).toHaveLength(1);
 });
+
+describe('PlayCard — locked competitions (V3.5)', () => {
+  function renderCard(overrides: Partial<SportSrcMatch> = {}) {
+    return render(
+      <MemoryRouter>
+        <PlayCard match={match(overrides)} />
+      </MemoryRouter>,
+    );
+  }
+
+  it('keeps the fixture and score but marks a locked league unavailable instead of promising a play button', () => {
+    renderCard({ league: { name: 'Jamaica Premier League', country: 'Jamaica', locked: true } });
+
+    const card = screen.getByRole('link');
+    // Still one link to the fixture's own page — nothing disappears.
+    expect(card.getAttribute('href')).toBe('/broadcasts/v2/football/river-plate-racing-club-1');
+    expect(card.getAttribute('aria-label')).toContain('River Plate vs Racing Club');
+    expect(card.getAttribute('aria-label')).toContain('not available on current plan');
+    expect(card.getAttribute('data-locked')).toBe('');
+    // The play glyph is replaced by a Locked badge; the score stays on the art.
+    expect(card.textContent).toContain('Locked');
+    // The score is still drawn on the artwork (per-digit spans) and in the label.
+    expect(card.textContent).toMatch(/1\s*-\s*0/);
+    expect(card.getAttribute('aria-label')).toContain('1 to 0');
+  });
+
+  it('leaves an unlocked card exactly as it was', () => {
+    renderCard();
+
+    const card = screen.getByRole('link');
+    expect(card.getAttribute('aria-label')).not.toMatch(/not available/i);
+    expect(card.hasAttribute('data-locked')).toBe(false);
+    expect(card.textContent).not.toContain('Locked');
+  });
+});

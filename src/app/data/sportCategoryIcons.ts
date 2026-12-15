@@ -32,6 +32,16 @@ const CATEGORY_ICONS: Record<string, string> = {
   // on does, and reads as "the Australian game" without duplicating rugby's ball.
   afl: '🏟️',
   other: '📺',
+  // V3's catalogue (`?type=sports`) adds six ids of its own alongside the V1
+  // list above; a key it recognises must not fall through to the trophy.
+  boxing: '🥊',
+  volleyball: '🏐',
+  handball: '🤾',
+  badminton: '🏸',
+  cycling: '🚴',
+  'aussie-rules': '🏉',
+  // V3 writes `motorsport` where V1 writes `motor-sports`; both get the flag.
+  motorsport: '🏁',
 };
 
 /** Unknown categories still deserve a chip that looks deliberate. */

@@ -99,3 +99,38 @@ describe('navSportIcon', () => {
     expect(navSportIcon(' motorsport ')).toBe('🏁');
   });
 });
+
+describe('sportCategoryIcon — SportSRC V3 catalogue ids', () => {
+  it('gives every V3 sport id a glyph of its own', () => {
+    // `?type=sports` on the V3 upstream (probed 2026-12-15) lists these fifteen
+    // ids; six of them are not in the V1 catalogue the fallback list ships.
+    const v3Ids = [
+      'football',
+      'basketball',
+      'american-football',
+      'hockey',
+      'baseball',
+      'tennis',
+      'rugby',
+      'cricket',
+      'golf',
+      'motor-sports',
+      'fight',
+      'darts',
+      'billiards',
+      'afl',
+      'boxing',
+      'volleyball',
+      'handball',
+      'badminton',
+      'cycling',
+      'aussie-rules',
+      'motorsport',
+    ];
+    for (const id of v3Ids) {
+      expect(sportCategoryIcon(id), `no glyph for "${id}"`).not.toBe(SPORT_CATEGORY_FALLBACK_ICON);
+    }
+    // Aliases the two APIs spell differently resolve to the same glyph.
+    expect(sportCategoryIcon('motorsport')).toBe(sportCategoryIcon('motor-sports'));
+  });
+});
