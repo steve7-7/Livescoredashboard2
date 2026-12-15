@@ -4,6 +4,7 @@ import { LiveMatch } from '@/app/data/sportsData';
 import { formatKickoffTime, formatMatchDay, matchProgressPercent, relativeKickoffLabel } from '@/app/services/matchTime';
 import type { ScoreboardDensity } from '@/app/hooks/useScoreboardDensity';
 import { useScoreFlash } from '@/app/hooks/useScoreFlash';
+import { crestImageUrl } from '@/app/services/teamCrest';
 
 /**
  * Small team badge for score-list rows. The provider logo rides on top of a
@@ -28,7 +29,7 @@ export const MiniLogo: React.FC<{
       <img
         loading="lazy"
         decoding="async"
-        src={src}
+        src={crestImageUrl(src, large ? 32 : 20)}
         alt=""
         className="absolute inset-0 h-full w-full rounded-full bg-white/95 object-contain p-px"
         onError={(e) => {

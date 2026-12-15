@@ -1010,6 +1010,54 @@ interface CacheEntry extends RawFeed {
 }
 
 /**
+ * The last completed board survives a reload.
+ *
+ * The live feed fans out over every configured league (≈200 scoreboard
+ * requests). The memory cache already shares one run between every component
+ * on the page, but a reload threw it away and paid for the whole fan-out
+ * again. Persisting the assembled rows lets a reload inside the TTL paint
+ * immediately with zero requests; anything stale is ignored and refetched
+ * exactly as before.
+ */
+const PERSISTED_BOARD_KEY = 'scorehub.espn.board.v1';
+/** One board is a few hundred rows; a bigger write is not worth its cost. */
+const PERSISTED_BOARD_MAX_ROWS = 800;
+
+function readPersistedBoard(key: string): CacheEntry | undefined {
+  try {
+    if (typeof localStorage === 'undefined') return undefined;
+    const raw = localStorage.getItem(PERSISTED_BOARD_KEY);
+    if (!raw) return undefined;
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRecord(parsed) || parsed.key !== key) return undefined;
+    if (typeof parsed.ts !== 'number' || !Number.isFinite(parsed.ts)) return undefined;
+    if (!Array.isArray(parsed.rows)) return undefined;
+    const entry: CacheEntry = {
+      rows: parsed.rows as LiveMatch[],
+      leaguesServed: typeof parsed.leaguesServed === 'number' ? parsed.leaguesServed : 0,
+      ts: parsed.ts,
+    };
+    const ttl = entry.rows.length > 0 ? CACHE_TTL_MS : EMPTY_TTL_MS;
+    return Date.now() - entry.ts < ttl ? entry : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function persistBoard(key: string, entry: CacheEntry): void {
+  if (entry.rows.length > PERSISTED_BOARD_MAX_ROWS) return;
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(
+      PERSISTED_BOARD_KEY,
+      JSON.stringify({ key, ts: entry.ts, rows: entry.rows, leaguesServed: entry.leaguesServed }),
+    );
+  } catch {
+    // Quota or private mode — the memory cache still serves this session.
+  }
+}
+
+/**
  * One caller's view of the shared raw slate: horizon trims first, then a
  * fair-share cap. Every league keeps its best `PER_LEAGUE_FLOOR` rows before
  * the leftovers compete for the remaining slots — a peak-day flood from the
@@ -1100,6 +1148,12 @@ export async function fetchEspnMatches(
       const ttl = hit.rows.length > 0 ? CACHE_TTL_MS : EMPTY_TTL_MS;
       if (Date.now() - hit.ts < ttl) return resultFor(hit, opts);
     }
+    // A reload inside the TTL skips the whole league fan-out.
+    const stored = readPersistedBoard(key);
+    if (stored) {
+      cache.set(key, stored);
+      return resultFor(stored, opts);
+    }
     const pending = inFlight.get(key);
     if (pending) return pending.then((raw) => resultFor(raw, opts));
   }
@@ -1135,7 +1189,9 @@ export async function fetchEspnMatches(
     unique.sort(compareMatches);
 
     const raw: RawFeed = { rows: unique, leaguesServed };
-    cache.set(key, { ...raw, ts: Date.now() });
+    const entry: CacheEntry = { ...raw, ts: Date.now() };
+    cache.set(key, entry);
+    persistBoard(key, entry);
     return raw;
   })().finally(() => {
     inFlight.delete(key);
@@ -1162,6 +1218,11 @@ export function clearEspnMatchesCache(): void {
   upcomingInFlight.clear();
   slateWindowCache.clear();
   slateWindowInFlight.clear();
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(PERSISTED_BOARD_KEY);
+  } catch {
+    // Storage unavailable — nothing was persisted either.
+  }
 }
 
 /**

@@ -28,6 +28,7 @@ import {
   valueEdgePoints,
 } from '../../utils/predictionMetrics';
 import { SharePredictionButton } from './SharePredictionButton';
+import { crestImageUrl } from '@/app/services/teamCrest';
 // Loaded on demand, not imported: this card is reachable from the dashboard's
 // discovery strip, so it is part of the entry chunk — and the drawer is eight
 // kilobytes nobody needs until they open one.
@@ -152,7 +153,7 @@ export function PredictionCard({
             <span className="inline-flex max-w-full min-w-0 items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               {prediction.leagueLogo ? (
                 <img decoding="async"
-                  src={prediction.leagueLogo}
+                  src={crestImageUrl(prediction.leagueLogo, 16)}
                   alt=""
                   loading="lazy"
                   className="h-4 w-4 shrink-0 object-contain"
@@ -211,7 +212,7 @@ export function PredictionCard({
           <div className="flex min-w-0 flex-col items-center">
             {prediction.homeLogo ? (
               <img loading="lazy" decoding="async"
-                src={prediction.homeLogo}
+                src={crestImageUrl(prediction.homeLogo, 48)}
                 alt=""
                 className="mb-2 h-12 w-12 shrink-0 object-contain"
                 onError={(e) => {
@@ -231,7 +232,7 @@ export function PredictionCard({
           <div className="flex min-w-0 flex-col items-center">
             {prediction.awayLogo ? (
               <img loading="lazy" decoding="async"
-                src={prediction.awayLogo}
+                src={crestImageUrl(prediction.awayLogo, 48)}
                 alt=""
                 className="mb-2 h-12 w-12 shrink-0 object-contain"
                 onError={(e) => {

@@ -5,6 +5,7 @@ import {
   isFootballLeague,
   type LeaderStat,
 } from '@/app/hooks/useLeagueLeaders';
+import { crestImageUrl } from '@/app/services/teamCrest';
 
 function initials(name: string): string {
   const parts = (name || '?').trim().split(/\s+/);
@@ -153,7 +154,7 @@ export default function LeagueLeaders({ league = 'nba', limit = 8, id }: LeagueL
                       {player.team_logo && (
                         <img
                           decoding="async"
-                          src={player.team_logo}
+                          src={crestImageUrl(player.team_logo, 20)}
                           alt=""
                           loading="lazy"
                           className="h-5 w-5 shrink-0 object-contain"

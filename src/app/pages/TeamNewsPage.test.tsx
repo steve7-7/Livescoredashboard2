@@ -167,13 +167,13 @@ describe('team page SEO', () => {
   it('serves the basketball social card for basketball clubs', () => {
     renderAt('/team/los-angeles-lakers');
     const og = document.querySelector('meta[property="og:image"]')?.getAttribute('content') ?? '';
-    expect(og).toContain('og-image-basketball.png');
+    expect(og).toContain('og-image-basketball.jpg');
   });
 
   it('keeps the default card for football clubs', () => {
     renderAt('/team/arsenal');
     const og = document.querySelector('meta[property="og:image"]')?.getAttribute('content') ?? '';
-    expect(og).not.toContain('og-image-basketball.png');
+    expect(og).not.toContain('og-image-basketball.jpg');
   });
 
   it('serves noindex when the registry gates the club with indexable: false', () => {

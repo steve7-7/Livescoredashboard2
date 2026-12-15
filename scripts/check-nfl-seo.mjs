@@ -93,27 +93,40 @@ check(
   'twitter:card must be summary_large_image — the NFL page declares a wide card',
 );
 check(
-  ogImage === 'https://scorehub.hyper.co.ke/og-image-nfl.png',
+  ogImage === 'https://scorehub.hyper.co.ke/og-image-nfl.jpg',
   `og:image changed: ${JSON.stringify(ogImage)} — the NFL page uses its own card`,
 );
 check(
-  /<meta name="twitter:image" content="https:\/\/scorehub\.hyper\.co\.ke\/og-image-nfl\.png" \/>/.test(html),
+  /<meta name="twitter:image" content="https:\/\/scorehub\.hyper\.co\.ke\/og-image-nfl\.jpg" \/>/.test(html),
   'twitter:image must carry the same wide card as og:image',
 );
 
 // ── The card itself ──────────────────────────────────────────────────────────
 // A meta tag pointing at a 500×500 file declared `summary_large_image` is the
 // failure this whole change exists to avoid, and no HTML assertion can catch
-// it. Read the PNG header: bytes 16..24 are width and height, big-endian.
-const CARD = resolve('public/og-image-nfl.png');
+// it. The card ships as a JPEG (the PNG original was 747 kB), so walk the
+// marker segments to the SOF header, which carries the real pixel dimensions.
+const CARD = resolve('public/og-image-nfl.jpg');
 if (!existsSync(CARD)) {
-  failures.push('public/og-image-nfl.png is missing — the NFL social card was not shipped');
+  failures.push('public/og-image-nfl.jpg is missing — the NFL social card was not shipped');
 } else {
-  const header = readFileSync(CARD).subarray(0, 24);
-  const isPng = header.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
-  const width = isPng ? header.readUInt32BE(16) : 0;
-  const height = isPng ? header.readUInt32BE(20) : 0;
-  check(isPng, 'public/og-image-nfl.png is not a PNG');
+  const buf = readFileSync(CARD);
+  const isJpeg = buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  let width = 0;
+  let height = 0;
+  for (let i = 2; isJpeg && i + 9 < buf.length; ) {
+    if (buf[i] !== 0xff) { i += 1; continue; }
+    const marker = buf[i + 1];
+    const length = buf.readUInt16BE(i + 2);
+    // SOF0..SOF15 carry the frame size; C4/C8/CC are DHT/JPG/DAC, not frames.
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      height = buf.readUInt16BE(i + 5);
+      width = buf.readUInt16BE(i + 7);
+      break;
+    }
+    i += 2 + length;
+  }
+  check(isJpeg, 'public/og-image-nfl.jpg is not a JPEG');
   // 1.91:1 is what every social feed crops to. Anything else gets cropped.
   check(
     width === 1200 && height === 630,

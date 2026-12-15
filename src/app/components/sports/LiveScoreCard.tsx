@@ -4,6 +4,7 @@ import { Play, Star } from 'lucide-react';
 import { LiveMatch } from '@/app/data/sportsData';
 import { formatKickoffLabel } from '@/app/services/matchTime';
 import { Crest } from '@/app/components/ui/Crest';
+import { crestImageUrl } from '@/app/services/teamCrest';
 
 interface LiveScoreCardProps {
   match: LiveMatch;
@@ -70,7 +71,7 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
         <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden sm:gap-2">
           {match.leagueLogo && (
             <img loading="lazy" decoding="async"
-              src={match.leagueLogo}
+              src={crestImageUrl(match.leagueLogo, 16)}
               alt={match.league}
               className="h-4 w-4 shrink-0 object-contain"
               onError={(e) => {
@@ -80,7 +81,7 @@ const LiveScoreCard: React.FC<LiveScoreCardProps> = ({ match, isFavorite, onTogg
           )}
           {match.countryLogo && (
             <img loading="lazy" decoding="async"
-              src={match.countryLogo}
+              src={crestImageUrl(match.countryLogo, 16)}
               alt="Country"
               className="h-4 w-4 shrink-0 object-contain"
               onError={(e) => {

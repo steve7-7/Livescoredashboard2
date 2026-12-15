@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Loader2, Target } from 'lucide-react';
 import { topScorers } from '@/app/data/sportsData';
 import { fetchTopScorers, SCORER_LEAGUES, type TopScorerRow } from '@/app/services/espnScorers';
+import { crestImageUrl } from '@/app/services/teamCrest';
 
 function initials(name: string): string {
   const parts = (name || '?').trim().split(/\s+/);
@@ -125,7 +126,7 @@ const TopScorers: React.FC = () => {
                         <div className="flex min-w-0 items-center gap-2">
                           {row.teamLogo ? (
                             <img decoding="async"
-                              src={row.teamLogo}
+                              src={crestImageUrl(row.teamLogo, 20)}
                               alt=""
                               loading="lazy"
                               className="h-5 w-5 shrink-0 object-contain"

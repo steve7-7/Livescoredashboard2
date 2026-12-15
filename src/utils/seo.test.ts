@@ -125,11 +125,11 @@ describe('basketball social imagery', () => {
     // about a club, not a league — none of them has a crest that could stand
     // for the page, so they keep the purpose-built 1200×630 card.
     for (const key of ['wnbaScores', 'collegeBasketballScores'] as const) {
-      expect(seoMetaData[key].ogImage).toBe(`${SITE_URL}/og-image-basketball.png`);
+      expect(seoMetaData[key].ogImage).toBe(`${SITE_URL}/og-image-basketball.jpg`);
     }
     for (const path of ['/wnba-scores', '/college-basketball-scores', '/team/los-angeles-lakers']) {
       expect(getSeoPageDefinition(path)!.ogImage, `${path} prerender card`).toBe(
-        '/og-image-basketball.png',
+        '/og-image-basketball.jpg',
       );
     }
     // Football pages keep the default card.
@@ -143,12 +143,12 @@ describe('basketball social imagery', () => {
     // 1200×630 card, so the prerendered document and the hydrated page agree —
     // `check:nfl-seo` reads the PNG header and refuses a file that is not
     // really that shape.
-    expect(seoMetaData.nflScores.ogImage).toBe(`${SITE_URL}/og-image-nfl.png`);
-    expect(getSeoPageDefinition('/nfl-scores')!.ogImage).toBe('/og-image-nfl.png');
+    expect(seoMetaData.nflScores.ogImage).toBe(`${SITE_URL}/og-image-nfl.jpg`);
+    expect(getSeoPageDefinition('/nfl-scores')!.ogImage).toBe('/og-image-nfl.jpg');
     // A club page is about a club, not a league, so it shares the sport card.
     for (const slug of ['kansas-city-chiefs', 'dallas-cowboys']) {
       expect(getSeoPageDefinition(`/team/${slug}`)!.ogImage, `${slug} card`).toBe(
-        '/og-image-nfl.png',
+        '/og-image-nfl.jpg',
       );
     }
   });

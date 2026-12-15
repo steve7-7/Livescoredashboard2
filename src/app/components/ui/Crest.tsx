@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { isCrestUrl } from '../../services/teamCrest';
+import { crestImageUrl, isCrestUrl } from '../../services/teamCrest';
 
 interface CrestProps {
   src?: string;
@@ -39,7 +39,8 @@ export function Crest({ src, alt, fallback, bgColor, size = 32, shape = 'circle'
   const [loaded, setLoaded] = useState<{ src: string; alt: string } | undefined>();
 
   const usable = (url: string | undefined): url is string => Boolean(url) && url !== failedSrc;
-  const requested = isCrestUrl(src) ? src : undefined;
+  // Ask the CDN for a crest no bigger than this slot actually paints.
+  const requested = isCrestUrl(src) ? crestImageUrl(src, size) : undefined;
   const sticky = loaded && loaded.alt === alt ? loaded.src : undefined;
   // The crest this render wants if it can still be shown, else the one that
   // already painted for the same badge.
